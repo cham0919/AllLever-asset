@@ -1,3 +1,6 @@
 node_modules/
 www/
 server/site/
+
+# 시안 생성 결과(gen-*.js로 다시 만듦)
+tools/retire/mockups/retire-*.html

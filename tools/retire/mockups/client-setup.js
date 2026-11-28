@@ -11,7 +11,7 @@
     nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},
     inc: {me: null, sp: null}, biz: {me: null, sp: null}, ptab: 'me',
     work: null, wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
-    saving: 3000,
+    saving: 3000, mode: null,
     acc: [{n: '생활비 통장', k: '현금', v: 1980}, {n: '파킹통장', k: '현금', v: 1220}, {n: '비상금', k: '현금', v: 820}, {n: '증권 CMA', k: null, v: 1180},
       {n: '미래에셋 해외주식', k: '해외주식', v: 7860}, {n: '키움 해외주식', k: '해외주식', v: 3040}, {n: '퇴직연금 IRP', k: 'IRP', v: 4070}, {n: '개인 IRP', k: 'IRP', v: 2555}, {n: '청약통장', k: '현금', v: 500}, {n: '주식 예수금', k: '현금', v: 60}],
     saveMode: null, saveShare: {}, newHold: {}, editNew: null,
@@ -56,6 +56,12 @@
         <div class="chips">${[200, 250, 300, 400].map(v => `<button type="button" data-v="${v}" class="${S.spend === v ? 'on' : ''}">${v}만원</button>`).join('')}</div>
         <p class="hint">가계부 최근 6개월 평균 지출은 <b>${LEDGER.spend}만원</b>이에요. 세금과 건강보험료를 낸 뒤 쓰는 돈을, 지금 돈의 가치로 적어 주세요.</p>`,
       bind: () => { inp('spend', v => S.spend = v); chipsTo('spend', v => S.spend = v); }, ok: () => S.spend > 0},
+    mode: {
+      html: () => { const done = S.by.me + S.ra <= NOW;
+        return `<h1 class="q">은퇴할 때 자산은<br>어떻게 계산할까요?</h1>
+        <div class="opts">${opt('md0', S.mode === 'grow', done ? '지금 자산으로 계산해 주세요' : '지금 자산에서 불려서 계산해 주세요', done ? '자산 탭 잔액으로 바로 계산해요' : `${S.ra}세까지 모으고 불어나는 것까지 계산해요`)}
+        ${opt('md1', S.mode === 'direct', '은퇴할 때 자산을 바로 넣을게요', done ? '자산 탭과 다른 금액으로 계산해 볼 때' : '이미 은퇴했거나, 은퇴할 때 금액을 정해 두고 보고 싶을 때')}</div>`; },
+      bind: () => { on('md0', () => { S.mode = 'grow'; go(1); }); on('md1', () => { S.mode = 'direct'; go(1); }); }, ok: () => !!S.mode},
     salary: {
       html: () => { const w = curP(), k = S.inc[w];
         return `<h1 class="q">${S.couple ? '두 분은 지금<br>어떻게 돈을 버나요?' : '지금 어떻게<br>돈을 버나요?'}</h1><p class="qs">회사원과 사업자는 연금저축·IRP로 돌려받는 세금, ISA 서민형 기준이 달라요.</p>
@@ -133,11 +139,13 @@
       bind: () => { inp('sav', v => S.saving = v); chipsTo('sav', v => S.saving = v); }, ok: () => S.saving != null},
     acc: {
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), need = S.acc.filter(a => !a.k).length;
-        return `<h1 class="q">이 자산으로<br>계산할게요</h1><p class="qs">자산 탭 최근 잔액이에요. 모두 <b style="color:var(--ink)">${won(tot)}</b>${need ? `. <b style="color:var(--bad)">${need}개</b>는 종류를 골라 주세요.` : '.'}</p>
-        <div class="acc">${S.acc.map((a, i) => `<div class="ac"><span><b>${a.n}</b><small>${won(a.v)}</small></span><button type="button" data-i="${i}" class="${a.k ? '' : 'need'}">${a.k || '종류 고르기'} ⌄</button></div>
+        const D = S.mode === 'direct';
+        return `<h1 class="q">${D ? '은퇴할 때 자산을<br>계좌별로 넣어 주세요' : '이 자산으로<br>계산할게요'}</h1><p class="qs">${D ? '지금 돈 가치로 넣어요. 자산 탭 잔액을 미리 채워 뒀어요. 퇴직금을 받는다면 받을 계좌에 더해 주세요. 모두' : '자산 탭 최근 잔액이에요. 모두'} <b style="color:var(--ink)" id="acTot">${won(tot)}</b>${need ? `. <b style="color:var(--bad)">${need}개</b>는 종류를 골라 주세요.` : '.'}</p>
+        <div class="acc">${S.acc.map((a, i) => `<div class="ac"><span><b>${a.n}</b>${D ? `<label class="acv"><input id="av${i}" inputmode="numeric" value="${a.v}" aria-label="${a.n} 은퇴할 때 금액"><em>만원</em></label>` : `<small>${won(a.v)}</small>`}</span><button type="button" data-i="${i}" class="${a.k ? '' : 'need'}">${a.k || '종류 고르기'} ⌄</button></div>
           ${openAcc === i ? `<div class="kinds">${KINDS.map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>` : ''}`).join('')}</div>
         <p class="hint">계좌 종류마다 세금이 달라요. 차처럼 꺼내 쓰지 않는 것은 "빼기"를 고르세요.</p>`; },
-      bind: () => { document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { openAcc = openAcc === +b.dataset.i ? -1 : +b.dataset.i; render(); });
+      bind: () => { if (S.mode === 'direct') S.acc.forEach((a, i) => inp('av' + i, v => { a.v = v || 0; $('acTot').textContent = won(S.acc.filter(x => x.k !== '빼기').reduce((t, x) => t + x.v, 0)); }));
+        document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { openAcc = openAcc === +b.dataset.i ? -1 : +b.dataset.i; render(); });
         document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S.acc[openAcc].k = b.dataset.k; openAcc = -1; render(); }); },
       ok: () => S.acc.every(a => a.k), next: '이대로 좋아요'},
     owner: {
@@ -269,14 +277,15 @@
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), P = people();
         const L = [['who', `${S.couple ? '배우자와 함께' : '혼자'} · <b>${S.by.me}년생</b>${S.couple ? `, 배우자 ${S.by.sp}년생` : ''}`],
           ['retire', `<b>${S.ra}세</b>에 은퇴해요 (${S.by.me + S.ra}년)`],
+          ['mode', S.mode === 'direct' ? '은퇴할 때 자산을 <b>바로 넣어서</b> 계산' : '지금 자산에서 <b>불려서</b> 계산'],
           ['spend', `은퇴 후 한 달 <b>${won(S.spend)}</b>을 써요`],
           ['salary', P.map(w => `${S.couple ? WHO[w] + ' ' : ''}${[S.sal[w] ? `연봉 <b>${won(S.sal[w])}</b>` : '', S.biz[w] ? `사업 순수입 <b>${won(S.biz[w])}</b>` : ''].filter(Boolean).join(' + ') || '버는 돈 없음'}`).join(' · ')],
           ...(earners().length ? [['severance', earners().map(w => `${S.couple ? WHO[w] + ' ' : ''}퇴직금 ${S.sev[w].m === 'yes' ? `은퇴할 때 약 <b>${won(sevAt(w).amt)}</b>${S.sev[w].unk ? ' (연봉으로 계산)' : ''}` : S.sev[w].m === 'dc' ? '퇴직연금에 쌓임' : '없음'}`).join(' · ')]] : []),
           ['nps', S.nps === 'know' ? `국민연금 한 달 <b>${won(S.npsAmt.me)}</b>${S.couple ? ` · 배우자 ${won(S.npsAmt.sp)}` : ''}` : `국민연금은 <b>${S.npsY.me}년</b>${S.couple ? `·배우자 ${S.npsY.sp}년` : ''} 낸 것으로 대신 계산해요`],
           ['npsStart', S.npsStart.m === 'normal' ? '국민연금은 <b>65세</b>부터' : `국민연금은 <b>${65 + (S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.y)}세</b>부터 (${S.npsStart.m === 'early' ? '일찍' : '늦게'})`],
           ['work', S.work ? people().filter(w => S.wk[w].on).map(w => `${S.couple ? WHO[w] + ' ' : ''}한 달 <b>${won(S.wk[w].amt)}</b> ${S.wk[w].kind === '근로' ? '월급' : '순수입'} (${S.wk[w].to}세까지)`).join(' · ') : '은퇴 후 버는 돈 없음'],
-          ['saving', `은퇴 전까지 1년에 <b>${won(S.saving)}</b>씩 모아요`],
-          ['acc', `자산 <b>${won(tot)}</b> (${S.acc.filter(a => a.k !== '빼기').length}개)`],
+          ...(S.mode !== 'direct' ? [['saving', `은퇴 전까지 1년에 <b>${won(S.saving)}</b>씩 모아요`]] : []),
+          ['acc', `${S.mode === 'direct' ? '은퇴할 때 ' : ''}자산 <b>${won(tot)}</b> (${S.acc.filter(a => a.k !== '빼기').length}개)`],
           ...(S.couple ? [['owner', `배우자 명의 <b>${S.acc.filter(a => a.o === '배우자').length}개</b> · 공동명의 ${S.acc.filter(a => a.o === '공동명의').length}개`]] : []),
           ...(S.acc.some(a => PENSION(a.k)) ? [['pensionSrc', S.acc.some(a => PENSION(a.k) && a.pu) ? `연금 계좌 돈 나누기 <b style="color:var(--bad)">${S.acc.filter(a => PENSION(a.k) && a.pu).length}개 모름</b> (추정)` : `연금 계좌 안 퇴직금 <b>${won(S.acc.reduce((t, a) => t + (a.sv || 0), 0))}</b> · 세액공제 안 받은 돈 ${won(S.acc.reduce((t, a) => t + (a.nd || 0), 0))}`]] : []),
           ...(S.acc.some(basisAcc) ? [['basis', `넣은 원금 ${S.acc.filter(basisAcc).every(a => !a.bu) ? '<b>모두 입력</b>' : `<b style="color:var(--bad)">${S.acc.filter(a => basisAcc(a) && a.bu).length}개 모름</b> (추정)`}`]] : []),
@@ -286,7 +295,7 @@
           ['region', `사는 곳 <b>${S.region}</b>`],
           ['dependent', S.dependent === 'yes' ? '조건이 맞으면 <b>가족의 피부양자</b>로 계산해요' : '건강보험은 <b>지역가입자</b>로 계산해요']];
         return `<h1 class="q">이대로 계산할까요?</h1><p class="qs">고칠 것이 있으면 눌러서 바꿀 수 있어요.</p>
-        <div class="sum">${L.map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span>${t}</span><i>고치기</i></button>`).join('')}</div>
+        <div class="sum">${L.filter(([k]) => flow().includes(k)).map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span>${t}</span><i>고치기</i></button>`).join('')}</div>
         <details class="asm"><summary>계산 가정 · 기본값</summary>
           <div class="rw"><span>물가</span><b>1년에 2%</b></div><div class="rw"><span>현금 이자</span><b>1년에 2%</b></div><div class="rw"><span>몇 살까지 계획할까요</span><b>95세</b></div>
           <div class="rw"><span>저축이 늘어나는 정도</span><b>물가만큼</b></div><div class="rw"><span>집값이 오르는 정도</span><b>물가만큼</b></div>
@@ -333,12 +342,12 @@
   const basisAcc = a => ['해외주식', '국내상장 해외ETF', 'ISA'].includes(a.k);
   const accH = i => S.accHold[i] || (S.accHold[i] = SHELTER(S.acc[i].k) ? [{nm: '', w: 100, r: 6, d: 0}] : [{nm: '', w: 100, r: 6, d: 1.5}]);
   // 한 화면의 답에 따라 새로 나오는 화면들
-  const CHILD = {who: ['birth', 'salary'], salary: ['severance'], nps: ['npsYears'], acc: ['owner', 'pensionSrc', 'basis', 'invest'], invest: ['investAll', 'investPer'],
+  const CHILD = {mode: ['salary', 'severance', 'saving', 'acc'], who: ['birth', 'salary'], salary: ['severance'], nps: ['npsYears'], acc: ['owner', 'pensionSrc', 'basis', 'invest'], invest: ['investAll', 'investPer'],
     saving: ['saveTo'], saveTo: ['saveSplit', 'saveBuy'], saveSplit: ['saveBuy'], house: ['houseDetail']};
-  const flow = () => ['intro', 'who', 'birth', 'retire', 'spend', 'salary', ...(earners().length ? ['severance'] : []), 'nps', ...(S.nps === 'auto' ? ['npsYears'] : []), 'npsStart', 'work', 'saving',
+  const flow = () => ['intro', 'who', 'birth', 'retire', 'mode', 'spend', ...(S.mode !== 'direct' ? ['salary', ...(earners().length ? ['severance'] : [])] : []), 'nps', ...(S.nps === 'auto' ? ['npsYears'] : []), 'npsStart', 'work', ...(S.mode !== 'direct' ? ['saving'] : []),
     'acc', ...(S.couple ? ['owner'] : []), ...(S.acc.some(a => PENSION(a.k)) ? ['pensionSrc'] : []), ...(S.acc.some(basisAcc) ? ['basis'] : []),
     ...(invAcc().length ? ['invest', ...(S.invest === 'all' ? ['investAll'] : S.invest === 'per' ? ['investPer'] : [])] : []),
-    ...(S.saving > 0 && S.by.me + S.ra > NOW ? ['saveTo', ...(S.saveMode === 'set' ? ['saveSplit'] : []), ...(buyAcc().length ? ['saveBuy'] : [])] : []),
+    ...(S.mode !== 'direct' && S.saving > 0 && S.by.me + S.ra > NOW ? ['saveTo', ...(S.saveMode === 'set' ? ['saveSplit'] : []), ...(buyAcc().length ? ['saveBuy'] : [])] : []),
     'house', ...(S.house ? ['houseDetail'] : []), 'region', 'dependent', 'review'];
   // 갖고 있는 것을 나눠 넣기: 줄마다 이름(선택)·비중·1년 수익률(배당 포함)·배당률
   const holdSum = H => { const w = H.reduce((t, h) => t + (h.w || 0), 0), f = k => Math.round(H.reduce((t, h) => t + (h.w || 0) * (h[k] || 0), 0) / (w || 1) * 10) / 10; return {w, r: f('r'), d: f('d')}; };

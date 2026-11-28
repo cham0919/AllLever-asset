@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>계좌 구성 시안</title>
+<style>
+:root{
+  --bg:#F5F6F8; --paper:#FFFFFF; --ink:#111418; --sub:#666C75; --faint:#A9AEB6; --rule:#DADDE2; --hair:#ECEEF1;
+  --money:#0B6B50; --bad:#C23B2E;
+  --f:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0D0F12;--paper:#15181D;--ink:#F1F2F4;--sub:#9DA3AC;--faint:#5C626B;--rule:#2C3038;--hair:#1F2329;--money:#3CC79A;--bad:#F07A6C}}
+:root[data-theme="dark"]{--bg:#0D0F12;--paper:#15181D;--ink:#F1F2F4;--sub:#9DA3AC;--faint:#5C626B;--rule:#2C3038;--hair:#1F2329;--money:#3CC79A;--bad:#F07A6C}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased;word-break:keep-all}
+.app{max-width:430px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:0 16px}
+.top{display:flex;align-items:center;gap:14px;height:52px}
+.back{width:40px;height:40px;margin-left:-10px;border:0;background:none;font-size:26px;color:var(--ink)}
+.steps{flex:1;display:flex;gap:2px}.steps i{flex:1;height:3px;background:var(--rule)}.steps i.on{background:var(--ink)}
+
+/* 머리: 계좌가 주인공. 이름과 금액을 장부처럼 한 줄에 */
+.acct{margin-top:22px;padding-bottom:16px;border-bottom:2px solid var(--ink)}
+.acct small{display:block;font-size:14px;color:var(--sub)}
+.acct .line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:4px}
+.acct b{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.acct strong{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+h1{margin:26px 0 0;font-size:24px;line-height:1.4;font-weight:700;letter-spacing:-.025em}
+.q2{margin:6px 0 0;font-size:15px;line-height:1.6;color:var(--sub)}
+
+/* 표: 열 이름은 한 번만, 숫자는 오른쪽 정렬 */
+table{width:100%;margin-top:22px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:13px;font-weight:600;color:var(--sub);text-align:right;padding:0 0 8px;border-bottom:1px solid var(--rule)}
+th:first-child{text-align:left}
+td{padding:10px 0;border-bottom:1px solid var(--hair);vertical-align:middle}
+td.n input{width:100%;font-size:16px;font-weight:600}
+td.v{width:68px;text-align:right}
+td.x{width:28px;text-align:right}
+input{border:0;background:none;outline:none;font:inherit;color:var(--ink);padding:4px 0}
+td.v input{width:52px;text-align:right;font-size:18px;font-weight:700;border-bottom:1.5px solid transparent}
+td.v input:focus,td.n input:focus{border-bottom-color:var(--ink)}
+td.v span{font-size:13px;color:var(--sub);margin-left:1px}
+input::placeholder{color:var(--faint);font-weight:500}
+.del{border:0;background:none;color:var(--faint);font-size:20px;line-height:1;padding:4px}
+.add{display:block;margin-top:12px;border:0;background:none;padding:6px 0;font:inherit;font-size:15px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+tfoot td{border-bottom:0;border-top:2px solid var(--ink);padding-top:12px;font-weight:800;font-size:16px}
+tfoot td.v{font-size:18px}
+tfoot .lbl{font-weight:700}
+.bad tfoot td.w{color:var(--bad)}
+.msg{min-height:22px;margin-top:8px;font-size:14px;color:var(--sub)}
+.bad .msg{color:var(--bad);font-weight:700}
+
+.foot{position:sticky;bottom:0;margin-top:auto;padding:14px 0 calc(16px + env(safe-area-inset-bottom));background:var(--bg)}
+.next{width:100%;height:56px;border:0;border-radius:10px;background:var(--money);color:#fff;font:inherit;font-size:17px;font-weight:700}
+.next:disabled{background:var(--rule);color:var(--faint)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--money);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><button class="back" aria-label="뒤로">‹</button><div class="steps" aria-label="20단계 중 15단계">
+    </div></div>
+
+  <div class="acct"><small>해외주식 계좌</small><div class="line"><b>증권 CMA</b><strong>1,180만원</strong></div></div>
+
+  <h1>이 계좌에는 무엇이 있나요?</h1>
+  <p class="q2">수익률은 배당을 포함한 1년 평균으로 적어 주세요.</p>
+
+  <form id="f" onsubmit="return false">
+    <table>
+      <thead><tr><th>이름</th><th>비중</th><th>수익률</th><th>배당</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+      <tfoot><tr><td class="lbl">합계</td><td class="v w" id="tw"></td><td class="v" id="tr"></td><td class="v" id="td"></td><td></td></tr></tfoot>
+    </table>
+  </form>
+  <button type="button" class="add" id="add">한 줄 더 넣기</button>
+  <p class="msg" id="msg"></p>
+
+  <div class="foot"><button class="next" id="next">확인</button></div>
+</div>
+<script>
+const H = [{nm:'', w:100, r:6, d:1.5}];
+const $ = id => document.getElementById(id);
+const num = s => { const v = parseFloat(String(s).replace(/[^\d.]/g,'')); return isNaN(v) ? null : v; };
+function rows(){
+  $('rows').innerHTML = H.map((h,i) => `<tr>
+    <td class="n"><input id="n${i}" value="${h.nm}" placeholder="${i ? '예: SCHD' : '예: QQQ'}" aria-label="이름(선택)"></td>
+    <td class="v"><input id="w${i}" inputmode="decimal" value="${h.w ?? ''}" aria-label="비중"><span>%</span></td>
+    <td class="v"><input id="r${i}" inputmode="decimal" value="${h.r ?? ''}" aria-label="1년 수익률"><span>%</span></td>
+    <td class="v"><input id="d${i}" inputmode="decimal" value="${h.d ?? ''}" aria-label="배당률"><span>%</span></td>
+    <td class="x">${H.length > 1 ? `<button type="button" class="del" data-x="${i}" aria-label="${i + 1}번째 줄 지우기">×</button>` : ''}</td></tr>`).join('');
+  H.forEach((h,i) => { ['w','r','d'].forEach(k => $(k + i).oninput = e => { h[k] = num(e.target.value); total(); }); $('n' + i).oninput = e => h.nm = e.target.value; });
+  document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { H.splice(+b.dataset.x, 1); rows(); });
+  total();
+}
+function total(){
+  const w = H.reduce((s,h) => s + (h.w || 0), 0), avg = k => Math.round(H.reduce((s,h) => s + (h.w || 0) * (h[k] || 0), 0) / (w || 1) * 10) / 10;
+  $('tw').innerHTML = w + '<span>%</span>'; $('tr').innerHTML = avg('r') + '<span>%</span>'; $('td').innerHTML = avg('d') + '<span>%</span>';
+  const ok = w === 100 && H.every(h => h.w > 0 && h.r != null && h.d != null);
+  document.body.classList.toggle('bad', w !== 100);
+  $('msg').textContent = w !== 100 ? `비중 합계를 100%로 맞춰 주세요 (지금 ${w}%)` : '';
+  $('next').disabled = !ok;
+}
+$('add').onclick = () => { H.push({nm:'', w:null, r:null, d:null}); if (H[0].w === 100) H[0].w = null; rows(); $('n' + (H.length - 1)).focus(); };
+document.querySelector('.steps').innerHTML = Array.from({length:20}, (_, i) => `<i class="${i < 15 ? 'on' : ''}"></i>`).join('');
+rows();
+</script>
+</body>
+</html>

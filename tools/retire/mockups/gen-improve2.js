@@ -105,7 +105,7 @@ ${body}
       check: ['해외주식은 국내 상장 해외지수 ETF로', '최근 3년 금융소득 종합과세 대상이면 가입 불가']}),
     fillPension: () => ({why: ['한 해 900만원 넣으면 돌려받는 세금', '0원', '119만~149만원'], pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
       check: ['55세 전에 꺼내면 돌려받은 세금을 16.5%로 다시 냄']})};
-  const unit = `${plan}세까지 줄어드는 세금·건보료`;
+  const unit = `${plan}세까지 세금·건보료 절감`;
   const val = x => x.t;
   // ── 자세히 보기: 방법 하나를 왜·얼마나·어떻게로 (개선 레포트를 방법마다 나눔) ──
   const TNM = {pensionAcct: '연금저축·IRP 세금', income: '종합소득세', foreignDivTax: '해외 배당 세금', stock: '해외주식 양도세', isa: 'ISA 세금', rent: '월세 소득세', social: '4대보험', health: '건강보험료', house: '재산세·종부세'};
@@ -116,20 +116,20 @@ ${body}
     giftToSpouse: x => {
       const A = bandsOf(baseOpt), B = bandsOf(x.opt), mx = Math.max(...A.out.map(y => y.v), ...B.out.map(y => y.v), 1);
       const ch = Object.keys(TNM).map(k => [k, (B.by[k] || 0) - (A.by[k] || 0)]).filter(([, d]) => Math.abs(d) >= 1e5).sort((a, b) => a[1] - b[1]).slice(0, 4);
-      return `<section class="card mo"><h3>줄어드는 이유</h3>
+      return `<section class="card mo"><h3>절세 원리</h3>
         <div class="ln2"><span>세금 없는 이익</span><b class="num">한 해 250만원 → <em class="good">500만원</em></b></div>
         <p>해외주식으로 번 이익은 한 사람당 한 해 250만원까지 세금이 없어요. 절반을 배우자 이름으로 옮기면 둘이 따로 받아 한 해 500만원까지 세금 없이 정리할 수 있어요.</p>
         <p>옮긴 날의 가격이 배우자가 산 가격이 돼요. 그때까지 오른 이익에는 세금이 붙지 않아요.</p></section>
-      <section class="card mo"><h3>줄어드는 금액</h3><div class="lg"><span><i class="k0"></i>지금</span><span><i class="k1"></i>옮기면</span><small>한 해 평균 세금·건보료</small></div>
+      <section class="card mo"><h3>절세 효과</h3><div class="lg"><span><i class="k0"></i>지금</span><span><i class="k1"></i>적용 후</span><small>한 해 평균 세금·건보료</small></div>
         <div class="bars" role="img" aria-label="5년마다 한 해 세금·건보료 비교">${A.out.map((y, j) => `<div class="bg"><div class="bb"><i class="k0" style="height:${y.v / mx * 100}%"></i><i class="k1" style="height:${B.out[j].v / mx * 100}%"></i></div><small>${y.a}세</small></div>`).join('')}</div>
         ${ch.map(([k, d]) => `<div class="ln2"><span>${TNM[k]}</span><b class="num ${d < 0 ? 'good' : 'bad'}">${d < 0 ? '−' : '+'}${won(Math.abs(d))}</b></div>`).join('')}
         <div class="ln2 tot"><span>${plan}세까지 합계</span><b class="num good">−${won(x.t)}</b></div>${(A.by.pensionAcct || 0) - (B.by.pensionAcct || 0) >= 1e6 ? '<p>주식을 팔 때 세금이 줄어서 연금저축·IRP를 덜 꺼내고 주식을 더 팔아 써요. 그래서 연금계좌 세금도 같이 줄어요.</p>' : ''}</section>
-      <section class="card mo"><h3>하는 순서</h3><ol class="steps">
+      <section class="card mo"><h3>진행 순서</h3><ol class="steps">
         <li><b>${R - 1}세까지</b><span>증권사 앱에서 해외주식 절반을 배우자 계좌로 옮기기(증여)</span></li>
         <li><b>옮긴 달 말일부터 3개월 안</b><span>홈택스에서 증여세 신고. 10년 합쳐 6억원까지는 낼 세금 0원이고, 배우자가 산 가격을 남겨 두는 기록이 돼요</span></li>
         <li><b>옮긴 날부터 1년 동안</b><span>배우자 이름의 주식은 팔지 않기</span></li>
         <li><b>은퇴 후 해마다</b><span>부부가 각자 이익 250만원만큼 팔고 다시 사기</span></li></ol></section>
-      <section class="card mo"><h3>확인할 것</h3><ul class="ck">
+      <section class="card mo"><h3>유의사항</h3><ul class="ck">
         <li>배우자에게 준 돈은 10년 동안 합쳐서 6억원까지 증여세가 없어요. 이전에 준 것도 더해요</li>
         <li>받은 뒤 1년 안에 팔면 처음 산 가격으로 세금을 계산해서 효과가 없어요(2025년 증여분부터)</li>
         <li>옮긴 주식은 법적으로 배우자의 재산이 돼요</li></ul>
@@ -140,18 +140,18 @@ ${body}
       <div class="id" id="d${i}" hidden>
         ${d.why ? `<div class="ln2"><span>${d.why[0]}</span><b class="num">${d.why[1]} → <em class="good">${d.why[2]}</em></b></div>` : ''}
         ${MORE[x.id] ? '' : `<div class="sub">할 일</div>${d.todo.map(([w, t]) => `<div class="td"><span class="num">${w}</span><span>${t}</span></div>`).join('')}<div class="sub">확인할 것</div><ul>${d.check.map(c => `<li>${c}</li>`).join('')}</ul>`}
-        <div class="fx"><span>${plan}세에 더 남는 돈</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">자세히 보기 · 줄어드는 이유와 하는 순서<i aria-hidden="true">›</i></button>` : ''}
+        <div class="fx"><span>${plan}세에 더 남는 돈</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
       </div></div>`; };
   const moreHtml = Object.fromEntries(items.filter(x => MORE[x.id]).map(x => [x.id, {t: x.title, h: MORE[x.id](x)}]));
   const body = `<div id="main"><section class="card top">
-      <div class="ln"><span>모두 하면</span><small>${unit}</small></div>
+      <div class="ln"><span>절세 효과</span><small>${unit}</small></div>
       <div class="big num">−${won(allT)}</div>
       <div class="ln2"><span>${plan}세에 남는 돈</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(allM)}</b></div><div class="ln2"><span>돈이 버티는 나이</span><b>${ageT(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageT(all.lastAge)}` : ''}</b></div>
     </section>
-    <section class="card list"><h3>직접 해야 하는 것</h3>${items.map(item).join('')}</section>
-    <section class="card list done"><h3>이미 결과에 들어 있음</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>적용 중</small></div>`).join('')}</section>
+    <section class="card list"><h3>절세 방법</h3>${items.map(item).join('')}</section>
+    <section class="card list done"><h3>이미 반영된 방법</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>반영됨</small></div>`).join('')}</section>
     <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>
-    <button type="button" class="btn" data-toast="모두 넣어 다시 계산했어요">모두 넣어 계산하기</button>
+    <button type="button" class="btn" data-toast="절세 방법을 적용해 다시 계산했어요">절세 방법 적용하기</button>
     </div><div id="more" hidden><div id="mb"></div></div>
     <div class="toast" id="toast" role="status"></div>`;
   const css = `.card{padding:18px}.card h3{margin:0 0 4px;font-size:17px}

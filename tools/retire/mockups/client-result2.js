@@ -42,8 +42,8 @@
   // ── 계산 결과를 화면·엑셀용으로 ──
   const liq = b => b.cash + b.isa + b.foreign + b.domestic + b.kretf + b.pension;
   const grp = (b, d) => [(b.foreign + b.domestic + b.kretf) / d, b.pension / d, (b.isa + b.cash) / d];
-  function model(c){
-    const p = params(c), o = optOf(p), r = E.simulate(p, null, o), R = c.ra;
+  function model(c, fast){
+    const p = params(c), o = fast && cur ? cur.opt : optOf(p), r = E.simulate(p, null, o), R = c.ra;
     const endDefl = x => x.inflEnd || x.infl * (1 + p.inflation);
     const years = r.rows.filter(x => x.age <= 100).map(x => {
       const mo = v => v / 12 / x.infl;
@@ -60,7 +60,7 @@
       return {a0: s.a0, a1: s.ys.at(-1).age, n, src: Object.fromEntries(Object.keys(s.ys[0].src).map(k => [k, avg(y => y.src[k])])), tax: Object.fromEntries(Object.keys(TN).map(k => [k, avg(y => y.tax[k])])), net: avg(y => y.net)}; });
     const atL = liq(r.atRetire.bal) / r.atRetire.infl, row100 = r.rows.find(x => x.age === 100);
     const left100 = row100 ? liq(row100.bal) / endDefl(row100) : 0;
-    return {c, p, opt: o, years, stages, sum: {lastAge: r.lastAge, atL, left100, maxMonthly: E.sustainableMonthly(p, o), retireAge: R},
+    return {c, p, opt: o, years, stages, sum: {lastAge: r.lastAge, atL, left100, maxMonthly: fast && cur ? cur.sum.maxMonthly : E.sustainableMonthly(p, o), stale: !!(fast && cur), retireAge: R},
       cond: condOf(c, p)};
   }
   function condOf(c, p){
@@ -75,6 +75,8 @@
     clearTimeout(busy);
     busy = setTimeout(() => { cur = model(C); $('calc').classList.remove('on'); renderAll(); }, 30);
   }
+  let raf = 0;
+  function live(){ if (raf) return; raf = requestAnimationFrame(() => { raf = 0; cur = model(C, true); hero(); chart(); $('calc').classList.add('on'); }); }
   // 조절 카드
   const SL = [['ra', v => v + '세'], ['saving', v => fmt(v)], ['spend', v => fmt(v)], ['rate', v => v + '%'], ['mix', v => v + '%']];
   function steppers(){
@@ -86,12 +88,12 @@
     $('chgN').textContent = changed.length ? `${changed.length}개 바꿔 보는 중` : '지금 계획';
     $('g_saving').hidden = DIRECT || C.ra <= NOW;
   }
-  // 미는 동안은 숫자만 바꾸고, 손을 떼면 다시 계산
-  SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
-  const sheet = $('plan'), dimP = $('pdim'); let lastFocus = null;
-  const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); dimP.classList.add('on'); sheet.setAttribute('aria-hidden', 'false'); $('s_ra').focus(); };
-  const closePlan = () => { sheet.classList.remove('on'); dimP.classList.remove('on'); sheet.setAttribute('aria-hidden', 'true'); if (lastFocus) lastFocus.focus(); };
-  $('openPlan').onclick = openPlan; $('closePlan').onclick = closePlan; dimP.onclick = closePlan;
+  // 미는 동안은 위 두 카드(요약·나이별 자산)를 바로 바꾸고, 손을 떼면 최대 생활비까지 다시 계산
+  SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); live(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
+  const sheet = $('plan'); let lastFocus = null;
+  const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); document.body.classList.add('planning'); sheet.setAttribute('aria-hidden', 'false'); $('openPlan').setAttribute('aria-expanded', 'true'); scrollTo({top: document.querySelector('.hero').getBoundingClientRect().top + scrollY - document.querySelector('.bar').offsetHeight - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); $('s_ra').focus({preventScroll: true}); };
+  const closePlan = () => { sheet.classList.remove('on'); document.body.classList.remove('planning'); sheet.setAttribute('aria-hidden', 'true'); $('openPlan').setAttribute('aria-expanded', 'false'); if (lastFocus) lastFocus.focus(); };
+  $('openPlan').onclick = openPlan; $('closePlan').onclick = closePlan;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); });
   $('reset').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
   $('apply').onclick = () => { closePlan(); toast('이 계획으로 저장돼요. 레포트도 다시 계산돼요'); };
@@ -102,8 +104,7 @@
     $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지<br>쓸 수 있어요' : `<em class="bad">${s.lastAge}세</em>에<br>생활비가 모자라요`;
     const tile = (id, v, v0, f) => { $(id).textContent = f(v); const d = $(id + 'd'); d.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; d.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
     tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, fmt);
-    tile('pAt', s.atL, b.atL, sh); tile('pLeft', s.left100, b.left100, sh); tile('pMax', s.maxMonthly, b.maxMonthly, fmt);
-    $('pBig').innerHTML = s.lastAge > 100 ? '100세 넘어서까지 쓸 수 있어요' : `<span class="neg">${s.lastAge}세에 생활비가 모자라요</span>`;
+    $('hMax').classList.toggle('stale', !!s.stale); if (s.stale) { $('hMaxd').textContent = '손 떼면 계산'; $('hMaxd').className = 'dl wait'; }
     $('planSum').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)}${DIRECT ? '' : ` · 1년 저축 ${fmt(C.saving)}`}`;
   }
   // 나이별 자산(쌓은 면) — 저장된 계획은 점선으로 겹쳐 비교

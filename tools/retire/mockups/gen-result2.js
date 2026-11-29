@@ -35,15 +35,20 @@ const page = `<title>은퇴 설계 결과</title>
 .slsub{margin:0;font-size:13px;color:var(--sub)}
 .planbtn{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;padding:14px 16px;border:0;border-radius:14px;background:var(--accent-soft);color:var(--ink);text-align:left;cursor:pointer}
 .planbtn span{flex:1;min-width:0}.planbtn b{display:block;font-size:16px;color:var(--accent)}.planbtn small{display:block;font-size:13px;color:var(--sub);margin-top:2px}.planbtn em{font-style:normal;font-size:12px;font-weight:800;color:var(--accent)}.planbtn i{font-style:normal;font-size:20px;color:var(--accent)}
-.pdim{position:fixed;inset:0;z-index:28;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .25s}.pdim.on{opacity:1;pointer-events:auto}
-.plan{position:fixed;left:0;right:0;bottom:0;z-index:29;max-width:440px;max-height:88dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.2);transform:translateY(105%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}
+.plan{position:fixed;left:0;right:0;bottom:0;z-index:29;max-width:440px;height:42dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.2);transform:translateY(105%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}
 .plan.on{transform:none;visibility:visible}
 .ph{display:flex;align-items:center;gap:10px;padding:16px 18px 6px}.ph h2{margin:0;font-size:19px;flex:1}.ph button{border:0;background:none;font-size:15px;font-weight:700;color:var(--sub);cursor:pointer;padding:6px}
 .pprev{padding:4px 18px 12px;border-bottom:1px solid var(--line)}.pprev p{margin:0 0 8px;font-size:15px;font-weight:700}
 .pprev .tiles div{padding:10px 8px}.pprev .tiles b{font-size:15px}
 .pbody{overflow-y:auto;padding:0 18px calc(96px + env(safe-area-inset-bottom,0px))}
 .applybar{z-index:31}
-@media (prefers-reduced-motion: reduce){.plan,.pdim{transition:none}}
+@media (prefers-reduced-motion: reduce){.plan{transition:none}}
+body.planning .repbtn,body.planning .planbtn,body.planning .hero small.k,body.planning .fine,body.planning #age,body.planning .sel{display:none}
+body.planning .wrap{padding-bottom:calc(42dvh + 16px)}
+body.planning .hero .big{font-size:21px;margin:2px 0 10px}body.planning .hero .big br{display:none}
+.plan .sl{padding:8px 0 2px}.plan .slh span{font-size:15px}.plan .slh b{font-size:17px}.plan .slw{margin-top:2px}
+.tiles b.stale{opacity:.45}.dl.wait{color:var(--sub);font-weight:600}
+body.planning .hero{padding-top:14px;padding-bottom:14px}body.planning .tiles div{padding:9px 10px}body.planning .tiles b{margin-top:3px}
 .calc{display:none;font-size:13px;color:var(--accent);font-weight:700}.calc.on{display:inline}
 .applybar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%)}
 .applybar > div{max-width:440px;margin:0 auto;display:flex;gap:8px}.applybar button{height:52px;border:0;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer}
@@ -73,7 +78,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <small class="k" id="hK"></small>
   <p class="big" id="hBig"></p>
   <div class="tiles"><div><small>은퇴할 때</small><b class="num" id="hAt"></b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft"></b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>최대로 쓰면 한 달</small><b class="num" id="hMax"></b><span class="dl" id="hMaxd"></span></div></div>
-  <button type="button" class="planbtn" id="openPlan" aria-haspopup="dialog"><span><b>계획 조절하기</b><small id="planSum"></small></span><em id="chgN"></em><i aria-hidden="true">›</i></button>
+  <button type="button" class="planbtn" id="openPlan" aria-expanded="false" aria-controls="plan"><span><b>계획 조절하기</b><small id="planSum"></small></span><em id="chgN"></em><i aria-hidden="true">›</i></button>
   <p class="fine">현재 물가 기준 · 집 제외</p>
 </section>
 
@@ -111,18 +116,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <button type="button" data-toast="처음 설정 화면이 열려요"><span>처음 설정 다시 보기</span><i>›</i></button>
 </section>
 </div>
-<div class="pdim" id="pdim"></div>
-<div class="plan" id="plan" role="dialog" aria-modal="true" aria-labelledby="planT" aria-hidden="true">
-  <div class="ph"><h2 id="planT">계획 조절하기</h2><span class="calc" id="calc">계산 중…</span><button type="button" id="closePlan">닫기</button></div>
-  <div class="pprev" aria-live="polite"><p id="pBig"></p><div class="tiles"><div><small>은퇴할 때</small><b class="num" id="pAt"></b><span class="dl" id="pAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="pLeft"></b><span class="dl" id="pLeftd"></span></div><div class="hl"><small>최대로 쓰면 한 달</small><b class="num" id="pMax"></b><span class="dl" id="pMaxd"></span></div></div></div>
+<div class="plan" id="plan" role="region" aria-labelledby="planT" aria-hidden="true">
+  <div class="ph"><h2 id="planT">계획 조절하기</h2><span class="calc" id="calc">최대 생활비 계산 중…</span><button type="button" id="closePlan">닫기</button></div>
   <div class="pbody">
   
   
   <div class="sl" id="g_ra"><div class="slh"><span>은퇴 나이</span><b id="v_ra" class="num"></b></div><div class="slw"><input type="range" id="s_ra" min="${NOW}" max="70" step="1" aria-label="은퇴 나이"><i class="mk" id="m_ra" title="지금 계획" hidden></i></div></div>
   <div class="sl" id="g_saving"><div class="slh"><span>은퇴할 때까지 1년 저축</span><b id="v_saving" class="num"></b></div><div class="slw"><input type="range" id="s_saving" min="0" max="${Math.max(1e8, P.annualSaving * 2)}" step="1000000.0" aria-label="은퇴할 때까지 1년 저축"><i class="mk" id="m_saving" title="지금 계획" hidden></i></div></div>
   <div class="sl" id="g_spend"><div class="slh"><span>은퇴 후 한 달 생활비</span><b id="v_spend" class="num"></b></div><div class="slw"><input type="range" id="s_spend" min="1000000.0" max="${Math.max(1.5e7, P.spendMonthly * 2)}" step="100000.0" aria-label="은퇴 후 한 달 생활비"><i class="mk" id="m_spend" title="지금 계획" hidden></i></div></div>
-  <div class="sl" id="g_rate"><div class="slh"><span>투자 1년 수익률</span><b id="v_rate" class="num"></b></div><div class="slw"><input type="range" id="s_rate" min="3" max="12" step="0.5" aria-label="투자 1년 수익률"><i class="mk" id="m_rate" title="지금 계획" hidden></i></div><p class="slsub">배당 포함 평균이에요. 주식·ISA·연금저축·IRP 모든 투자 계좌를 같은 폭으로 올리고 내려요. 계좌마다 다른 차이는 그대로예요.</p></div>
-  <div class="sl" id="g_mix"><div class="slh"><span>갖고 있는 주식 중 배당주</span><b id="v_mix" class="num"></b></div><div class="slw"><input type="range" id="s_mix" min="0" max="100" step="10" aria-label="갖고 있는 주식 중 배당주"><i class="mk" id="m_mix" title="지금 계획" hidden></i></div><p class="slsub">계좌마다 넣은 성장주·배당주의 수익률은 그대로 두고 비율만 바꿔요.</p></div>
+  <div class="sl" id="g_rate"><div class="slh"><span>투자 1년 수익률</span><b id="v_rate" class="num"></b></div><div class="slw"><input type="range" id="s_rate" min="3" max="12" step="0.5" aria-label="투자 1년 수익률"><i class="mk" id="m_rate" title="지금 계획" hidden></i></div><p class="slsub">모든 투자 계좌를 같은 폭으로 바꿔요. 계좌별 차이는 그대로예요.</p></div>
+  <div class="sl" id="g_mix"><div class="slh"><span>갖고 있는 주식 중 배당주</span><b id="v_mix" class="num"></b></div><div class="slw"><input type="range" id="s_mix" min="0" max="100" step="10" aria-label="갖고 있는 주식 중 배당주"><i class="mk" id="m_mix" title="지금 계획" hidden></i></div><p class="slsub">성장주·배당주 수익률은 그대로, 비율만 바꿔요.</p></div>
 <p class="hint" style="margin-top:12px">국민연금 받는 나이처럼 작은 설정은 "처음 설정 다시 보기"에서 바꿔요.</p></div>
 </div>
 <div class="applybar" id="apply" hidden><div><button type="button" id="reset">되돌리기</button><button type="button" id="applyBtn">이대로 바꾸기</button></div></div>

@@ -457,3 +457,34 @@ test('57. 배당 비중 조정: 지금 비중 그대로면 결과가 같다', ()
   const c = E.simulate(p, null, { divMix: { x: [0], n: 1 } });
   assert.ok(c.convTax > 0, '옮기는 세금');
 });
+test('58. 세액공제 환급은 그해 근로소득 결정세액까지(검토 H2)', () => {
+  // 연봉 2,000만: 근로소득금액 = 2,000만 − (750만 + 500만×15%) = 1,175만, 과세표준 1,175만 − 150만 = 1,025만
+  // 산출세액 1,025만 × 6% = 61.5만, 근로세액공제 61.5만 × 55% = 33.8만, 표준세액공제 13만 → 결정세액 14.7만, 지방세 포함 16.2만
+  const run = s => E.simulate({ birthYear: 1980, retireAge: 60, planAge: 95, spendMonthly: 3e6, inflation: 0, annualSaving: 9e6, salary: s, nps: { mode: 'direct', monthly: 0 },
+    accounts: [{ kind: '연금저축', balance: 1e7, savingShare: 1 }] }).rows[0].refund;
+  near(run(2e7), 161700, 2000);
+  near(run(5e7), 9e6 * 0.165, 2);   // 결정세액이 충분하면 공제율대로
+});
+test('59. 납입 한도: 연금계좌 1인 연 1,800만, 넘는 돈은 현금(검토 M1)', () => {
+  const r = E.simulate({ birthYear: 1980, retireAge: 60, planAge: 95, spendMonthly: 3e6, inflation: 0, cashRate: 0, returnRate: 0, annualSaving: 3e7, salary: 8e7, nps: { mode: 'direct', monthly: 0 },
+    accounts: [{ kind: '연금저축', balance: 0, savingShare: 1 }, { kind: '현금', balance: 0 }] });
+  const w = r.rows[0];
+  near(w.bal.pension, 1.8e7, 1);
+  assert.ok(w.bal.cash >= 1.2e7 - 1, '넘는 1,200만은 현금(+환급)');
+});
+test('60. 세액공제 안 받은 납입금은 꺼낼 때 비과세 몫(nd)으로(검토 M2)', () => {
+  // 소득이 없으면 공제가 없으니 넣은 900만 전부 nd → 55세 이후 꺼낼 때 그 몫엔 세금이 없어 연금계좌 세금이 작아야 함
+  const p = s => ({ birthYear: 1970, retireAge: 57, planAge: 70, spendMonthly: 2e6, inflation: 0, cashRate: 0, returnRate: 0, annualSaving: 9e6, salary: s, nps: { mode: 'direct', monthly: 0 },
+    accounts: [{ kind: '연금저축', balance: 0, savingShare: 1 }] });
+  const tax = r => r.rows.filter(x => x.phase === 'retire').reduce((t, x) => t + x.tax.pensionAcct, 0);
+  assert.ok(tax(E.simulate(p(0))) < 1, `소득 없으면 연금계좌 세금 0: ${tax(E.simulate(p(0)))}`);
+  assert.ok(tax(E.simulate(p(8e7))) > 1e5, '공제받았으면 세금 있음');
+});
+test('61. 계획 나이·은퇴 나이 바로잡기, 은퇴 1년 안 증여 제안 안 함(검토 M4·M9)', () => {
+  const Y = E.BASE_YEAR;
+  const r = E.simulate({ birthYear: Y - 55, retireAge: 60, planAge: 50, spendMonthly: 1e6, nps: { mode: 'direct', monthly: 0 }, accounts: [{ kind: '현금', balance: 1e8 }] });
+  assert.ok(r.params.planAge > 55 && r.params.retireAge <= r.params.planAge);
+  const im = E.improvements2({ birthYear: Y - 60, retireAge: 60, planAge: 95, spendMonthly: 3e6, nps: { mode: 'direct', monthly: 1e6 }, spouse: { birthYear: Y - 58 },
+    accounts: [{ kind: '해외주식', balance: 5e8, principal: 2e8, holdings: [{ w: 100, rate: 0.07, div: 0.006 }] }] });
+  assert.ok(!im.list.some(x => x.id === 'giftToSpouse'), '이미 은퇴: 증여 제안 없음');
+});

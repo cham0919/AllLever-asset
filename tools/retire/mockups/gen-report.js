@@ -193,7 +193,7 @@ const afterSay = (() => { const a = atot(AF[0]), b = atot(AF.at(-1)); const peak
 // 한눈에 보기
 const tl = [...(X.direct ? [] : [[D.nowAge, '지금', `${fmt(D.start)}으로 시작해요.`, null]]), [D.R, '은퇴', `${X.direct ? '' : '빚을 갚고 '}${fmt(D.atL)}으로 매달 ${fmt(D.spend)}씩 쓰기 시작해요.`, 's-' + D.R]];
 D.st.slice(1).forEach((s, i) => tl.push([s.a0, tagOf(s, D.st[i]), sayOf(s), 's-' + s.a0]));
-tl.push([100, D.lastAge > 100 ? '100세' : D.lastAge + '세', D.lastAge > 100 ? `${fmt(D.left100.reduce((a, b) => a + b, 0))}이 남아요.` : '생활비가 모자라기 시작해요.', 's-left']);
+tl.push([100, D.lastAge > 100 ? '100세' : (D.lastAge + 1) + '세', D.lastAge > 100 ? `${fmt(D.left100.reduce((a, b) => a + b, 0))}이 남아요.` : '생활비가 모자라기 시작해요.', 's-left']);
 const left = D.left100.reduce((a, b) => a + b, 0);
 
 const page = `<title>은퇴 계산 레포트</title>
@@ -325,7 +325,7 @@ ${strategyHtml()}
   ${stageHtml}
   <div class="sec" id="s-left"><small style="opacity:.85;font-size:15px">4</small><h2>100세에 남는 돈</h2></div>
   <section class="card">
-    <p class="lead">${D.lastAge > 100 ? `100세가 되어도<br><em>${fmt(left)}</em>이 남아요` : `${D.lastAge}세에 바닥나요`}</p>
+    <p class="lead">${D.lastAge > 100 ? `100세가 되어도<br><em>${fmt(left)}</em>이 남아요` : `${D.lastAge + 1}세에 바닥나요`}</p>
     <div class="left">${[0, 1, 2].filter(k => D.left100[k] >= 1e4).map(k => `<div class="rw"><span><i class="dot" style="background:${GC[k]}"></i>${GN[k]}</span><b class="num">${fmt(D.left100[k])}</b></div>`).join('')}</div>
     <p class="fine">연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. 세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>이 돈을 살면서 더 쓰고 싶다면 매달 최대 ${fmt(D.maxMonthly)}까지 쓸 수 있어요.</p>
   </section>

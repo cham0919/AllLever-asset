@@ -64,7 +64,7 @@ function stages(r){
 // 지금 가진 계좌 안에서 가장 좋은 방법(최적 계산)
 function strat(){
   const O = E.optimize(P);
-  const nw = o => E.netWealthAt(E.simulate(P, null, Object.assign({uniformRates: true}, o)), P.planAge);
+  const nw = o => E.netWealthAt(E.simulate(P, null, o), P.planAge);   // 입력한 수익률 그대로(11/29)
   const all = nw(O);
   const gain = Object.fromEntries(Object.keys(O).map(k => { const o = Object.assign({}, O); delete o[k]; return [k, all - nw(o)]; }));
   return {opt: O, gain, vsBasic: all - nw({}), monthlyBasic: E.sustainableMonthly(P)};
@@ -126,7 +126,7 @@ function result(){
   const actual = stockMix[0].share;
   return [0, actual, 0.5, 1].map(sh => {
     const p = JSON.parse(JSON.stringify(P));
-    if (sh !== actual) p.accounts.forEach(a => { if (/주식|ETF/.test(a.kind)) a.dividendYield = sh * 0.035 + (1 - sh) * 0.006; });
+    if (sh !== actual) p.accounts.forEach(a => { if (/주식|ETF/.test(a.kind)) a.holdings = [{w: 1 - sh, rate: 0.08, div: 0.006}, {w: sh, rate: 0.06, div: 0.035}].filter(h => h.w > 0); });   // 배당주 비중을 종목 구성으로 바꿈(검토 M14)
     return withP(p, () => { const b = base(), r = E.simulate(P, null, b.strat.opt);
       return {share: sh, actual: sh === actual, lastAge: b.lastAge, maxMonthly: b.maxMonthly, atL: b.atL, left100: b.left100, st: b.st, yearly: yearly(r), debtPaid: b.debtPaid}; });
   });
@@ -136,8 +136,7 @@ function improveMock(){
   const one = p => withP(p, () => { const im = E.improvements2(P), b = E.simulate(P, null, im.baseOpt);
     let combo = null;
     if (im.list.length > 1) { const fx = Object.fromEntries(im.list.map(x => [x.id, true])), o = E.optimize(P, fx);
-      const bU = E.simulate(P, null, Object.assign({uniformRates: true}, im.baseOpt)), rU = E.simulate(P, null, Object.assign({uniformRates: true}, o));
-      combo = {opt: o, saving: E.effect(bU, rU), monthlyGain: E.sustainableMonthly(P, o) - im.baseMonthly}; }
+      combo = {opt: o, saving: E.netWealthAt(E.simulate(P, null, o), P.planAge) - E.netWealthAt(E.simulate(P, null, im.baseOpt), P.planAge), monthlyGain: E.sustainableMonthly(P, o) - im.baseMonthly}; }
     return {accts: [...new Set(P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => a.kind))], baseOpt: im.baseOpt, baseMonthly: im.baseMonthly, lastAge: b.lastAge, list: im.list, combo}; });
   const q = JSON.parse(JSON.stringify(P)), f = q.accounts.find(a => a.kind === '해외주식');
   q.accounts.forEach(a => { if (/IRP|연금|ISA/.test(a.kind)) { f.balance += a.balance; a.balance = 0; } });

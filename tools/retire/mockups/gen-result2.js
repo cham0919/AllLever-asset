@@ -70,6 +70,7 @@ details{border-top:1px solid var(--line);margin-top:4px}summary{display:flex;jus
 .xl{display:flex;align-items:center;gap:14px;width:100%;padding:18px;border:0;border-radius:20px;background:var(--card);text-align:left;cursor:pointer;margin-bottom:14px}.xl svg{flex:none}.xl span{flex:1}.xl b{display:block;font-size:17px}.xl small{display:block;font-size:14px;color:var(--sub);margin-top:3px;line-height:1.5}.xl:disabled{opacity:.6}
 .links{display:flex;flex-direction:column}.links button:disabled{opacity:.6}.links button{display:flex;justify-content:space-between;align-items:center;min-height:56px;border:0;border-top:1px solid var(--line);background:none;font-size:16px;font-weight:700;text-align:left;cursor:pointer}.links button:first-child{border-top:0}.links i{font-style:normal;color:var(--faint);font-size:20px}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}.toast.on{opacity:1}
+.aply{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:10px 0 0;border:0;border-top:1px dashed var(--line);background:none;font:inherit;font-size:13px;color:var(--sub);text-align:left;cursor:pointer}.aply span{flex:1;line-height:1.5}.aply b{color:var(--ink);font-weight:700}.aply i{font-style:normal;font-size:16px}.aply[hidden]{display:none}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 <div class="wrap">
@@ -80,6 +81,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <small class="k" id="hK"></small>
   <p class="big" id="hBig"></p>
   <div class="tiles"><div><small>은퇴할 때</small><b class="num" id="hAt"></b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft"></b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>최대로 쓰면 한 달</small><b class="num" id="hMax"></b><span class="dl" id="hMaxd"></span></div></div>
+  <button type="button" class="aply" id="aply" data-toast="계획 개선하기가 열려요"><span id="aplyT"></span><i aria-hidden="true">›</i></button>
   <p class="fine">현재 물가 기준 · 집 제외</p>
 </section>
 

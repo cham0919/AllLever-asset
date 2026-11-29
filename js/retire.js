@@ -439,6 +439,10 @@ function makePeople(accounts, defRate, cashRate, couple) {
     // 현금: 이자율을 넣은 계좌는 그 값, 안 넣은 계좌는 기본값으로 잔액 가중 평균
     if (b.cash.bal > 0 && cashW[i].rb) b.cash.rate = (cashW[i].rv + b.cash.rate * (b.cash.bal - cashW[i].rb)) / b.cash.bal;
   });
+  // 아직 없는 연금계좌·ISA(새로 만들 때)의 수익률: 기본값 대신 가구의 투자 계좌 평균(검토 M8)
+  let tw = 0, tr = 0;
+  bs.forEach(b => LOT_KINDS.forEach(k => { if (b[k].bal > 0) { tw += b[k].bal; tr += b[k].bal * b[k].rate; } }));
+  if (tw > 0) bs.forEach(b => ['pension', 'isa'].forEach(k => { const x = b[k]; if (!(x.bal > 0) && !(x.newLots && x.newLots.length)) { x.rate = tr / tw; x.lots = []; } }));
   return { bs: couple ? bs : [bs[0]], house, houses };
 }
 const liquidOf = b => LIQ.reduce((s, k) => s + b[k].bal, 0);
@@ -653,6 +657,8 @@ function healthYear({ ppl, inc, per, work, H, ages, year, p, infl }) {
 function normalize(p) {
   const q = Object.assign({ planAge: 95, inflation: 0.02, returnRate: 0.06, cashRate: 0.02, annualSaving: 0, debt: 0, annualRepay: 0, holdYears: 0, region: '대도시', order: ORDER_BASIC, endAge: 100, baseYear: BASE_YEAR }, p);
   if (q.retireAge < q.baseYear - q.birthYear) q.retireAge = q.baseYear - q.birthYear;   // 이미 은퇴했으면 올해부터
+  if (q.planAge <= q.baseYear - q.birthYear) q.planAge = q.baseYear - q.birthYear + 1;   // 계획 나이는 지금보다 뒤
+  if (q.retireAge > q.planAge) q.retireAge = q.planAge;
   if (q.savingGrowth == null) q.savingGrowth = q.inflation;
   if (q.houseGrowth == null) q.houseGrowth = q.inflation;
   const npsOf = (birthYear, nps, retireAge) => {
@@ -729,7 +735,8 @@ function simulate(p0, spendOverride, opt = {}) {
     ppl.forEach((pp, i) => { convGainF[i] = 0;
       if (!dm || t >= dm.n || dm.x[i] == null) return;
       const frac = 1 / (dm.n - t);
-      const f = mixStep(pp.b.foreign, dm.x[i], frac, g => foreignStockTax(g)); convGainF[i] = f.gain; convTax += f.tax;
+      const retired = age >= p.retireAge;
+      const f = mixStep(pp.b.foreign, dm.x[i], frac, g => retired ? g * R('주식.해외세율').일반 * (1 + LOCAL) : foreignStockTax(g)); convGainF[i] = f.gain; convTax += f.tax;
       convTax += mixStep(pp.b.kretf, dm.x[i], frac, g => g * wr).tax;
       convTax += mixStep(pp.b.domestic, dm.x[i], frac, () => 0).tax;
     });
@@ -744,7 +751,23 @@ function simulate(p0, spendOverride, opt = {}) {
       let workTax = convTax;   // 일하는 동안 배당·이자에서 떼는 세금 + 배당 비중 옮기며 낸 세금
       for (const [pi, pp] of ppl.entries()) {
         const b = pp.b;
-        workTax += b.cash.bal * b.cash.rate * wr + b.foreign.bal * b.foreign.div * 0.15 + (b.domestic.bal * b.domestic.div + b.kretf.bal * b.kretf.div) * wr;
+        const fInt = b.cash.bal * b.cash.rate, fDom = b.domestic.bal * b.domestic.div + b.kretf.bal * b.kretf.div, fFor = b.foreign.bal * b.foreign.div;
+        const withheld = fInt * wr + fFor * 0.15 + fDom * wr;
+        workTax += withheld;
+        // 금융소득이 2,000만을 넘으면 근로·사업소득과 합쳐 종합과세: 원천징수보다 더 내는 몫을 현금에서 낸다
+        const earn = { wage: pp.salary || 0, other: wageIncomeAmount(pp.salary || 0) + (pp.biz || 0), age: ages[pi] };   // comprehensiveTax: other = 과세표준에 넣는 소득금액, wage = 근로세액공제용 총급여
+        const fin = fInt + fDom + fFor;
+        if (fin > R('금융소득.종합과세기준')) {
+          const more = clamp0(comprehensiveTax(Object.assign({ interest: fInt, domesticDiv: fDom, foreignDiv: fFor }, earn)).total - comprehensiveTax(earn).total - withheld);
+          // 직장가입자: 월급 말고 다른 소득(금융소득 1,000만 초과 시 전액 + 사업)이 2,000만을 넘으면 넘는 몫에 건보료
+          const hr = R('건강보험.요율'), ltc = R('장기요양.요율').건보료_대비_비율, ex = R('건보.직장_보수외소득').기준;
+          const hMore = (pp.salary > 0) ? clamp0(fin + (pp.biz || 0) - Math.max(ex, pp.biz || 0)) * hr * (1 + ltc) : 0;
+          workTax += more + hMore;
+          // 현금에서 내고, 모자라면 배당이 나온 계좌에서 줄인다(원금도 같은 비율로)
+          let due = more + hMore; const fromCash = Math.min(due, clamp0(b.cash.bal)); b.cash.bal -= fromCash; due -= fromCash;
+          const src = ['foreign', 'domestic', 'kretf'].filter(k => b[k].bal > 0), tot = src.reduce((t, k) => t + b[k].bal, 0);
+          if (due > 0 && tot > 0) src.forEach(k => { const x = b[k], cut = Math.min(x.bal, due * x.bal / tot); if ('basis' in x) x.basis *= 1 - cut / x.bal; x.bal -= cut; });
+        }
         b.cash.bal *= 1 + b.cash.rate * (1 - wr);
         growLots(b.isa, l => 1 + l.r);
         growLots(b.foreign, l => 1 + l.r - l.d * 0.15);
@@ -757,7 +780,8 @@ function simulate(p0, spendOverride, opt = {}) {
       const me = ppl[0].b, isaR = R('ISA'), cr = R('연금계좌.세액공제');
       let rest = p.annualSaving * Math.pow(1 + p.savingGrowth, t);
       const toPension = ppl.map(() => 0);
-      if (opt.openIsa && rest > 0) { const c = Math.min(rest, isaR.연납입한도); addMoney(me.isa, c); rest -= c; isaYears++; }
+      const isaIn = ppl.map(() => 0);
+      if (opt.openIsa && rest > 0) { const c = Math.min(rest, isaR.연납입한도); addMoney(me.isa, c); rest -= c; isaYears++; isaIn[0] += c; }
       // 연금계좌 채우기: 나 → 배우자(연봉이 있을 때) 순서로 한 사람 900만까지
       if (opt.fillPension) ppl.forEach((pp, i) => {
         if (rest <= 0 || (i > 0 && !(pp.salary > 0 || pp.biz > 0))) return;
@@ -765,18 +789,22 @@ function simulate(p0, spendOverride, opt = {}) {
       });
       const skip = [...(opt.openIsa ? ['isa'] : []), ...(opt.fillPension ? ['pension'] : [])];   // 한도까지 채운 계좌에는 더 넣지 않음
       const keys0 = LIQ.filter(k => !skip.includes(k));
-      addSaving(ppl, rest, skip).forEach((v, i) => { toPension[i] += v; });   // 나눠 넣을 때 각자 연금계좌에 들어간 몫
+      addSaving(ppl, rest, skip, { pension: ppl.map((_, i) => R('연금계좌.납입한도') - toPension[i]), isa: ppl.map((_, i) => isaR.연납입한도 - isaIn[i]) }).forEach((v, i) => { toPension[i] += v; });   // 나눠 넣을 때 각자 연금계좌에 들어간 몫
       // 연금계좌 세액공제(일하는 동안, 사람마다): 한 해 900만까지 × 13.2% (총급여 5,500만 이하 16.5%). 연봉이 0이면 공제받을 세금이 없다
       // 저소득 공제율: 근로소득만 있으면 총급여 5,500만 이하, 사업소득이 있으면 종합소득금액 4,500만 이하. 소득이 없으면 공제받을 세금이 없다
       const crRate = x => !(x.salary > 0 || x.biz > 0) ? 0 : ((x.biz > 0 ? totIncome(x) <= cr.저소득_종합소득금액_이하 : x.salary <= cr.저소득_총급여_이하_근로만) ? cr.공제율_저소득 : cr.공제율) * (1 + LOCAL);
-      let refund = ppl.reduce((s, pp, i) => s + Math.min(toPension[i], cr.한도_합산) * crRate(pp), 0);
+      const taxCap = ppl.map((pp, i) => comprehensiveTax({ wage: pp.salary || 0, other: wageIncomeAmount(pp.salary || 0) + (pp.biz || 0), age: ages[i] }).total);   // 그해 근로·사업소득 결정세액(지방세 포함)
+      const credit = ppl.map((pp, i) => Math.min(Math.min(toPension[i], cr.한도_합산) * crRate(pp), taxCap[i]));
+      ppl.forEach((pp, i) => { const r = crRate(pp), base = r > 0 ? credit[i] / r : 0; pp.b.pension.nd += clamp0(toPension[i] - base); });   // 공제 안 받은 몫
+      let refund = credit.reduce((s, v) => s + v, 0);
       // ISA 3년 만기마다 연금계좌로 옮기기: ISA 세금(비과세 한도 넘는 이익 9.9%) 내고 옮김, 옮긴 돈의 10%(300만까지) 추가 공제
       if (opt.openIsa && isaYears > 0 && isaYears % isaR.의무기간_년 === 0 && me.isa.bal > 0) {
         const free = isaFree(ppl[0]);
         const isaTax = clamp0(me.isa.bal - me.isa.basis - free) * isaR.초과분_세율 * (1 + LOCAL);
         const moved = me.isa.bal - isaTax;
-        refund += Math.min(moved * cr.ISA전환_추가비율, cr.ISA전환_추가한도) * crRate(ppl[0]);
-        me.pension.bal += moved; me.isa.bal = 0; me.isa.basis = 0;
+        const r0 = crRate(ppl[0]), add = Math.min(Math.min(moved * cr.ISA전환_추가비율, cr.ISA전환_추가한도) * r0, clamp0(taxCap[0] - credit[0]));
+        refund += add;
+        me.pension.bal += moved; me.pension.nd += clamp0(moved - (r0 > 0 ? add / r0 : 0)); me.isa.bal = 0; me.isa.basis = 0;   // 공제받은 몫 말고는 꺼낼 때 비과세(확인 필요)
         isaMoves.push({ age, moved, isaTax });
       }
       if (refund > 0) addSaving(ppl, refund, [...new Set([...skip, 'pension'])]);   // 돌려받은 세금은 다시 투자(연금계좌 말고)
@@ -943,7 +971,7 @@ function sumTake(takes) {
   for (const tk of takes) for (const k in tk) o[k] = (o[k] || 0) + tk[k];
   return o;
 }
-function addSaving(ppl, amount, skip = []) {
+function addSaving(ppl, amount, skip = [], room) {
   // 매년 저축을 어느 계좌에 넣나: 계좌에 savingShare(몫)를 정했으면 그 몫대로.
   // 정하지 않았으면("모르겠어요") 현금을 뺀 투자 계좌의 잔액 비율대로, 투자 계좌가 없으면 현금으로. skip: 이미 한도까지 채운 계좌 등
   const keys = LIQ.filter(k => !skip.includes(k));
@@ -958,7 +986,13 @@ function addSaving(ppl, amount, skip = []) {
     else { const ct = cells.filter(c => c.k === 'cash').reduce((s, c) => s + c.x.bal, 0); w = c => c.k !== 'cash' ? 0 : ct > 0 ? c.x.bal / ct : (c.me ? 1 : 0); }
   }
   const toP = ppl.map(() => 0);
-  for (const c of cells) { const v = amount * w(c); addMoney(c.x, v); if (c.k === 'pension') toP[ppl.findIndex(pp => pp.b.pension === c.x)] += v; }
+  for (const c of cells) {
+    let v = amount * w(c);
+    const pi = ppl.findIndex(pp => pp.b[c.k] === c.x);
+    if (room && room[c.k] && v > room[c.k][pi]) { const over = v - clamp0(room[c.k][pi]); v -= over; addMoney(ppl[pi].b.cash, over); }   // 한도를 넘는 돈은 현금으로
+    if (room && room[c.k]) room[c.k][pi] -= v;
+    addMoney(c.x, v); if (c.k === 'pension') toP[pi] += v;
+  }
   // 몫을 정한 계좌가 한도로 빠져(skip) 아무 데도 못 넣으면 현금으로
   if (sw === 0 && !cells.length) addMoney(ppl[0].b.cash, amount);
   return toP;
@@ -990,8 +1024,12 @@ function spendCap(p0, opt, hint) {
   return Math.floor(lo / 1000) * 1000;
 }
 // 방법 비교 점수(11/29 결정): 입력한 종목별 수익률 그대로, 1순위 최대 월 생활비, 같으면(1,000원 안) 계획 나이에 세금 낸 뒤 남는 돈
+const SCORE_CACHE = new WeakMap();   // 같은 입력·같은 방법이면 다시 계산하지 않음(검토 H3)
 function planScore(p0, opt, hint) {
-  return { m: spendCap(p0, opt, hint), w: netWealthAt(simulate(p0, null, opt), normalize(p0).planAge) };
+  let c = SCORE_CACHE.get(p0); if (!c) SCORE_CACHE.set(p0, c = new Map());
+  const key = JSON.stringify(Object.keys(opt).sort().map(k => [k, opt[k]]));
+  if (!c.has(key)) c.set(key, { m: spendCap(p0, opt, hint), w: netWealthAt(simulate(p0, null, opt), normalize(p0).planAge) });
+  return c.get(key);
 }
 const better = (a, b) => a.m > b.m + 1000 || (Math.abs(a.m - b.m) <= 1000 && a.w > b.w + 1e6);
 
@@ -1140,16 +1178,17 @@ function improvements2(p0) {
   const b = simulate(p0, null, baseOpt), plan = b.params.planAge;
   const working = p0.annualSaving > 0 && b.rows.some(x => x.phase === 'work');
   const couple = b.params.persons.length === 2;
-  const baseM = sustainableMonthly(p0, baseOpt);
+  const baseM = planScore(p0, baseOpt, 0).m;
 
   const list = [];
   for (const m of NEWS) {
     if (m.acc && hasAcc(p0, m.acc)) continue;
     if (m.work && !working) continue;
     if (m.couple && !couple) continue;
+    if (m.id === 'giftToSpouse' && p0.retireAge - (b.params.baseYear - b.params.birthYear) < 1) continue;   // 1년 안에 팔면 이월과세
     const opt = optimize(p0, { [m.id]: true });
     const r = simulate(p0, null, opt);
-    list.push({ id: m.id, title: m.title, opt, saving: netWealthAt(r, plan) - netWealthAt(b, plan), monthlyGain: sustainableMonthly(p0, opt) - baseM, lastAge: r.lastAge, baseLastAge: b.lastAge });
+    list.push({ id: m.id, title: m.title, opt, saving: netWealthAt(r, plan) - netWealthAt(b, plan), monthlyGain: planScore(p0, opt, baseM).m - baseM, lastAge: r.lastAge, baseLastAge: b.lastAge });
   }
   return { baseOpt, baseMonthly: baseM, list: list.filter(x => x.monthlyGain > 1000 || (x.monthlyGain > -1000 && x.saving > 1e6)).sort((a, c) => c.monthlyGain - a.monthlyGain || c.saving - a.saving) };
 }
@@ -1169,7 +1208,8 @@ function divMixAdvice(p0, baseOpt) {
   const b = simulate(p0, null, baseOpt), p = b.params, plan = p.planAge;
   const nowAge = p.baseYear - p.birthYear, yrs = Math.max(1, Math.min(5, p.retireAge - nowAge));
   const couple = p.persons.length === 2;
-  const { bs } = makePeople(p.accounts || [], p.returnRate, p.cashRate, couple);
+  // 수익률·배당률을 기본값으로 둔 계좌(assumed)는 종목 구성을 모르는 것이라 비중 조정·안내에서 뺀다(검토 M7)
+  const { bs } = makePeople((p.accounts || []).filter(a => !a.assumed), p.returnRate, p.cashRate, couple);
   const kinds = ['foreign', 'kretf', 'domestic'];
   const side = bs.map(bk => { const L = kinds.flatMap(k => bk[k].bal > 0 ? bk[k].lots || [] : []);
     return { both: kinds.some(k => hasBothSides(bk[k])), div: L.some(DIV_LOT), growth: L.some(l => !DIV_LOT(l)) }; });
@@ -1191,18 +1231,19 @@ function divMixAdvice(p0, baseOpt) {
   const base = planScore(p0, baseOpt, 0), sc = o => planScore(p0, o, base.m);
   const cur = bs.map(bk => { const v = kinds.reduce((s, k) => s + bk[k].bal, 0); return v > 0 ? kinds.reduce((s, k) => s + bk[k].bal * divShare(bk[k]), 0) / v : null; });
   if (elig[1] && cur[1] == null) cur[1] = cur[0];
-  const grid = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const grid = [0, 0.25, 0.5, 0.75, 1];   // 먼저 25% 단위, 고른 값 둘레를 10% 단위로 다듬는다
   const mk = (x, nn) => Object.assign({}, baseOpt, { divMix: { x, n: nn } });
   let x = elig.map((e, i) => e ? cur[i] : null), nBest = yrs, best = base;
   // 사람마다 차례로(좌표 탐색), 그다음 햇수
   for (let pass = 0; pass < 2; pass++) {
     elig.forEach((e, i) => { if (!e) return;
-      for (const g of grid) { const xx = x.slice(); xx[i] = g; const v = sc(mk(xx, nBest)); if (better(v, best)) { best = v; x = xx; } } });
+      const g0 = pass === 0 ? grid : [-0.2, -0.1, 0.1, 0.2].map(d => Math.round((x[i] + d) * 10) / 10).filter(v => v >= 0 && v <= 1);
+      for (const g of g0) { const xx = x.slice(); xx[i] = g; const v = sc(mk(xx, nBest)); if (better(v, best)) { best = v; x = xx; } } });
     for (let nn = 1; nn <= yrs; nn++) { const v = sc(mk(x, nn)); if (better(v, best)) { best = v; nBest = nn; } }
   }
   if (best === base) return { best: null, hint, cur };
   const opt = mk(x, nBest), r = simulate(p0, null, opt);
-  return { best: { opt, x, n: nBest, cur, monthlyGain: sustainableMonthly(p0, opt) - sustainableMonthly(p0, baseOpt),
+  return { best: { opt, x, n: nBest, cur, monthlyGain: best.m - base.m,
     wealthGain: netWealthAt(r, plan) - netWealthAt(b, plan), taxDiff: taxAll(r) - taxAll(b), convTax: r.convTax, lastAge: r.lastAge }, hint, cur };
 }
 
@@ -1216,13 +1257,20 @@ function improveAll(p0, ids) {
     for (const id of left) {
       let o;
       if (id === 'divMix') { const d = divMixAdvice(p0, opt); if (!d.best) continue; o = d.best.opt; }
-      else { o = optimize(p0, Object.assign(Object.fromEntries(used.filter(k => k !== 'divMix').map(k => [k, true])), { [id]: true }));
-        if (used.includes('divMix')) { const d = divMixAdvice(p0, o); if (d.best) o = d.best.opt; } }   // 바탕이 바뀌면 배당 비중도 다시 찾음
+      else { o = Object.assign({}, opt, { [id]: true });
+        if (id === 'giftToSpouse' && o.divMix) o.divMix = { n: o.divMix.n, x: o.divMix.x.map(v => v != null ? v : o.divMix.x.find(w => w != null)) }; }   // 증여한 몫도 같은 비중
       const v = planScore(p0, o, best.m);
       if (better(v, pv)) { pv = v; pick = id; pOpt = o; }
     }
     if (!pick) break;
     used.push(pick); left.splice(left.indexOf(pick), 1); opt = pOpt; best = pv;
+  }
+  // 마지막에 한 번: 고른 방법을 바탕으로 계좌 안 방법을 다시 고르고, 배당 비중도 다시 찾는다(좋아질 때만)
+  if (used.some(k => k !== 'divMix')) {
+    let o = optimize(p0, Object.fromEntries(used.filter(k => k !== 'divMix').map(k => [k, true])));
+    if (used.includes('divMix')) { const d = divMixAdvice(p0, o); if (d.best) o = d.best.opt; }
+    const v = planScore(p0, o, best.m);
+    if (better(v, best)) { opt = o; best = v; }
   }
   return { opt, ids: used, skipped: left };
 }

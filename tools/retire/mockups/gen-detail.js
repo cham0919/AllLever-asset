@@ -133,7 +133,7 @@ ${body}
     const go = [[s.net, 'var(--accent)'], [s.taxSum, 'var(--bad)'], [s.debt, 'var(--faint)'], [s.extra, 'var(--c-pen)']].filter(([v]) => v >= 1e4);
     return `<div class="ldg">
       <div class="where" role="img" aria-label="들어오는 돈 ${won(s.inSum)} 중 손에 남는 돈 ${won(s.net)}, 세금·건보료 ${won(s.taxSum)}">${go.map(([v, c]) => `<i style="flex:${v / tot};background:${c}"></i>`).join('')}</div>
-      <div class="blk">${line('들어오는 돈', '한 달 평균 · 오늘 돈 가치로', s.inSum, {cls: 'hd'})}${ins.map(([k, n, c, sub]) => line(n, sub(s), s.inc[k], {dot: c})).join('')}</div>
+      <div class="blk">${line('들어오는 돈', '', s.inSum, {cls: 'hd'})}${ins.map(([k, n, c, sub]) => line(n, sub(s), s.inc[k], {dot: c})).join('')}</div>
       <div class="blk">${line('세금·건보료', '', s.taxSum, {cls: 'hd tx', minus: true})}${txs.map(([k, n, sub]) => line(n, sub(s), s.tax[k])).join('')}</div>
       ${s.debt >= 1e4 ? `<div class="blk">${line('남은 빚 갚기', '', s.debt, {cls: 'hd', minus: true})}</div>` : ''}
       ${s.extra >= 1e4 ? `<div class="blk">${line('다시 투자', '쓰고 남은 돈', s.extra, {cls: 'hd', minus: true})}</div>` : ''}

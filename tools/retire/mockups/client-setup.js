@@ -116,14 +116,15 @@
         on('dn', () => { S.npsStart.y = Math.max(1, S.npsStart.y - 1); render(); }); on('up', () => { S.npsStart.y = Math.min(5, S.npsStart.y + 1); render(); }); },
       ok: () => true},
     work: {
-      html: () => `<h1 class="q">은퇴한 뒤에도<br>버는 돈이 있나요?</h1><p class="qs">국민연금이 줄 수 있고, 건강보험료와 세금이 달라져요.</p>
+      html: () => { people().forEach(w => { const a = NOW - S.by[w]; if (S.wk[w].to <= a) S.wk[w].to = Math.min(100, a + 5); });   // 이미 그 나이가 지났으면 '몇 살까지' 기본값을 지금 나이 + 5로
+        return `<h1 class="q">은퇴한 뒤에도<br>버는 돈이 있나요?</h1><p class="qs">국민연금이 줄 수 있고, 건강보험료와 세금이 달라져요.</p>
         <div class="opts">${opt('w0', S.work === false, '없어요', '')}${opt('w1', S.work === true, '있어요', '파트타임, 프리랜서, 작은 사업 등')}</div>
         ${S.work ? (() => { const w = curP(), q = S.wk[w];
           return `<div style="margin-top:24px">${ptabs(workDone)}</div>
           ${seg('wk', [...(S.couple ? [['none', '없어요']] : []), ['근로', '월급'], ['사업·프리랜서', '사업·프리랜서']], q.on == null ? null : q.on ? q.kind : 'none')}
           ${q.on ? `<div class="mis">${mini('wa_' + w, q.amt, '만원', q.kind === '근로' ? '한 달 월급(세전)' : '한 달 순수입')}${mini('wt_' + w, q.to, '세', '몇 살까지')}</div>
           <p class="hint">${q.kind === '근로' ? '세금 떼기 전 월급이에요.' : '매출에서 재료비·가게 임대료·인건비 같은 경비를 뺀 돈이에요. 종합소득세 신고서의 <b>소득금액</b>과 같아요. 3.3% 떼고 받는 프리랜서라면 받은 돈에서 일에 쓴 돈을 빼 주세요.'}</p>` : ''}`; })() : ''}
-        <div class="err" id="err" hidden></div>`,
+        <div class="err" id="err" hidden></div>`; },
       bind: () => { on('w0', () => { S.work = false; go(1); }); on('w1', () => { S.work = true; if (!S.couple) S.wk.me.on = true; render(); });
         if (!S.work) return; const w = curP(); bindTabs();
         bindSeg('wk', v => { if (v === 'none') S.wk[w].on = false; else { S.wk[w].on = true; S.wk[w].kind = v; } render(); });
@@ -273,8 +274,8 @@
     review: {
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), P = people();
         const L = [['who', `${S.couple ? '배우자와 함께' : '혼자'} · <b>${S.by.me}년생</b>${S.couple ? `, 배우자 ${S.by.sp}년생` : ''}`],
-          ['retire', `<b>${S.ra}세</b>에 은퇴해요 (${S.by.me + S.ra}년)`],
-          ['mode', S.mode === 'direct' ? '은퇴할 때 자산을 <b>바로 넣어서</b> 계산' : '지금 자산에서 <b>불려서</b> 계산'],
+          ['retire', S.by.me + S.ra <= NOW ? `<b>${S.ra}세</b>에 은퇴했어요 (${S.by.me + S.ra}년)` : `<b>${S.ra}세</b>에 은퇴해요 (${S.by.me + S.ra}년)`],
+          ['mode', S.mode === 'direct' ? '은퇴할 때 자산을 <b>바로 넣어서</b> 계산' : S.by.me + S.ra <= NOW ? '<b>지금 자산</b>으로 계산' : '지금 자산에서 <b>불려서</b> 계산'],
           ['spend', `은퇴 후 한 달 <b>${won(S.spend)}</b>을 써요`],
           ['salary', P.map(w => `${S.couple ? WHO[w] + ' ' : ''}${[S.sal[w] ? `연봉 <b>${won(S.sal[w])}</b>` : '', S.biz[w] ? `사업 순수입 <b>${won(S.biz[w])}</b>` : ''].filter(Boolean).join(' + ') || '버는 돈 없음'}`).join(' · ')],
           ...(earners().length ? [['severance', earners().map(w => `${S.couple ? WHO[w] + ' ' : ''}퇴직금 ${S.sev[w].m === 'yes' ? `은퇴할 때 약 <b>${won(sevAt(w).amt)}</b>${S.sev[w].unk ? ' (연봉으로 계산)' : ''}` : S.sev[w].m === 'dc' ? '퇴직연금에 쌓임' : '없음'}`).join(' · ')]] : []),
@@ -335,14 +336,14 @@
   const seg = (id, items, val) => `<div class="seg${items.length > 3 ? ' g2' : ''}" role="radiogroup">${items.map(([v, t]) => `<button type="button" role="radio" aria-checked="${val === v}" data-sg="${id}" data-v="${v}" class="${val === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   const bindSeg = (id, f) => document.querySelectorAll(`[data-sg="${id}"]`).forEach(b => b.onclick = () => f(b.dataset.v));
   const incDone = w => { const k = S.inc[w]; return k === 'none' || (k === 'wage' && S.sal[w] > 0) || (k === 'biz' && S.biz[w] > 0) || (k === 'both' && S.sal[w] > 0 && S.biz[w] > 0); };
-  const workDone = w => { const q = S.wk[w]; return q.on === false || (q.amt > 0 && q.to > raOf(w)); };
+  const workDone = w => { const q = S.wk[w]; return q.on === false || (q.amt > 0 && q.to > Math.max(raOf(w), NOW - S.by[w])); };   // 이미 지난 나이까지는 안 돼요
   const raOf = w => w === 'sp' && S.by.sp ? S.ra + (S.by.me - S.by.sp) : S.ra;
   const basisAcc = a => ['해외주식', '국내상장 해외ETF', 'ISA'].includes(a.k);
   const accH = i => S.accHold[i] || (S.accHold[i] = SHELTER(S.acc[i].k) ? [{nm: '', w: 100, r: 6, d: 0}] : [{nm: '', w: 100, r: 6, d: 1.5}]);
   // 한 화면의 답에 따라 새로 나오는 화면들
   const CHILD = {mode: ['salary', 'severance', 'saving', 'acc'], who: ['birth', 'salary'], salary: ['severance'], nps: ['npsYears'], acc: ['owner', 'pensionSrc', 'basis', 'invest'], invest: ['investAll', 'investPer'],
     saving: ['saveTo'], saveTo: ['saveSplit', 'saveBuy'], saveSplit: ['saveBuy'], house: ['houseDetail']};
-  const flow = () => ['intro', 'who', 'birth', 'retire', 'mode', 'spend', ...(S.mode !== 'direct' ? ['salary', ...(earners().length ? ['severance'] : [])] : []), 'nps', ...(S.nps === 'auto' ? ['npsYears'] : []), 'npsStart', 'work', ...(S.mode !== 'direct' ? ['saving'] : []),
+  const flow = () => ['intro', 'who', 'birth', 'retire', 'mode', 'spend', ...(S.mode !== 'direct' && S.by.me + S.ra > NOW ? ['salary', ...(earners().length ? ['severance'] : [])] : []), 'nps', ...(S.nps === 'auto' ? ['npsYears'] : []), 'npsStart', 'work', ...(S.mode !== 'direct' && S.by.me + S.ra > NOW ? ['saving'] : []),
     'acc', ...(S.couple ? ['owner'] : []), ...(S.acc.some(a => PENSION(a.k)) ? ['pensionSrc'] : []), ...(S.acc.some(basisAcc) ? ['basis'] : []),
     ...(invAcc().length ? ['invest', ...(S.invest === 'all' ? ['investAll'] : S.invest === 'per' ? ['investPer'] : [])] : []),
     ...(S.mode !== 'direct' && S.saving > 0 && S.by.me + S.ra > NOW ? ['saveTo', ...(S.saveMode === 'set' ? ['saveSplit'] : []), ...(buyAcc().length ? ['saveBuy'] : [])] : []),

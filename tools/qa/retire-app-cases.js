@@ -93,10 +93,11 @@ function expected(st, app){
   const off = lawClaim(st.by.me) <= NOW - st.by.me ? 0 : st.npsStart.m === 'early' ? -st.npsStart.y : st.npsStart.m === 'late' ? st.npsStart.y : 0;
   const startOf = w => lawClaim(st.by[w]) <= NOW - st.by[w] ? lawClaim(st.by[w]) : lawClaim(st.by[w]) + off;
   // 11/29 규칙: '잘 몰라요' 국민연금 소득 = 연봉을 아는 사람(불려서 계산 + 월급·사업 소득 있음)은 max(연봉, 사업)/12, 모르면 입력한 평균 월급, 비우면 A값 3,193,511원
-  const npsInc = w => !direct && (st.sal[w] > 0 || st.biz[w] > 0) ? Math.max(st.sal[w] || 0, st.biz[w] || 0) / 12 * 1e4 : (st.npsInc && st.npsInc[w] > 0 ? st.npsInc[w] * 1e4 : 3193511);
+  const working = !direct && st.by.me + st.ra > NOW;   // 이미 은퇴: 지금 소득은 쓰지 않아요
+  const npsInc = w => working && (st.sal[w] > 0 || st.biz[w] > 0) ? Math.max(st.sal[w] || 0, st.biz[w] || 0) / 12 * 1e4 : (st.npsInc && st.npsInc[w] > 0 ? st.npsInc[w] * 1e4 : 3193511);
   const retY = st.by.me + st.ra, left = Math.max(0, retY - NOW);
   const person = w => { const o = {};
-    if (!direct) { o.salary = (st.sal[w] || 0) * 1e4; if (st.biz[w] > 0) o.bizIncome = st.biz[w] * 1e4; }
+    if (working) { o.salary = (st.sal[w] || 0) * 1e4; if (st.biz[w] > 0) o.bizIncome = st.biz[w] * 1e4; }
     o.nps = st.nps === 'know' ? {mode: 'direct', monthly: (st.npsAmt[w] || 0) * 1e4, startAge: startOf(w)}
       : {mode: 'auto', years: st.npsY[w] || 0, monthlyIncome: npsInc(w), startAge: startOf(w)};
     const q = st.sev[w];

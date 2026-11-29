@@ -148,7 +148,8 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
 
     function hero(){
       const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
-      $('hK').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)} 쓰기`;
+      const ageNow = rtNowYear() - BASE.birthYear, retired = !DIRECT && ageNow >= C.ra;   // 이미 은퇴한 나이면 '55세 은퇴' 대신 지금 나이로
+      $('hK').textContent = `${retired ? `지금 ${ageNow}세` : `${C.ra}세 은퇴`} · 매달 ${fmt(C.spend)} 쓰기`;
       $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지 <br>쓸 수 있어요' : `<em class="bad">${s.lastAge + 1}세</em>에 <br>생활비가 모자라요`;
       const tile = (id, v, v0, f) => { $(id).textContent = f(v); const dl = $(id + 'd'); dl.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; dl.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
       tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, v => v >= 4.99e7 ? '5,000만원 이상' : fmt(v));

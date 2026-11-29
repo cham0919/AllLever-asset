@@ -37,7 +37,7 @@ function rtxReportData(N){
   const houses = P.accounts.filter(a => a.kind === '집'), d = RTX.load();
   // 모으는 해가 없으면(바로 넣기·이미 은퇴) '은퇴할 때 자산'으로 보여 줘요
   const sevYears = [[P.severance, X0 => ''], [P.spouse && P.spouse.severance, () => '배우자 ']].filter(([v]) => v && v.amount > 0).map(([v, f], i, a) => `${a.length > 1 && !f() ? '나 ' : f()}${v.years}년`).join(', ');
-  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, n: a.name, v: a.balance, o: a.owner})), couple: !!P.spouse, saveSet: d && d.st && d.st.saveMode === 'set' && d.st.saveShare ? d.st.acc.map((a, i) => ({n: a.n, s: d.st.saveShare[i]})).filter(x => x.s > 0).concat(d.st.saveShare.cash > 0 ? [{n: '현금 통장', s: d.st.saveShare.cash}] : []) : null,
+  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, retired: !(d && d.st && d.st.mode === 'direct') && !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, n: a.name, v: a.balance, o: a.owner})), couple: !!P.spouse, saveSet: d && d.st && d.st.saveMode === 'set' && d.st.saveShare ? d.st.acc.map((a, i) => ({n: a.n, s: d.st.saveShare[i]})).filter(x => x.s > 0).concat(d.st.saveShare.cash > 0 ? [{n: '현금 통장', s: d.st.saveShare.cash}] : []) : null,
     sev: (atRow.severance || 0) / atRow.infl, sevNominal: P.severance, rentM: rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0, rentTax: rentY ? (rentY.tax.rent || 0) / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: w0 ? w0.untilAge : workRows.at(-1).age, who: w0 && w0.who === 1 ? '배우자 ' : '', biz: !!(w0 && w0.kind === 'business')} : null,
     houses, health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};
@@ -201,8 +201,8 @@ function strategyHtml(){
     `1,500만원은 물가가 올라도 그대로예요. 지금 돈으로 치면 ${penSt.a0}세에 약 ${fmt(capReal(penSt.a0))}, 80세에 약 ${fmt(capReal(80))}이에요.`]);
   if (has('해외주식')) cards.push(['var(--c-stock)', '해외주식', O.harvest ? '해마다 이익 250만원만큼 팔았다가 다시 사기' : '모자라는 만큼 팔기',
     `이익 250만원까지는 ${T('양도세')}가 없어요.${O.harvest ? ' 해마다 세금 없이 이익을 정리해 두면, 나중에 팔 때 세금이 줄어요.' : ' 넘는 이익의 22%를 내요.'}`, '', '']);
-  if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'), divOver.length ? `${divOver[0].a}~${divOver.at(-1).a}세에 1년 1,000만원 넘음` : '1년에 1,000만원 아래로 받기',
-    divOver.length ? `1,000만원을 넘는 해에는 배당 전부가 ${T('건보료')} 계산에 들어가요.` : `가장 많은 해(${divMax.a}세)에도 약 ${fmt(divMax.n)}이라 ${T('건보료')}에 들어가지 않아요.`, '', '']);
+  if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'), divOver.length ? `${divOver[0].a}~${divOver.at(-1).a}세에 1년 1,000만원 넘음` : divMax.n < 1e4 ? '배당이 거의 없음' : '1년에 1,000만원 아래로 받기',
+    divOver.length ? `1,000만원을 넘는 해에는 배당 전부가 ${T('건보료')} 계산에 들어가요.` : divMax.n < 1e4 ? `배당이 1년에 1만원도 안 돼서 ${T('건보료')}·세금에 거의 영향이 없어요.` : `가장 많은 해(${divMax.a}세)에도 약 ${fmt(divMax.n)}이라 ${T('건보료')}에 들어가지 않아요.`, '', '']);
   { const cs = span(s => s.src.cash), first = cs[0], ageT = r => r[1] >= 100 ? `${r[0]}세부터` : `${r[0]}~${r[1]}세에`;
     // 현금을 은퇴하자마자 쓰면 '먼저 쓰기', 다른 돈을 먼저 쓰고 나중에 쓰면 그 나이를 그대로 말해요
     if (has('현금')) cards.push(['var(--c-cash)', '현금', !first ? '꺼내 쓰지 않고 두기' : first[0] <= D.R ? `${ageT(first)} 먼저 쓰기` : `${ageT(first)} 쓰기`,
@@ -294,8 +294,8 @@ ROOT.innerHTML = `<div class="wrap"><div class="bar"><button type="button" class
 <div class="rep">
   <div class="rhead"><small>${X.couple ? '부부' : '혼자'} · ${X.direct ? '' : `지금 ${D.nowAge}세 · `}${D.R}세 은퇴 · ${Retire.BASE_YEAR}년 세법 기준</small><h1>내 은퇴 계획</h1></div>
   <section class="card">
-    <p class="lead">${D.R}세에 은퇴하면<br>매달 <em>${fmt(D.spend)}</em>씩<br><em${D.lastAge > 100 ? '' : ' class="bad"'}>${D.lastAge > 100 ? '100세 넘어서' : D.lastAge + '세'}</em>까지 쓸 수 있어요</p>
-    <div class="kv"><span>${X.direct ? '은퇴할 때 자산' : '은퇴할 때 모이는 돈'}${X.direct ? '<small>직접 넣은 금액</small>' : D.debtPaid >= 1e4 ? `<small>남은 빚 ${fmt(D.debtPaid)}을 갚은 뒤</small>` : '<small>빚은 은퇴 전에 다 갚아요</small>'}</span><b class="num">${fmt(D.atL)}</b></div>
+    <p class="lead">${D.lastAge < D.R ? `${X.retired ? '지금' : D.R + '세에 은퇴하면'} 매달 <em>${fmt(D.spend)}</em>씩<br>쓰기에는 <em class="bad">자산이 모자라요</em>` : `${X.retired ? '지금부터' : D.R + '세에 은퇴하면'}<br>매달 <em>${fmt(D.spend)}</em>씩<br><em${D.lastAge > 100 ? '' : ' class="bad"'}>${D.lastAge > 100 ? '100세 넘어서' : D.lastAge + '세'}</em>까지 쓸 수 있어요`}</p>
+    <div class="kv"><span>${X.retired ? '지금 자산' : X.direct ? '은퇴할 때 자산' : '은퇴할 때 모이는 돈'}${X.retired ? `<small>${D.debtPaid >= 1e4 ? `남은 빚 ${fmt(D.debtPaid)}을 갚은 뒤` : '자산 탭 잔액'}</small>` : X.direct ? '<small>직접 넣은 금액</small>' : D.debtPaid >= 1e4 ? `<small>남은 빚 ${fmt(D.debtPaid)}을 갚은 뒤</small>` : '<small>빚은 은퇴 전에 다 갚아요</small>'}</span><b class="num">${fmt(D.atL)}</b></div>
     <div class="kv"><span>매달 쓰는 돈<small>세금·건보료를 내고 손에 남는 돈</small></span><b class="num">${fmt(D.spend)}</b></div>
     <div class="kv"><span>100세에 남는 돈<small>세금 내기 전</small></span><b class="num">${D.lastAge > 100 ? fmt(left) : '0원'}</b></div>
     <div class="kv hl"><span>최대로 쓰면<small>${D.planAge}세까지 바닥나지 않는 가장 큰 금액</small></span><b class="num">한 달 ${fmt(D.maxMonthly)}</b></div>
@@ -304,11 +304,12 @@ ROOT.innerHTML = `<div class="wrap"><div class="bar"><button type="button" class
 ${strategyHtml()}
   <div class="sec"><h2>한눈에 보기</h2></div>
   <section class="card tl">${tl.map(t => t[3] ? `<button type="button" class="jump" data-to="${t[3]}"><em class="dt"></em><b>${t[0]}세</b><span><strong>${esc(t[1])}</strong><small>${t[2]}</small></span><i>›</i></button>` : `<div class="jump nolink"><em class="dt"></em><b>${t[0]}세</b><span><strong>${esc(t[1])}</strong><small>${t[2]}</small></span><i></i></div>`).join('')}</section>
-  ${X.direct ? `<div class="sec"><h2><span class="sno">1</span>은퇴할 때 자산</h2></div>
-  <section class="card"><p class="lead">직접 넣은 ${fmt(D.atL)}으로 시작해요</p>
+  ${X.direct ? `<div class="sec"><h2><span class="sno">1</span>${X.retired ? '지금 자산' : '은퇴할 때 자산'}</h2></div>
+  <section class="card"><p class="lead">${X.retired ? `지금 자산 ${fmt(D.atL)}으로 시작해요` : `직접 넣은 ${fmt(D.atL)}으로 시작해요`}</p>
     ${X.accts.map(a => { const sub = [a.n ? a.k : '', a.o === '배우자' ? '배우자 이름' : ''].filter(Boolean).join(' · '); return `<div class="kv"><span>${a.n ? esc(a.n) : a.k}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${fmt(a.v)}</b></div>`; }).join('')}
-    <div class="kv hl"><span><b style="color:inherit">= 은퇴할 때</b></span><b class="num">${fmt(D.atL)}</b></div>
-    <p class="fine">은퇴할 때 자산을 바로 넣어서, 모으는 동안은 계산하지 않았어요.</p></section>` : `
+    ${D.debtPaid >= 1e4 ? `<div class="kv minus"><span>− 남은 빚 갚기<small>모아 둔 돈으로 한 번에</small></span><b class="num">−${fmt(D.debtPaid)}</b></div>` : ''}
+    <div class="kv hl"><span><b style="color:inherit">= ${X.retired ? '지금부터 쓰는 돈' : '은퇴할 때'}</b></span><b class="num">${fmt(D.atL)}</b></div>
+    <p class="fine">${X.retired ? '이미 은퇴한 나이라 지금 자산에서 바로 꺼내 쓴다고 계산했어요.' : '은퇴할 때 자산을 바로 넣어서, 모으는 동안은 계산하지 않았어요.'}</p></section>` : `
   <div class="sec"><h2><span class="sno">1</span>은퇴할 때까지 모으기</h2></div>
   <section class="card">
     <p class="lead">해마다 ${fmt(D.annualSaving)}씩 모으고, 물가를 빼고 1년에 약 ${(Math.round(D.realRet * 1000) / 10)}%씩 불어나요</p>

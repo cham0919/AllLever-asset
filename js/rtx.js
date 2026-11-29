@@ -138,11 +138,11 @@ function rtxParams(S, app){
   const working = () => !D && S.by.me + S.ra > NOW;   // 부부는 같은 해에 은퇴
   const person = w => {
     const o = {};
-    if (!D) { o.salary = (S.sal[w] || 0) * 1e4; if (S.biz[w] > 0) o.bizIncome = S.biz[w] * 1e4; }
+    if (working()) { o.salary = (S.sal[w] || 0) * 1e4; if (S.biz[w] > 0) o.bizIncome = S.biz[w] * 1e4; }   // 이미 은퇴했으면 지금 소득은 묻지 않고 쓰지 않아요(은퇴 후 일로 넣어요)
     // 받는 나이: 출생연도별 나이 ± 일찍·늦게(이미 받는 나이가 지났으면 그대로)
     const ca0 = Retire.npsClaimAge(S.by[w]), ca = ca0 > NOW - S.by[w] ? ca0 + claimOff : ca0;
     // '잘 몰라요': 연봉으로 추정. 연봉을 모르면(바로 넣기·지금 소득 없음) 입력한 낸 동안 평균 월급, 비우면 전체 가입자 평균(A값)
-    const known = !D && (S.sal[w] > 0 || S.biz[w] > 0);
+    const known = working() && (S.sal[w] > 0 || S.biz[w] > 0);
     const inc = known ? Math.max(S.sal[w] || 0, S.biz[w] || 0) / 12 * 1e4 : (S.npsInc && S.npsInc[w] > 0 ? S.npsInc[w] * 1e4 : RULES['국민연금.A값']['2026']);
     o.nps = S.nps === 'know' ? {mode: 'direct', monthly: (S.npsAmt[w] || 0) * 1e4, startAge: ca}
       : {mode: 'auto', years: S.npsY[w] ?? Math.max(10, Math.min(40, (S.by.me + S.ra) - S.by[w] - 27)), monthlyIncome: inc, startAge: ca};   // 낸 기간을 아직 안 물었으면(나중에 배우자 추가) 입력 화면과 같은 기본값

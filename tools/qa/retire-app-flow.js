@@ -204,7 +204,7 @@ async function run(browser, sc){
     RN = await resNum(); await scan('계획 조절 중'); await shot('plan');
     if (!RN.k.includes(Math.round(sp2 / 1e4).toLocaleString('ko-KR'))) issue('C', `슬라이더 생활비 ${sp2 / 1e4}만원이 머리글에 안 보임: ${RN.k}`);
     await p.click(T + ' #reset2'); await waitCalc(); await wait(200); const RNr = await resNum();
-    if (!RNr.k.startsWith(N0.ra + '세 은퇴')) issue('C', `되돌리기 뒤 머리글 ${RNr.k}`);
+    if (!RNr.k.startsWith(N0.ra + '세 은퇴') && !/^지금 \d+세 · /.test(RNr.k)) issue('C', `되돌리기 뒤 머리글 ${RNr.k}`);   // 이미 은퇴한 나이면 '지금 N세'
     // 두 번째는 처음과 다른 값으로(같은 값이면 캐시 적중 + 미루어 둔 다시 그리기가 겹쳐 '손 떼면 계산'에 멈추는 문제가 있어 따로 점검: probe-slider)
     const sp3 = sp2 + 100000, rate3 = rate2 + 0.5;
     await setS('ra', ra2 ?? N0.ra); await setS('spend', sp3); await setS('rate', rate3); await waitCalc(); await wait(200);
@@ -284,8 +284,8 @@ async function run(browser, sc){
         const lead = await p.evaluate(T => document.querySelector(T + ' .lead').textContent, T);
         const repMax = await p.evaluate(T => { const k = [...document.querySelectorAll(T + ' .kv.hl')].find(x => /최대로 쓰면/.test(x.textContent)); return k ? k.querySelector('b.num').textContent : ''; }, T);
         const expLead = NR.last > 100 ? '100세 넘어서까지' : NR.last + '세까지';
-        if (!lead.replace(/\s/g, '').includes(expLead.replace(/\s/g, ''))) issue('C', `레포트 리드 «${lead}» vs lastAge ${NR.last}`);
-        if (!lead.includes(NR.ra + '세에 은퇴')) issue('C', `레포트 리드 은퇴 나이 «${lead}» vs ${NR.ra}`);
+        if (!(NR.last < NR.ra ? /자산이 모자라요/.test(lead) : lead.replace(/\s/g, '').includes(expLead.replace(/\s/g, '')))) issue('C', `레포트 리드 «${lead}» vs lastAge ${NR.last}`);   // 은퇴 첫해부터 모자라면 '자산이 모자라요'
+        if (!lead.includes(NR.ra + '세에 은퇴') && !/^지금(부터)?/.test(lead)) issue('C', `레포트 리드 은퇴 나이 «${lead}» vs ${NR.ra}`);   // 이미 은퇴: '지금부터'
         if (!lead.includes((NR.spend / 1e4).toLocaleString('ko-KR') + '만원') && NR.spend < 1e8) issue('C', `레포트 리드 생활비 «${lead}» vs ${NR.spend / 1e4}만원(슬라이더 반영)`);
         const rm = money(repMax.replace('한 달', '')), resM = money(RN2.max);
         if (NR.max < 4.99e7 && rm !== resM) issue('C', `레포트 '최대로 쓰면' ${repMax} vs 결과 ${RN2.max}`);

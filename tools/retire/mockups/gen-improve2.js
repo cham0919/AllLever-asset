@@ -95,15 +95,15 @@ ${body}
   const gift = b.params.persons.length === 2;
   // 펼치면 보이는 것: 두 숫자 비교 · 할 일 · 확인할 것 (짧게, 명사형)
   const DETAIL = {
-    giftToSpouse: () => ({pair: [['비과세 이익 · 지금', '한 해 250만원'], ['부부 각자', '한 해 500만원']],
+    giftToSpouse: () => ({why: ['세금 없는 이익', '한 해 250만원', '500만원'], pair: [['비과세 이익 · 지금', '한 해 250만원'], ['부부 각자', '한 해 500만원']],
       todo: [[`${R - 1}세까지`, '해외주식 절반을 배우자에게 증여'], ['그 뒤로', '부부가 각자 해마다 이익 250만원씩 정리']],
       check: ['배우자 증여공제 10년 6억원까지', '받은 뒤 1년 안에 팔면 처음 산 가격으로 세금 계산']}),
-    noDividend: () => ({pair: [['배당', '건보료·종합과세에 포함'], ['판 이익', '건보료에 안 들어감']],
+    noDividend: () => ({why: ['건보료에 드는 소득', '배당 전부', '판 이익은 0'], pair: [['배당', '건보료·종합과세에 포함'], ['판 이익', '건보료에 안 들어감']],
       todo: [[`${R}세 전에`, '배당이 많은 종목을 배당이 적은 종목으로 나눠서 교체'], ['은퇴 후', '필요한 만큼 팔아서 쓰기']],
       check: ['이자·배당 한 해 1,000만원 넘으면 건보료 소득에 전부 포함', '바꿀 때 판 이익에 양도세 22%(한 해 250만원 공제)']}),
-    openIsa: () => ({pair: [['일반 계좌 이익', '15.4%'], ['ISA 이익', '0~9.9%']], todo: [['지금', '증권사 앱에서 ISA(중개형) 만들기'], ['3년마다', '만기 때 연금계좌로 옮기기']],
+    openIsa: () => ({why: ['이익에 붙는 세금', '15.4%', '0~9.9%'], pair: [['일반 계좌 이익', '15.4%'], ['ISA 이익', '0~9.9%']], todo: [['지금', '증권사 앱에서 ISA(중개형) 만들기'], ['3년마다', '만기 때 연금계좌로 옮기기']],
       check: ['해외주식은 국내 상장 해외지수 ETF로', '최근 3년 금융소득 종합과세 대상이면 가입 불가']}),
-    fillPension: () => ({pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
+    fillPension: () => ({why: ['한 해 900만원 넣으면 돌려받는 세금', '0원', '119만~149만원'], pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
       check: ['55세 전에 꺼내면 돌려받은 세금을 16.5%로 다시 냄']})};
   const unit = `${plan}세까지 줄어드는 세금·건보료`;
   const val = x => x.t;
@@ -116,15 +116,15 @@ ${body}
     giftToSpouse: x => {
       const A = bandsOf(baseOpt), B = bandsOf(x.opt), mx = Math.max(...A.out.map(y => y.v), ...B.out.map(y => y.v), 1);
       const ch = Object.keys(TNM).map(k => [k, (B.by[k] || 0) - (A.by[k] || 0)]).filter(([, d]) => Math.abs(d) >= 1e5).sort((a, b) => a[1] - b[1]).slice(0, 4);
-      return `<section class="card mo"><h3>왜 줄어드나요</h3>
-        <div class="pair"><div><small>세금 없는 해외주식 이익 · 지금</small><b>나만 한 해 250만원</b></div><div class="to"><small>배우자 이름으로 절반</small><b>부부 각자 한 해 250만원</b></div></div>
+      return `<section class="card mo"><h3>줄어드는 이유</h3>
+        <div class="ln2"><span>세금 없는 이익</span><b class="num">한 해 250만원 → <em class="good">500만원</em></b></div>
         <p>해외주식으로 번 이익은 한 사람당 한 해 250만원까지 세금이 없어요. 절반을 배우자 이름으로 옮기면 둘이 따로 받아 한 해 500만원까지 세금 없이 정리할 수 있어요.</p>
         <p>옮긴 날의 가격이 배우자가 산 가격이 돼요. 그때까지 오른 이익에는 세금이 붙지 않아요.</p></section>
-      <section class="card mo"><h3>얼마나 줄어드나요</h3><div class="lg"><span><i class="k0"></i>지금</span><span><i class="k1"></i>옮기면</span><small>한 해 평균 세금·건보료</small></div>
+      <section class="card mo"><h3>줄어드는 금액</h3><div class="lg"><span><i class="k0"></i>지금</span><span><i class="k1"></i>옮기면</span><small>한 해 평균 세금·건보료</small></div>
         <div class="bars" role="img" aria-label="5년마다 한 해 세금·건보료 비교">${A.out.map((y, j) => `<div class="bg"><div class="bb"><i class="k0" style="height:${y.v / mx * 100}%"></i><i class="k1" style="height:${B.out[j].v / mx * 100}%"></i></div><small>${y.a}세</small></div>`).join('')}</div>
         ${ch.map(([k, d]) => `<div class="ln2"><span>${TNM[k]}</span><b class="num ${d < 0 ? 'good' : 'bad'}">${d < 0 ? '−' : '+'}${won(Math.abs(d))}</b></div>`).join('')}
         <div class="ln2 tot"><span>${plan}세까지 합계</span><b class="num good">−${won(x.t)}</b></div>${(A.by.pensionAcct || 0) - (B.by.pensionAcct || 0) >= 1e6 ? '<p>주식을 팔 때 세금이 줄어서 연금저축·IRP를 덜 꺼내고 주식을 더 팔아 써요. 그래서 연금계좌 세금도 같이 줄어요.</p>' : ''}</section>
-      <section class="card mo"><h3>어떻게 하나요</h3><ol class="steps">
+      <section class="card mo"><h3>하는 순서</h3><ol class="steps">
         <li><b>${R - 1}세까지</b><span>증권사 앱에서 해외주식 절반을 배우자 계좌로 옮기기(증여)</span></li>
         <li><b>옮긴 달 말일부터 3개월 안</b><span>홈택스에서 증여세 신고. 10년 합쳐 6억원까지는 낼 세금 0원이고, 배우자가 산 가격을 남겨 두는 기록이 돼요</span></li>
         <li><b>옮긴 날부터 1년 동안</b><span>배우자 이름의 주식은 팔지 않기</span></li>
@@ -138,22 +138,21 @@ ${body}
   const item = (x, i) => { const d = DETAIL[x.id](); return `<div class="it">
       <button type="button" class="ih" aria-expanded="false" aria-controls="d${i}"><span>${x.title}</span><b class="num">−${won(val(x))}</b><i aria-hidden="true"></i></button>
       <div class="id" id="d${i}" hidden>
-        <div class="pair">${d.pair.map(([k, v], j) => `<div${j ? ' class="to"' : ''}><small>${k}</small><b>${v}</b></div>`).join('')}</div>
-        <div class="sub">할 일</div>${d.todo.map(([w, t]) => `<div class="td"><span class="num">${w}</span><span>${t}</span></div>`).join('')}
-        <div class="sub">확인할 것</div><ul>${d.check.map(c => `<li>${c}</li>`).join('')}</ul>
-        <div class="fx"><span>${plan}세에 더 남는 돈</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">자세히 보기<i aria-hidden="true">›</i></button>` : ''}
+        ${d.why ? `<div class="ln2"><span>${d.why[0]}</span><b class="num">${d.why[1]} → <em class="good">${d.why[2]}</em></b></div>` : ''}
+        ${MORE[x.id] ? '' : `<div class="sub">할 일</div>${d.todo.map(([w, t]) => `<div class="td"><span class="num">${w}</span><span>${t}</span></div>`).join('')}<div class="sub">확인할 것</div><ul>${d.check.map(c => `<li>${c}</li>`).join('')}</ul>`}
+        <div class="fx"><span>${plan}세에 더 남는 돈</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">자세히 보기 · 줄어드는 이유와 하는 순서<i aria-hidden="true">›</i></button>` : ''}
       </div></div>`; };
   const moreHtml = Object.fromEntries(items.filter(x => MORE[x.id]).map(x => [x.id, {t: x.title, h: MORE[x.id](x)}]));
   const body = `<div id="main"><section class="card top">
       <div class="ln"><span>모두 하면</span><small>${unit}</small></div>
       <div class="big num">−${won(allT)}</div>
-      <div class="two"><div><small>버티는 나이</small><b>${ageT(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageT(all.lastAge)}` : ''}</b></div><div><small>${plan}세 남는 돈</small><b class="num">${pm(allV)}</b></div><div><small>매달 더 쓸 돈</small><b class="num">${pm(allM)}</b></div></div>
+      <div class="ln2"><span>${plan}세에 남는 돈</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(allM)}</b></div><div class="ln2"><span>돈이 버티는 나이</span><b>${ageT(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageT(all.lastAge)}` : ''}</b></div>
     </section>
     <section class="card list"><h3>직접 해야 하는 것</h3>${items.map(item).join('')}</section>
     <section class="card list done"><h3>이미 결과에 들어 있음</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>적용 중</small></div>`).join('')}</section>
     <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>
     <button type="button" class="btn" data-toast="모두 넣어 다시 계산했어요">모두 넣어 계산하기</button>
-    </div><div id="more" hidden><h2 id="mt"></h2><div id="mb"></div></div>
+    </div><div id="more" hidden><div id="mb"></div></div>
     <div class="toast" id="toast" role="status"></div>`;
   const css = `.card{padding:18px}.card h3{margin:0 0 4px;font-size:17px}
 .top .ln{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:700}.top .ln small{font-size:13px;font-weight:400;color:var(--sub)}
@@ -169,15 +168,16 @@ ${body}
 .sub{font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 2px}
 .td{display:grid;grid-template-columns:76px 1fr;gap:8px;min-height:36px;align-items:center;font-size:15px;border-top:1px dashed var(--line)}.td span:first-child{color:var(--sub);font-size:14px}
 .id ul{margin:2px 0 0;padding-left:18px;font-size:14px;color:var(--sub);line-height:1.6}
-.fx+.fx{margin-top:0;padding-top:6px;border-top:0}.fx{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
+.fx{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
 .done .ap{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px dashed var(--line);font-size:15px}.done h3+.ap{border-top:0}.ap small{flex:none;font-size:13px;color:var(--sub)}
-.note{font-size:13px;color:var(--sub);margin:0 6px 12px}
+.note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}
+.ln2 em{font-style:normal;font-weight:800}.ln2 b{white-space:nowrap}.ln2{gap:10px}.top .ln2:first-of-type{border-top:1px solid var(--line)}.top .big{margin-bottom:8px}.id .ln2:first-child{border-top:1px dashed var(--line)}.fx{font-size:15px!important}
 .btn{width:100%;height:54px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
-.more{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;margin-top:10px;padding:0 14px;border:0;border-radius:12px;background:var(--chip);font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}.more i{font-style:normal;color:var(--sub);font-size:18px}
+.more{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;margin-top:6px;padding:0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}.more i{font-style:normal;color:var(--sub);font-size:18px}
 #mback{border:0;background:none;font:inherit;font-size:15px;color:var(--accent);cursor:pointer;padding:6px 0;width:auto;white-space:nowrap}
 #mt{margin:10px 4px 14px;font-size:22px;line-height:1.35;letter-spacing:-.01em}
-.mo h3{margin:0 0 10px}.mo p{margin:10px 0 0;font-size:15px;line-height:1.65;color:var(--ink)}
+.mo h3{margin:0 0 6px;font-size:16px}.mo:first-child{margin-top:4px}.mo p{margin:10px 0 0;font-size:15px;line-height:1.65;color:var(--ink)}
 .lg{display:flex;gap:12px;align-items:center;font-size:13px;color:var(--sub);margin-bottom:8px}.lg small{margin-left:auto}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .k0{background:var(--faint)}.k1{background:var(--c-pen)}
 .bars{display:flex;gap:6px;align-items:flex-end;height:130px;margin-bottom:8px}.bg{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}.bb{flex:1;width:100%;display:flex;gap:2px;align-items:flex-end}.bb i{flex:1;border-radius:3px 3px 0 0;min-height:2px}.bg small{font-size:11px;color:var(--sub)}
@@ -191,7 +191,7 @@ ${body}
 let tt=0;document.querySelectorAll('[data-toast]').forEach(b=>b.onclick=()=>{const t=document.getElementById('toast');t.textContent=b.dataset.toast;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2000);});
 const f=document.querySelector('.ih');if(f)f.click();
 const M=${JSON.stringify(moreHtml)},main=document.getElementById('main'),mo=document.getElementById('more');let back=0;
-document.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const m=M[b.dataset.more];document.getElementById('mt').textContent=m.t;document.getElementById('mb').innerHTML=m.h;back=scrollY;main.hidden=true;mo.hidden=false;bar.children[0].innerHTML='<button type="button" id="mback">‹ 뒤로</button>';bar.children[1].textContent='자세히 보기';scrollTo(0,0);const k=document.getElementById('mback');k.onclick=close;k.focus();});
+document.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const m=M[b.dataset.more];document.getElementById('mb').innerHTML=m.h;back=scrollY;main.hidden=true;mo.hidden=false;bar.children[0].innerHTML='<button type="button" id="mback">‹ 뒤로</button>';bar.children[1].textContent=m.t;scrollTo(0,0);const k=document.getElementById('mback');k.onclick=close;k.focus();});
 const bar=document.querySelector('.bar'),close=()=>{mo.hidden=true;main.hidden=false;bar.children[0].textContent='‹ 뒤로';bar.children[1].textContent='계획 개선하기';scrollTo(0,back);};`;
   fs.writeFileSync(__dirname + '/retire-improve2.html', page('계획 개선하기', body, css, js));
   console.log('new mon', mon, 'applied', applied.join(','), '| items', items.map(x => `${x.id} t${Math.round(x.t / 1e4)} v${Math.round(x.v / 1e4)} m${Math.round(x.m / 1e4)}`).join(', '), '| all t', Math.round(allT / 1e4), 'v', Math.round(allV / 1e4), 'm', Math.round(allM / 1e4), 'last', b.lastAge, all.lastAge);

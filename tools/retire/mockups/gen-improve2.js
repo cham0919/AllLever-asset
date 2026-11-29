@@ -87,9 +87,11 @@ ${body}
   const im2 = E.improvements2(P);
   const cands = im2.list.map(x => ({id: x.id, title: x.title, opt: x.opt}));
   if (b.rows.some(x => x.finOver)) cands.push({id: 'noDividend', title: '배당 대신 팔아서 쓰기', opt: E.optimize(P, {noDividend: true})});
-  const items = cands.map(c => ({...c, v: eff(c.opt), m: E.sustainableMonthly(P, c.opt) - baseM, r: E.simulate(P, null, c.opt)})).filter(x => x.v > 1e4 && x.m >= 0 && x.r.lastAge >= b.lastAge).sort((a, c) => c.v - a.v);   // 지금 앱과 같은 기준: 매달 쓸 돈·버티는 나이가 줄면 뺌
+  const taxOf = o => E.simulate(P, null, U(o)).rows.filter(x => x.phase === 'retire' && x.age <= plan).reduce((t, x) => t + x.taxTotal / x.infl, 0), tax0 = taxOf(baseOpt);   // 대표 숫자: 은퇴 후 계획 나이까지 해마다 내는 세금·건보료 합(오늘 돈 가치, 마지막에 한꺼번에 찾는 세금은 뺌)
+  const items = cands.map(c => ({...c, t: tax0 - taxOf(c.opt), v: eff(c.opt), m: E.sustainableMonthly(P, c.opt) - baseM, r: E.simulate(P, null, c.opt)})).filter(x => x.t > 1e4 && x.r.lastAge >= b.lastAge).sort((a, c) => c.t - a.t);
   const allOpt = E.optimize(P, Object.fromEntries(items.map(x => [x.id, true]))), all = E.simulate(P, null, allOpt);
-  const allV = eff(allOpt), allM = E.sustainableMonthly(P, allOpt) - baseM;
+  const allV = eff(allOpt), allM = E.sustainableMonthly(P, allOpt) - baseM, allT = tax0 - taxOf(allOpt);
+  const pm = v => (v < 0 ? '−' : '+') + won(Math.abs(v));
   const gift = b.params.persons.length === 2;
   // 펼치면 보이는 것: 두 숫자 비교 · 할 일 · 확인할 것 (짧게, 명사형)
   const DETAIL = {
@@ -103,20 +105,20 @@ ${body}
       check: ['해외주식은 국내 상장 해외지수 ETF로', '최근 3년 금융소득 종합과세 대상이면 가입 불가']}),
     fillPension: () => ({pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
       check: ['55세 전에 꺼내면 돌려받은 세금을 16.5%로 다시 냄']})};
-  const unit = mon ? '매달 더 쓸 수 있는 돈' : `${plan}세에 더 남는 돈`;
-  const val = x => mon ? x.m : x.v;
+  const unit = `${plan}세까지 줄어드는 세금·건보료`;
+  const val = x => x.t;
   const item = (x, i) => { const d = DETAIL[x.id](); return `<div class="it">
-      <button type="button" class="ih" aria-expanded="false" aria-controls="d${i}"><span>${x.title}</span><b class="num">+${won(val(x))}</b><i aria-hidden="true"></i></button>
+      <button type="button" class="ih" aria-expanded="false" aria-controls="d${i}"><span>${x.title}</span><b class="num">−${won(val(x))}</b><i aria-hidden="true"></i></button>
       <div class="id" id="d${i}" hidden>
         <div class="pair">${d.pair.map(([k, v], j) => `<div${j ? ' class="to"' : ''}><small>${k}</small><b>${v}</b></div>`).join('')}</div>
         <div class="sub">할 일</div>${d.todo.map(([w, t]) => `<div class="td"><span class="num">${w}</span><span>${t}</span></div>`).join('')}
         <div class="sub">확인할 것</div><ul>${d.check.map(c => `<li>${c}</li>`).join('')}</ul>
-        <div class="fx"><span>${mon ? `${plan}세에 더 남는 돈` : '매달 더 쓸 수 있는 돈'}</span><b class="num">+${won(mon ? x.v : x.m)}</b></div>
+        <div class="fx"><span>${plan}세에 더 남는 돈</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(x.m)}</b></div>
       </div></div>`; };
   const body = `<section class="card top">
       <div class="ln"><span>모두 하면</span><small>${unit}</small></div>
-      <div class="big num">+${won(mon ? allM : allV)}</div>
-      <div class="two"><div><small>돈이 버티는 나이</small><b>${ageT(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageT(all.lastAge)}` : ''}</b></div><div><small>${mon ? `${plan}세에 더 남는 돈` : '매달 더 쓸 수 있는 돈'}</small><b class="num">+${won(mon ? allV : allM)}</b></div></div>
+      <div class="big num">−${won(allT)}</div>
+      <div class="two"><div><small>버티는 나이</small><b>${ageT(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageT(all.lastAge)}` : ''}</b></div><div><small>${plan}세 남는 돈</small><b class="num">${pm(allV)}</b></div><div><small>매달 더 쓸 돈</small><b class="num">${pm(allM)}</b></div></div>
     </section>
     <section class="card list"><h3>직접 해야 하는 것</h3>${items.map(item).join('')}</section>
     <section class="card list done"><h3>이미 결과에 들어 있음</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>적용 중</small></div>`).join('')}</section>
@@ -126,7 +128,7 @@ ${body}
   const css = `.card{padding:18px}.card h3{margin:0 0 4px;font-size:17px}
 .top .ln{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:700}.top .ln small{font-size:13px;font-weight:400;color:var(--sub)}
 .big{font-size:34px;font-weight:800;letter-spacing:-.02em;color:var(--c-pen);margin:2px 0 12px}
-.two{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}.two div{padding:12px 0 2px}.two div+div{padding-left:14px;border-left:1px dashed var(--line)}
+.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}.two div{padding:12px 0 2px}.two div+div{padding-left:14px;border-left:1px dashed var(--line)}
 .two small{display:block;font-size:13px;color:var(--sub)}.two b{display:block;font-size:17px;margin-top:4px}
 .it{border-top:1px solid var(--line)}.list h3+.it{border-top:0}
 .ih{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:8px 0;border:0;background:none;font:inherit;font-size:16px;font-weight:600;color:var(--ink);text-align:left;cursor:pointer}
@@ -137,7 +139,7 @@ ${body}
 .sub{font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 2px}
 .td{display:grid;grid-template-columns:76px 1fr;gap:8px;min-height:36px;align-items:center;font-size:15px;border-top:1px dashed var(--line)}.td span:first-child{color:var(--sub);font-size:14px}
 .id ul{margin:2px 0 0;padding-left:18px;font-size:14px;color:var(--sub);line-height:1.6}
-.fx{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
+.fx+.fx{margin-top:0;padding-top:6px;border-top:0}.fx{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
 .done .ap{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px dashed var(--line);font-size:15px}.done h3+.ap{border-top:0}.ap small{flex:none;font-size:13px;color:var(--sub)}
 .note{font-size:13px;color:var(--sub);margin:0 6px 12px}
 .btn{width:100%;height:54px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
@@ -147,5 +149,5 @@ ${body}
 let tt=0;document.querySelectorAll('[data-toast]').forEach(b=>b.onclick=()=>{const t=document.getElementById('toast');t.textContent=b.dataset.toast;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2000);});
 const f=document.querySelector('.ih');if(f)f.click();`;
   fs.writeFileSync(__dirname + '/retire-improve2.html', page('계획 개선하기', body, css, js));
-  console.log('new mon', mon, 'applied', applied.join(','), '| items', items.map(x => `${x.id} v${Math.round(x.v / 1e4)} m${Math.round(x.m / 1e4)}`).join(', '), '| all v', Math.round(allV / 1e4), 'm', Math.round(allM / 1e4), 'last', b.lastAge, all.lastAge);
+  console.log('new mon', mon, 'applied', applied.join(','), '| items', items.map(x => `${x.id} t${Math.round(x.t / 1e4)} v${Math.round(x.v / 1e4)} m${Math.round(x.m / 1e4)}`).join(', '), '| all t', Math.round(allT / 1e4), 'v', Math.round(allV / 1e4), 'm', Math.round(allM / 1e4), 'last', b.lastAge, all.lastAge);
 }

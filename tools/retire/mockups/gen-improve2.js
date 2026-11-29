@@ -186,8 +186,7 @@ function buildNew(P, file) {
       <div class="id" id="h${i}" hidden>
         <div class="sub">지금</div>${now.map(([k, v]) => `<div class="ln2"><span>${k}</span><b class="num">${v}</b></div>`).join('')}
         <div class="sub">${g ? '생활비 일부를 배당으로 받으면' : '생활비 일부를 매도로 마련하면'}</div>${after.map(([k, v]) => `<div class="ln2"><span>${k}</span><b class="num">${v}</b></div>`).join('')}
-        <p class="hp">${g ? '배당주' : '성장주'}를 보유 종목에 입력하면 가장 좋은 비중과 효과를 계산해요.</p>
-        <button type="button" class="more" data-toast="처음 설정의 보유 종목 화면이 열려요">보유 종목 입력<i aria-hidden="true">›</i></button></div></div>`; };
+        <p class="hp">${g ? '배당주' : '성장주'}를 보유 종목에 입력하면 가장 좋은 비중과 효과를 계산해요.</p></div></div>`; };
   const hintHtml = dmA.hint.map(hintItem).join('');
   const moreHtml = Object.fromEntries(items.filter(x => MORE[x.id]).map(x => [x.id, {t: x.title, h: MORE[x.id](x)}]));
   const body = `<div id="main"><section class="card top">

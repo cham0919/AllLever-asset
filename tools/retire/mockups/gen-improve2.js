@@ -76,7 +76,8 @@ ${body}
 const ageN = a => a > plan ? `${plan}세 이후` : a + '세';
 // ═════════ 개선안 ═════════
 function buildNew(P, file) {
-  const baseOpt = E.optimize(P), U = o => Object.assign({uniformRates: true}, o);
+  // 비교는 입력한 종목별 수익률 그대로(11/29 결정). 엔진이 계좌 안 최적 방법을 고를 때만 수익률을 같게 맞춰 비교한다
+  const baseOpt = E.optimize(P), U = o => o;
   const b = E.simulate(P, null, baseOpt), bU = E.simulate(P, null, U(baseOpt));
   const mon = bU.lastAge < plan, years = plan - R + 1, baseM = E.sustainableMonthly(P, baseOpt), baseMU = E.sustainableMonthly(P, U(baseOpt));
   const eff = o => mon ? (E.sustainableMonthly(P, U(o)) - E.sustainableMonthly(P, U(baseOpt))) * 12 * years : E.effect(bU, E.simulate(P, null, U(o)));
@@ -88,11 +89,11 @@ function buildNew(P, file) {
   const im2 = E.improvements2(P);
   const NAME = {giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정', openIsa: 'ISA 개설 · 만기 시 연금계좌 이전', fillPension: '연금저축·IRP 세액공제 한도 납입'};
   const cands = im2.list.map(x => ({id: x.id, title: NAME[x.id] || x.title, opt: x.opt}));
-  const dmA = E.divMixAdvice(P, U(baseOpt));
-  if (dmA.best) { const {uniformRates, ...o} = dmA.best.opt; cands.push({id: 'divMix', title: NAME.divMix, opt: o, dm: dmA.best}); }
+  const dmA = E.divMixAdvice(P, baseOpt);
+  if (dmA.best) { const o = dmA.best.opt; cands.push({id: 'divMix', title: NAME.divMix, opt: o, dm: dmA.best}); }
   const taxOf = o => E.taxAll(E.simulate(P, null, U(o)), plan), tax0 = taxOf(baseOpt);   // 오늘부터 계획 나이까지 세금·건보료 전체(현재 물가)   // 대표 숫자: 은퇴 후 계획 나이까지 해마다 내는 세금·건보료 합(오늘 돈 가치, 마지막에 한꺼번에 찾는 세금은 뺌)
   const items = cands.map(c => ({...c, t: tax0 - taxOf(c.opt), v: eff(c.opt), m: E.sustainableMonthly(P, U(c.opt)) - baseMU, r: E.simulate(P, null, c.opt)})).filter(x => x.v > 1e6 && x.r.lastAge >= b.lastAge).sort((a, c) => c.v - a.v);   // 결과가 좋아지는 것만, 큰 순서
-  const allOpt = Object.assign(E.optimize(P, Object.fromEntries(items.filter(x => x.id !== 'divMix').map(x => [x.id, true]))), items.some(x => x.id === 'divMix') ? {divMix: items.find(x => x.id === 'divMix').opt.divMix} : {}), all = E.simulate(P, null, allOpt);
+  const allOpt = Object.assign(E.optimize(P, Object.fromEntries(items.filter(x => x.id !== 'divMix').map(x => [x.id, true]))), items.some(x => x.id === 'divMix') ? {divMix: (d => ({n: d.n, x: d.x.map(v => v != null ? v : d.x.find(w => w != null))}))(items.find(x => x.id === 'divMix').opt.divMix)} : {}), all = E.simulate(P, null, allOpt);
   const allV = eff(allOpt), allM = E.sustainableMonthly(P, U(allOpt)) - baseMU, allT = tax0 - taxOf(allOpt);
   const pm = v => (v < 0 ? '−' : '+') + won(Math.abs(v));
   const gift = b.params.persons.length === 2;
@@ -127,6 +128,9 @@ function buildNew(P, file) {
       return `<section class="card mo"><h3>절세 원리</h3>
         <div class="ln2"><span>배당주 비중</span><b class="num">${pc(from)} → <em class="good">${pc(to)}</em></b></div>
         <p>배당은 받을 때마다 세금(해외 15%, 국내 15.4%)이 붙고, 금융소득이 연 1,000만원을 넘으면 건강보험료에, 2,000만원을 넘으면 종합과세에 반영돼요. 매도는 이익에만 양도세가 붙고, 해외주식은 1인당 연 250만원까지 비과세예요.</p>
+        ${(() => { const hs = P.accounts.flatMap(q => q.holdings || []), avgR = f => { const g = hs.filter(f), w = g.reduce((t, h) => t + h.w, 0); return w ? g.reduce((t, h) => t + h.w * h.rate, 0) / w : null; };
+          const rg = avgR(h => h.div < 0.02), rd = avgR(h => h.div >= 0.02);
+          return rg != null && rd != null && Math.abs(rg - rd) >= 0.005 ? `<p>입력한 수익률이 성장주 ${Math.round(rg * 1000) / 10}%, 배당주 ${Math.round(rd * 1000) / 10}%라서, ${(rg > rd) === down ? '수익률이 높은 쪽 비중이 늘어 잔여 자산도 함께 늘어요.' : '수익률이 낮은 쪽으로 옮기지만 세금이 더 많이 줄어요.'}</p>` : ''; })()}
         <p>${down ? '배당주 비중을 줄이고 부족한 생활비를 매도로 마련하면, 해마다 붙던 배당 세금과 건보료가 줄어요.' : '배당주 비중을 늘리면 매도 양도세(22%)보다 낮은 배당 세율로 생활비를 마련할 수 있어요.'}</p></section>
       <section class="card mo"><h3>절세 효과</h3><div class="lg"><span><i class="k0"></i>현재</span><span><i class="k1"></i>적용 후</span><small>연평균 세금·건보료</small></div>
         <div class="bars" role="img" aria-label="5년마다 한 해 세금·건보료 비교">${A.out.map((y, j) => `<div class="bg"><div class="bb"><i class="k0" style="height:${y.v / mx * 100}%"></i><i class="k1" style="height:${B.out[j].v / mx * 100}%"></i></div><small>${y.a}세</small></div>`).join('')}</div>
@@ -138,7 +142,7 @@ function buildNew(P, file) {
         <li><b>저축할 때</b><span>새로 넣는 돈도 배당주 ${pc(to)} 비중으로 매수</span></li>
         <li><b>은퇴 후</b><span>${down ? '배당으로 부족한 생활비는 성장주를 매도해 마련' : '배당을 먼저 쓰고 부족한 만큼만 매도'}</span></li></ol></section>
       <section class="card mo"><h3>유의사항</h3><ul class="ck">
-        <li>입력한 종목의 배당률로 계산했어요. 세금 차이만 보려고 종목 수익률은 같다고 봤어요</li>
+        <li>입력한 종목별 수익률·배당률로 계산했어요</li>
         <li>교체할 때 매도 이익에 양도세가 붙어요(해외주식 22%, 국내상장 해외ETF 15.4%)</li>
         <li>실제 배당률·수익률은 달라질 수 있어요</li></ul>
         <p class="law">근거: 소득세법 제14조(금융소득 종합과세), 제94조·제103조·제104조(해외주식 양도), 국민건강보험법 시행령 제41조</p></section>`; },
@@ -172,16 +176,21 @@ function buildNew(P, file) {
         <div class="fx"><span>세금·건보료</span><b class="num">${pm(-x.t)}</b></div><div class="fx"><span>${mon ? `${plan}세 잔여 자산` : '월 생활비'}</span><b class="num">${pm(mon ? x.v : x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
       </div></div>`; };
   // 한쪽만 가진 사람: 안내만(상품을 고르지 않음)
-  const hintHtml = dmA.hint.length ? `<section class="card list hint"><h3>참고</h3>${dmA.hint.map(h => h.kind === 'growthOnly'
-    ? `<p>성장주만 보유하고 있어요. 은퇴 후 매도 양도세가 연평균 <b>${won(h.stockTaxYearly)}</b>예요. 배당을 연 1,000만원 이내로 받으면 해외 15%·국내 15.4% 원천징수로 끝나고 건강보험료에도 반영되지 않아서, 배당주를 일부 섞으면 양도세를 줄일 수 있어요.</p>`
-    : `<p>배당주만 보유하고 있어요. 은퇴 후 이자·배당이 연평균 <b>${won(h.finYearly)}</b>이고, ${h.overYears ? `${h.overYears}년은 1,000만원을 넘어 건강보험료에 반영돼요(그해 건보료 연평균 ${won(h.healthYearly)}).` : '1,000만원을 넘는 해는 없어요.'} 성장주를 섞어 일부를 매도로 쓰면 배당 세금과 건보료를 줄일 수 있어요.</p>`).join('')}</section>` : '';
+  // 한쪽만 가진 사람: 방법과 같은 줄 모양, 오른쪽에 "참고"(효과 숫자 없음 · 상품을 고르지 않음)
+  const hintItem = (h, i) => { const rows = h.kind === 'growthOnly'
+      ? [['은퇴 후 양도세', `연평균 ${won(h.stockTaxYearly)}`], ['배당 연 1,000만원 이내', '15~15.4% 분리과세'], ['건보료 반영', '없음']]
+      : [['은퇴 후 이자·배당', `연평균 ${won(h.finYearly)}`], ['1,000만원 넘는 해', `${h.overYears}년`], ...(h.overYears ? [['그해 건보료', `연평균 ${won(h.healthYearly)}`]] : [])];
+    return `<div class="it hintit"><button type="button" class="ih" aria-expanded="false" aria-controls="h${i}"><span>${h.kind === 'growthOnly' ? '배당주 일부 편입' : '성장주 일부 편입 · 매도 인출'}</span><small class="tag">참고</small><i aria-hidden="true"></i></button>
+      <div class="id" id="h${i}" hidden>${rows.map(([k, v]) => `<div class="ln2"><span>${k}</span><b class="num">${v}</b></div>`).join('')}
+        <div class="fx"><span>${h.kind === 'growthOnly' ? '지금은 성장주만 보유' : '지금은 배당주만 보유'}</span><b>계산 제외</b></div></div></div>`; };
+  const hintHtml = dmA.hint.map(hintItem).join('');
   const moreHtml = Object.fromEntries(items.filter(x => MORE[x.id]).map(x => [x.id, {t: x.title, h: MORE[x.id](x)}]));
   const body = `<div id="main"><section class="card top">
       <div class="ln"><span>개선 효과</span><small>${unit}</small></div>
       <div class="big num">${pm(mon ? allM : allV)}</div>
       <div class="ln2"><span>세금·건보료 <small>오늘~${plan}세</small></span><b class="num">${pm(-allT)}</b></div><div class="ln2"><span>${mon ? `${plan}세 잔여 자산` : '월 생활비'}</span><b class="num">${pm(mon ? allV : allM)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
     </section>
-    <section class="card list"><h3>개선 방법</h3>${items.length ? items.map(item).join('') : '<p class="none">지금 계획에서 더 좋아지는 방법이 없어요.</p>'}</section>${hintHtml}
+    <section class="card list"><h3>개선 방법</h3>${items.length || hintHtml ? items.map(item).join('') + hintHtml : '<p class="none">지금 계획에서 더 좋아지는 방법이 없어요.</p>'}</section>
     <section class="card list done"><h3>이미 반영된 방법</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>반영됨</small></div>`).join('')}</section>
     <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>
     <button type="button" class="btn" data-toast="개선 방법을 적용해 다시 계산했어요">개선 방법 적용하기</button>
@@ -203,7 +212,7 @@ function buildNew(P, file) {
 .id ul{margin:2px 0 0;padding-left:18px;font-size:14px;color:var(--sub);line-height:1.6}
 .fx{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
 .done .ap{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px dashed var(--line);font-size:15px}.done h3+.ap{border-top:0}.ap small{flex:none;font-size:13px;color:var(--sub)}
-.note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}.none{margin:8px 0 4px;font-size:15px;color:var(--sub)}.hint p{margin:6px 0 2px;font-size:15px;line-height:1.65}.ln2 span small{font-size:12px;color:var(--sub);margin-left:4px}
+.note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}.none{margin:8px 0 4px;font-size:15px;color:var(--sub)}.ih .tag{flex:none;font-size:13px;font-weight:600;color:var(--sub)}.hint p{margin:6px 0 2px;font-size:15px;line-height:1.65}.ln2 span small{font-size:12px;color:var(--sub);margin-left:4px}
 .ln2 em{font-style:normal;font-weight:800}.ln2 b{white-space:nowrap}.ln2{gap:10px}.top .ln2:first-of-type{border-top:1px solid var(--line)}.top .big{margin-bottom:8px}.id .ln2:first-child{border-top:1px dashed var(--line)}.fx{font-size:15px!important}
 .btn{width:100%;height:54px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}

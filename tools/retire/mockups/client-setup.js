@@ -194,16 +194,14 @@
     investPer: {
       html: () => `<h1 class="q">계좌마다 수익률과<br>배당률을 알려 주세요</h1><p class="qs">계좌를 눌러 넣어요.</p>
         <div class="acc">${invAcc().map(a => { const i = S.acc.indexOf(a), H = accH(i), m = holdSum(H);
-          return `<button type="button" class="ab" data-ed="${i}"><span><b>${a.n}</b><small>${a.k} · ${won(a.v)}</small><small>${SHELTER(a.k) ? `수익률 ${m.r}%` : `${H.length > 1 ? H.length + '개로 나눔 · ' : ''}수익률 약 ${m.r}% · 배당 약 ${m.d}%`}</small></span><i>바꾸기 ›</i></button>`; }).join('')}</div>`,
+          return `<button type="button" class="ab" data-ed="${i}"><span><b>${a.n}</b><small>${a.k} · ${won(a.v)}</small><small>${SHELTER(a.k) ? `${H.length > 1 ? H.length + '개로 나눔 · ' : ''}수익률 약 ${m.r}%` : `${H.length > 1 ? H.length + '개로 나눔 · ' : ''}수익률 약 ${m.r}% · 배당 약 ${m.d}%`}</small></span><i>바꾸기 ›</i></button>`; }).join('')}</div>`,
       bind: () => document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { S.editAcc = +b.dataset.ed; render(); scrollTo(0, 0); }),
       ok: () => invAcc().every(a => holdOk(accH(S.acc.indexOf(a))))},
     holdEdit: {
       html: () => { const a = S.acc[S.editAcc];
-        if (SHELTER(a.k)) return `<h1 class="q">${a.n}의<br>1년 평균 수익률은?</h1><p class="qs">${won(a.v)} · ${a.k}</p><div class="field">${big('sh', accH(S.editAcc)[0].r, '%', '6')}</div>
-          <p class="hint">${a.k} 안에서는 배당을 받아도, 팔아서 이익이 나도 그때 세금이 없어요. 그래서 배당이든 오른 값이든 합친 수익률만 있으면 돼요.</p>`;
-        return listHtml(a, accH(S.editAcc)); },
-      bind: () => { const a = S.acc[S.editAcc]; if (SHELTER(a.k)) inp('sh', v => accH(S.editAcc)[0].r = v); else listBind(accH(S.editAcc)); },
-      ok: () => { const a = S.acc[S.editAcc]; return SHELTER(a.k) ? accH(S.editAcc)[0].r != null : holdOk(accH(S.editAcc)); }, next: '확인'},
+        return listHtml(a, accH(S.editAcc), SHELTER(a.k)); },
+      bind: () => listBind(accH(S.editAcc), SHELTER(S.acc[S.editAcc].k)),
+      ok: () => holdOk(accH(S.editAcc)), next: '확인'},
     saveTo: {
       html: () => { const d = defSplit();
         return `<h1 class="q">매년 모으는 ${won(S.saving)}은<br>어느 계좌에 넣나요?</h1><p class="qs">계좌마다 세금이 달라서, 어디에 넣느냐에 따라 은퇴 후 쓸 수 있는 돈이 달라져요.</p>
@@ -224,18 +222,17 @@
     saveBuy: {
       html: () => `<h1 class="q">새로 넣는 돈으로<br>무엇을 사나요?</h1><p class="qs">지금 갖고 있는 것과 다르게 산다면 바꿔 주세요.</p>
         <div class="acc">${buyAcc().map(a => { const i = S.acc.indexOf(a), H = S.newHold[i], m = H ? holdSum(H) : null;
-          return `<button type="button" class="ab" data-nb="${i}"><span><b>${a.n}</b><small>1년에 ${won(saveOf(i))} 넣음</small><small>${H ? (SHELTER(a.k) ? `새 돈: 수익률 ${m.r}%` : `새 돈: ${H.length > 1 ? H.length + '개로 나눔 · ' : ''}수익률 약 ${m.r}% · 배당 약 ${m.d}%`) : '지금과 같은 비중으로 사요'}</small></span><i>${H ? '바꾸기 ›' : '다르게 사기 ›'}</i></button>`; }).join('')}</div>
+          return `<button type="button" class="ab" data-nb="${i}"><span><b>${a.n}</b><small>1년에 ${won(saveOf(i))} 넣음</small><small>${H ? (SHELTER(a.k) ? `새 돈: ${H.length > 1 ? H.length + '개로 나눔 · ' : ''}수익률 약 ${m.r}%` : `새 돈: ${H.length > 1 ? H.length + '개로 나눔 · ' : ''}수익률 약 ${m.r}% · 배당 약 ${m.d}%`) : '지금과 같은 비중으로 사요'}</small></span><i>${H ? '바꾸기 ›' : '다르게 사기 ›'}</i></button>`; }).join('')}</div>
         <p class="hint">잘 모르겠으면 그대로 다음을 누르세요. 지금 갖고 있는 비중대로 산다고 계산해요.</p>`,
       bind: () => document.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => { const i = +b.dataset.nb; if (!S.newHold[i]) S.newHold[i] = JSON.parse(JSON.stringify(accH(i))); S.editNew = i; render(); scrollTo(0, 0); }),
       ok: () => true},
     newEdit: {
       html: () => { const i = S.editNew, a = S.acc[i], H = S.newHold[i];
-        if (SHELTER(a.k)) return `<h1 class="q">${a.n}에 새로 넣는 돈의<br>1년 평균 수익률은?</h1><p class="qs">1년에 ${won(saveOf(i))} · ${a.k}</p><div class="field">${big('nsh', H[0].r, '%', '6')}</div>
-          <p class="hint">지금 있는 돈은 그대로 두고, 새로 넣는 돈만 이 수익률로 계산해요.</p><button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>`;
+        if (SHELTER(a.k)) return listHtml(a, H, true, `새로 넣는 돈 · 1년에 ${won(saveOf(i))}`) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>';
         return holdHtml(`${a.n}에 새로 넣는 돈으로<br>무엇을 사나요?`, `1년에 ${won(saveOf(i))} · ${a.k}`, H, 'n', false) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>'; },
-      bind: () => { const i = S.editNew, a = S.acc[i]; if (SHELTER(a.k)) inp('nsh', v => S.newHold[i][0].r = v); else holdBind(S.newHold[i], 'n');
+      bind: () => { const i = S.editNew, a = S.acc[i]; if (SHELTER(a.k)) listBind(S.newHold[i], true); else holdBind(S.newHold[i], 'n');
         on('nreset', () => { delete S.newHold[i]; S.editNew = null; render(); scrollTo(0, 0); }); },
-      ok: () => { const i = S.editNew, a = S.acc[i]; return SHELTER(a.k) ? S.newHold[i][0].r != null : holdOk(S.newHold[i]); }, next: '확인'},
+      ok: () => holdOk(S.newHold[S.editNew]), next: '확인'},
     house: {
       html: () => `<h1 class="q">집이 있나요?</h1><p class="qs">건강보험료·세금·기초연금을 계산하는 데 써요. 세를 주고 있다면 받는 월세도 생활비에 보태요.</p>
         <div class="opts">${opt('h0', S.house === false, '없어요', '')}${opt('h1', S.house === true, '있어요', '')}</div>`,
@@ -365,18 +362,19 @@
   }
   // 계좌 안 구성 — 목록(A2 시안 11/29): 줄을 누르면 아래에서 고치기 창
   const sayTxt = H => { const m = holdSum(H); return m.w === 100 ? `합쳐서 1년에 ${m.r}%쯤 불어나고,<br>배당은 ${m.d}% 나와요` : `비중을 합쳐 100%가 되게 해 주세요<br><span class="gray">지금 ${m.w}%</span>`; };
-  function listHtml(a, H){
-    return `<div class="lhd"><small>${a.k} 계좌 ${a.n}</small><div class="lamt">${won(a.v)}</div></div>
-      <p class="say" id="lsay">${sayTxt(H)}</p>
-      <div class="llist">${H.map((h, i) => `<button type="button" class="lit" data-le="${i}"><span><b>${h.nm || '이름 없음'}</b><small>수익률 ${h.r ?? '-'}%, 배당 ${h.d ?? '-'}%</small></span><strong>${h.w || 0}%</strong><i aria-hidden="true">›</i></button>`).join('')}
+  function listHtml(a, H, nd, sub){
+    return `<div class="lhd"><small>${a.k} 계좌 ${a.n}${sub ? ' · ' + sub : ''}</small><div class="lamt">${won(a.v)}</div></div>
+      <p class="say" id="lsay">${nd ? sayTxtNd(H) : sayTxt(H)}</p>
+      <div class="llist">${H.map((h, i) => `<button type="button" class="lit" data-le="${i}"><span><b>${h.nm || '이름 없음'}</b><small>수익률 ${h.r ?? '-'}%${nd ? '' : `, 배당 ${h.d ?? '-'}%`}</small></span><strong>${h.w || 0}%</strong><i aria-hidden="true">›</i></button>`).join('')}
         <button type="button" class="hadd" id="ladd">+ 나눠서 더 넣기</button></div>
-      <p class="ltip">누르면 비중과 수익률을 고칠 수 있어요.</p>`;
+      <p class="ltip">누르면 비중과 수익률을 고칠 수 있어요.${nd ? ` ${a.k} 안에서는 배당·매매차익에 그때 세금이 없어 수익률만 넣어요.` : ''}</p>`;
   }
-  function listBind(H){
-    document.querySelectorAll('[data-le]').forEach(b => b.onclick = () => holdSheet(H, +b.dataset.le));
-    on('ladd', () => { H.push({nm: '', w: Math.max(0, 100 - holdSum(H).w) || null, r: 6, d: 1.5}); render(); holdSheet(H, H.length - 1); });
+  const sayTxtNd = H => { const m = holdSum(H); return m.w === 100 ? `합쳐서 1년에 ${m.r}%쯤 불어나요` : `비중을 합쳐 100%가 되게 해 주세요<br><span class="gray">지금 ${m.w}%</span>`; };
+  function listBind(H, nd){
+    document.querySelectorAll('[data-le]').forEach(b => b.onclick = () => holdSheet(H, +b.dataset.le, nd));
+    on('ladd', () => { H.push({nm: '', w: Math.max(0, 100 - holdSum(H).w) || null, r: 6, d: nd ? 0 : 1.5}); render(); holdSheet(H, H.length - 1, nd); });
   }
-  function holdSheet(H, i){
+  function holdSheet(H, i, nd){
     const h = H[i], o = {...h}, d = document.createElement('div'); d.className = 'hdim';
     const f = (k, lab, chips) => `<div class="sf"><small>${lab}</small><div class="sfv"><input id="s${k}" inputmode="decimal" value="${h[k] ?? ''}"><em>%</em></div>
       ${chips ? `<div class="schips">${chips.map(c => `<button type="button" data-c="${k}" data-v="${c[1]}">${c[0]}</button>`).join('')}</div>` : ''}</div>`;
@@ -384,12 +382,12 @@
       <input class="snm" id="snm" value="${h.nm || ''}" placeholder="이름 (예: QQQ)" aria-label="이름">
       ${f('w', '이 계좌에서 차지하는 비중')}
       ${f('r', '1년 수익률 (배당 포함)', [['나스닥 9%', 9], ['S&P 7%', 7], ['배당주 6%', 6]])}
-      ${f('d', '배당률', [['거의 없음 0.5%', 0.5], ['S&P 1.1%', 1.1], ['배당주 3.5%', 3.5]])}
+      ${nd ? '' : f('d', '배당률', [['거의 없음 0.5%', 0.5], ['S&P 1.1%', 1.1], ['배당주 3.5%', 3.5]])}
       <div class="srow">${H.length > 1 ? '<button type="button" class="sghost" id="sdel">빼기</button>' : ''}<button type="button" class="sdone" id="sok">저장</button></div></div>`;
     document.body.appendChild(d);
     const close = () => { d.remove(); render(); };
     d.onclick = e => { if (e.target === d) { Object.assign(h, o); close(); } };
-    ['w', 'r', 'd'].forEach(k => d.querySelector('#s' + k).oninput = e => h[k] = num(e.target.value));
+    ['w', 'r', 'd'].forEach(k => { const el = d.querySelector('#s' + k); if (el) el.oninput = e => h[k] = num(e.target.value); });
     d.querySelector('#snm').oninput = e => h.nm = e.target.value;
     d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { h[b.dataset.c] = +b.dataset.v; d.querySelector('#s' + b.dataset.c).value = b.dataset.v; });
     d.querySelector('#sok').onclick = close;

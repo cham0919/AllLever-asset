@@ -12,8 +12,8 @@ let P = {birthYear: 1985, retireAge: 55, planAge: 95, spendMonthly: 6e6, inflati
     {kind: '해외주식', balance: 1180e4, principal: 1000e4, holdings: [{w: 60, rate: 0.08, div: 0.006}, {w: 40, rate: 0.06, div: 0.035}]},
     {kind: '해외주식', balance: 7860e4, principal: 5500e4, holdings: [{w: 100, rate: 0.08, div: 0.006}]},
     {kind: '해외주식', balance: 3040e4, principal: 2800e4, holdings: [{w: 100, rate: 0.06, div: 0.035}]},
-    {kind: 'IRP', balance: 4070e4, severance: 2000e4},
-    {kind: '연금저축', balance: 2000e4, owner: '배우자'},
+    {kind: 'IRP', balance: 4070e4, severance: 2000e4, holdings: [{w: 70, rate: 0.08}, {w: 30, rate: 0.03}]},   // 나스닥100 ETF 70% · 예금 30%
+    {kind: '연금저축', balance: 2000e4, owner: '배우자', holdings: [{w: 100, rate: 0.07}]},   // S&P500 ETF
     {kind: 'ISA', balance: 1500e4},
     {kind: '집', balance: 9e8, publicPrice: 6e8, since: 2015, owner: '공동명의', share: 0.5},
     {kind: '집', balance: 2.5e8, publicPrice: 1.6e8, since: 2020, use: 'rent', rent: 8e5, deposit: 5e7}]};

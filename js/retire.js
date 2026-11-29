@@ -232,6 +232,7 @@ function npsConstant(year) {
 function npsClaimAge(birthYear) {
   const t = R('국민연금.수급나이');
   if (birthYear >= 1969) return t['1969~'];
+  if (birthYear <= 1952) return 60;   // 1952년생 이전은 60세(국민연금법 부칙 제8541호 제8조)
   for (const k of Object.keys(t)) {
     const [a, b] = k.split('~').map(Number);
     if (b && birthYear >= a && birthYear <= b) return t[k];

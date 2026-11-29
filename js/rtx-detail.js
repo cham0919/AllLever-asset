@@ -71,7 +71,7 @@ function rtxDetailBody(N, atAge){
       <div class="blk">${line('세금·건보료', '', s.taxSum, {cls: 'hd tx', minus: true})}${txs.map(([k, n, sub]) => line(n, sub(s), s.tax[k])).join('')}</div>
       ${s.debt >= 1e4 ? `<div class="blk">${line('남은 빚 갚기', '', s.debt, {cls: 'hd', minus: true})}</div>` : ''}
       ${s.extra >= 1e4 ? `<div class="blk">${line('다시 투자', '쓰고 남은 돈', s.extra, {cls: 'hd', minus: true})}</div>` : ''}
-      <div class="total"><span>손에 남는 돈<small>생활비 ${won(s.need)}</small></span><b class="num">${won(s.net)}</b></div>
+      <div class="total"><span>손에 남는 돈<small>생활비 ${won(Math.max(0, s.need - s.debt))}</small></span><b class="num">${won(s.net)}</b></div>
       ${gap >= 1e4 ? line('모자라는 돈', '', gap, {cls: 'gap'}) : ''}
     </div>`; };
   const G = [
@@ -86,7 +86,7 @@ function rtxDetailBody(N, atAge){
       <div id="v" role="tabpanel">${view(stages[i0])}</div>
     </section>
     <section class="card list">
-      <details><summary><span>계산 가정</span><small>물가 ${p.inflation * 100}% · ${Retire.BASE_YEAR}년 세법</small></summary>
+      <details><summary><span>계산 가정</span><small>물가 ${Math.round(p.inflation * 1000) / 10}% · ${Retire.BASE_YEAR}년 세법</small></summary>
         ${G.map(([h, ls]) => `<div class="ag"><h4>${h}</h4><ul>${ls.map(s => `<li>${s}</li>`).join('')}</ul></div>`).join('')}</details>
     </section>
     <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>`;

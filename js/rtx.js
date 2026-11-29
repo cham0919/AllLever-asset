@@ -129,16 +129,21 @@ function rtxParams(S, app){
   const NOW = rtNowYear(), people = S.couple ? ['me', 'sp'] : ['me'], D = S.mode === 'direct';
   const base = D ? Math.max(NOW, S.by.me + S.ra) : NOW;   // 바로 넣기: 은퇴하는 해를 '지금'으로 보고, 넣은 금액(지금 돈 가치)으로 계산
   const nowAge = base - S.by.me;
-  const claimOff = S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.m === 'late' ? S.npsStart.y : 0;
+  // 일찍·늦게 받기: 내가 이미 받는 나이가 지났으면 묻지 않아서(조건 입력에서 건너뜀) 적용하지 않아요
+  const claimOff = Retire.npsClaimAge(S.by.me) <= NOW - S.by.me ? 0 : S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.m === 'late' ? S.npsStart.y : 0;
   const sevAt = w => { const q = S.sev[w], left = Math.max(0, S.by.me + S.ra - NOW), tot = (q.yrs || 0) + left;
     return {tot, amt: q.unk || !(q.amt > 0) ? (S.sal[w] || 0) / 12 * tot : q.yrs > 0 ? q.amt / q.yrs * tot : q.amt}; };
   const working = () => !D && S.by.me + S.ra > NOW;   // 부부는 같은 해에 은퇴
   const person = w => {
     const o = {};
     if (!D) { o.salary = (S.sal[w] || 0) * 1e4; if (S.biz[w] > 0) o.bizIncome = S.biz[w] * 1e4; }
-    const ca = Retire.npsClaimAge(S.by[w]) + claimOff;
+    // 받는 나이: 출생연도별 나이 ± 일찍·늦게(이미 받는 나이가 지났으면 그대로)
+    const ca0 = Retire.npsClaimAge(S.by[w]), ca = ca0 > NOW - S.by[w] ? ca0 + claimOff : ca0;
+    // '잘 몰라요': 연봉으로 추정. 연봉을 모르면(바로 넣기·지금 소득 없음) 입력한 낸 동안 평균 월급, 비우면 전체 가입자 평균(A값)
+    const known = !D && (S.sal[w] > 0 || S.biz[w] > 0);
+    const inc = known ? Math.max(S.sal[w] || 0, S.biz[w] || 0) / 12 * 1e4 : (S.npsInc && S.npsInc[w] > 0 ? S.npsInc[w] * 1e4 : RULES['국민연금.A값']['2026']);
     o.nps = S.nps === 'know' ? {mode: 'direct', monthly: (S.npsAmt[w] || 0) * 1e4, startAge: ca}
-      : {mode: 'auto', years: S.npsY[w] || 0, monthlyIncome: Math.max(S.sal[w] || 0, S.biz[w] || 0) / 12 * 1e4, startAge: ca};
+      : {mode: 'auto', years: S.npsY[w] || 0, monthlyIncome: inc, startAge: ca};
     if (!D && S.sal[w] > 0 && S.sev[w].m === 'yes' && working()) { const x = sevAt(w); o.severance = {amount: x.amt * 1e4, years: Math.max(1, Math.round(x.tot))}; }
     const sy = S.acc.find(a => RTX_PENSION(a.k) && !a.pu && a.sy > 0 && (a.o === '배우자') === (w === 'sp'));
     if (sy) o.severanceYearsInIrp = sy.sy;
@@ -153,10 +158,11 @@ function rtxParams(S, app){
   if (S.couple && S.by.sp) p.spouse = Object.assign({birthYear: S.by.sp}, person('sp'));
   if (S.work) p.workAfter = people.filter(w => S.wk[w].on && S.wk[w].amt > 0).map(w => ({who: w === 'me' ? 0 : 1, monthly: S.wk[w].amt * 1e4, untilAge: S.wk[w].to, kind: S.wk[w].kind === '근로' ? 'wage' : 'business'}));
   // 계좌
-  const inv = S.acc.filter(a => RTX_TAXABLE(a.k) || RTX_SHELTER(a.k)), cash = S.acc.filter(a => a.k === '현금'), cashTot = cash.reduce((t, a) => t + a.v, 0) || 1;
+  const inv = S.acc.filter(a => RTX_TAXABLE(a.k) || RTX_SHELTER(a.k)), cash = S.acc.filter(a => a.k === '현금'), cashTot = cash.reduce((t, a) => t + (a.v || 0), 0);
   const holdOf = i => S.invest === 'all' ? S.hold : S.invest === 'per' ? S.accHold[i] : null;
   p.accounts = S.acc.map((a, i) => {
-    if (!a.k || a.k === '빼기' || !(a.v > 0) && !(S.saveShare[i] > 0)) return null;
+    const cashSave = S.saveMode === 'set' && a.k === '현금' && S.saveShare.cash > 0 && !(cashTot > 0);   // 현금 잔액이 모두 0원일 때만 0원 계좌에 저축을 넣어요
+    if (!a.k || a.k === '빼기' || !(a.v > 0) && !(S.saveShare[i] > 0) && !cashSave) return null;
     const o = {kind: a.k, balance: (a.v || 0) * 1e4};
     if (S.couple) { o.owner = a.o || '나'; if (o.owner === '공동명의') o.share = (a.js ?? 50) / 100; }
     if (RTX_PENSION(a.k) && !a.pu) { if (a.sv > 0) { o.severance = a.sv * 1e4; if (a.st != null) o.severanceTax = a.st * 1e4; } if (a.nd > 0) o.nonDeductible = a.nd * 1e4; }
@@ -166,9 +172,14 @@ function rtxParams(S, app){
       if (H && H.length) o.holdings = rtxLots(H, a.k); else { o.holdings = rtxLots(rtxDefHold(a.k), a.k); o.assumed = true; }
       if (S.newHold[i] && S.newHold[i].length) o.newHoldings = rtxLots(S.newHold[i], a.k);
     }
-    if (S.saveMode === 'set') { const sh = a.k === '현금' ? (S.saveShare.cash || 0) * a.v / cashTot : S.saveShare[i] || 0; if (sh > 0) o.savingShare = sh / 100; }
+    // 저축 나누기: 현금 줄은 현금 계좌 잔액 비율로(모두 0원이면 똑같이)
+    if (S.saveMode === 'set') { const sh = a.k === '현금' ? (S.saveShare.cash || 0) * (cashTot > 0 ? (a.v || 0) / cashTot : 1 / cash.length) : S.saveShare[i] || 0; if (sh > 0) o.savingShare = sh / 100; }
     return o;
   }).filter(Boolean);
+  // 퇴직금을 받을 연금 계좌가 아직 없으면 그 돈의 수익률: 연금 계좌 평균 → 기본값이면 4.5% → 투자 계좌 평균
+  { const lots = k => p.accounts.filter(a => k(a.kind) && a.holdings).flatMap(a => { const w = a.holdings.reduce((t, h) => t + h.w, 0) || 1; return a.holdings.map(h => ({v: a.balance * h.w / w, r: h.rate})); });
+    const avg = L => { const v = L.reduce((t, x) => t + x.v, 0); return v > 0 ? L.reduce((t, x) => t + x.v * x.r, 0) / v : null; };
+    const pr = avg(lots(RTX_PENSION)); p.pensionRate = pr != null ? pr : S.invest === 'def' || !S.invest ? 0.045 : (avg(lots(k => RTX_TAXABLE(k) || RTX_SHELTER(k))) ?? 0.045); }
   // 집: 공시가격은 입력, 시세는 자산 탭 부동산 합계를 공시가격 비율로 나눔(없으면 공시가격)
   if (S.house) { const pubT = S.houses.reduce((t, h) => t + (h.pub || 0), 0) || 1;
     S.houses.filter(h => h.pub > 0).forEach(h => {

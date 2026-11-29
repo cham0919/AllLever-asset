@@ -12,7 +12,8 @@ function rtxReportData(N){
     return {a: x.age,
       src: {nps: m(x.publicPension + x.basicPension), rent: m(x.rent || 0), work: m(x.work || 0), pen: m(x.take.pensionIn + x.take.pensionOut), div: m(x.dividend), sell: m(x.take.foreign + x.take.kretf + x.take.domestic), cash: m(x.take.cash + x.take.isa + x.interest)},
       tax: Object.fromEntries(['pensionAcct', 'income', 'foreignDivTax', 'stock', 'isa', 'rent', 'social', 'health', 'house'].map(k => [k, m(x.tax[k] || 0)])),
-      unpaid: m(x.unpaidTax || 0), short: m(Math.max(0, x.short - (x.debtRepay || 0))), debt: m(x.debtRepay || 0),
+      unpaid: m(x.unpaidTax || 0), short: m(x.short),   // 모자라는 돈: 결과 화면(lastAge)과 같은 기준(빚 갚기 몫 포함)
+      debt: m(x.debtRepay || 0),
       net: m(Math.max(0, x.need - x.short - (x.debtRepay || 0))), hs: x.healthStatus}; };
   const rows = r.rows.filter(x => x.phase === 'retire' && x.age <= 100);
   const ys = rows.map(yearOf), sig = y => Object.entries(y.src).filter(([, v]) => v >= 1e4).map(([k]) => k).join(',') + (y.short >= 1e4 ? ',short' : '');
@@ -34,7 +35,9 @@ function rtxReportData(N){
   const after = [{age: R, g: grp(atRow.bal, atRow.infl)}];
   rows.forEach(x => after.push({age: x.age + 1, g: grp(x.bal, endDefl(x))}));
   const houses = P.accounts.filter(a => a.kind === '집'), d = RTX.load();
-  const extra = {direct: d && d.st && d.st.mode === 'direct', after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, v: a.balance, o: a.owner})), couple: !!P.spouse,
+  // 모으는 해가 없으면(바로 넣기·이미 은퇴) '은퇴할 때 자산'으로 보여 줘요
+  const sevYears = [[P.severance, X0 => ''], [P.spouse && P.spouse.severance, () => '배우자 ']].filter(([v]) => v && v.amount > 0).map(([v, f], i, a) => `${a.length > 1 && !f() ? '나 ' : f()}${v.years}년`).join(', ');
+  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, v: a.balance, o: a.owner})), couple: !!P.spouse,
     sev: (atRow.severance || 0) / atRow.infl, sevNominal: P.severance, rentM: rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0, rentTax: rentY ? (rentY.tax.rent || 0) / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: w0 ? w0.untilAge : workRows.at(-1).age, who: w0 && w0.who === 1 ? '배우자 ' : '', biz: !!(w0 && w0.kind === 'business')} : null,
     houses, health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};
@@ -192,7 +195,7 @@ function strategyHtml(){
   if (npsSt) cards.push(['var(--c-nps)', '국민연금', `${npsSt.a0}세부터 받기`, '들어오는 만큼 다른 돈을 덜 꺼내요.', '', '']);
   if (!X.direct) cards.push(['var(--c-put)', '은퇴 전', `1년에 ${fmt(D.annualSaving)} 저축`,
     `${O.fillPension ? '연금저축·IRP 900만원을 먼저 채우고, ' : ''}${O.openIsa ? 'ISA 2,000만원을 채우고, ' : ''}${O.fillPension || O.openIsa ? '나머지는' : '저축은'} 지금 계좌 비율대로 나눠 넣어요.`, '', D.debtPaid >= 1e4 ? `은퇴할 때 남은 빚 ${fmt(D.debtPaid)}은 모은 돈으로 한 번에 갚아요.` : '빚은 가계부 상환액대로 갚아서 은퇴 전에 끝나요.']);
-  if (X.sev > 0 && !X.direct) cards.push(['var(--c-pen)', '퇴직금', `${fmt(X.sev)}을 IRP로 받아 연금으로`, `퇴직금을 한꺼번에 받으면 퇴직소득세를 다 내요. IRP로 옮겨 연금으로 받으면 그 세금의 70%만(11년째부터 60%) 내요.`, '', `${X.sevNominal.years}년 일한 퇴직금 기준이에요.`]);
+  if (X.sev > 0 && !X.direct) cards.push(['var(--c-pen)', '퇴직금', `${fmt(X.sev)}을 IRP로 받아 연금으로`, `퇴직금을 한꺼번에 받으면 퇴직소득세를 다 내요. IRP로 옮겨 연금으로 받으면 그 세금의 70%만(11년째부터 60%) 내요.`, '', `${X.sevYears} 일한 퇴직금 기준이에요.`]);
   if (X.rentM > 0) cards.push(['var(--c-rent)', '세 준 집', `월세 ${fmt(X.rentM)} 받기`, X.rentTax >= 1e4 ? `월세에 세금이 붙어요. 1년 월세가 2,000만원 이하면 14%로 따로 내는 것과 다른 소득과 합쳐 내는 것 중 적은 쪽으로 계산했어요. 한 달 약 ${fmt(X.rentTax)}이에요.` : '집이 한 채이고 공시가격 12억원 이하라 월세에 세금이 없어요.', '', X.houses.some(h => h.use === 'rent' && h.expense == null) && X.rentTax >= 1e4 ? '경비를 몰라서 재산세만 경비로 봤어요. 실제 경비를 넣으면 세금이 줄 수 있어요.' : '']);
   if (X.work) cards.push(['var(--c-work)', '은퇴 후 일', `${X.work.who}${X.work.to}세까지 한 달 ${fmt(X.work.m)}`, (X.work.biz ? '사업 순수입이라 소득세와 지역 건강보험료가 붙어요.' : '월급이라 소득세와 4대보험이 붙어요.') + ' 일하는 동안은 계좌에서 그만큼 덜 꺼내요.', '', '']);
   if (X.houses.length) cards.push(['var(--c-cash)', '집 세금·건강보험료', '해마다 재산세·종부세와 건보료', `${X.houses.length > 1 ? `집이 ${X.houses.length}채라 1세대 1주택 공제를 받지 못해요. ` : '집 한 채는 1세대 1주택으로 계산했어요. '}재산세·종부세와 집값(공시가격)이 들어가는 ${T('건보료')}를 매년 내요.`, '', '']);
@@ -298,7 +301,7 @@ ${strategyHtml()}
     <div class="kv"><span>+ 불어난 몫</span><b class="num">${fmt(grew)}</b></div>
     ${D.debtPaid >= 1e4 ? `<div class="kv minus"><span>− 남은 빚 갚기<small>은퇴할 때 모은 돈으로 한 번에</small></span><b class="num">−${fmt(D.debtPaid)}</b></div>` : ''}
     <div class="kv hl"><span><b style="color:inherit">= 은퇴할 때</b></span><b class="num">${fmt(D.atL)}</b></div>
-    <p class="fine">투자 계좌 평균 수익률 ${Math.round(D.ret * 1000) / 10}%에서 물가 ${D.infl * 100}%를 빼고 계산했어요. 빚은 해마다 갚다가 은퇴할 때 남은 만큼 한 번에 갚는다고 봤어요.</p>
+    <p class="fine">투자 계좌 평균 수익률 ${Math.round(D.ret * 1000) / 10}%에서 물가 ${Math.round(D.infl * 1000) / 10}%를 빼고 계산했어요. 빚은 해마다 갚다가 은퇴할 때 남은 만큼 한 번에 갚는다고 봤어요.</p>
   </section>`}
   <div class="sec"><small style="opacity:.85;font-size:15px">2</small><h2>은퇴 후 자산은 이렇게 바뀌어요</h2></div>
   <section class="card">
@@ -315,7 +318,7 @@ ${strategyHtml()}
     <p class="fine">${D.left100[1] >= 1e4 ? '연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. ' : ''}세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>이 돈을 살면서 더 쓰고 싶다면 매달 최대 ${fmt(D.maxMonthly)}까지 쓸 수 있어요.</p>
   </section>
   <button type="button" class="card go" id="rpGo"><span><b>결과 화면에서 자세히 보기</b><small>나이별 자산, 주식 전략, 세금을 보고 바꿀 수 있어요</small></span><i>›</i></button>
-  <div class="rnote"><b>알아 두세요</b><br>· 투자 계좌 수익률 평균 ${Math.round(D.ret * 1000) / 10}%, 물가 ${D.infl * 100}%로 계산했어요. 실제 수익률은 해마다 달라요.<br>· ${Retire.BASE_YEAR}년 세법으로 계산했어요. 세법이 바뀌면 금액도 달라져요.<br>· 계산 결과일 뿐 투자 추천이 아니에요.</div>
+  <div class="rnote"><b>알아 두세요</b><br>· 투자 계좌 수익률 평균 ${Math.round(D.ret * 1000) / 10}%, 물가 ${Math.round(D.infl * 1000) / 10}%로 계산했어요. 실제 수익률은 해마다 달라요.<br>· ${Retire.BASE_YEAR}년 세법으로 계산했어요. 세법이 바뀌면 금액도 달라져요.<br>· 계산 결과일 뿐 투자 추천이 아니에요.</div>
 </div>
 </div>
 <div class="dim" id="dim"></div>

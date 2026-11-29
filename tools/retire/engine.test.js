@@ -377,6 +377,7 @@ test('49. 국민연금 소득활동 감액은 출생연도별 수급 개시 연�
   // 1967년생: 64세부터 받음 → 64~68세 깎임, 69세부터 안 깎임
   let r = q(1967), at = a => r.rows.find(x => x.age === a);
   assert.equal(E.npsClaimAge(1967), 64);
+  assert.equal(E.npsClaimAge(1952), 60, '1952년생 이전은 60세'); assert.equal(E.npsClaimAge(1953), 61);
   assert.ok(at(65).publicPension < at(70).publicPension - 1, '65세는 깎이고 70세는 안 깎여야 함');
   assert.ok(at(68).publicPension < at(70).publicPension - 1, '68세까지 깎임');
   assert.ok(at(64).publicPension >= at(70).publicPension / 2 - 1, '감액은 연금의 절반까지');

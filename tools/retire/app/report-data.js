@@ -8,7 +8,8 @@ function rtxReportData(N){
     return {a: x.age,
       src: {nps: m(x.publicPension + x.basicPension), rent: m(x.rent || 0), work: m(x.work || 0), pen: m(x.take.pensionIn + x.take.pensionOut), div: m(x.dividend), sell: m(x.take.foreign + x.take.kretf + x.take.domestic), cash: m(x.take.cash + x.take.isa + x.interest)},
       tax: Object.fromEntries(['pensionAcct', 'income', 'foreignDivTax', 'stock', 'isa', 'rent', 'social', 'health', 'house'].map(k => [k, m(x.tax[k] || 0)])),
-      unpaid: m(x.unpaidTax || 0), short: m(Math.max(0, x.short - (x.debtRepay || 0))), debt: m(x.debtRepay || 0),
+      unpaid: m(x.unpaidTax || 0), short: m(x.short),   // 모자라는 돈: 결과 화면(lastAge)과 같은 기준(빚 갚기 몫 포함)
+      debt: m(x.debtRepay || 0),
       net: m(Math.max(0, x.need - x.short - (x.debtRepay || 0))), hs: x.healthStatus}; };
   const rows = r.rows.filter(x => x.phase === 'retire' && x.age <= 100);
   const ys = rows.map(yearOf), sig = y => Object.entries(y.src).filter(([, v]) => v >= 1e4).map(([k]) => k).join(',') + (y.short >= 1e4 ? ',short' : '');
@@ -30,7 +31,9 @@ function rtxReportData(N){
   const after = [{age: R, g: grp(atRow.bal, atRow.infl)}];
   rows.forEach(x => after.push({age: x.age + 1, g: grp(x.bal, endDefl(x))}));
   const houses = P.accounts.filter(a => a.kind === '집'), d = RTX.load();
-  const extra = {direct: d && d.st && d.st.mode === 'direct', after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, v: a.balance, o: a.owner})), couple: !!P.spouse,
+  // 모으는 해가 없으면(바로 넣기·이미 은퇴) '은퇴할 때 자산'으로 보여 줘요
+  const sevYears = [[P.severance, X0 => ''], [P.spouse && P.spouse.severance, () => '배우자 ']].filter(([v]) => v && v.amount > 0).map(([v, f], i, a) => `${a.length > 1 && !f() ? '나 ' : f()}${v.years}년`).join(', ');
+  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, v: a.balance, o: a.owner})), couple: !!P.spouse,
     sev: (atRow.severance || 0) / atRow.infl, sevNominal: P.severance, rentM: rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0, rentTax: rentY ? (rentY.tax.rent || 0) / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: w0 ? w0.untilAge : workRows.at(-1).age, who: w0 && w0.who === 1 ? '배우자 ' : '', biz: !!(w0 && w0.kind === 'business')} : null,
     houses, health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};

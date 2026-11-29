@@ -61,7 +61,9 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
   <div class="stack" id="mStack"></div>
   <div id="mRows"></div>
   <button type="button" class="taxln" id="mTax"><span>세금·건보료</span><b class="num neg" id="mTaxT"></b><i aria-hidden="true">›</i></button>
+  <div id="mMore"></div>
   <div class="net"><span>손에 남는 돈</span><b class="num" id="mNet"></b></div>
+  <div id="mGap"></div>
 </section>
 <section class="card links">
   <button type="button" id="openPlan2" aria-controls="plan"><span>계획 조절하기</span><i>›</i></button>
@@ -93,39 +95,39 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
         return {age: x.age, year: x.year, phase: x.phase, g: grp(x.bal, endDefl(x)),
           src: x.phase === 'retire' ? {nps: mo(x.publicPension + x.basicPension), rent: mo(x.rent || 0), work: mo(x.work || 0), pen: mo(x.take.pensionIn + x.take.pensionOut), div: mo(x.dividend), sell: mo(x.take.foreign + x.take.kretf + x.take.domestic), cash: mo(x.take.cash + x.take.isa + x.interest)} : null,
           tax: x.phase === 'retire' ? Object.fromEntries(Object.keys(TN).map(k => [k, mo(x.tax[k] || 0)])) : null,
-          net: mo(Math.max(0, x.need - x.short - (x.debtRepay || 0)))};
+          net: mo(Math.max(0, x.need - x.short - (x.debtRepay || 0))), debt: mo(x.debtRepay || 0), short: mo(x.short || 0)};
       });
       const rt = years.filter(y => y.phase === 'retire'), sig = y => Object.entries(y.src).filter(([, v]) => v >= 1e4).map(([k]) => k).join();
       const st = []; rt.forEach((y, i) => { if (!st.length || sig(y) !== sig(rt[i - 1])) st.push({a0: y.age, ys: []}); st.at(-1).ys.push(y); });
       const merged = []; st.forEach((s, i) => { if (s.ys.length < 2 && st[i + 1]) { st[i + 1].a0 = s.a0; st[i + 1].ys = s.ys.concat(st[i + 1].ys); } else merged.push(s); });
       const stages = merged.map(s => { const n = s.ys.length, avg = f => s.ys.reduce((t, y) => t + f(y), 0) / n;
-        return {a0: s.a0, a1: s.ys.at(-1).age, n, src: Object.fromEntries(Object.keys(s.ys[0].src).map(k => [k, avg(y => y.src[k])])), tax: Object.fromEntries(Object.keys(TN).map(k => [k, avg(y => y.tax[k])])), net: avg(y => y.net)}; });
+        return {a0: s.a0, a1: s.ys.at(-1).age, n, src: Object.fromEntries(Object.keys(s.ys[0].src).map(k => [k, avg(y => y.src[k])])), tax: Object.fromEntries(Object.keys(TN).map(k => [k, avg(y => y.tax[k])])), net: avg(y => y.net), debt: avg(y => y.debt)}; });
       const atRow = r.atRetire || {bal: r.rows[0] ? r.rows[0].bal : {cash: 0, isa: 0, foreign: 0, domestic: 0, kretf: 0, pension: 0}, infl: 1};
       const atL = liq(atRow.bal) / atRow.infl, row100 = r.rows.find(x => x.age === 100);
       const left100 = row100 ? liq(row100.bal) / endDefl(row100) : 0;
       return {c, p, opt: o, years, stages, sum: {lastAge: r.lastAge, atL, left100, maxMonthly: h.max, stale: !!stale, retireAge: R},
         cond: [['은퇴 나이', c.ra + '세'], ['한 달 생활비(현재 물가)', Math.round(c.spend / 1e4)], ...(DIRECT ? [] : [['은퇴 전 1년 저축', Math.round(c.saving / 1e4)]]),
-          ['투자 계좌 1년 수익률(배당 포함, 평균)', c.rate + '%'], ['물가', p.inflation * 100 + '%']]};
+          ['투자 계좌 1년 수익률(배당 포함, 평균)', c.rate + '%'], ['물가', Math.round(p.inflation * 1000) / 10 + '%']]};
     }
-    const full = c => rtxCalc('plan', B.params(c), null).then(h => model(c, h));
+    const full = c => rtxCalc('plan', B.params(c), B.d.opt || null).then(h => model(c, h));   // 개선 방법을 적용했으면 그 방법으로
 
     // ── 화면 ──
     let saved = null, cur = null, age = SAVED.ra, si = 0, ticket = 0;
     function recompute(){
       $('calc').hidden = false; $('calc').classList.add('on');
-      const my = ++ticket;
-      full(C).then(m => { if (my !== ticket) return; cur = m; $('calc').classList.remove('on'); $('calc').hidden = true; renderAll(); })
+      const my = ++ticket; if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      full(C).then(m => { if (my !== ticket) return; if (raf) { cancelAnimationFrame(raf); raf = 0; } cur = m; $('calc').classList.remove('on'); $('calc').hidden = true; renderAll(); steppers(); })
         .catch(() => { $('calc').classList.remove('on'); rtxToast(ROOT, '계산하지 못했어요. 값을 바꿔 다시 해 주세요'); });
     }
     let raf = 0;
-    function live(){ if (raf || !cur) return; raf = requestAnimationFrame(() => { raf = 0; cur = model(C, {opt: cur.opt, max: cur.sum.maxMonthly}, true); hero(); chart(); $('calc').hidden = false; $('calc').classList.add('on'); }); }
+    function live(){ if (raf || !cur) return; const my = ticket; raf = requestAnimationFrame(() => { raf = 0; if (my !== ticket) return; cur = model(C, {opt: cur.opt, max: cur.sum.maxMonthly}, true); hero(); chart(); steppers(); $('calc').hidden = false; $('calc').classList.add('on'); }); }
     const SL = [['ra', v => v + '세'], ['spend', v => fmt(v)], ['rate', v => v + '%']];
     function steppers(){
       SL.forEach(([k, f]) => { const el = $('s_' + k); if (!el) return; el.value = C[k]; $('v_' + k).textContent = f(C[k]);
         const pct = (C[k] - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', pct + '%');
         const m = $('m_' + k); if (m) { m.style.left = `calc(12px + (100% - 24px) * ${(SAVED[k] - el.min) / (el.max - el.min)})`; m.hidden = C[k] === SAVED[k]; } });
       const changed = Object.keys(C).filter(k => C[k] !== SAVED[k]);
-      $('reset2').disabled = $('apply2').disabled = !changed.length;
+      $('reset2').disabled = !changed.length; $('apply2').disabled = !changed.length || !cur || cur.sum.stale;
       $('chgN').textContent = changed.length ? `${changed.length}개 바꿈` : '';
     }
     SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); live(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
@@ -202,7 +204,13 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       $('mStack').innerHTML = rows.map(([k, , c]) => `<i style="width:${s.src[k] / gross * 100}%;background:${c}"></i>`).join('');
       $('mRows').innerHTML = rows.map(([k, n, c]) => `<div class="rw"><span><i class="dot" style="background:${c}"></i>${n}</span><b class="num">${fmt(s.src[k])}</b></div>`).join('') + `<div class="rw" style="border-top:1px solid var(--line);margin-top:4px;font-weight:800"><span>꺼내는 돈</span><b class="num">${fmt(gross)}</b></div>`;
       $('mTaxT').textContent = '−' + fmt(tax);
-      $('mNet').textContent = fmt(s.net);
+      // 꺼내는 돈 − 세금·건보료 − 남은 빚 − 다시 투자 = 손에 남는 돈(계산 내역 장부와 같은 등식)
+      // 돈이 모자란 시기에는 낼 수 있는 만큼만 빚을 갚고, 생활비에서 모자라는 돈은 따로 보여 줘요(빼지 않음)
+      const paid = Math.min(s.debt, Math.max(0, gross - tax)), extra = Math.max(0, gross - tax - paid - s.net);
+      $('mMore').innerHTML = (paid >= 1e4 ? `<div class="rw"><span>남은 빚 갚기</span><b class="num neg">−${fmt(paid)}</b></div>` : '') + (extra >= 1e4 ? `<div class="rw"><span>다시 투자 <small>쓰고 남은 돈</small></span><b class="num">−${fmt(extra)}</b></div>` : '');
+      $('mNet').textContent = fmt(Math.min(s.net, Math.max(0, gross - tax - paid)));
+      const gap = Math.max(0, C.spend - Math.min(s.net, Math.max(0, gross - tax - paid)));
+      $('mGap').innerHTML = gap >= 1e4 ? `<div class="rw"><span>모자라는 돈 <small>생활비 ${fmt(C.spend)} 중</small></span><b class="num neg">${fmt(gap)}</b></div>` : '';
     }
     function renderAll(){ hero(); chart(); monthly(); }
 
@@ -225,7 +233,8 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
 
     $('hK').textContent = `${SAVED.ra}세 은퇴 · 매달 ${fmt(SAVED.spend)} 쓰기`;
     steppers();
-    full(SAVED).then(m => { saved = cur = m; renderAll(); }).catch(() => { $('hBig').textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
+    if (B.d.notice) { const d = RTX.load(); delete d.notice; LS.set('retire2', d); setTimeout(() => rtxToast(ROOT, B.d.notice), 300); }
+    full(SAVED).then(m => { saved = cur = m; renderAll(); steppers(); }).catch(() => { $('hBig').textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
     // 설정을 바꾸고 돌아오면 다시 계산(그대로면 그대로 둬요)
     const me = RTX.stack.at(-1), sig = JSON.stringify(RTX.load());
     me.onShow = () => { if (JSON.stringify(RTX.load()) === sig) return; try { me.off && me.off(); } catch (e) {} me.off = make(me.el) || null; };

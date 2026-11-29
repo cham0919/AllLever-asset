@@ -16,7 +16,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const APP = rtxAppData(), LEDGER = APP.ledger, SAVED = RTX.load();
   const NEW = () => ({couple: null, by: {me: null, sp: null}, ra: 55, spend: LEDGER.spend || 300, sal: {me: null, sp: null},
     sev: {me: {m: null, amt: null, yrs: null, unk: true}, sp: {m: null, amt: null, yrs: null, unk: true}},
-    nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},
+    nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},
     inc: {me: null, sp: null}, biz: {me: null, sp: null}, ptab: 'me',
     work: null, wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
     saving: LEDGER.saving > 0 ? LEDGER.saving : 0, mode: null, acc: [],
@@ -31,4 +31,9 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
       map[s[1]] = i; const a = Object.assign({}, s[0], {key: x.key, n: x.n}); if (S.mode !== 'direct' || a.v == null) a.v = x.v; if (!a.k) a.k = x.k; return a; });
     const re = o => { const n = {}; for (const [k, v] of Object.entries(o || {})) { if (k === 'cash') n.cash = v; else if (map[k] != null) n[map[k]] = v; } return n; };
     S.accHold = re(S.accHold); S.newHold = re(S.newHold); S.saveShare = re(S.saveShare); S.editAcc = S.editNew = null; }
+  const S0 = JSON.stringify(S);   // 연 때의 입력값(확인 화면에서 바뀌었는지 비교)
   const CA = () => Retire.npsClaimAge(S.by.me || NOW - 40);   // 출생연도별 국민연금 받는 나이
+  // 국민연금 '잘 몰라요': 연봉을 모르는 사람(바로 넣기·지금 소득 없음)은 낸 동안 평균 월급을 따로 받아요
+  const NPS_A = Math.round(RULES['국민연금.A값']['2026'] / 1e4);   // 전체 가입자 평균 소득월액(만원)
+  const npsIncNeed = w => S.nps === 'auto' && (S.mode === 'direct' || !(S.sal[w] > 0 || S.biz[w] > 0));
+  const npsIncF = w => npsIncNeed(w) ? mini('ni_' + w, S.npsInc[w], '만원', '국민연금 낸 동안 평균 월급(세전)') : '';

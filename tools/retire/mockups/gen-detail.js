@@ -112,75 +112,90 @@ ${body}
 }
 
 // ═════════ 개선안 ═════════
+// 디자인 원칙(볼트) + frontend-design: 안내 문장 없이 줄·선·굵기로 관계를 보이고, 색은 그래프·핵심 숫자에만.
+// 한 시기 = 장부 한 장: 들어오는 돈(점선으로 묶음) → 실선 → 세금·건보료 → 두 줄 선 → 손에 남는 돈.
 {
-  const SRC = [['nps', '국민연금', 'var(--c-nps)', s => `${p.npsStart}세부터 · 물가만큼 올라요`], ['basic', '기초연금', 'var(--c-nps)', () => '소득·재산 기준 추정'],
-    ['work', '은퇴 후 번 돈', 'var(--c-work)', () => '입력한 일·사업 소득'], ['rent', '월세', 'var(--c-rent)', () => '세놓은 집'],
-    ['pen', '연금저축·IRP', 'var(--c-pen)', s => s.pm.includes('분리과세') || s.pm.includes('종합과세') ? '한 해 1,500만원 넘게 꺼냄' : '연금으로 받음 · 한 해 1,500만원 안'],
-    ['div', '주식 배당', 'var(--c-stock)', () => ''], ['sell', '주식 판 돈', 'color-mix(in srgb, var(--c-stock) 45%, var(--card))', () => '판 돈 전체 (세금은 이익에만)'],
-    ['cash', 'ISA·현금', 'var(--c-cash)', () => '이자 포함']];
-  const TAX = [['pensionAcct', '연금저축·IRP 세금', s => s.pm.includes('분리과세') ? '1,500만원 넘어 16.5% 분리과세' : s.pm.includes('종합과세') ? '1,500만원 넘어 종합과세가 유리' : '나이에 따라 3.3~5.5%'],
-    ['income', '종합소득세', () => '국민연금·사업·월세 등을 합쳐서'], ['rent', '월세 소득세', () => '한 해 2,000만원 이하는 따로 15.4%'],
-    ['foreignDivTax', '해외 배당 세금', () => '미국에서 15%'], ['stock', '해외주식 양도세', () => '이익에서 한 해 250만원 빼고 22%'], ['isa', 'ISA 세금', () => '비과세 한도 넘는 이익 9.9%'],
-    ['social', '일하는 동안 4대보험', () => '은퇴 후 일할 때'],
-    ['health', '건강보험료', s => s.finOver ? '금융소득 1,000만원 넘어 소득에 포함 · 장기요양 포함' : '연금·소득과 집 공시가격으로 · 장기요양 포함'], ['house', '재산세·종부세', () => '집 공시가격으로']];
-  const row = (n, sub, v, cls = '', dot = '') => `<div class="li${cls ? ' ' + cls : ''}"><span>${dot ? `<i class="dot" style="background:${dot}"></i>` : ''}${n}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${won(v)}</b></div>`;
+  const SRC = [['nps', '국민연금', 'var(--c-nps)', () => `${p.npsStart}세부터`], ['basic', '기초연금', 'var(--c-nps)', () => '추정'],
+    ['work', '은퇴 후 번 돈', 'var(--c-work)', () => ''], ['rent', '월세', 'var(--c-rent)', () => ''],
+    ['pen', '연금저축·IRP', 'var(--c-pen)', s => s.pm.includes('분리과세') || s.pm.includes('종합과세') ? '한 해 1,500만원 넘음' : '한 해 1,500만원 안'],
+    ['div', '주식 배당', 'var(--c-stock)', () => ''], ['sell', '주식 판 돈', 'color-mix(in srgb, var(--c-stock) 45%, var(--card))', () => ''],
+    ['cash', 'ISA·현금', 'var(--c-cash)', () => '']];
+  const TAX = [['pensionAcct', '연금저축·IRP 세금', s => s.pm.includes('분리과세') ? '16.5% 분리과세' : s.pm.includes('종합과세') ? '종합과세' : '3.3~5.5%'],
+    ['income', '종합소득세', () => '6.6~49.5%'], ['rent', '월세 소득세', () => '15.4% 분리과세'],
+    ['foreignDivTax', '해외 배당 세금', () => '미국 15%'], ['stock', '해외주식 양도세', () => '250만원 넘는 이익 22%'], ['isa', 'ISA 세금', () => '9.9%'],
+    ['social', '4대보험', () => '은퇴 후 일할 때'],
+    ['health', '건강보험료', () => '장기요양 포함'], ['house', '재산세·종부세', () => '']];
+  const line = (n, sub, v, opt = {}) => `<div class="ln${opt.cls ? ' ' + opt.cls : ''}"><span class="nm">${opt.dot ? `<i class="dot" style="background:${opt.dot}"></i>` : ''}${n}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${opt.minus ? '−' : ''}${won(v)}</b></div>`;
   const view = s => {
     const ins = SRC.filter(([k]) => s.inc[k] >= 1e4), txs = TAX.filter(([k]) => s.tax[k] >= 5e3);
-    const tot = s.inSum || 1, bar = ins.map(([k, , c]) => `<i style="flex:${s.inc[k] / tot};background:${c}"></i>`).join('');
-    const gap = s.need - s.net - s.debt;   // 모자라는 돈
-    return `<section class="card flow">
-      <div class="hd"><h3>${s.a0 === s.a1 ? s.a0 + '세' : s.a0 + '~' + s.a1 + '세'}의 한 달</h3><small>${s.a1 - s.a0 + 1}년 평균 · 현재 물가</small></div>
-      <div class="stack" aria-hidden="true">${bar}</div>
-      <div class="grp"><div class="gh"><b>들어오는 돈</b><b class="num">${won(s.inSum)}</b></div>${ins.map(([k, n, c, sub]) => row(n, sub(s), s.inc[k], '', c)).join('')}</div>
-      <div class="op">−</div>
-      <div class="grp"><div class="gh"><b>세금·건보료</b><b class="num bad">${won(s.taxSum)}</b></div>${txs.map(([k, n, sub]) => row(n, sub(s), s.tax[k])).join('')}</div>
-      ${s.debt >= 1e4 ? `<div class="op">−</div><div class="grp"><div class="gh"><b>남은 빚 갚기</b><b class="num">${won(s.debt)}</b></div></div>` : ''}
-      ${s.extra >= 1e4 ? `<div class="op">−</div><div class="grp"><div class="gh"><b>쓰고 남아 다시 투자</b><b class="num">${won(s.extra)}</b></div><p class="ex">연금계좌를 1,500만원까지 미리 꺼내는 등으로 남은 돈이에요.</p></div>` : ''}
-      <div class="op">=</div>
-      <div class="net"><span>손에 남는 돈<small>생활비 ${won(s.need)} 중</small></span><b class="num">${won(s.net)}</b></div>
-      ${gap >= 1e4 ? `<p class="short">매달 <b>${won(gap)}</b>이 모자라요. 결과 화면의 계획 조절하기에서 생활비나 은퇴 나이를 바꿔 볼 수 있어요.</p>` : ''}
-    </section>`; };
+    const tot = s.inSum || 1, gap = Math.max(0, s.need - s.net - s.debt);
+    // 들어오는 돈이 어디로 가나: 손에 남는 돈 · 세금 · 빚 · 다시 투자
+    const go = [[s.net, 'var(--accent)'], [s.taxSum, 'var(--bad)'], [s.debt, 'var(--faint)'], [s.extra, 'var(--c-pen)']].filter(([v]) => v >= 1e4);
+    return `<div class="ldg">
+      <div class="where" role="img" aria-label="들어오는 돈 ${won(s.inSum)} 중 손에 남는 돈 ${won(s.net)}, 세금·건보료 ${won(s.taxSum)}">${go.map(([v, c]) => `<i style="flex:${v / tot};background:${c}"></i>`).join('')}</div>
+      <div class="blk">${line('들어오는 돈', '', s.inSum, {cls: 'hd'})}${ins.map(([k, n, c, sub]) => line(n, sub(s), s.inc[k], {dot: c})).join('')}</div>
+      <div class="blk">${line('세금·건보료', '', s.taxSum, {cls: 'hd tx', minus: true})}${txs.map(([k, n, sub]) => line(n, sub(s), s.tax[k])).join('')}</div>
+      ${s.debt >= 1e4 ? `<div class="blk">${line('남은 빚 갚기', '', s.debt, {cls: 'hd', minus: true})}</div>` : ''}
+      ${s.extra >= 1e4 ? `<div class="blk">${line('다시 투자', '쓰고 남은 돈', s.extra, {cls: 'hd', minus: true})}</div>` : ''}
+      <div class="total"><span>손에 남는 돈<small>생활비 ${won(s.need)}</small></span><b class="num">${won(s.net)}</b></div>
+      ${gap >= 1e4 ? line('모자라는 돈', '', gap, {cls: 'gap'}) : ''}
+    </div>`; };
   const V = stages.map(view);
   const atRows = [['주식', f(b.foreign + b.domestic + b.kretf), 'var(--c-stock)'], ['연금저축·IRP', f(b.pension), 'var(--c-pen)'], ['ISA·현금', f(b.isa + b.cash), 'var(--c-cash)']];
   const G = [
-    ['기본', ['2026년 세법 기준이고, 금액 기준은 앞으로도 그대로라고 봐요', '국민연금·기초연금·생활비는 물가만큼 올라요', `계획 나이는 ${p.planAge}세예요. 부부는 같은 해에 은퇴하고 생활비는 함께 써요`]],
-    ['모으고 불리기', ['해마다 연초에 꺼내 쓰고, 남은 돈이 한 해 동안 불어난다고 봐요', '은퇴 전 저축은 처음 설정에서 정한 계좌에 나눠 넣어요(정하지 않았으면 현금을 뺀 투자 계좌에 잔액 비율대로)', '은퇴 후 쓰고 남는 돈은 해외주식에 다시 넣어요(해외주식이 없으면 현금)', '빚은 가계부 상환액만큼 해마다 줄고, 은퇴할 때 남은 빚은 모아 둔 돈으로 갚아요. 그래도 남으면 은퇴 후에도 해마다 갚아요']],
-    ['세금', ['해외주식은 미국 주식으로 보고 배당에서 미국 세금 15%를 떼요', '국민연금은 받는 금액 전체를 세금 계산에 넣어요(2002년 전 납부분 비과세는 빼지 않음)', '연금저축·IRP 납입금은 모두 세액공제를 받았다고 봐요. 일하는 동안 부부 각자 소득에 따라 13.2% 또는 16.5%를 돌려받아 다시 넣어요(한 사람 한 해 900만원까지)', '55세 전에는 다른 돈을 다 쓴 뒤에만 연금계좌를 해지해 꺼내고 16.5%를 내요', '월세는 한 해 2,000만원 이하면 따로 세금을 내고(경비 50%, 등록 임대 60%), 넘으면 다른 소득과 합쳐 내요', '세금 합계에는 계획 나이에 남은 돈을 한꺼번에 찾을 때의 세금도 넣어요']],
-    ['건강보험료·은퇴 후 일', ['건강보험료는 그해 소득으로 계산해요(실제로는 1~2년 늦게 반영)', '건강보험료 재산은 집 공시가격만 넣어요(전월세·대출 공제 미반영)', '소득·재산 기준을 맞추면 직장 다니는 가족의 피부양자로 보고 건강보험료를 내지 않아요', '60~64세에 일해서 버는 돈이 많으면 국민연금이 깎여요', '은퇴 후 직장에 다니면 4대보험을 내요(65세 넘어 새로 들어가면 고용보험은 빼요)']]];
-  const body = `<section class="card"><div class="tl">은퇴할 때 자산 · ${R}세</div><div class="tv num">${won(liq)}</div><p class="tsub">집 ${won(houseNow)}은 빼고, 꺼내 쓰는 돈만${ar.debtLeft > 0 ? ` · 남은 빚 ${won(f(ar.debtLeft))}` : ''}</p>
-      <div class="stack" aria-hidden="true">${atRows.map(([, v, c]) => `<i style="flex:${v / liq};background:${c}"></i>`).join('')}</div>
-      ${atRows.map(([n, v, c]) => row(n, '', v, '', c)).join('')}</section>
-    <div class="sublab">시기별 한 달 · 생활비가 들어오는 곳이 바뀔 때마다 나눠요</div>
-    <div class="chips" id="stg" role="tablist" aria-label="시기 고르기">${stages.map((s, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}"><b>${s.a0}~${s.a1}세</b><small>${s.tag}</small></button>`).join('')}</div>
-    <div id="v" role="tabpanel">${V[0]}</div>
-    <button type="button" class="xl" data-toast="엑셀을 내려받아요">나이별 숫자는 엑셀로 받기<i aria-hidden="true">↓</i></button>
-    <details class="card asm"><summary><span>계산 가정</span><small>수익률 연 ${Math.round(p.returnRate * 1000) / 10}% · 물가 연 ${p.inflation * 100}% · ${E.BASE_YEAR}년 세법</small></summary>
-      ${G.map(([h, ls]) => `<h4>${h}</h4><ul>${ls.map(s => `<li>${s}</li>`).join('')}</ul>`).join('')}
-      <p class="set">수익률·물가는 결과 화면의 계획 조절하기나 처음 설정 다시 보기에서 바꿔요.</p></details>
+    ['기본', ['2026년 세법 기준. 금액 기준은 앞으로도 그대로', '국민연금·기초연금·생활비는 물가만큼 오름', `계획 나이 ${p.planAge}세. 부부는 같은 해에 은퇴하고 생활비를 함께 씀`]],
+    ['모으고 불리기', ['해마다 연초에 꺼내 쓰고, 남은 돈은 한 해 동안 불어남', '은퇴 전 저축은 처음 설정에서 정한 계좌 비율대로(정하지 않으면 현금을 뺀 투자 계좌에 잔액 비율대로)', '은퇴 후 쓰고 남는 돈은 해외주식에 다시 넣음(없으면 현금)', '빚은 가계부 상환액만큼 해마다 줄고, 은퇴할 때 남은 빚은 모아 둔 돈으로 갚음. 그래도 남으면 은퇴 후에도 해마다 갚음']],
+    ['세금', ['해외주식은 미국 주식으로 보고 배당에서 미국 세금 15%를 뗌', '국민연금은 받는 금액 전체를 과세(2002년 전 납부분 비과세 미반영)', '연금저축·IRP 납입금은 모두 세액공제를 받은 것으로 봄. 일하는 동안 부부 각자 소득에 따라 13.2% 또는 16.5% 환급(한 사람 한 해 900만원까지), 환급액은 다시 넣음', '55세 전에는 다른 돈을 다 쓴 뒤에만 연금계좌를 해지하고 16.5%를 냄', '월세는 한 해 2,000만원 이하면 분리과세(필요경비 50%, 등록 임대 60%), 넘으면 종합과세', '세금 합계에는 계획 나이에 남은 돈을 한꺼번에 찾을 때의 세금도 포함']],
+    ['건강보험료·은퇴 후 일', ['건강보험료는 그해 소득으로 계산(실제로는 1~2년 늦게 반영)', '건강보험료 재산은 집 공시가격만(전월세·대출 공제 미반영)', '소득·재산 기준을 맞추면 직장 다니는 가족의 피부양자로 봄', '60~64세에 버는 돈이 많으면 국민연금이 깎임', '은퇴 후 직장에 다니면 4대보험을 냄(65세 넘어 새로 들어가면 고용보험 제외)']]];
+  const body = `<section class="card at">
+      <div class="ln hd"><span class="nm">은퇴할 때 자산<small>${R}세 · 현재 물가</small></span><b class="num big">${won(liq)}</b></div>
+      <div class="where" aria-hidden="true">${atRows.map(([, v, c]) => `<i style="flex:${v / liq};background:${c}"></i>`).join('')}</div>
+      ${atRows.map(([n, v, c]) => line(n, '', v, {dot: c})).join('')}
+      <div class="sep"></div>
+      ${line('집', '꺼내 쓰지 않음', houseNow, {cls: 'mute'})}${ar.debtLeft > 0 ? line('남은 빚', '', f(ar.debtLeft), {cls: 'mute', minus: true}) : ''}</section>
+    <section class="card per">
+      <div class="tabs" id="stg" role="tablist" aria-label="시기">${stages.map((s, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}"><b class="num">${s.a0}~${s.a1}세</b><small>${s.tag}</small></button>`).join('')}</div>
+      <div class="per-h"><span>한 달 평균</span><span>현재 물가</span></div>
+      <div id="v" role="tabpanel">${V[0]}</div>
+    </section>
+    <section class="card list">
+      <details><summary><span>계산 가정</span><small>수익률 ${Math.round(p.returnRate * 1000) / 10}% · 물가 ${p.inflation * 100}% · ${E.BASE_YEAR}년 세법</small></summary>
+        ${G.map(([h, ls]) => `<div class="ag"><h4>${h}</h4><ul>${ls.map(s => `<li>${s}</li>`).join('')}</ul></div>`).join('')}</details>
+      <button type="button" class="row" data-toast="엑셀을 내려받았어요"><span>엑셀로 받기</span><small>나이별 숫자</small></button>
+    </section>
     <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>
     <div class="toast" id="toast" role="status"></div>`;
-  const css = `.tl{font-size:14px;color:var(--sub)}.tv{font-size:30px;font-weight:800;color:var(--accent);margin:4px 0 2px;letter-spacing:-.02em}.tsub{margin:0 0 12px;font-size:14px;color:var(--sub)}
-.stack{display:flex;gap:2px;height:14px;border-radius:5px;overflow:hidden;margin:2px 0 6px}.stack i{display:block;height:100%}
-.li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:6px 0;font-size:16px}.li span{display:block}.li span small{display:block;font-size:13px;color:var(--sub);margin-top:1px}.li .dot+small,.li span:has(.dot) small{padding-left:18px}.li b{white-space:nowrap}
-.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}.bad{color:var(--bad)}
-.sublab{font-size:14px;color:var(--sub);margin:6px 4px 8px}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
-.chips button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit;color:var(--ink);cursor:pointer;text-align:left}
-.chips button b{font-size:15px}.chips button small{font-size:12px;color:var(--sub)}.chips button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}.chips button[aria-selected="true"] small{color:var(--card);opacity:.75}
-.flow .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}.flow h3{margin:0;font-size:20px}.flow .hd small{font-size:13px;color:var(--sub)}
-.grp{border-radius:14px;background:var(--bg);padding:6px 14px}.gh{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:16px}.gh b:last-child{font-size:18px}
-.grp .li{border-top:1px solid var(--line);font-size:15px;min-height:40px}.grp .li b{font-weight:600}
-.op{text-align:center;font-size:18px;font-weight:800;color:var(--sub);line-height:1;margin:6px 0}
-.ex{margin:0 0 8px;font-size:13px;color:var(--sub)}
-.net{display:flex;justify-content:space-between;align-items:center;min-height:64px;padding:8px 14px;border-radius:14px;background:var(--accent-soft)}.net span{font-size:17px;font-weight:800}.net span small{display:block;font-size:13px;font-weight:400;color:var(--sub)}.net b{font-size:24px;color:var(--accent)}
-.short{margin:10px 2px 0;font-size:14px;color:var(--bad);line-height:1.5}
-.xl{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;margin:0 0 14px;padding:0 18px;border:0;border-radius:18px;background:var(--card);font:inherit;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}.xl i{font-style:normal;color:var(--sub);font-size:18px}
-.asm summary{display:flex;flex-direction:column;gap:3px;cursor:pointer;list-style:none;position:relative;padding-right:24px}.asm summary::-webkit-details-marker{display:none}
-.asm summary span{font-size:18px;font-weight:800}.asm summary small{font-size:14px;color:var(--sub)}.asm summary::after{content:"⌄";position:absolute;right:0;top:2px;color:var(--sub);font-size:18px}.asm[open] summary::after{content:"⌃"}
-.asm h4{margin:16px 0 6px;font-size:15px}.asm ul{margin:0;padding-left:18px;font-size:14px;color:var(--sub);line-height:1.6}.asm li{margin-bottom:4px}.set{margin:14px 0 0;font-size:14px;color:var(--sub)}
-.note{font-size:14px;color:var(--sub);margin:0 6px}
-.toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}`;
-  const js = `const V=${JSON.stringify(V)};const bs=document.querySelectorAll('#stg button');bs.forEach(b=>b.onclick=()=>{document.getElementById('v').innerHTML=V[b.dataset.i];bs.forEach(x=>x.setAttribute('aria-selected',x===b));});
+  const css = `.num{font-variant-numeric:tabular-nums}
+.card{padding:6px 18px 10px}
+.ln{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;font-size:16px;border-top:1px dashed var(--line)}
+.ln .nm{display:flex;align-items:center;flex-wrap:wrap;min-width:0}.ln .nm small{flex-basis:100%;font-size:13px;color:var(--sub);margin-top:1px}.ln .dot+*{}
+.ln b{font-weight:600;white-space:nowrap}
+.dot{flex:none;width:9px;height:9px;border-radius:2px;margin-right:9px}.ln:has(.dot) .nm small{padding-left:18px}
+.ln.hd{border-top:0;font-weight:800;min-height:56px}.ln.hd b{font-weight:800;font-size:18px}.ln.hd.tx b{color:var(--bad)}
+.ln.hd .nm small{font-weight:400}
+.big{font-size:24px!important;letter-spacing:-.02em;color:var(--accent)}
+.where{display:flex;gap:2px;height:10px;border-radius:3px;overflow:hidden;margin:2px 0 8px}.where i{display:block;height:100%;min-width:3px}
+.sep{border-top:1px solid var(--line);margin-top:0}.at .sep+.ln{border-top:0}
+.ln.mute,.ln.mute b{color:var(--sub)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:10px -18px 0;padding:0 18px 2px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 14px;border:0;border-radius:12px;background:var(--chip);font:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.tabs button b{font-size:15px}.tabs button small{font-size:12px;color:var(--sub)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--card)}.tabs button[aria-selected="true"] small{color:inherit;opacity:.7}
+.per-h{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin:14px 0 6px}
+.blk{border-top:1px solid var(--line)}.blk .ln.hd+.ln{border-top:0}
+.ldg .where{margin-bottom:4px}
+.total span small{display:block;font-size:13px;font-weight:400;color:var(--sub);margin-top:2px}.total{display:flex;padding:8px 0;justify-content:space-between;align-items:center;min-height:60px;border-top:3px double var(--ink);font-weight:800;font-size:17px}.total b{font-size:26px;color:var(--accent);letter-spacing:-.02em}
+.ln.gap{border-top:0;margin-top:-6px}.ln.gap,.ln.gap b{color:var(--bad)}.ln.gap b{font-weight:800}
+.list{padding:0 18px}
+.list summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;cursor:pointer;list-style:none;font-size:16px;font-weight:700}.list summary::-webkit-details-marker{display:none}
+.list summary small{margin-left:auto;font-size:13px;font-weight:400;color:var(--sub)}.list summary::after{content:"";width:8px;height:8px;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}.list details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.ag{border-top:1px dashed var(--line);padding:10px 0 6px}.ag h4{margin:0 0 4px;font-size:14px}.ag ul{margin:0;padding-left:16px;font-size:14px;color:var(--sub);line-height:1.6}
+.row{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;padding:0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}.row small{font-size:13px;font-weight:400;color:var(--sub)}
+.note{font-size:13px;color:var(--sub);margin:4px 6px 0;background:none;padding:0}
+.toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
+@media (prefers-reduced-motion: reduce){.list summary::after,.toast{transition:none}}`;
+  const js = `const V=${JSON.stringify(V)};const bs=[...document.querySelectorAll('#stg button')];const pick=b=>{document.getElementById('v').innerHTML=V[b.dataset.i];bs.forEach(x=>{x.setAttribute('aria-selected',x===b);x.tabIndex=x===b?0:-1;});};
+bs.forEach((b,i)=>{b.tabIndex=i?-1:0;b.onclick=()=>pick(b);b.onkeydown=e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){const n=bs[(i+d+bs.length)%bs.length];n.focus();pick(n);}};});
 let tt=0;document.querySelectorAll('[data-toast]').forEach(b=>b.onclick=()=>{const t=document.getElementById('toast');t.textContent=b.dataset.toast;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2000);});`;
   fs.writeFileSync(__dirname + '/retire-detail.html', page('계산 내역', body, css, js));
   // 흐름 맞는지 확인: 들어오는 돈 − 세금 − 빚 − 다시 투자 = 손에 남는 돈

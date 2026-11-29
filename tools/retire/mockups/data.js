@@ -144,7 +144,7 @@ function improveMock(){
   q.accounts = q.accounts.filter(a => a.balance > 0);
   return [one(JSON.parse(JSON.stringify(P))), one(q)];
 }
-module.exports = {base, extras, result, improveMock};
+module.exports = {base, extras, result, improveMock, P: () => P};
 if (require.main === module) {
   const b = base();
   console.log(JSON.stringify({atL: b.atL, debtPaid: b.debtPaid, preDebt: b.preDebt, saved: b.savedReal, refund: b.refundReal, max: b.maxMonthly, last: b.lastAge, left100: b.left100, appAt100: b.appAt100}, null, 1));

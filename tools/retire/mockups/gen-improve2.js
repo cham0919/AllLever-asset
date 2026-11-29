@@ -142,13 +142,13 @@ const ageN = a => a > plan ? `${plan}세 이후` : a + '세';
       <div class="id" id="d${i}" hidden>
         ${d.why ? `<div class="ln2"><span>${d.why[0]}</span><b class="num">${d.why[1]} → <em class="good">${d.why[2]}</em></b></div>` : ''}
         ${MORE[x.id] ? '' : `<div class="sub">할 일</div>${d.todo.map(([w, t]) => `<div class="td"><span class="num">${w}</span><span>${t}</span></div>`).join('')}<div class="sub">확인할 것</div><ul>${d.check.map(c => `<li>${c}</li>`).join('')}</ul>`}
-        <div class="fx"><span>${plan}세 잔여 자산</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>월 생활비 여력</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
+        <div class="fx"><span>${plan}세 잔여 자산</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>월 생활비</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
       </div></div>`; };
   const moreHtml = Object.fromEntries(items.filter(x => MORE[x.id]).map(x => [x.id, {t: x.title, h: MORE[x.id](x)}]));
   const body = `<div id="main"><section class="card top">
       <div class="ln"><span>절세 효과</span><small>${unit}</small></div>
       <div class="big num">−${won(allT)}</div>
-      <div class="ln2"><span>${plan}세 잔여 자산</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>월 생활비 여력</span><b class="num">${pm(allM)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
+      <div class="ln2"><span>${plan}세 잔여 자산</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>월 생활비</span><b class="num">${pm(allM)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
     </section>
     <section class="card list"><h3>절세 방법</h3>${items.map(item).join('')}</section>
     <section class="card list done"><h3>이미 반영된 방법</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>반영됨</small></div>`).join('')}</section>

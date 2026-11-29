@@ -79,8 +79,9 @@ function buildNew(P, file) {
   // 비교는 입력한 종목별 수익률 그대로(11/29 결정). 엔진이 계좌 안 최적 방법을 고를 때만 수익률을 같게 맞춰 비교한다
   const baseOpt = E.optimize(P), U = o => o;
   const b = E.simulate(P, null, baseOpt), bU = E.simulate(P, null, U(baseOpt));
-  const mon = bU.lastAge < plan, years = plan - R + 1, baseM = E.sustainableMonthly(P, baseOpt), baseMU = E.sustainableMonthly(P, U(baseOpt));
-  const eff = o => mon ? (E.sustainableMonthly(P, U(o)) - E.sustainableMonthly(P, U(baseOpt))) * 12 * years : E.effect(bU, E.simulate(P, null, U(o)));
+  const mon = true,   // 11/29 결정: 모두 월 생활비 기준(같으면 잔여 자산)
+   _short = bU.lastAge < plan, years = plan - R + 1, baseM = E.sustainableMonthly(P, baseOpt), baseMU = E.sustainableMonthly(P, U(baseOpt));
+  const eff = o => E.netWealthAt(E.simulate(P, null, U(o)), plan) - E.netWealthAt(bU, plan);   // 계획 나이 잔여 자산 차이
   // 이미 결과에 들어 있는 것(지금 가진 계좌 안에서 엔진이 고른 방법)
   const APPLIED = {pensionEarly: '연금 수령 한도(연 1,500만원)까지 인출', pensionLast: '연금계좌 마지막 인출',
     harvest: '해외주식 비과세 한도 매도·재매수', fillPension: '연금저축·IRP 세액공제 한도 납입', openIsa: 'ISA 연 2,000만원 납입'};
@@ -92,7 +93,7 @@ function buildNew(P, file) {
   const dmA = E.divMixAdvice(P, baseOpt);
   if (dmA.best) { const o = dmA.best.opt; cands.push({id: 'divMix', title: NAME.divMix, opt: o, dm: dmA.best}); }
   const taxOf = o => E.taxAll(E.simulate(P, null, U(o)), plan), tax0 = taxOf(baseOpt);   // 오늘부터 계획 나이까지 세금·건보료 전체(현재 물가)   // 대표 숫자: 은퇴 후 계획 나이까지 해마다 내는 세금·건보료 합(오늘 돈 가치, 마지막에 한꺼번에 찾는 세금은 뺌)
-  const items = cands.map(c => ({...c, t: tax0 - taxOf(c.opt), v: eff(c.opt), m: E.sustainableMonthly(P, U(c.opt)) - baseMU, r: E.simulate(P, null, c.opt)})).filter(x => x.v > 1e6 && x.r.lastAge >= b.lastAge).sort((a, c) => c.v - a.v);   // 결과가 좋아지는 것만, 큰 순서
+  const items = cands.map(c => ({...c, t: tax0 - taxOf(c.opt), v: eff(c.opt), m: E.sustainableMonthly(P, U(c.opt)) - baseMU, r: E.simulate(P, null, c.opt)})).filter(x => (x.m > 1000 || (x.m > -1000 && x.v > 1e6)) && x.r.lastAge >= b.lastAge).sort((a, c) => c.m - a.m || c.v - a.v);   // 결과가 좋아지는 것만, 큰 순서
   const allOpt = Object.assign(E.optimize(P, Object.fromEntries(items.filter(x => x.id !== 'divMix').map(x => [x.id, true]))), items.some(x => x.id === 'divMix') ? {divMix: (d => ({n: d.n, x: d.x.map(v => v != null ? v : d.x.find(w => w != null))}))(items.find(x => x.id === 'divMix').opt.divMix)} : {}), all = E.simulate(P, null, allOpt);
   const allV = eff(allOpt), allM = E.sustainableMonthly(P, U(allOpt)) - baseMU, allT = tax0 - taxOf(allOpt);
   const pm = v => (v < 0 ? '−' : '+') + won(Math.abs(v));

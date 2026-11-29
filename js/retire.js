@@ -980,6 +980,21 @@ function sustainableMonthly(p0, opt = {}) {
   return Math.floor(lo / 1000) * 1000;
 }
 
+// 방법 고르기용: 최대 월 생활비를 빠르게(1,000원 단위). hint(비슷한 계획의 값) 둘레에서 먼저 찾는다
+function spendCap(p0, opt, hint) {
+  const p = normalize(p0), ok = m => simulate(p0, m, opt).lastAge >= p.planAge;
+  let lo = 0, hi = 5e7;
+  if (hint > 0) { const a = hint * 0.8, b = hint * 1.25;
+    if (ok(a)) { lo = a; if (!ok(b)) hi = b; } else hi = a; }
+  while (hi - lo > 1000) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+  return Math.floor(lo / 1000) * 1000;
+}
+// 방법 비교 점수(11/29 결정): 입력한 종목별 수익률 그대로, 1순위 최대 월 생활비, 같으면(1,000원 안) 계획 나이에 세금 낸 뒤 남는 돈
+function planScore(p0, opt, hint) {
+  return { m: spendCap(p0, opt, hint), w: netWealthAt(simulate(p0, null, opt), normalize(p0).planAge) };
+}
+const better = (a, b) => a.m > b.m + 1000 || (Math.abs(a.m - b.m) <= 1000 && a.w > b.w + 1e6);
+
 // 은퇴 후 계획 나이까지 세금·건보료 합계(현재 물가 기준)
 // 계획 나이까지 다 쓰지 못하고 남은 돈은 그때 한꺼번에 찾는다고 보고 그 세금도 더한다
 function taxToPlan(r) {
@@ -1099,20 +1114,15 @@ function optimize(p0, fixed) {
   fixed = fixed || {};
   const working = p0.annualSaving > 0 && simulate(p0).rows.some(x => x.phase === 'work');
   const own = OWN.filter(m => (hasAcc(p0, m.acc) || (m.acc === 'pension' && fixed.fillPension) || (m.acc === 'isa' && fixed.openIsa)) && (!m.work || working) && !fixed[m.id]);
-  const short0 = simulate(p0, null, Object.assign({ uniformRates: true }, fixed)).lastAge < (p0.planAge || 95);
-  const years = (p0.planAge || 95) - p0.retireAge + 1;
-  const score = opt => {
-    const o = Object.assign({ uniformRates: true }, opt);
-    return short0 ? sustainableMonthly(p0, o) * 12 * years : netWealthAt(simulate(p0, null, o), simulate(p0).params.planAge);
-  };
   const opt = Object.assign({}, fixed);
-  let best = score(opt);
+  let best = planScore(p0, opt, 0);
+  const score = o => planScore(p0, o, best.m);
   for (;;) {   // 하나씩 더해 보며 가장 많이 좋아지는 것을 넣는다(더 좋아지지 않으면 멈춤)
     let pick = null, val = best;
     for (const m of own) {
       if (opt[m.id] || (m.not && opt[m.not])) continue;
       const v = score(Object.assign({}, opt, { [m.id]: true }));
-      if (v > val + 10000) { val = v; pick = m; }
+      if (better(v, val)) { val = v; pick = m; }
     }
     if (!pick) break;
     opt[pick.id] = true; best = val;
@@ -1131,17 +1141,17 @@ function improvements2(p0) {
   const working = p0.annualSaving > 0 && b.rows.some(x => x.phase === 'work');
   const couple = b.params.persons.length === 2;
   const baseM = sustainableMonthly(p0, baseOpt);
-  const bU = simulate(p0, null, Object.assign({ uniformRates: true }, baseOpt));
+
   const list = [];
   for (const m of NEWS) {
     if (m.acc && hasAcc(p0, m.acc)) continue;
     if (m.work && !working) continue;
     if (m.couple && !couple) continue;
     const opt = optimize(p0, { [m.id]: true });
-    const r = simulate(p0, null, opt), rU = simulate(p0, null, Object.assign({ uniformRates: true }, opt));
-    list.push({ id: m.id, title: m.title, opt, saving: effect(bU, rU), monthlyGain: sustainableMonthly(p0, opt) - baseM, lastAge: r.lastAge, baseLastAge: b.lastAge });
+    const r = simulate(p0, null, opt);
+    list.push({ id: m.id, title: m.title, opt, saving: netWealthAt(r, plan) - netWealthAt(b, plan), monthlyGain: sustainableMonthly(p0, opt) - baseM, lastAge: r.lastAge, baseLastAge: b.lastAge });
   }
-  return { baseOpt, baseMonthly: baseM, list: list.filter(x => x.saving > 10000 || x.monthlyGain > 0).sort((a, c) => c.saving - a.saving) };
+  return { baseOpt, baseMonthly: baseM, list: list.filter(x => x.monthlyGain > 1000 || (x.monthlyGain > -1000 && x.saving > 1e6)).sort((a, c) => c.monthlyGain - a.monthlyGain || c.saving - a.saving) };
 }
 
 // 오늘부터 계획 나이까지 내는 세금·건보료 전체(현재 물가). 일하는 동안 배당·이자 세금·ISA 세금 − 세액공제 환급 + 은퇴 후 세금.
@@ -1151,11 +1161,6 @@ function taxAll(r, age) {
   return r.rows.filter(x => x.age <= age).reduce((s, x) => s + (x.phase === 'work' ? (x.workTax || 0) + (x.isaTax || 0) - (x.refund || 0) : x.taxTotal) / x.infl, 0);
 }
 // 계획 개선하기 결과 점수: 계획 나이까지 버티면 그때 세금 낸 뒤 남는 돈, 아니면 매달 쓸 수 있는 돈 × 12 × 은퇴 기간
-function planScore(p0, opt, short) {
-  const plan = p0.planAge || 95;
-  if (short) return sustainableMonthly(p0, opt) * 12 * (plan - Math.max(p0.retireAge, p0.baseYear - p0.birthYear) + 1);
-  return netWealthAt(simulate(p0, null, opt), plan);
-}
 // 배당 비중 조정: 갖고 있는 성장주·배당주 안에서만 비율을 바꾼다(입력한 종목별 수익률·배당률 그대로).
 // 사람마다 배당주 비중(0~100%, 10% 단위)과 은퇴 전에 나눠 옮길 햇수(1~5년)를 찾는다. 결과가 가장 좋은 것을 고른다
 // 한쪽만 가진 사람에게는 안내용 숫자만 돌려준다(앱이 상품을 고르지 않음)
@@ -1182,22 +1187,20 @@ function divMixAdvice(p0, baseOpt) {
     }
     return { best: null, hint };
   }
-  const short = b.lastAge < plan;
-  const base = planScore(p0, baseOpt, short);
+  const base = planScore(p0, baseOpt, 0), sc = o => planScore(p0, o, base.m);
   const cur = bs.map(bk => { const v = kinds.reduce((s, k) => s + bk[k].bal, 0); return v > 0 ? kinds.reduce((s, k) => s + bk[k].bal * divShare(bk[k]), 0) / v : null; });
-  const grid = short ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const grid = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
   const mk = (x, nn) => Object.assign({}, baseOpt, { divMix: { x, n: nn } });
   let x = elig.map((e, i) => e ? cur[i] : null), nBest = yrs, best = base;
   // 사람마다 차례로(좌표 탐색), 그다음 햇수
   for (let pass = 0; pass < 2; pass++) {
     elig.forEach((e, i) => { if (!e) return;
-      for (const g of grid) { const xx = x.slice(); xx[i] = g; const v = planScore(p0, mk(xx, nBest), short); if (v > best) { best = v; x = xx; } } });
-    for (let nn = 1; nn <= yrs; nn++) { const v = planScore(p0, mk(x, nn), short); if (v > best) { best = v; nBest = nn; } }
+      for (const g of grid) { const xx = x.slice(); xx[i] = g; const v = sc(mk(xx, nBest)); if (better(v, best)) { best = v; x = xx; } } });
+    for (let nn = 1; nn <= yrs; nn++) { const v = sc(mk(x, nn)); if (better(v, best)) { best = v; nBest = nn; } }
   }
-  const gain = best - base;
-  if (!(gain > (short ? 12 * 1e4 * (plan - p.retireAge + 1) : 1e6))) return { best: null, hint, cur };
+  if (best === base) return { best: null, hint, cur };
   const opt = mk(x, nBest), r = simulate(p0, null, opt);
-  return { best: { opt, x, n: nBest, cur, gain, short, monthlyGain: sustainableMonthly(p0, opt) - sustainableMonthly(p0, baseOpt),
+  return { best: { opt, x, n: nBest, cur, monthlyGain: sustainableMonthly(p0, opt) - sustainableMonthly(p0, baseOpt),
     wealthGain: netWealthAt(r, plan) - netWealthAt(b, plan), taxDiff: taxAll(r) - taxAll(b), convTax: r.convTax, lastAge: r.lastAge }, hint, cur };
 }
 

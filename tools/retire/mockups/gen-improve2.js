@@ -73,6 +73,7 @@ ${body}
   console.log('old', im.list.map(x => x.id + ' ' + Math.round(x.saving / 1e4)).join(', '), '합', Math.round(s / 1e4));
 }
 
+const ageN = a => a > plan ? `${plan}세 이후` : a + '세';
 // ═════════ 개선안 ═════════
 {
   const baseOpt = E.optimize(P), U = o => Object.assign({uniformRates: true}, o);
@@ -80,13 +81,14 @@ ${body}
   const mon = bU.lastAge < plan, years = plan - R + 1, baseM = E.sustainableMonthly(P, baseOpt);
   const eff = o => mon ? (E.sustainableMonthly(P, U(o)) - E.sustainableMonthly(P, U(baseOpt))) * 12 * years : E.effect(bU, E.simulate(P, null, U(o)));
   // 이미 결과에 들어 있는 것(지금 가진 계좌 안에서 엔진이 고른 방법)
-  const APPLIED = {pensionEarly: '연금저축·IRP를 쓸 돈이 적어도 해마다 1,500만원까지 꺼내기', pensionLast: '연금저축·IRP를 마지막에 꺼내기',
-    harvest: '해외주식 이익을 해마다 250만원만큼 팔고 다시 사기', fillPension: '연금저축·IRP에 해마다 900만원까지 넣기', openIsa: 'ISA에 해마다 2,000만원까지 넣기'};
+  const APPLIED = {pensionEarly: '연금 수령 한도(연 1,500만원)까지 인출', pensionLast: '연금계좌 마지막 인출',
+    harvest: '해외주식 비과세 한도 매도·재매수', fillPension: '연금저축·IRP 세액공제 한도 납입', openIsa: 'ISA 연 2,000만원 납입'};
   const applied = Object.keys(baseOpt).filter(k => baseOpt[k] && APPLIED[k]);
   // 직접 해야 하는 것: 엔진 improvements2(계좌 만들기·배우자 명의) + 배당 줄이기(금융소득 1,000만원 넘는 해가 있을 때)
   const im2 = E.improvements2(P);
-  const cands = im2.list.map(x => ({id: x.id, title: x.title, opt: x.opt}));
-  if (b.rows.some(x => x.finOver)) cands.push({id: 'noDividend', title: '배당 대신 팔아서 쓰기', opt: E.optimize(P, {noDividend: true})});
+  const NAME = {giftToSpouse: '해외주식 배우자 증여', noDividend: '배당 대신 매도 인출', openIsa: 'ISA 개설 · 만기 시 연금계좌 이전', fillPension: '연금저축·IRP 세액공제 한도 납입'};
+  const cands = im2.list.map(x => ({id: x.id, title: NAME[x.id] || x.title, opt: x.opt}));
+  if (b.rows.some(x => x.finOver)) cands.push({id: 'noDividend', title: NAME.noDividend, opt: E.optimize(P, {noDividend: true})});
   const taxOf = o => E.simulate(P, null, U(o)).rows.filter(x => x.phase === 'retire' && x.age <= plan).reduce((t, x) => t + x.taxTotal / x.infl, 0), tax0 = taxOf(baseOpt);   // 대표 숫자: 은퇴 후 계획 나이까지 해마다 내는 세금·건보료 합(오늘 돈 가치, 마지막에 한꺼번에 찾는 세금은 뺌)
   const items = cands.map(c => ({...c, t: tax0 - taxOf(c.opt), v: eff(c.opt), m: E.sustainableMonthly(P, c.opt) - baseM, r: E.simulate(P, null, c.opt)})).filter(x => x.t > 1e4 && x.r.lastAge >= b.lastAge).sort((a, c) => c.t - a.t);
   const allOpt = E.optimize(P, Object.fromEntries(items.map(x => [x.id, true]))), all = E.simulate(P, null, allOpt);
@@ -95,15 +97,15 @@ ${body}
   const gift = b.params.persons.length === 2;
   // 펼치면 보이는 것: 두 숫자 비교 · 할 일 · 확인할 것 (짧게, 명사형)
   const DETAIL = {
-    giftToSpouse: () => ({why: ['세금 없는 이익', '한 해 250만원', '500만원'], pair: [['비과세 이익 · 지금', '한 해 250만원'], ['부부 각자', '한 해 500만원']],
-      todo: [[`${R - 1}세까지`, '해외주식 절반을 배우자에게 증여'], ['그 뒤로', '부부가 각자 해마다 이익 250만원씩 정리']],
+    giftToSpouse: () => ({why: ['비과세 한도', '연 250만원', '부부 500만원'], pair: [['비과세 이익 · 지금', '한 해 250만원'], ['부부 각자', '한 해 500만원']],
+      todo: [[`${R - 1}세까지`, '해외주식 절반 배우자 증여'], ['은퇴 후 매년', '부부 각자 비과세 한도만큼 매도 후 재매수']],
       check: ['배우자 증여공제 10년 6억원까지', '받은 뒤 1년 안에 팔면 처음 산 가격으로 세금 계산']}),
-    noDividend: () => ({why: ['건보료에 드는 소득', '배당 전부', '판 이익은 0'], pair: [['배당', '건보료·종합과세에 포함'], ['판 이익', '건보료에 안 들어감']],
+    noDividend: () => ({why: ['건보료 반영 소득', '배당 전액', '매도차익 0원'], pair: [['배당', '건보료·종합과세에 포함'], ['판 이익', '건보료에 안 들어감']],
       todo: [[`${R}세 전에`, '배당이 많은 종목을 배당이 적은 종목으로 나눠서 교체'], ['은퇴 후', '필요한 만큼 팔아서 쓰기']],
       check: ['이자·배당 한 해 1,000만원 넘으면 건보료 소득에 전부 포함', '바꿀 때 판 이익에 양도세 22%(한 해 250만원 공제)']}),
-    openIsa: () => ({why: ['이익에 붙는 세금', '15.4%', '0~9.9%'], pair: [['일반 계좌 이익', '15.4%'], ['ISA 이익', '0~9.9%']], todo: [['지금', '증권사 앱에서 ISA(중개형) 만들기'], ['3년마다', '만기 때 연금계좌로 옮기기']],
+    openIsa: () => ({why: ['이자·배당 세율', '15.4%', '0~9.9%'], pair: [['일반 계좌 이익', '15.4%'], ['ISA 이익', '0~9.9%']], todo: [['지금', '증권사 앱에서 ISA(중개형) 만들기'], ['3년마다', '만기 때 연금계좌로 옮기기']],
       check: ['해외주식은 국내 상장 해외지수 ETF로', '최근 3년 금융소득 종합과세 대상이면 가입 불가']}),
-    fillPension: () => ({why: ['한 해 900만원 넣으면 돌려받는 세금', '0원', '119만~149만원'], pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
+    fillPension: () => ({why: ['연 900만원 납입 시 세액공제', '0원', '119만~149만원'], pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
       check: ['55세 전에 꺼내면 돌려받은 세금을 16.5%로 다시 냄']})};
   const unit = `${plan}세까지 세금·건보료 절감`;
   const val = x => x.t;
@@ -117,22 +119,22 @@ ${body}
       const A = bandsOf(baseOpt), B = bandsOf(x.opt), mx = Math.max(...A.out.map(y => y.v), ...B.out.map(y => y.v), 1);
       const ch = Object.keys(TNM).map(k => [k, (B.by[k] || 0) - (A.by[k] || 0)]).filter(([, d]) => Math.abs(d) >= 1e5).sort((a, b) => a[1] - b[1]).slice(0, 4);
       return `<section class="card mo"><h3>절세 원리</h3>
-        <div class="ln2"><span>세금 없는 이익</span><b class="num">한 해 250만원 → <em class="good">500만원</em></b></div>
-        <p>해외주식으로 번 이익은 한 사람당 한 해 250만원까지 세금이 없어요. 절반을 배우자 이름으로 옮기면 둘이 따로 받아 한 해 500만원까지 세금 없이 정리할 수 있어요.</p>
-        <p>옮긴 날의 가격이 배우자가 산 가격이 돼요. 그때까지 오른 이익에는 세금이 붙지 않아요.</p></section>
-      <section class="card mo"><h3>절세 효과</h3><div class="lg"><span><i class="k0"></i>지금</span><span><i class="k1"></i>적용 후</span><small>한 해 평균 세금·건보료</small></div>
+        <div class="ln2"><span>비과세 한도</span><b class="num">연 250만원 → <em class="good">부부 500만원</em></b></div>
+        <p>해외주식 양도차익은 1인당 연 250만원까지 비과세예요. 절반을 배우자에게 증여하면 부부가 각각 공제받아 연 500만원까지 비과세로 매도할 수 있어요.</p>
+        <p>증여일 평가액이 배우자의 취득가액이 돼서, 증여 전까지 생긴 평가이익에는 양도세가 붙지 않아요.</p></section>
+      <section class="card mo"><h3>절세 효과</h3><div class="lg"><span><i class="k0"></i>현재</span><span><i class="k1"></i>적용 후</span><small>연평균 세금·건보료</small></div>
         <div class="bars" role="img" aria-label="5년마다 한 해 세금·건보료 비교">${A.out.map((y, j) => `<div class="bg"><div class="bb"><i class="k0" style="height:${y.v / mx * 100}%"></i><i class="k1" style="height:${B.out[j].v / mx * 100}%"></i></div><small>${y.a}세</small></div>`).join('')}</div>
         ${ch.map(([k, d]) => `<div class="ln2"><span>${TNM[k]}</span><b class="num ${d < 0 ? 'good' : 'bad'}">${d < 0 ? '−' : '+'}${won(Math.abs(d))}</b></div>`).join('')}
-        <div class="ln2 tot"><span>${plan}세까지 합계</span><b class="num good">−${won(x.t)}</b></div>${(A.by.pensionAcct || 0) - (B.by.pensionAcct || 0) >= 1e6 ? '<p>주식을 팔 때 세금이 줄어서 연금저축·IRP를 덜 꺼내고 주식을 더 팔아 써요. 그래서 연금계좌 세금도 같이 줄어요.</p>' : ''}</section>
+        <div class="ln2 tot"><span>${plan}세까지 합계</span><b class="num good">−${won(x.t)}</b></div>${(A.by.pensionAcct || 0) - (B.by.pensionAcct || 0) >= 1e6 ? '<p>매도 시 양도세가 줄어 주식 매도를 늘리고 연금계좌 인출을 줄여요. 그래서 연금소득세도 함께 줄어요.</p>' : ''}</section>
       <section class="card mo"><h3>진행 순서</h3><ol class="steps">
-        <li><b>${R - 1}세까지</b><span>증권사 앱에서 해외주식 절반을 배우자 계좌로 옮기기(증여)</span></li>
-        <li><b>옮긴 달 말일부터 3개월 안</b><span>홈택스에서 증여세 신고. 10년 합쳐 6억원까지는 낼 세금 0원이고, 배우자가 산 가격을 남겨 두는 기록이 돼요</span></li>
-        <li><b>옮긴 날부터 1년 동안</b><span>배우자 이름의 주식은 팔지 않기</span></li>
-        <li><b>은퇴 후 해마다</b><span>부부가 각자 이익 250만원만큼 팔고 다시 사기</span></li></ol></section>
+        <li><b>${R - 1}세까지</b><span>해외주식 절반을 배우자 계좌로 증여(계좌 대체)</span></li>
+        <li><b>증여한 달 말일부터 3개월 안</b><span>홈택스 증여세 신고. 배우자 공제 6억원(10년 합산) 이내면 납부세액 0원, 신고 내역이 배우자 취득가액 증빙이 돼요</span></li>
+        <li><b>증여일부터 1년</b><span>증여받은 주식 매도 금지(이월과세)</span></li>
+        <li><b>은퇴 후 매년</b><span>부부 각자 비과세 한도(250만원)만큼 매도 후 재매수</span></li></ol></section>
       <section class="card mo"><h3>유의사항</h3><ul class="ck">
-        <li>배우자에게 준 돈은 10년 동안 합쳐서 6억원까지 증여세가 없어요. 이전에 준 것도 더해요</li>
-        <li>받은 뒤 1년 안에 팔면 처음 산 가격으로 세금을 계산해서 효과가 없어요(2025년 증여분부터)</li>
-        <li>옮긴 주식은 법적으로 배우자의 재산이 돼요</li></ul>
+        <li>배우자 증여재산공제는 10년 합산 6억원이에요. 이전 증여분도 합산해요</li>
+        <li>증여 후 1년 안에 팔면 이월과세가 적용돼 증여자의 취득가액으로 양도세를 계산해요(2025년 증여분부터)</li>
+        <li>증여한 주식은 배우자 소유 재산이 돼요</li></ul>
         <p class="law">근거: 상속세 및 증여세법 제53조·제68조, 소득세법 제97조의2</p></section>`; }
   };
   const item = (x, i) => { const d = DETAIL[x.id](); return `<div class="it">
@@ -140,13 +142,13 @@ ${body}
       <div class="id" id="d${i}" hidden>
         ${d.why ? `<div class="ln2"><span>${d.why[0]}</span><b class="num">${d.why[1]} → <em class="good">${d.why[2]}</em></b></div>` : ''}
         ${MORE[x.id] ? '' : `<div class="sub">할 일</div>${d.todo.map(([w, t]) => `<div class="td"><span class="num">${w}</span><span>${t}</span></div>`).join('')}<div class="sub">확인할 것</div><ul>${d.check.map(c => `<li>${c}</li>`).join('')}</ul>`}
-        <div class="fx"><span>${plan}세에 더 남는 돈</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
+        <div class="fx"><span>${plan}세 잔여 자산</span><b class="num">${pm(x.v)}</b></div><div class="fx"><span>월 생활비 여력</span><b class="num">${pm(x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
       </div></div>`; };
   const moreHtml = Object.fromEntries(items.filter(x => MORE[x.id]).map(x => [x.id, {t: x.title, h: MORE[x.id](x)}]));
   const body = `<div id="main"><section class="card top">
       <div class="ln"><span>절세 효과</span><small>${unit}</small></div>
       <div class="big num">−${won(allT)}</div>
-      <div class="ln2"><span>${plan}세에 남는 돈</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>매달 더 쓸 수 있는 돈</span><b class="num">${pm(allM)}</b></div><div class="ln2"><span>돈이 버티는 나이</span><b>${ageT(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageT(all.lastAge)}` : ''}</b></div>
+      <div class="ln2"><span>${plan}세 잔여 자산</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>월 생활비 여력</span><b class="num">${pm(allM)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
     </section>
     <section class="card list"><h3>절세 방법</h3>${items.map(item).join('')}</section>
     <section class="card list done"><h3>이미 반영된 방법</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>반영됨</small></div>`).join('')}</section>

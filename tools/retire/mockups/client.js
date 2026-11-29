@@ -36,7 +36,7 @@
       <div class="mk-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="mk-cap" aria-live="polite">
         <span data-ph="0">1년 동안 자산이 불어나요<br><b>모두 +${fmt(G)}</b></span>
-        <span data-ph="1">생활비로 쓸 만큼 꺼내요<br><b>자산에서 ${fmt(T)}</b>${f.nps >= MAN ? ` <small>+ 국민연금 ${sh(f.nps)}</small>` : ''}</span>
+        <span data-ph="1">생활비로 쓸 만큼 꺼내요<br><b>자산에서 ${fmt(T)}</b>${f.nps >= MAN ? ` <small>+ ${f.outName} ${sh(f.nps)}</small>` : ''}</span>
         <span data-ph="2">꺼낸 돈에서<br><b style="color:var(--bad)">세금·건보료 ${fmt(f.tax)}이 빠져요</b></span>
         <span data-ph="3">손에 남는 생활비<br><b style="color:var(--accent)">1년 ${fmt(f.net)} (매달 ${fmt(f.net / 12)})</b></span>
       </div>
@@ -51,7 +51,7 @@
           <div class="mk-lab" style="left:${X[k] - 9}px;width:${CW + 18}px"><b>${NAME[k]}</b><span class="av" data-k="${k}">${has[k] ? sh(f.b0[k]) : '없음'}</span></div>`).join('')}
         <i class="mk-lv" style="left:${LX}px;width:${LW}px;top:${FLOOR}px;height:0"></i>
         ${items.map((it, i) => `<i class="mk-chunk" data-i="${i}"></i><span class="mk-cl" data-i="${i}">${sh(it.amt)}</span>`).join('')}
-        ${f.nps >= MAN ? `<span class="mk-npsl" style="left:${LX - 20}px;width:${LW + 40}px;top:${FLOOR - f.nps * K - 64}px">국민연금</span>` : ''}
+        ${f.nps >= MAN ? `<span class="mk-npsl" style="left:${LX - 20}px;width:${LW + 40}px;top:${FLOOR - f.nps * K - 64}px">${f.outName}</span>` : ''}
         <i class="mk-tax" style="left:${LX}px;width:${LW}px;top:${FLOOR - gross}px;height:${taxH}px"></i>
         <span class="mk-taxl" style="top:${Math.max(0, FLOOR - gross - 30)}px">−${sh(f.tax)} 세금·건보료</span>
         <span class="mk-arrow" aria-hidden="true">→</span>

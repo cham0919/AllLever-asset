@@ -1043,12 +1043,75 @@ function improvements(p0) {
   };
 }
 
+// ── 시안(11/26)에서 만든 최적 계산·계획 개선하기를 앱 엔진으로 옮김(11/29) ──
+// 고르지 않는 것: 배당주 비중(사용자 선택), 배우자 증여(명의가 바뀌는 일), 없는 계좌 만들기(→ 계획 개선하기)
+const OWN = [
+  { id: 'pensionEarly', acc: 'pension', not: 'pensionLast' },
+  { id: 'pensionLast', acc: 'pension', not: 'pensionEarly' },
+  { id: 'harvest', acc: 'foreign' },
+  { id: 'fillPension', acc: 'pension', work: true },
+  { id: 'openIsa', acc: 'isa', work: true }
+];
+function hasAcc(p, acc) {
+  const q = simulate(p);
+  return q.rows[0] ? q.rows[0].bal[acc] > 0 : false;
+}
+function optimize(p0, fixed) {
+  fixed = fixed || {};
+  const working = p0.annualSaving > 0 && simulate(p0).rows.some(x => x.phase === 'work');
+  const own = OWN.filter(m => (hasAcc(p0, m.acc) || (m.acc === 'pension' && fixed.fillPension) || (m.acc === 'isa' && fixed.openIsa)) && (!m.work || working) && !fixed[m.id]);
+  const short0 = simulate(p0, null, Object.assign({ uniformRates: true }, fixed)).lastAge < (p0.planAge || 95);
+  const years = (p0.planAge || 95) - p0.retireAge + 1;
+  const score = opt => {
+    const o = Object.assign({ uniformRates: true }, opt);
+    return short0 ? sustainableMonthly(p0, o) * 12 * years : netWealthAt(simulate(p0, null, o), simulate(p0).params.planAge);
+  };
+  const opt = Object.assign({}, fixed);
+  let best = score(opt);
+  for (;;) {   // 하나씩 더해 보며 가장 많이 좋아지는 것을 넣는다(더 좋아지지 않으면 멈춤)
+    let pick = null, val = best;
+    for (const m of own) {
+      if (opt[m.id] || (m.not && opt[m.not])) continue;
+      const v = score(Object.assign({}, opt, { [m.id]: true }));
+      if (v > val + 10000) { val = v; pick = m; }
+    }
+    if (!pick) break;
+    opt[pick.id] = true; best = val;
+  }
+  return opt;
+}
+// 계획 개선하기: 지금 없는 것을 더하면(계좌 만들기, 배우자 명의) 최적 계산보다 얼마나 좋아지나
+const NEWS = [
+  { id: 'fillPension', acc: 'pension', work: true, title: '연금저축·IRP를 만들어 해마다 900만원까지 넣기' },
+  { id: 'openIsa', acc: 'isa', work: true, title: 'ISA를 만들어 해마다 2,000만원까지 넣고 3년마다 연금계좌로 옮기기' },
+  { id: 'giftToSpouse', couple: true, title: '해외주식 절반을 배우자 이름으로' }
+];
+function improvements2(p0) {
+  const baseOpt = optimize(p0);
+  const b = simulate(p0, null, baseOpt), plan = b.params.planAge;
+  const working = p0.annualSaving > 0 && b.rows.some(x => x.phase === 'work');
+  const couple = b.params.persons.length === 2;
+  const baseM = sustainableMonthly(p0, baseOpt);
+  const bU = simulate(p0, null, Object.assign({ uniformRates: true }, baseOpt));
+  const list = [];
+  for (const m of NEWS) {
+    if (m.acc && hasAcc(p0, m.acc)) continue;
+    if (m.work && !working) continue;
+    if (m.couple && !couple) continue;
+    const opt = optimize(p0, { [m.id]: true });
+    const r = simulate(p0, null, opt), rU = simulate(p0, null, Object.assign({ uniformRates: true }, opt));
+    list.push({ id: m.id, title: m.title, opt, saving: effect(bU, rU), monthlyGain: sustainableMonthly(p0, opt) - baseM, lastAge: r.lastAge, baseLastAge: b.lastAge });
+  }
+  return { baseOpt, baseMonthly: baseM, list: list.filter(x => x.saving > 10000 || x.monthlyGain > 0).sort((a, c) => c.saving - a.saving) };
+}
+
+
 const api = {
   BASE_YEAR, ASSUMPTIONS, ORDER_BASIC, IMPROVEMENTS, KIND,
   progressive, incomeTax, pensionDeduction, pensionAcctRate, comprehensiveTax, privatePensionTax,
   foreignStockTax, pensionAnnualLimit, housePropertyBase, healthPropertyMonthly, healthInsurance,
   propertyTax, jongbuTax, npsEstimate, retireIncomeTax, pensionSplit, retireDrawTax, wageIncomeAmount, growLots, houseYear, healthYear, npsClaimAge, basicPension, basicPensionCouple,
-  simulate, sustainableMonthly, summary, improvements, taxToPlan, effect, netWealthAt
+  simulate, sustainableMonthly, summary, improvements, taxToPlan, effect, netWealthAt, optimize, improvements2
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.Retire = api;

@@ -133,7 +133,7 @@ ${body}
     const go = [[s.net, 'var(--accent)'], [s.taxSum, 'var(--bad)'], [s.debt, 'var(--faint)'], [s.extra, 'var(--c-pen)']].filter(([v]) => v >= 1e4);
     return `<div class="ldg">
       <div class="where" role="img" aria-label="들어오는 돈 ${won(s.inSum)} 중 손에 남는 돈 ${won(s.net)}, 세금·건보료 ${won(s.taxSum)}">${go.map(([v, c]) => `<i style="flex:${v / tot};background:${c}"></i>`).join('')}</div>
-      <div class="blk">${line('들어오는 돈', '', s.inSum, {cls: 'hd'})}${ins.map(([k, n, c, sub]) => line(n, sub(s), s.inc[k], {dot: c})).join('')}</div>
+      <div class="blk">${line('들어오는 돈', '한 달 평균 · 오늘 돈 가치로', s.inSum, {cls: 'hd'})}${ins.map(([k, n, c, sub]) => line(n, sub(s), s.inc[k], {dot: c})).join('')}</div>
       <div class="blk">${line('세금·건보료', '', s.taxSum, {cls: 'hd tx', minus: true})}${txs.map(([k, n, sub]) => line(n, sub(s), s.tax[k])).join('')}</div>
       ${s.debt >= 1e4 ? `<div class="blk">${line('남은 빚 갚기', '', s.debt, {cls: 'hd', minus: true})}</div>` : ''}
       ${s.extra >= 1e4 ? `<div class="blk">${line('다시 투자', '쓰고 남은 돈', s.extra, {cls: 'hd', minus: true})}</div>` : ''}
@@ -148,14 +148,13 @@ ${body}
     ['세금', ['해외주식은 미국 주식으로 보고 배당에서 미국 세금 15%를 뗌', '국민연금은 받는 금액 전체를 과세(2002년 전 납부분 비과세 미반영)', '연금저축·IRP 납입금은 모두 세액공제를 받은 것으로 봄. 일하는 동안 부부 각자 소득에 따라 13.2% 또는 16.5% 환급(한 사람 한 해 900만원까지), 환급액은 다시 넣음', '55세 전에는 다른 돈을 다 쓴 뒤에만 연금계좌를 해지하고 16.5%를 냄', '월세는 한 해 2,000만원 이하면 분리과세(필요경비 50%, 등록 임대 60%), 넘으면 종합과세', '세금 합계에는 계획 나이에 남은 돈을 한꺼번에 찾을 때의 세금도 포함']],
     ['건강보험료·은퇴 후 일', ['건강보험료는 그해 소득으로 계산(실제로는 1~2년 늦게 반영)', '건강보험료 재산은 집 공시가격만(전월세·대출 공제 미반영)', '소득·재산 기준을 맞추면 직장 다니는 가족의 피부양자로 봄', '60~64세에 버는 돈이 많으면 국민연금이 깎임', '은퇴 후 직장에 다니면 4대보험을 냄(65세 넘어 새로 들어가면 고용보험 제외)']]];
   const body = `<section class="card at">
-      <div class="ln hd"><span class="nm">은퇴할 때 자산<small>${R}세 · 현재 물가</small></span><b class="num big">${won(liq)}</b></div>
+      <div class="ln hd"><span class="nm">은퇴할 때 자산<small>${R}세 · 오늘 돈 가치로</small></span><b class="num big">${won(liq)}</b></div>
       <div class="where" aria-hidden="true">${atRows.map(([, v, c]) => `<i style="flex:${v / liq};background:${c}"></i>`).join('')}</div>
       ${atRows.map(([n, v, c]) => line(n, '', v, {dot: c})).join('')}
       <div class="sep"></div>
       ${line('집', '꺼내 쓰지 않음', houseNow, {cls: 'mute'})}${ar.debtLeft > 0 ? line('남은 빚', '', f(ar.debtLeft), {cls: 'mute', minus: true}) : ''}</section>
     <section class="card per">
       <div class="tabs" id="stg" role="tablist" aria-label="시기">${stages.map((s, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}"><b class="num">${s.a0}~${s.a1}세</b><small>${s.tag}</small></button>`).join('')}</div>
-      <div class="per-h"><span>한 달 평균</span><span>현재 물가</span></div>
       <div id="v" role="tabpanel">${V[0]}</div>
     </section>
     <section class="card list">
@@ -183,7 +182,7 @@ ${body}
 .tabs button[aria-selected="true"]{background:var(--ink);color:var(--card)}.tabs button[aria-selected="true"] small{color:inherit;opacity:.7}
 .per-h{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin:14px 0 6px}
 .blk{border-top:1px solid var(--line)}.blk .ln.hd+.ln{border-top:0}
-.ldg .where{margin-bottom:4px}
+.ldg .where{margin:14px 0 4px}
 .total span small{display:block;font-size:13px;font-weight:400;color:var(--sub);margin-top:2px}.total{display:flex;padding:8px 0;justify-content:space-between;align-items:center;min-height:60px;border-top:3px double var(--ink);font-weight:800;font-size:17px}.total b{font-size:26px;color:var(--accent);letter-spacing:-.02em}
 .ln.gap{border-top:0;margin-top:-6px}.ln.gap,.ln.gap b{color:var(--bad)}.ln.gap b{font-weight:800}
 .list{padding:0 18px}

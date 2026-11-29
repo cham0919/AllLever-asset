@@ -92,7 +92,11 @@
   const sheet = $('plan'); let lastFocus = null;
   const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); document.body.classList.add('planning'); document.body.style.setProperty('--ph', sheet.offsetHeight + 'px'); sheet.setAttribute('aria-hidden', 'false'); $('openPlan').setAttribute('aria-expanded', 'true'); scrollTo({top: document.querySelector('.hero').getBoundingClientRect().top + scrollY - document.querySelector('.bar').offsetHeight - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); $('s_ra').focus({preventScroll: true}); };
   const closePlan = () => { sheet.classList.remove('on'); document.body.classList.remove('planning'); sheet.setAttribute('aria-hidden', 'true'); $('openPlan').setAttribute('aria-expanded', 'false'); if (lastFocus) lastFocus.focus(); };
-  $('openPlan').onclick = openPlan; $('closePlan').onclick = closePlan;
+  $('openPlan').onclick = openPlan; $('openPlan2').onclick = openPlan;
+  // 아래 떠 있는 버튼은 숨길 수 있어요(이 기기에만 기억). 숨겨도 아래 목록의 '계획 조절하기'로 열어요
+  const DOCK_KEY = 'mm.retire.hideDock';
+  try { if (localStorage.getItem(DOCK_KEY) === '1') document.body.classList.add('nodock'); } catch (e) {}
+  $('hideDock').onclick = () => { document.body.classList.add('nodock'); try { localStorage.setItem(DOCK_KEY, '1'); } catch (e) {} toast("아래 목록의 '계획 조절하기'에서 열 수 있어요"); }; $('closePlan').onclick = closePlan;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); });
   $('reset2').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
   $('apply2').onclick = () => { if (cur.sum.stale) return; Object.assign(SAVED, C); saved = cur; steppers(); renderAll(); closePlan(); toast('이 계획으로 저장했어요. 레포트도 다시 계산돼요'); };

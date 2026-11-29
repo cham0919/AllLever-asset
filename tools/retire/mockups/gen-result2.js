@@ -33,7 +33,8 @@ const page = `<title>은퇴 설계 결과</title>
 .slw input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--card);border:2px solid var(--accent)}
 .slw .mk{position:absolute;top:4px;width:2px;height:24px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.45;pointer-events:none}
 .slsub{margin:0;font-size:13px;color:var(--sub)}
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 35%)}body.planning .dock{display:none}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 35%)}body.planning .dock,body.nodock .dock{display:none}body.nodock .wrap{padding-bottom:32px}
+.dockin{position:relative;max-width:440px;margin:0 auto}.dockx{position:absolute;top:-10px;right:-6px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--card);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)}.dockx::before{content:"";position:absolute;inset:-8px}
 .planbtn{display:flex;align-items:center;gap:10px;width:100%;max-width:440px;margin:0 auto;padding:13px 18px;border:0;border-radius:18px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.12),0 0 0 1.5px var(--accent) inset;color:var(--ink);text-align:left;cursor:pointer}
 .planbtn span{flex:1;min-width:0}.planbtn b{display:block;font-size:16px;color:var(--accent)}.planbtn small{display:block;font-size:13px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.planbtn em{flex:none;font-style:normal;font-size:12px;font-weight:800;color:#fff;background:var(--accent);border-radius:10px;padding:3px 8px}.planbtn em:empty{display:none}.planbtn i{font-style:normal;font-size:20px;color:var(--accent)}
 .plan{position:fixed;left:0;right:0;bottom:0;z-index:29;max-width:440px;max-height:60dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.2);transform:translateY(105%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}
@@ -108,6 +109,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 
 <section class="card links">
+  <button type="button" id="openPlan2" aria-controls="plan"><span>계획 조절하기</span><i>›</i></button>
   <button type="button" data-toast="나이별 숫자 표가 열려요"><span>계산 내역</span><i>›</i></button>
   <button type="button" data-toast="계획 개선하기가 열려요"><span>계획 개선하기</span><i>›</i></button>
   <button type="button" id="xlsx"><span>엑셀로 받기</span><i aria-hidden="true">↓</i></button>
@@ -125,7 +127,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </div>
   <div class="pfoot"><button type="button" id="reset2" disabled>되돌리기</button><button type="button" id="apply2" disabled>이대로 바꾸기</button></div>
 </div>
-<div class="dock" id="dock"><button type="button" class="planbtn" id="openPlan" aria-expanded="false" aria-controls="plan"><span><b>계획 조절하기</b><small id="planSum"></small></span><em id="chgN"></em><i aria-hidden="true">›</i></button></div>
+<div class="dock" id="dock"><div class="dockin"><button type="button" class="planbtn" id="openPlan" aria-expanded="false" aria-controls="plan"><span><b>계획 조절하기</b><small id="planSum"></small></span><em id="chgN"></em><i aria-hidden="true">›</i></button><button type="button" class="dockx" id="hideDock" aria-label="계획 조절하기 버튼 숨기기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>${read('../../../js/rules.js')}</script>

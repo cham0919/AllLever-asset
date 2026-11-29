@@ -180,10 +180,12 @@ const growHtml = `<div class="gch"><div class="gtop"><span class="num">${sh(D.gr
   <div class="lgd"><span><i style="background:var(--c-put)"></i>넣은 돈</span><span><i style="background:var(--c-grow)"></i>불어난 몫</span></div></div>`;
 const grew = D.preDebt - D.start - D.savedReal - D.refundReal;
 // 은퇴 후 자산 흐름(해마다, 주식·연금계좌·ISA·현금 쌓기) — 왼쪽부터 한 해씩 채워지는 애니메이션
-const AF = X.after, amax = Math.max(...AF.map(a => a.g.reduce((x, y) => x + y, 0))), atot = a => a.g.reduce((x, y) => x + y, 0);
-const afterHtml = `<div class="ach"><div class="gtop"><span class="num">${D.R}세 ${sh(atot(AF[0]))}</span><span class="num" id="aEnd" data-v="${atot(AF.at(-1))}">100세 끝 ${sh(atot(AF.at(-1)))}</span></div>
-  <script>const AMAX = ${amax};</script><div class="abars" id="abars">${AF.map(a => `<div title="${a.age}세 ${sh(atot(a))}">${[2, 1, 0].map(k => `<i data-h="${a.g[k] / amax * 150}" style="height:${a.g[k] / amax * 150}px;background:${GC[k]}"></i>`).join('')}</div>`).join('')}</div>
-  <div class="gax">${AF.map(a => `<span>${a.age === D.R || (a.age % 10 === 0 && a.age < 100) ? a.age + '세' : ''}</span>`).join('')}</div>
+const AF = X.after.filter(a => a.age === D.R || a.age % 5 === 0 || a.age === X.after.at(-1).age).filter((a, i, x) => x.findIndex(y => y.age === a.age) === i);
+const amax = Math.max(...AF.map(a => a.g.reduce((x, y) => x + y, 0))), atot = a => a.g.reduce((x, y) => x + y, 0);
+// 모으기 그래프처럼: 처음엔 모든 막대가 은퇴할 때 모습으로 서 있다가, 나이마다 크기·비율이 바뀌어요
+const afterHtml = `<div class="ach"><div class="gtop"><span class="num">${D.R}세 ${sh(atot(AF[0]))}</span><span class="num" id="aEnd" data-v="${atot(AF.at(-1))}" data-v0="${atot(AF[0])}">100세 끝 ${sh(atot(AF.at(-1)))}</span></div>
+  <div class="abars" id="abars">${AF.map(a => `<div title="${a.age}세">${[2, 1, 0].map(k => `<i data-h="${a.g[k] / amax * 150}" data-h0="${AF[0].g[k] / amax * 150}" style="height:${a.g[k] / amax * 150}px;background:${GC[k]}"></i>`).join('')}</div>`).join('')}</div>
+  <div class="gax">${AF.map(a => `<span>${a.age === AF.at(-1).age && a.age > 100 ? '' : a.age + '세'}</span>`).join('')}</div>
   <div class="lgd">${[0, 1, 2].map(k => `<span><i style="background:${GC[k]}"></i>${GN[k]}</span>`).join('')}</div></div>`;
 const afterSay = (() => { const a = atot(AF[0]), b = atot(AF.at(-1)); const peak = AF.reduce((m, x) => atot(x) > atot(m) ? x : m, AF[0]);
   return b >= a ? `매달 ${fmt(D.spend)}씩 쓰는데도 자산이 ${peak.age === AF.at(-1).age ? '계속' : `${peak.age}세까지`} 늘어나요` : `매달 ${fmt(D.spend)}씩 쓰면서 자산이 천천히 줄어요`; })();
@@ -206,7 +208,7 @@ const page = `<title>은퇴 계산 레포트</title>
 .jump::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--accent-soft)}.jump:first-child::before{top:25px}.jump:last-child::before{bottom:calc(100% - 25px)}
 .dt{position:relative;z-index:1;width:16px;height:16px;margin-top:4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--card)}.jump:first-child .dt,.jump:last-child .dt{background:var(--card);border:3px solid var(--accent);box-sizing:border-box}
 .jump{border-top:0}.jump.nolink{cursor:default}.jump.nolink i{visibility:hidden}
-.gch,.ach{margin:4px 0 6px}.abars{display:flex;align-items:flex-end;gap:1px;height:154px;margin-top:4px;border-bottom:1px solid var(--line)}.abars > div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}.abars i{display:block}.gtop{display:flex;justify-content:space-between;font-size:14px;font-weight:800;color:var(--sub)}
+.gch,.ach{margin:4px 0 6px}.abars{display:flex;align-items:flex-end;gap:6px;height:154px;margin-top:4px;border-bottom:1px solid var(--line)}.abars > div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}.abars i{display:block}.abars > div i:first-child{border-radius:4px 4px 0 0}.gtop{display:flex;justify-content:space-between;font-size:14px;font-weight:800;color:var(--sub)}
 .gbars{display:flex;align-items:flex-end;gap:3px;height:154px;margin-top:4px;border-bottom:1px solid var(--line)}
 .gbars > div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}.gbars i{display:block}.gbars .gr{background:var(--c-grow);border-radius:3px 3px 0 0}.gbars .pt{background:var(--c-put)}
 .gax{display:flex;gap:3px;margin-top:6px}.gax span{flex:1 1 0;min-width:0;font-size:13px;color:var(--sub);white-space:nowrap;overflow:visible;text-align:center}
@@ -338,19 +340,18 @@ const TERMS = ${JSON.stringify(TERMS)};
 const FLOWS = ${JSON.stringify(F)};
 ${fs.readFileSync(__dirname + '/client.js', 'utf8')}
 
-// 은퇴 후 자산 흐름: 화면에 들어오면 왼쪽(은퇴)부터 한 해씩 쌓이며 채워져요
+// 은퇴 후 자산 흐름: 모든 막대가 은퇴할 때 높이로 서 있다가, 각 나이의 크기·비율로 바뀌어요(모으기 그래프와 같은 움직임)
 (function(){
   const box = document.getElementById('abars'); if (!box) return;
-  const cols = [...box.children], end = document.getElementById('aEnd');
+  const segs = [...box.querySelectorAll('i')], end = document.getElementById('aEnd');
   const still3 = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   const shv = v => { v = v / 1e4; return v >= 1e4 ? (Math.round(v / 1e3) / 10) + '억' : Math.round(v).toLocaleString('ko-KR') + '만'; };
-  const tots = cols.map(c => +c.title.split(' ')[0].replace('세', ''));
-  const set = p => { const n = cols.length, upto = p * n;
-    cols.forEach((c, i) => { const f = Math.max(0, Math.min(1, upto - i)); c.querySelectorAll('i').forEach(b => b.style.height = (+b.dataset.h * f) + 'px'); c.style.opacity = f > 0 ? 1 : .25; });
-    const k = Math.max(0, Math.min(n - 1, Math.ceil(upto) - 1)); end.textContent = (p >= 1 ? '100세 끝 ' : tots[k] + '세 ') + shv(cols[k].querySelectorAll('i').length ? [...cols[k].querySelectorAll('i')].reduce((t, b) => t + +b.dataset.h, 0) / 150 * AMAX : 0); };
+  const ez = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const set = t => { const e = ez(t); segs.forEach(b => b.style.height = (+b.dataset.h0 + (+b.dataset.h - +b.dataset.h0) * e) + 'px');
+    end.textContent = '100세 끝 ' + shv(+end.dataset.v0 + (+end.dataset.v - +end.dataset.v0) * e); };
   if (still3) { set(1); return; }
   let played = false, raf = 0; set(0);
-  const play = () => { played = true; const t0 = performance.now(), D = 3200;
+  const play = () => { played = true; const t0 = performance.now(), D = 2600;
     const step = now => { const t = Math.min(1, (now - t0) / D); set(t); if (t < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); };
   const check = () => { const r = box.getBoundingClientRect(), vh = innerHeight; if (!played && r.top < vh * .75 && r.bottom > 0) play(); if (played && r.top > vh) { cancelAnimationFrame(raf); played = false; set(0); } };
   addEventListener('scroll', check, {passive: true}); check();

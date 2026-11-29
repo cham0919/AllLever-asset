@@ -371,12 +371,20 @@ test('48. 은퇴할 때 퇴직금 → IRP(이연퇴직소득)로 들어가고, �
 });
 
 // ── 11/26 오후: 원문 대조 보정·새 돈 비중 ──
-test('49. 국민연금 소득활동 감액은 60~64세에만(제63조의2)', () => {
+test('49. 국민연금 소득활동 감액은 출생연도별 수급 개시 연령부터 5년(제63조의2)', () => {
   const Y = new Date().getFullYear();
-  const q = a => E.simulate({ birthYear: Y - 59, retireAge: 59, planAge: 80, monthlyNeed: 2e6, inflation: 0, nps: { mode: 'direct', monthly: 1.5e6, startAge: 60 }, workAfter: [{ who: 0, monthly: 9e6, untilAge: 70, kind: 'wage' }], accounts: [{ kind: '현금', balance: 5e8 }] });
-  const r = q(), at = a => r.rows.find(x => x.age === a);
-  assert.ok(at(62).publicPension < at(66).publicPension - 1, '62세는 깎이고 66세는 안 깎여야 함');
-  assert.ok(Math.abs(at(62).publicPension - at(66).publicPension / 2) < 1, '감액은 연금의 절반까지');
+  const q = by => E.simulate({ birthYear: by, retireAge: Y - by + 1, planAge: 85, monthlyNeed: 2e6, inflation: 0, nps: { mode: 'direct', monthly: 1.5e6 }, workAfter: [{ who: 0, monthly: 9e6, untilAge: 75, kind: 'wage' }], accounts: [{ kind: '현금', balance: 5e8 }] });
+  // 1967년생: 64세부터 받음 → 64~68세 깎임, 69세부터 안 깎임
+  let r = q(1967), at = a => r.rows.find(x => x.age === a);
+  assert.equal(E.npsClaimAge(1967), 64);
+  assert.ok(at(65).publicPension < at(70).publicPension - 1, '65세는 깎이고 70세는 안 깎여야 함');
+  assert.ok(at(68).publicPension < at(70).publicPension - 1, '68세까지 깎임');
+  assert.ok(at(64).publicPension >= at(70).publicPension / 2 - 1, '감액은 연금의 절반까지');
+  assert.ok(at(63).publicPension === 0, '64세 전에는 안 받음');
+  assert.ok(Math.abs(at(69).publicPension - at(70).publicPension) < 1, '69세는 5년이 지나 안 깎임');
+  // 1970년생: 65세부터 → 65~69세 깎임(옛 60~64세 기준이면 하나도 안 깎였을 것)
+  r = q(1970); at = a => r.rows.find(x => x.age === a);
+  assert.ok(at(69).publicPension < at(70).publicPension - 1, '69세는 깎이고 70세는 안 깎여야 함');
 });
 test('50. 65세 넘어 새로 고용되면 고용보험 없음', () => {
   const Y = new Date().getFullYear();

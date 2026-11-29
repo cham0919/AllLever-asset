@@ -857,12 +857,13 @@ function simulate(p0, spendOverride, opt = {}) {
       if (w.kind === 'business') work[i].biz += amt; else { work[i].wage += amt; work[i].after65 = ages[i] - (age - p.retireAge) >= 65; }
     }
     const earnM = work.map(w => (wageIncomeAmount(w.wage) + w.biz) / 12);   // 월 소득금액
-    // 국민연금: 받는 나이부터. 60세 이상 65세 미만인 동안 소득이 A값보다 200만원 이상 많으면 깎인다(제63조의2, 2025-12-16 개정. 감액은 연금의 절반까지)
+    // 국민연금: 받는 나이부터. 출생연도별 수급 개시 연령부터 5년 동안 소득이 A값보다 200만원 이상 많으면 깎인다
+    // (제63조의2, 2025-12-16 개정·2026-06-17 시행. 감액은 연금의 절반까지. 예: 1969년생 이후 65~69세)
     const pubs = ppl.map((pp, i) => {
       if (ages[i] < pp.npsStart) return 0;
       let m = pp.npsMonthly * infl;
-      const over = earnM[i] - R('국민연금.A값')['2026'] * infl;
-      if (over > 0 && ages[i] >= 60 && ages[i] < 65) m -= Math.min(m / 2, progressive(over, R('국민연금.소득활동감액').구간));
+      const over = earnM[i] - R('국민연금.A값')['2026'] * infl, c0 = npsClaimAge(pp.birthYear);
+      if (over > 0 && ages[i] >= c0 && ages[i] < c0 + 5) m -= Math.min(m / 2, progressive(over, R('국민연금.소득활동감액').구간));
       return m * 12;
     });
     const incomeOf = takes => ppl.map((pp, i) => {

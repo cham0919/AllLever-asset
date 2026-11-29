@@ -165,7 +165,7 @@
       a.download = `은퇴설계_${C.ra}세은퇴.xlsx`; document.body.appendChild(a); a.click(); a.remove();
       toast('엑셀 파일을 내려받았어요');
     } catch (e) { toast('엑셀을 만들지 못했어요'); }
-    b.disabled = false; b.querySelector('span').textContent = '엑셀로 받기';
+    b.disabled = false; b.querySelector('span').textContent = '엑셀 다운로드';
   };
 
   let tt = 0; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200); };

@@ -105,9 +105,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 <section class="card links">
   <button type="button" id="openPlan2" aria-controls="plan"><span>계획 조절하기</span><i>›</i></button>
-  <button type="button" data-toast="나이별 숫자 표가 열려요"><span>계산 내역</span><i>›</i></button>
   <button type="button" data-toast="계획 개선하기가 열려요"><span>계획 개선하기</span><i>›</i></button>
-  <button type="button" id="xlsx"><span>엑셀로 받기</span><i aria-hidden="true">↓</i></button>
+  <button type="button" id="xlsx"><span>엑셀 다운로드</span><i aria-hidden="true">›</i></button>
   <button type="button" data-toast="처음 설정 화면이 열려요"><span>처음 설정 다시 보기</span><i>›</i></button>
 </section>
 </div>

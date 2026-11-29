@@ -2,21 +2,30 @@
 // ① 고침: 연말 잔액은 "그해 말 물가"로 나눠 현재 물가 기준으로 바꾼다(앱은 그해 초 물가로 나눠 2% 크게 보였음).
 const E = require('../../../js/retire.js');   // 앱 엔진(11/29: 부부·줄별 수익률·퇴직금·집 여러 채·월세·은퇴 후 소득·피부양자 반영)
 // 새 입력 화면으로 받는 정보를 모두 넣은 예시 부부
-let P = {birthYear: 1985, retireAge: 55, planAge: 95, spendMonthly: 4.5e6, inflation: 0.02, returnRate: 0.06, baseYear: 2026,
+let P = {birthYear: 1985, retireAge: 55, planAge: 95, spendMonthly: 6e6, inflation: 0.02, returnRate: 0.06, baseYear: 2026,
   annualSaving: 3e7, salary: 6e7, debt: 1.5e8, annualRepay: 1.2e7,
   nps: {mode: 'direct', monthly: 1.3e6}, severance: {amount: 8e7, years: 25},
   spouse: {birthYear: 1987, salary: 0, bizIncome: 3e7, nps: {mode: 'direct', monthly: 7e5}},
   workAfter: [{who: 1, monthly: 2e6, untilAge: 60, kind: 'business'}],
   accounts: [
     {kind: '현금', balance: 1980e4}, {kind: '현금', balance: 1220e4}, {kind: '현금', balance: 820e4},
-    {kind: '해외주식', balance: 1180e4, principal: 1000e4, holdings: [{w: 60, rate: 0.09, div: 0.006}, {w: 40, rate: 0.06, div: 0.035}]},
-    {kind: '해외주식', balance: 7860e4, principal: 5500e4, holdings: [{w: 100, rate: 0.09, div: 0.006}]},
+    {kind: '해외주식', balance: 1180e4, principal: 1000e4, holdings: [{w: 60, rate: 0.08, div: 0.006}, {w: 40, rate: 0.06, div: 0.035}]},
+    {kind: '해외주식', balance: 7860e4, principal: 5500e4, holdings: [{w: 100, rate: 0.08, div: 0.006}]},
     {kind: '해외주식', balance: 3040e4, principal: 2800e4, holdings: [{w: 100, rate: 0.06, div: 0.035}]},
     {kind: 'IRP', balance: 4070e4, severance: 2000e4},
     {kind: '연금저축', balance: 2000e4, owner: '배우자'},
     {kind: 'ISA', balance: 1500e4},
     {kind: '집', balance: 9e8, publicPrice: 6e8, since: 2015, owner: '공동명의', share: 0.5},
     {kind: '집', balance: 2.5e8, publicPrice: 1.6e8, since: 2020, use: 'rent', rent: 8e5, deposit: 5e7}]};
+const DIRECT = !!process.env.DIRECT;
+if (DIRECT) P = Object.assign({}, P, {birthYear: 1971, annualSaving: 0, salary: 0, debt: 0, annualRepay: 0, severance: null,
+  spouse: Object.assign({}, P.spouse, {birthYear: 1973, bizIncome: 0}),
+  accounts: [{kind: '현금', balance: 5e7},
+    {kind: '해외주식', balance: 1.5e8, principal: 1.1e8, holdings: [{w: 60, rate: 0.08, div: 0.006}, {w: 40, rate: 0.06, div: 0.035}]},
+    {kind: '해외주식', balance: 3e8, principal: 2e8, holdings: [{w: 100, rate: 0.08, div: 0.006}]},
+    {kind: '해외주식', balance: 1.5e8, principal: 1.3e8, holdings: [{w: 100, rate: 0.06, div: 0.035}]},
+    {kind: 'IRP', balance: 2.5e8, severance: 8e7}, {kind: '연금저축', balance: 1.2e8, owner: '배우자'}, {kind: 'ISA', balance: 6e7},
+    ...P.accounts.filter(a => a.kind === '집')]});
 const STK = P.accounts.filter(a => /주식|ETF/.test(a.kind));
 const stTot = STK.reduce((t, a) => t + a.balance, 0);
 const hs = STK.flatMap(a => { const w = a.holdings.reduce((t, h) => t + h.w, 0); return a.holdings.map(h => ({v: a.balance * h.w / w, div: h.div, rate: h.rate})); });
@@ -79,7 +88,9 @@ function base(){
   const sev = r.atRetire.severance || 0;
   const rentY = r.rows.find(x => x.phase === 'retire'), rentM = rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0;
   const workRows = r.rows.filter(x => x.phase === 'retire' && x.work > 0);
-  const extra = {couple: true, sev: sev / r.atRetire.infl, sevNominal: P.severance, rentM, rentTax: rentY ? rentY.tax.rent / 12 / rentY.infl : 0,
+  const after = [{age: R, g: grp(r.atRetire.bal, r.atRetire.infl)}];
+  r.rows.filter(x => x.phase === 'retire' && x.age <= 100).forEach(x => after.push({age: x.age + 1, g: grp(x.bal, endDefl(x))}));
+  const extra = {direct: DIRECT, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, v: a.balance, o: a.owner})), couple: true, sev: sev / r.atRetire.infl, sevNominal: P.severance, rentM, rentTax: rentY ? rentY.tax.rent / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: workRows.at(-1).age, gap: P.spouse.birthYear - P.birthYear} : null,
     houses: P.accounts.filter(a => a.kind === '집'), health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};
   return {extra, nowAge, R, planAge: P.planAge, spend: P.spendMonthly, realRet: (1 + P.returnRate) / (1 + P.inflation) - 1, ret: P.returnRate, infl: P.inflation,

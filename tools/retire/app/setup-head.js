@@ -22,7 +22,8 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     saving: LEDGER.saving > 0 ? LEDGER.saving : 0, mode: null, acc: [],
     saveMode: null, saveShare: {}, newHold: {}, editNew: null,
     invest: null, hold: [{nm: '', w: 100, r: 6, d: 1.5}], accHold: {}, editAcc: null,
-    house: null, houses: [{pub: null, use: 'live', rent: null, dep: null, since: null, reg: false}], region: '대도시', dependent: null, planAge: 95});
+    house: null, houses: [{pub: null, use: 'live', rent: null, dep: null, since: null, reg: false}], region: '대도시', dependent: null, planAge: 95,
+    asm: {infl: 2, cash: 2, savG: null, houseG: null}});   // 계산 가정(%). savG·houseG가 null이면 물가만큼
   // 저장된 입력 + 자산 탭 최근 잔액. 계좌는 자산 탭 항목(key)으로 맞추고, 계좌 번호로 저장한 값(종목·저축 비율)도 새 번호로 옮겨요
   const S = Object.assign(NEW(), SAVED && SAVED.st ? JSON.parse(JSON.stringify(SAVED.st)) : {});
   { const old = S.acc || [], byKey = new Map(old.map((a, i) => [a.key, [a, i]])), map = {};

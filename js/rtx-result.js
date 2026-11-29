@@ -67,7 +67,6 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
   <button type="button" id="openPlan2" aria-controls="plan"><span>계획 조절하기</span><i>›</i></button>
   <button type="button" id="rImp"><span>계획 개선하기</span><i>›</i></button>
   <button type="button" id="xlsx"><span>엑셀 다운로드</span><i aria-hidden="true">›</i></button>
-  <button type="button" id="rSetup"><span>처음 설정 다시 보기</span><i>›</i></button>
 </section>
 <p class="fine" style="margin:4px 6px 0">${E.BASE_YEAR}년 세법 기준 추정이에요. 세무·투자 상담이 아니에요.</p>
 </div>
@@ -219,7 +218,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
     };
     // 다른 화면으로
     $('rBack').onclick = rtxBack;
-    $('rSet').onclick = $('rSetup').onclick = () => rtxSetupOpen('review');
+    $('rSet').onclick = () => rtxSetupOpen('review');
     if ($('rRep')) $('rRep').onclick = () => rtxReportOpen();
     $('rImp').onclick = $('aply').onclick = () => rtxImproveOpen();
     $('mTax').onclick = () => rtxDetailOpen(cur && cur.stages[si] ? cur.stages[si].a0 : null);

@@ -15,6 +15,7 @@ const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
 .rtx::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
 .rtx .bar{top:0}
 .rtx .bar .rbk{width:64px;border:0;background:none;padding:0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx .bar .rbk.r{text-align:right}
+.rtx .asm button.rw{width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;padding:0;cursor:pointer;text-align:left}.rtx .asm button.rw b i{font-style:normal;font-size:14px;font-weight:700;color:var(--sub);margin-left:10px}.rtx .asm button.rw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rtx .bar .rbk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}`;
 function rtxStyle(p){
   if (!document.getElementById('rtxcss-base')) { const b = document.createElement('style'); b.id = 'rtxcss-base'; b.textContent = RTX_BASE_CSS; document.head.appendChild(b); }
@@ -145,8 +146,10 @@ function rtxParams(S, app){
   };
   const me = person('me');
   const p = Object.assign({baseYear: base, birthYear: S.by.me, retireAge: S.ra, planAge: S.planAge || 95, spendMonthly: (S.spend || 0) * 1e4,
-    inflation: 0.02, returnRate: 0.06, cashRate: 0.02, region: S.region || '대도시', dependent: S.dependent === 'yes',
+    inflation: (S.asm && S.asm.infl != null ? S.asm.infl : 2) / 100, returnRate: 0.06, cashRate: (S.asm && S.asm.cash != null ? S.asm.cash : 2) / 100, region: S.region || '대도시', dependent: S.dependent === 'yes',
     annualSaving: D || S.ra <= nowAge ? 0 : Math.max(0, S.saving || 0) * 1e4, debt: D ? 0 : app.debt || 0, annualRepay: D ? 0 : app.repay || 0}, me);
+  if (S.asm && S.asm.savG != null && !D) p.savingGrowth = S.asm.savG / 100;
+  if (S.asm && S.asm.houseG != null) p.houseGrowth = S.asm.houseG / 100;
   if (S.couple && S.by.sp) p.spouse = Object.assign({birthYear: S.by.sp}, person('sp'));
   if (S.work) p.workAfter = people.filter(w => S.wk[w].on && S.wk[w].amt > 0).map(w => ({who: w === 'me' ? 0 : 1, monthly: S.wk[w].amt * 1e4, untilAge: S.wk[w].to, kind: S.wk[w].kind === '근로' ? 'wage' : 'business'}));
   // 계좌

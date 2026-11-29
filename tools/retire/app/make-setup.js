@@ -15,7 +15,10 @@ rep("'국민연금은 <b>65세</b>부터'", "`국민연금은 <b>${CA()}세</b>�
 rep('${65 + (S.npsStart.m', '${CA() + (S.npsStart.m');
 rep("$('back').hidden = cur === 0;", "$('back').hidden = false;");
 // 몇 살까지 계획할까요(본인 기준) — 확인 화면의 기본값 줄
-rep('<div class="rw"><span>몇 살까지 계획할까요</span><b>95세</b></div>', '<div class="rw"><span>몇 살까지 계획할까요</span><b>${S.planAge || 95}세</b></div>');
+// 계산 가정(물가·현금 이자·계획 나이·저축·집값)을 눌러서 바꾸는 줄로(11/29). 화면 코드는 setup-tail.js의 asmHtml·asmBind
+{ const a = mid.indexOf('<details class="asm">'), b = mid.indexOf('</details>', a); if (a < 0 || b < 0) throw new Error('계산 가정 칸을 못 찾음'); mid = mid.slice(0, a) + '${asmHtml()}' + mid.slice(b + '</details>'.length); }
+rep("bind: () => ROOT.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { back2review = true;", "bind: () => { asmBind(); ROOT.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { back2review = true;");
+rep("render(); ROOT.scrollTo(0, 0); }),\n      ok: () => true, next: '계산하기'}", "render(); ROOT.scrollTo(0, 0); }); },\n      ok: () => true, next: '계산하기'}");
 // 가계부 기록이 없으면 평균 안내 줄을 빼요
 rep('<p class="hint">가계부 최근 6개월 평균 지출은 <b>${LEDGER.spend}만원</b>이에요. ', '<p class="hint">${LEDGER.spend ? `가계부 최근 6개월 평균 지출은 <b>${LEDGER.spend}만원</b>이에요. ` : \'\'}');
 rep('<p class="hint">가계부 최근 12개월 저축은 <b>${won(LEDGER.saving)}</b>이에요.</p>', '${LEDGER.saving ? `<p class="hint">가계부 최근 12개월 저축은 <b>${won(LEDGER.saving)}</b>이에요.</p>` : \'\'}');

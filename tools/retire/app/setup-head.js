@@ -1,0 +1,33 @@
+// 은퇴 설계: 조건 입력(11/29 시안 v17). 한 화면에 질문 하나. 자산 탭·가계부 숫자로 미리 채워요.
+// 생성 파일: node tools/retire/app/make-setup.js (시안 tools/retire/mockups/client-setup.js의 화면 코드를 그대로 가져와요)
+// 입력값은 이 기기에만 저장해요(LS 'retire2'). 시트나 서버로 보내지 않아요.
+'use strict';
+function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
+  ROOT.innerHTML = `<div class="app">
+  <div class="top"><button type="button" class="back" id="back" aria-label="뒤로">‹</button><div class="prog" aria-hidden="true"><i id="bar"></i></div><span class="cnt" id="cnt"></span></div>
+  <main class="body" id="main"></main>
+  <div class="foot"><button type="button" class="next" id="next">다음</button><button type="button" class="skip" id="skip" hidden></button></div>
+</div><div class="toast" id="toast" role="status"></div>`;
+  const $ = id => ROOT.querySelector('#' + id);
+  const NOW = rtNowYear();
+  const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원
+  const num = s => { const v = parseFloat(String(s).replace(/[^\d.]/g, '')); return isNaN(v) ? null : v; };
+  const WHO = {me: '나', sp: '배우자'};
+  const APP = rtxAppData(), LEDGER = APP.ledger, SAVED = RTX.load();
+  const NEW = () => ({couple: null, by: {me: null, sp: null}, ra: 55, spend: LEDGER.spend || 300, sal: {me: null, sp: null},
+    sev: {me: {m: null, amt: null, yrs: null, unk: true}, sp: {m: null, amt: null, yrs: null, unk: true}},
+    nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},
+    inc: {me: null, sp: null}, biz: {me: null, sp: null}, ptab: 'me',
+    work: null, wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
+    saving: LEDGER.saving > 0 ? LEDGER.saving : 0, mode: null, acc: [],
+    saveMode: null, saveShare: {}, newHold: {}, editNew: null,
+    invest: null, hold: [{nm: '', w: 100, r: 6, d: 1.5}], accHold: {}, editAcc: null,
+    house: null, houses: [{pub: null, use: 'live', rent: null, dep: null, since: null, reg: false}], region: '대도시', dependent: null, planAge: 95});
+  // 저장된 입력 + 자산 탭 최근 잔액. 계좌는 자산 탭 항목(key)으로 맞추고, 계좌 번호로 저장한 값(종목·저축 비율)도 새 번호로 옮겨요
+  const S = Object.assign(NEW(), SAVED && SAVED.st ? JSON.parse(JSON.stringify(SAVED.st)) : {});
+  { const old = S.acc || [], byKey = new Map(old.map((a, i) => [a.key, [a, i]])), map = {};
+    S.acc = APP.acc.map((x, i) => { const s = byKey.get(x.key); if (!s) return {key: x.key, n: x.n, k: x.k, v: x.v};
+      map[s[1]] = i; const a = Object.assign({}, s[0], {key: x.key, n: x.n}); if (S.mode !== 'direct' || a.v == null) a.v = x.v; if (!a.k) a.k = x.k; return a; });
+    const re = o => { const n = {}; for (const [k, v] of Object.entries(o || {})) { if (k === 'cash') n.cash = v; else if (map[k] != null) n[map[k]] = v; } return n; };
+    S.accHold = re(S.accHold); S.newHold = re(S.newHold); S.saveShare = re(S.saveShare); S.editAcc = S.editNew = null; }
+  const CA = () => Retire.npsClaimAge(S.by.me || NOW - 40);   // 출생연도별 국민연금 받는 나이

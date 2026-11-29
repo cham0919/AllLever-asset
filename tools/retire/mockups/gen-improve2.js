@@ -77,7 +77,7 @@ ${body}
 const CAT = {pages: {}, where: {}};   // 경우 모음: 방법별 상세 보기(처음 나온 예시에서)
 function buildNew(P, file, label) {
   const plan = P.planAge || 95, R = Math.max(P.retireAge, P.baseYear - P.birthYear);   // 예시마다(검토 M5)
-  const ageN = a => a > plan ? `${plan}세 이후` : a + '세';
+  const ageN = a => a >= plan ? `${plan}세 이후` : (a + 1) + '세';   // 자산 소진 시점 = 돈이 모자라기 시작하는 나이(lastAge + 1, 검토 M13)
   // 비교는 입력한 종목별 수익률 그대로(11/29 결정). 엔진이 계좌 안 최적 방법을 고를 때만 수익률을 같게 맞춰 비교한다
   const baseOpt = E.optimize(P), U = o => o;
   const b = E.simulate(P, null, baseOpt), bU = E.simulate(P, null, U(baseOpt));

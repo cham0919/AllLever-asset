@@ -1,0 +1,220 @@
+// 은퇴 설계 새 화면(11/29 시안) 공통: 전체 화면 층, 화면별 CSS, 무거운 계산(Web Worker), 입력값 → 엔진 값.
+// (app.js를 나눈 파일이에요. index.html의 순서대로 불러와 같은 전역 범위를 써요)
+// 입력값은 이 기기에만 저장해요(LS 'retire2'). 시트나 서버로 보내지 않아요.
+'use strict';
+const RTX = {stack: [], st: null};
+
+/* ───────── 저장 ───────── */
+RTX.load = () => { const v = LS.get('retire2', null); return v && v.v === 2 ? v : null; };
+RTX.save = d => { LS.set('retire2', Object.assign({v: 2}, d)); RTX.cache.clear(); };
+
+/* ───────── 전체 화면 층 (뒤로 가기·밀어서 뒤로) ───────── */
+const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
+.rtx{position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+.rtx[hidden]{display:none}
+.rtx::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
+.rtx .bar{top:0}
+.rtx .bar .rbk{width:64px;border:0;background:none;padding:0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx .bar .rbk.r{text-align:right}
+.rtx .bar .rbk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}`;
+function rtxStyle(p){
+  if (!document.getElementById('rtxcss-base')) { const b = document.createElement('style'); b.id = 'rtxcss-base'; b.textContent = RTX_BASE_CSS; document.head.appendChild(b); }
+  if (document.getElementById('rtxcss-' + p)) return;
+  const s = document.createElement('style'); s.id = 'rtxcss-' + p; s.textContent = RTX_CSS[p] || ''; document.head.appendChild(s);
+}
+// page: 'setup' | 'result' | 'detail' | 'improve' | 'report'. build(root)가 화면을 그리고 정리 함수를 돌려줄 수 있어요
+function rtxOpen(page, build){
+  rtxStyle(page);
+  const el = document.createElement('div');
+  el.className = 'rtx'; el.dataset.p = page; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  document.body.appendChild(el); document.documentElement.classList.add('rtx-on');
+  const top = RTX.stack.at(-1); if (top) top.el.hidden = true;
+  const item = {page, el, off: null}; RTX.stack.push(item);
+  try { history.pushState({rtx: RTX.stack.length}, ''); } catch (e) {}
+  item.off = build(el) || null;
+  el.scrollTop = 0;
+  return el;
+}
+function rtxPop(){
+  const it = RTX.stack.pop(); if (!it) return;
+  try { it.off && it.off(); } catch (e) {}
+  it.el.remove();
+  const top = RTX.stack.at(-1);
+  if (top) { top.el.hidden = false; if (top.onShow) top.onShow(); }
+  else { document.documentElement.classList.remove('rtx-on'); if (typeof render === 'function') render(); }
+}
+const rtxBack = () => { if (RTX.stack.length) history.back(); };
+// 화면을 바꿔 끼우기(뒤로 가면 그 전 화면으로): 조건 입력을 마치고 결과로 갈 때
+function rtxReplace(page, build){ const it = RTX.stack.pop(); if (it) { try { it.off && it.off(); } catch (e) {} it.el.remove(); }
+  rtxStyle(page); const el = document.createElement('div'); el.className = 'rtx'; el.dataset.p = page; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  document.body.appendChild(el); document.documentElement.classList.add('rtx-on'); const item = {page, el, off: null}; RTX.stack.push(item); item.off = build(el) || null; el.scrollTop = 0; return el; }
+window.addEventListener('popstate', e => {
+  const want = (e.state && e.state.rtx) || 0;
+  while (RTX.stack.length > want) rtxPop();
+});
+// 화면 왼쪽 끝에서 오른쪽으로 밀면 뒤로
+(() => { let x0 = null, y0 = 0, dx = 0, drag = false, el = null;
+  document.addEventListener('touchstart', e => { x0 = null; const t = RTX.stack.at(-1); if (!t || e.touches.length > 1 || e.touches[0].clientX > 32) return;
+    if (t.el.querySelector('.hdim, .plan.on')) return; el = t.el; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; drag = false; }, {passive: true});
+  document.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (!drag) { if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { x0 = null; return; } if (dx < 10) return; drag = true; }
+    el.style.transition = 'none'; el.style.transform = `translateX(${Math.max(0, dx)}px)`; if (e.cancelable) e.preventDefault(); }, {passive: false});
+  const end = () => { if (x0 == null) return; x0 = null; const t = el;
+    if (drag && dx > 80) { t.style.transition = 'transform .17s ease-out'; t.style.transform = 'translateX(100%)'; setTimeout(rtxBack, 170); }
+    else { t.style.transition = ''; t.style.transform = ''; } drag = false; };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+})();
+// 화면 안 토스트(시안의 .toast)
+function rtxToast(root, m){ const t = root.querySelector('.toast'); if (!t) return toast(m); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ───────── 무거운 계산: Web Worker (안 되면 화면에서 바로) ───────── */
+RTX.cache = new Map();
+RTX.worker = null; RTX.seq = 0; RTX.wait = new Map();
+function rtxWorker(){
+  if (RTX.worker !== null) return RTX.worker;
+  try {
+    const w = new Worker('js/retire-worker.js');
+    w.onmessage = e => { const {id, ok, v, e: err} = e.data || {}; const f = RTX.wait.get(id); if (!f) return; RTX.wait.delete(id); ok ? f.res(v) : f.rej(new Error(err)); };
+    w.onerror = () => { RTX.worker = false; for (const f of RTX.wait.values()) f.retry(); RTX.wait.clear(); };
+    RTX.worker = w;
+  } catch (e) { RTX.worker = false; }
+  return RTX.worker;
+}
+const RTX_LOCAL = {
+  plan: (p, o) => { const opt = o || Retire.optimize(p); return {opt, max: Retire.sustainableMonthly(p, opt)}; },
+  improve: (p, base) => { const im = Retire.improvements2(p), d = Retire.divMixAdvice(p, base), ids = [...im.list.map(x => x.id), ...(d.best ? ['divMix'] : [])];
+    return {im, d, A: ids.length ? Retire.improveAll(p, ids) : {opt: base, ids: [], skipped: []}}; },
+  without: (p, base) => { const out = {}; for (const k of Object.keys(base || {})) { if (!base[k] || k === 'divMix') continue; const o = Object.assign({}, base); delete o[k]; out[k] = {opt: o, max: Retire.sustainableMonthly(p, o)}; } return out; },
+  monthly: (p, o) => Retire.sustainableMonthly(p, o),
+};
+// 같은 입력은 다시 계산하지 않아요
+function rtxCalc(job, ...args){
+  const key = job + '|' + JSON.stringify(args);
+  if (RTX.cache.has(key)) return RTX.cache.get(key);
+  if (RTX.cache.size > 80) RTX.cache.clear();
+  const local = () => new Promise((res, rej) => setTimeout(() => { try { res(RTX_LOCAL[job](...args)); } catch (e) { rej(e); } }, 0));
+  const w = rtxWorker();
+  const pr = !w ? local() : new Promise((res, rej) => { const id = ++RTX.seq; RTX.wait.set(id, {res, rej, retry: () => local().then(res, rej)}); w.postMessage({id, job, args}); });
+  RTX.cache.set(key, pr); pr.catch(() => RTX.cache.delete(key));
+  return pr;
+}
+
+/* ───────── 앱 데이터(자산 탭·가계부) ───────── */
+// 자산 탭 최근 잔액(만원). 부동산은 집 화면에서 따로 받아서 여기서는 뺀 목록과 합계를 따로 줘요
+function rtxAppData(){
+  const pts = assetPoints(), cur = pts.at(-1), inp = pts.length > 1 ? analysisInputs(pts) : {save: 0, expense: 0};
+  const out = {acc: [], estate: 0, debt: 0, repay: 0, ledger: {spend: Math.round((inp.expense || 0) / 1e4), saving: Math.round((inp.save || 0) * 12 / 1e4)}};
+  if (!cur) return out;
+  for (const a of S.years[cur.y].assets) {
+    if (a.big === '부채') continue;
+    const v = cur.val(a); if (!(v > 0)) continue;
+    const g = rtGuess(a);
+    if (g === '집') { out.estate += v; continue; }
+    out.acc.push({key: rtKey(a), n: a.small || a.mid, sub: a.mid, k: g, v: Math.round(v / 1e4)});
+  }
+  const ci = ymIdx(cur.y, cur.m), old = [...pts].reverse().find(p => ci - ymIdx(p.y, p.m) >= 12) || pts[0], months = ci - ymIdx(old.y, old.m);
+  out.debt = cur.debt || 0; out.repay = months > 0 ? Math.max(0, (old.debt - cur.debt) / months * 12) : 0;
+  return out;
+}
+
+/* ───────── 조건 입력 → 엔진 값 ───────── */
+const RTX_TAXABLE = k => ['해외주식', '국내주식', '국내상장 해외ETF'].includes(k);
+const RTX_SHELTER = k => ['ISA', '연금저축', 'IRP'].includes(k);
+const RTX_PENSION = k => ['연금저축', 'IRP'].includes(k);
+const RTX_BASIS = k => ['해외주식', '국내상장 해외ETF', 'ISA'].includes(k);
+// 기본값(잘 모르겠어요): 일반 증권 계좌 수익률 6%·배당 1.5%, ISA 6%, 연금저축·IRP 4.5%
+const rtxDefHold = k => RTX_PENSION(k) ? [{w: 100, r: 4.5, d: 0}] : k === 'ISA' ? [{w: 100, r: 6, d: 0}] : [{w: 100, r: 6, d: 1.5}];
+const rtxLots = (H, k) => (H || []).filter(h => h.w > 0).map(h => ({w: h.w, rate: (h.r || 0) / 100, div: RTX_SHELTER(k) ? 0 : (h.d || 0) / 100}));
+function rtxParams(S, app){
+  const NOW = rtNowYear(), people = S.couple ? ['me', 'sp'] : ['me'], D = S.mode === 'direct';
+  const base = D ? Math.max(NOW, S.by.me + S.ra) : NOW;   // 바로 넣기: 은퇴하는 해를 '지금'으로 보고, 넣은 금액(지금 돈 가치)으로 계산
+  const nowAge = base - S.by.me;
+  const claimOff = S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.m === 'late' ? S.npsStart.y : 0;
+  const sevAt = w => { const q = S.sev[w], left = Math.max(0, S.by.me + S.ra - NOW), tot = (q.yrs || 0) + left;
+    return {tot, amt: q.unk || !(q.amt > 0) ? (S.sal[w] || 0) / 12 * tot : q.yrs > 0 ? q.amt / q.yrs * tot : q.amt}; };
+  const working = () => !D && S.by.me + S.ra > NOW;   // 부부는 같은 해에 은퇴
+  const person = w => {
+    const o = {};
+    if (!D) { o.salary = (S.sal[w] || 0) * 1e4; if (S.biz[w] > 0) o.bizIncome = S.biz[w] * 1e4; }
+    const ca = Retire.npsClaimAge(S.by[w]) + claimOff;
+    o.nps = S.nps === 'know' ? {mode: 'direct', monthly: (S.npsAmt[w] || 0) * 1e4, startAge: ca}
+      : {mode: 'auto', years: S.npsY[w] || 0, monthlyIncome: Math.max(S.sal[w] || 0, S.biz[w] || 0) / 12 * 1e4, startAge: ca};
+    if (!D && S.sal[w] > 0 && S.sev[w].m === 'yes' && working()) { const x = sevAt(w); o.severance = {amount: x.amt * 1e4, years: Math.max(1, Math.round(x.tot))}; }
+    const sy = S.acc.find(a => RTX_PENSION(a.k) && !a.pu && a.sy > 0 && (a.o === '배우자') === (w === 'sp'));
+    if (sy) o.severanceYearsInIrp = sy.sy;
+    return o;
+  };
+  const me = person('me');
+  const p = Object.assign({baseYear: base, birthYear: S.by.me, retireAge: S.ra, planAge: S.planAge || 95, spendMonthly: (S.spend || 0) * 1e4,
+    inflation: 0.02, returnRate: 0.06, cashRate: 0.02, region: S.region || '대도시', dependent: S.dependent === 'yes',
+    annualSaving: D || S.ra <= nowAge ? 0 : Math.max(0, S.saving || 0) * 1e4, debt: D ? 0 : app.debt || 0, annualRepay: D ? 0 : app.repay || 0}, me);
+  if (S.couple && S.by.sp) p.spouse = Object.assign({birthYear: S.by.sp}, person('sp'));
+  if (S.work) p.workAfter = people.filter(w => S.wk[w].on && S.wk[w].amt > 0).map(w => ({who: w === 'me' ? 0 : 1, monthly: S.wk[w].amt * 1e4, untilAge: S.wk[w].to, kind: S.wk[w].kind === '근로' ? 'wage' : 'business'}));
+  // 계좌
+  const inv = S.acc.filter(a => RTX_TAXABLE(a.k) || RTX_SHELTER(a.k)), cash = S.acc.filter(a => a.k === '현금'), cashTot = cash.reduce((t, a) => t + a.v, 0) || 1;
+  const holdOf = i => S.invest === 'all' ? S.hold : S.invest === 'per' ? S.accHold[i] : null;
+  p.accounts = S.acc.map((a, i) => {
+    if (!a.k || a.k === '빼기' || !(a.v > 0) && !(S.saveShare[i] > 0)) return null;
+    const o = {kind: a.k, balance: (a.v || 0) * 1e4};
+    if (S.couple) { o.owner = a.o || '나'; if (o.owner === '공동명의') o.share = (a.js ?? 50) / 100; }
+    if (RTX_PENSION(a.k) && !a.pu) { if (a.sv > 0) { o.severance = a.sv * 1e4; if (a.st != null) o.severanceTax = a.st * 1e4; } if (a.nd > 0) o.nonDeductible = a.nd * 1e4; }
+    if (RTX_BASIS(a.k) && !a.bu && a.bs != null) o.principal = a.bs * 1e4;
+    if (inv.includes(a)) {
+      const H = holdOf(i);
+      if (H && H.length) o.holdings = rtxLots(H, a.k); else { o.holdings = rtxLots(rtxDefHold(a.k), a.k); o.assumed = true; }
+      if (S.newHold[i] && S.newHold[i].length) o.newHoldings = rtxLots(S.newHold[i], a.k);
+    }
+    if (S.saveMode === 'set') { const sh = a.k === '현금' ? (S.saveShare.cash || 0) * a.v / cashTot : S.saveShare[i] || 0; if (sh > 0) o.savingShare = sh / 100; }
+    return o;
+  }).filter(Boolean);
+  // 집: 공시가격은 입력, 시세는 자산 탭 부동산 합계를 공시가격 비율로 나눔(없으면 공시가격)
+  if (S.house) { const pubT = S.houses.reduce((t, h) => t + (h.pub || 0), 0) || 1;
+    S.houses.filter(h => h.pub > 0).forEach(h => {
+      const o = {kind: '집', balance: app.estate > 0 ? app.estate * h.pub / pubT : h.pub * 1e4, publicPrice: h.pub * 1e4, use: h.use || 'live'};
+      if (h.since) o.since = h.since;
+      if (S.couple) { o.owner = h.o || '나'; if (o.owner === '공동명의') o.share = (h.js ?? 50) / 100; }
+      if (h.use === 'rent') { o.rent = (h.rent || 0) * 1e4; o.deposit = (h.dep || 0) * 1e4; o.registered = !!h.reg; if (h.expU === false && h.exp != null) o.expense = h.exp * 1e4; }
+      p.accounts.push(o); });
+  }
+  return p;
+}
+// 입력에 "모르겠어요(추정)"가 들어간 곳: 결과에 "추정" 표시
+function rtxGuesses(S){
+  const g = [];
+  if (S.invest === 'def') g.push('수익률·배당률 기본값');
+  if (S.acc.some(a => RTX_PENSION(a.k) && a.pu)) g.push('연금 계좌 돈 나누기');
+  if (S.acc.some(a => RTX_BASIS(a.k) && a.bu)) g.push('넣은 원금');
+  if (S.nps === 'auto') g.push('국민연금 예상액');
+  if (S.houses.some(h => h.use === 'rent' && h.expU !== false)) g.push('월세 경비');
+  return g;
+}
+
+/* ───────── 들어가는 곳: 목표 탭 › 은퇴 설계 ───────── */
+function rtxStart(){
+  const d = RTX.load();
+  if (d && d.done && d.st) return rtxResultOpen();
+  rtxSetupOpen();
+}
+// 목표 탭 위 "은퇴 설계": 처음이면 시작하기, 입력을 마쳤으면 요약 한 장 + 결과 보기
+function viewRetire(){
+  const pts = assetPoints(), d = RTX.load(), done = d && d.done && d.st;
+  const head = goalSegHtml() + `<section class="card hero rtx-entry"><div class="label">은퇴 설계 <span class="rt-beta">베타</span></div>`;
+  if (!pts.length) { $('#view').innerHTML = head + `<p class="rt-p">자산 탭에 잔액을 먼저 입력하면, 지금 자산으로 은퇴 후 매달 얼마를 쓸 수 있는지 계산해 드려요.</p>
+    <button class="btn" data-act="homeAsset">잔액 입력하기</button></section>`; goalSegBind(); return; }
+  if (!done) { $('#view').innerHTML = head + `<div class="big2" style="margin:6px 0 4px">은퇴 후 매달 얼마를 쓸 수 있을까요</div>
+    <p class="rt-p">자산 탭 잔액과 가계부 지출로 은퇴 후 쓸 수 있는 돈, 세금·건강보험료까지 계산해요.</p>
+    <button class="btn" id="rtxGo">시작하기</button></section>
+    <p class="note" style="margin:2px 6px 0">베타 기능이에요. 입력한 값은 이 기기에만 저장돼요.</p>`;
+    goalSegBind(); $('#rtxGo').onclick = () => rtxSetupOpen(); return; }
+  const P = d.plan || {}, ra = P.ra ?? d.st.ra, spend = P.spend != null ? P.spend : d.st.spend * 1e4;
+  $('#view').innerHTML = head + `<div class="big2" id="rtxLine" style="margin:6px 0 4px">계산 중…</div>
+    <p class="rt-p num">${ra}세 은퇴 · 매달 ${money(spend)}</p>
+    <div class="rtx-max" id="rtxMax"></div>
+    <button class="btn" id="rtxGo">결과 보기</button><button class="btn ghost" id="rtxEdit">처음 설정 다시 보기</button></section>
+    <p class="note" style="margin:2px 6px 0">${Retire.BASE_YEAR}년 세법 기준 추정이에요. 세무·투자 상담이 아니에요.</p>`;
+  goalSegBind();
+  $('#rtxGo').onclick = () => rtxResultOpen(); $('#rtxEdit').onclick = () => rtxSetupOpen('review');
+  rtxPlanNow().then(N => { const el = $('#rtxLine'); if (!el || !N) return; const a = N.r.lastAge;
+    el.textContent = a > 100 ? '100세 넘어서까지 쓸 수 있어요' : `${a + 1}세에 생활비가 모자라요`;
+    $('#rtxMax').textContent = `최대로 쓰면 한 달 ${N.max >= 4.99e7 ? '5,000만원 이상' : money(N.max)}`; })
+    .catch(() => { const el = $('#rtxLine'); if (el) el.textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
+}

@@ -1,0 +1,236 @@
+// 은퇴 설계: 결과 화면(11/29 시안 v2). 시안 tools/retire/mockups/client-result2.js를 앱으로 옮김.
+// 무거운 계산(엔진이 고른 방법·최대 월 생활비)은 Web Worker(js/retire-worker.js)에서, 미는 동안은 화면에서 빠르게 다시 그려요.
+'use strict';
+// 결과 화면이 쓰는 계산 바탕: 저장된 조건 + "계획 조절하기"로 바꾼 값 → 엔진 값
+function rtxBase(){
+  const d = RTX.load(); if (!d || !d.st) return null;
+  const BASE = rtxParams(d.st, rtxAppData());
+  const isStk = a => /주식|ETF/.test(a.kind), isInv = a => isStk(a) || /ISA|IRP|연금/.test(a.kind);
+  const lotsOf = a => a.holdings && a.holdings.length ? a.holdings : [{w: 1, rate: a.rate != null ? a.rate : BASE.returnRate, div: 0}];
+  const flat = acc => acc.flatMap(a => { const H = lotsOf(a), w = H.reduce((t, h) => t + h.w, 0); return H.map(h => ({v: a.balance * h.w / w, rate: h.rate, div: h.div || 0})); });
+  const avgOf = (hs, f) => { const v = hs.reduce((t, h) => t + h.v, 0) || 1; return hs.reduce((t, h) => t + h.v * f(h), 0) / v; };
+  const RATE0 = Math.round(avgOf(flat(BASE.accounts.filter(isInv)), h => h.rate) * 1000) / 10;   // 투자 계좌 전체 1년 수익률(%)
+  const plan0 = {ra: BASE.retireAge, saving: BASE.annualSaving, spend: BASE.spendMonthly, rate: RATE0};
+  const plan = Object.assign({}, plan0, d.plan || {});
+  // 수익률: 주식·ISA·연금저축·IRP 모든 투자 계좌를 같은 폭으로(계좌·종목 사이 차이는 그대로)
+  const params = c => { const p = JSON.parse(JSON.stringify(BASE)); p.retireAge = c.ra; p.annualSaving = c.saving; p.spendMonthly = c.spend;
+    const dr = (c.rate - RATE0) / 100;
+    if (dr) p.accounts.filter(isInv).forEach(a => { a.holdings = lotsOf(a).map(h => Object.assign({}, h, {rate: Math.max(0, h.rate + dr)})); });
+    return p; };
+  return {d, BASE, RATE0, plan0, plan, params, guesses: rtxGuesses(d.st)};
+}
+// 다른 화면(계산 내역·계획 개선하기·레포트)이 쓰는 "지금 계획"
+async function rtxPlanNow(){ const b = rtxBase(); if (!b) return null; const p = b.params(b.plan), h = await rtxCalc('plan', p, b.d.opt || null); return {b, p, opt: h.opt, max: h.max, r: Retire.simulate(p, null, h.opt)}; }
+
+function rtxResultOpen(replace){
+  const make = ROOT => {
+    const B = rtxBase(); if (!B) { ROOT.innerHTML = ''; setTimeout(rtxBack, 0); return; }
+    const E = Retire, BASE = B.BASE, $ = id => ROOT.querySelector('#' + id);
+    const fmt = v => { const n = v < 0; v = Math.round(Math.abs(v) / 1e4); if (!v) return '0원'; const e = Math.floor(v / 1e4), m = v % 1e4; return (n ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
+    const sh = v => { if (Math.abs(v) < 1e4) return '0원'; const n = v < 0; v = Math.abs(v) / 1e4; return (n ? '−' : '') + (v >= 1e4 ? (Math.round(v / 1e3) / 10) + '억' : Math.round(v).toLocaleString('ko-KR') + '만'); };
+    const sgn = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)).replace('−', '');
+    const GC = ['var(--c-stock)', 'var(--c-pen)', 'var(--c-cash)'], GN = ['주식', '연금계좌', 'ISA·현금'];
+    const STK2 = 'color-mix(in srgb, var(--c-stock) 45%, var(--card))';
+    const SRC = [['nps', '국민연금', 'var(--c-nps)'], ['work', '은퇴 후 번 돈', 'var(--c-work)'], ['rent', '월세', 'var(--c-rent)'], ['cash', 'ISA·현금', 'var(--c-cash)'], ['div', '주식 배당', 'var(--c-stock)'], ['sell', '주식 판 돈', STK2], ['pen', '연금저축·IRP', 'var(--c-pen)']];
+    const TN = {pensionAcct: '연금저축·IRP 세금', income: '종합소득세', foreignDivTax: '해외 배당 세금', stock: '해외주식 양도세', isa: 'ISA 세금', rent: '월세 소득세', social: '일하는 동안 4대보험', health: '건강보험료', house: '재산세·종부세'};
+    const NOW = BASE.baseYear - BASE.birthYear;
+    const DIRECT = B.d.st.mode === 'direct';
+    const SAVED = Object.assign({}, B.plan);
+    let C = Object.assign({}, SAVED);
+    const spMax = Math.max(1.5e7, Math.ceil(SAVED.spend * 2 / 1e5) * 1e5);
+    ROOT.innerHTML = `<div class="wrap">
+<div class="bar"><button type="button" class="rbk" id="rBack" aria-label="뒤로">‹ 뒤로</button><b>은퇴 설계</b><button type="button" class="rbk r" id="rSet">설정</button></div>
+<button type="button" class="repbtn" id="rRep"><span><b>은퇴 계산 레포트</b></span><i>›</i></button>
+<section class="card hero">
+  <small class="k" id="hK"></small>
+  <p class="big" id="hBig">계산 중…</p>
+  <div class="tiles"><div><small>은퇴할 때</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>최대로 쓰면 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
+  <button type="button" class="aply" id="aply" hidden><span id="aplyT"></span><i aria-hidden="true">›</i></button>
+  <p class="fine">현재 물가 기준 · 집 제외${B.guesses.length ? ` · 추정 포함(${B.guesses.join(', ')})` : ''}</p>
+</section>
+<section class="card">
+  <div class="h2"><h2>나이별 자산</h2><small>집 제외</small></div>
+  <svg class="ch" id="ach" viewBox="0 0 320 190" role="img" aria-label="나이별 자산 그래프"></svg>
+  <div class="lgd"><span><i style="background:var(--c-stock)"></i>주식</span><span><i style="background:var(--c-pen)"></i>연금계좌</span><span><i style="background:var(--c-cash)"></i>ISA·현금</span><span id="lgdSaved" hidden><i class="ln"></i>지금 계획</span></div>
+  <input class="rng" id="age" type="range" max="100" step="1" aria-label="나이 고르기">
+  <div class="sel" aria-live="polite"><div class="t"><b id="sAge"></b><span id="sPhase"></span></div><div class="tot num" id="sTot"></div><div id="sRows"></div></div>
+</section>
+<section class="card">
+  <div class="h2"><h2>매달 꺼내 쓰는 곳</h2><small>한 달 평균</small></div>
+  <div class="chips" id="chips" role="group" aria-label="시기 고르기"></div>
+  <div class="stack" id="mStack"></div>
+  <div id="mRows"></div>
+  <button type="button" class="taxln" id="mTax"><span>세금·건보료</span><b class="num neg" id="mTaxT"></b><i aria-hidden="true">›</i></button>
+  <div class="net"><span>손에 남는 돈</span><b class="num" id="mNet"></b></div>
+</section>
+<section class="card links">
+  <button type="button" id="openPlan2" aria-controls="plan"><span>계획 조절하기</span><i>›</i></button>
+  <button type="button" id="rImp"><span>계획 개선하기</span><i>›</i></button>
+  <button type="button" id="xlsx"><span>엑셀 다운로드</span><i aria-hidden="true">›</i></button>
+  <button type="button" id="rSetup"><span>처음 설정 다시 보기</span><i>›</i></button>
+</section>
+<p class="fine" style="margin:4px 6px 0">${E.BASE_YEAR}년 세법 기준 추정이에요. 세무·투자 상담이 아니에요.</p>
+</div>
+<div class="plan" id="plan" role="region" aria-labelledby="planT" aria-hidden="true">
+  <div class="ph"><h2 id="planT">계획 조절하기</h2><span class="calc" id="calc" hidden></span><button type="button" id="closePlan">닫기</button></div>
+  <div class="pbody">
+  <div class="sl" id="g_ra"><div class="slh"><span>은퇴 나이</span><b id="v_ra" class="num"></b></div><div class="slw"><input type="range" id="s_ra" min="${Math.min(NOW, SAVED.ra)}" max="${Math.max(70, SAVED.ra)}" step="1" aria-label="은퇴 나이"${DIRECT ? ' disabled' : ''}><i class="mk" id="m_ra" title="지금 계획" hidden></i></div></div>
+  <div class="sl" id="g_spend"><div class="slh"><span>은퇴 후 한 달 생활비</span><b id="v_spend" class="num"></b></div><div class="slw"><input type="range" id="s_spend" min="1000000" max="${spMax}" step="100000" aria-label="은퇴 후 한 달 생활비"><i class="mk" id="m_spend" title="지금 계획" hidden></i></div></div>
+  <div class="sl" id="g_rate"><div class="slh"><span>투자 1년 수익률</span><b id="v_rate" class="num"></b></div><div class="slw"><input type="range" id="s_rate" min="${Math.min(3, Math.floor(SAVED.rate))}" max="${Math.max(12, Math.ceil(SAVED.rate))}" step="0.5" aria-label="투자 1년 수익률"><i class="mk" id="m_rate" title="지금 계획" hidden></i></div></div>
+  </div>
+  <div class="pfoot"><button type="button" id="reset2" disabled>되돌리기</button><button type="button" id="apply2" disabled>이대로 바꾸기</button></div>
+</div>
+<div class="dock" id="dock"><div class="dockin"><button type="button" class="planbtn" id="openPlan" aria-expanded="false" aria-controls="plan"><span><b>계획 조절하기</b><small id="planSum"></small></span><em id="chgN"></em><i aria-hidden="true">›</i></button><button type="button" class="dockx" id="hideDock" aria-label="계획 조절하기 버튼 숨기기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></div>
+<div class="toast" id="toast" role="status"></div>`;
+
+    // ── 계산 결과를 화면·엑셀용으로 (h: {opt, max} = Web Worker 결과) ──
+    const liq = b => b.cash + b.isa + b.foreign + b.domestic + b.kretf + b.pension;
+    const grp = (b, d) => [(b.foreign + b.domestic + b.kretf) / d, b.pension / d, (b.isa + b.cash) / d];
+    function model(c, h, stale){
+      const p = B.params(c), o = h.opt, r = E.simulate(p, null, o), R = c.ra;
+      const endDefl = x => x.inflEnd || x.infl * (1 + p.inflation);
+      const years = r.rows.filter(x => x.age <= 100).map(x => {
+        const mo = v => v / 12 / x.infl;
+        return {age: x.age, year: x.year, phase: x.phase, g: grp(x.bal, endDefl(x)),
+          src: x.phase === 'retire' ? {nps: mo(x.publicPension + x.basicPension), rent: mo(x.rent || 0), work: mo(x.work || 0), pen: mo(x.take.pensionIn + x.take.pensionOut), div: mo(x.dividend), sell: mo(x.take.foreign + x.take.kretf + x.take.domestic), cash: mo(x.take.cash + x.take.isa + x.interest)} : null,
+          tax: x.phase === 'retire' ? Object.fromEntries(Object.keys(TN).map(k => [k, mo(x.tax[k] || 0)])) : null,
+          net: mo(Math.max(0, x.need - x.short - (x.debtRepay || 0)))};
+      });
+      const rt = years.filter(y => y.phase === 'retire'), sig = y => Object.entries(y.src).filter(([, v]) => v >= 1e4).map(([k]) => k).join();
+      const st = []; rt.forEach((y, i) => { if (!st.length || sig(y) !== sig(rt[i - 1])) st.push({a0: y.age, ys: []}); st.at(-1).ys.push(y); });
+      const merged = []; st.forEach((s, i) => { if (s.ys.length < 2 && st[i + 1]) { st[i + 1].a0 = s.a0; st[i + 1].ys = s.ys.concat(st[i + 1].ys); } else merged.push(s); });
+      const stages = merged.map(s => { const n = s.ys.length, avg = f => s.ys.reduce((t, y) => t + f(y), 0) / n;
+        return {a0: s.a0, a1: s.ys.at(-1).age, n, src: Object.fromEntries(Object.keys(s.ys[0].src).map(k => [k, avg(y => y.src[k])])), tax: Object.fromEntries(Object.keys(TN).map(k => [k, avg(y => y.tax[k])])), net: avg(y => y.net)}; });
+      const atRow = r.atRetire || {bal: r.rows[0] ? r.rows[0].bal : {cash: 0, isa: 0, foreign: 0, domestic: 0, kretf: 0, pension: 0}, infl: 1};
+      const atL = liq(atRow.bal) / atRow.infl, row100 = r.rows.find(x => x.age === 100);
+      const left100 = row100 ? liq(row100.bal) / endDefl(row100) : 0;
+      return {c, p, opt: o, years, stages, sum: {lastAge: r.lastAge, atL, left100, maxMonthly: h.max, stale: !!stale, retireAge: R},
+        cond: [['은퇴 나이', c.ra + '세'], ['한 달 생활비(현재 물가)', Math.round(c.spend / 1e4)], ...(DIRECT ? [] : [['은퇴 전 1년 저축', Math.round(c.saving / 1e4)]]),
+          ['투자 계좌 1년 수익률(배당 포함, 평균)', c.rate + '%'], ['물가', p.inflation * 100 + '%']]};
+    }
+    const full = c => rtxCalc('plan', B.params(c), null).then(h => model(c, h));
+
+    // ── 화면 ──
+    let saved = null, cur = null, age = SAVED.ra, si = 0, ticket = 0;
+    function recompute(){
+      $('calc').hidden = false; $('calc').classList.add('on');
+      const my = ++ticket;
+      full(C).then(m => { if (my !== ticket) return; cur = m; $('calc').classList.remove('on'); $('calc').hidden = true; renderAll(); })
+        .catch(() => { $('calc').classList.remove('on'); rtxToast(ROOT, '계산하지 못했어요. 값을 바꿔 다시 해 주세요'); });
+    }
+    let raf = 0;
+    function live(){ if (raf || !cur) return; raf = requestAnimationFrame(() => { raf = 0; cur = model(C, {opt: cur.opt, max: cur.sum.maxMonthly}, true); hero(); chart(); $('calc').hidden = false; $('calc').classList.add('on'); }); }
+    const SL = [['ra', v => v + '세'], ['spend', v => fmt(v)], ['rate', v => v + '%']];
+    function steppers(){
+      SL.forEach(([k, f]) => { const el = $('s_' + k); if (!el) return; el.value = C[k]; $('v_' + k).textContent = f(C[k]);
+        const pct = (C[k] - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', pct + '%');
+        const m = $('m_' + k); if (m) { m.style.left = `calc(12px + (100% - 24px) * ${(SAVED[k] - el.min) / (el.max - el.min)})`; m.hidden = C[k] === SAVED[k]; } });
+      const changed = Object.keys(C).filter(k => C[k] !== SAVED[k]);
+      $('reset2').disabled = $('apply2').disabled = !changed.length;
+      $('chgN').textContent = changed.length ? `${changed.length}개 바꿈` : '';
+    }
+    SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); live(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
+    const sheet = $('plan'); let lastFocus = null;
+    const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); ROOT.classList.add('planning'); ROOT.style.setProperty('--ph', sheet.offsetHeight + 'px'); sheet.setAttribute('aria-hidden', 'false'); $('openPlan').setAttribute('aria-expanded', 'true');
+      ROOT.scrollTo({top: ROOT.querySelector('.hero').getBoundingClientRect().top + ROOT.scrollTop - ROOT.querySelector('.bar').offsetHeight - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); $('s_spend').focus({preventScroll: true}); };
+    const closePlan = () => { sheet.classList.remove('on'); ROOT.classList.remove('planning'); sheet.setAttribute('aria-hidden', 'true'); $('openPlan').setAttribute('aria-expanded', 'false'); if (lastFocus && lastFocus.focus) lastFocus.focus(); };
+    $('openPlan').onclick = openPlan; $('openPlan2').onclick = openPlan;
+    // 아래 떠 있는 버튼은 숨길 수 있어요(이 기기에만 기억). 숨겨도 아래 목록의 '계획 조절하기'로 열어요
+    if (LS.get('retire.hideDock', false)) ROOT.classList.add('nodock');
+    $('hideDock').onclick = () => { ROOT.classList.add('nodock'); LS.set('retire.hideDock', true); rtxToast(ROOT, "아래 목록의 '계획 조절하기'에서 열 수 있어요"); };
+    $('closePlan').onclick = closePlan;
+    const onKey = e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); };
+    document.addEventListener('keydown', onKey);
+    $('reset2').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
+    $('apply2').onclick = () => { if (!cur || cur.sum.stale) return; Object.assign(SAVED, C); saved = cur;
+      const d = RTX.load(); d.plan = Object.assign({}, SAVED); RTX.save(d); steppers(); renderAll(); closePlan(); rtxToast(ROOT, '이 계획으로 저장했어요'); };
+
+    function hero(){
+      const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
+      $('hK').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)} 쓰기`;
+      $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지 <br>쓸 수 있어요' : `<em class="bad">${s.lastAge + 1}세</em>에 <br>생활비가 모자라요`;
+      const tile = (id, v, v0, f) => { $(id).textContent = f(v); const dl = $(id + 'd'); dl.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; dl.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
+      tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, v => v >= 4.99e7 ? '5,000만원 이상' : fmt(v));
+      // 결과에 이미 넣은 행동(엔진이 고른 방법)을 첫 화면에 알림
+      const AP = {fillPension: '연금저축·IRP 연 900만원 납입', harvest: '해외주식 비과세 한도 매도·재매수', openIsa: 'ISA 연 2,000만원 납입', pensionEarly: '연금 연 1,500만원까지 인출', pensionLast: '연금계좌 마지막 인출', giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정'};
+      const ap = Object.keys(cur.opt || {}).filter(k => cur.opt[k] && AP[k]);
+      $('aply').hidden = !ap.length;
+      $('aplyT').innerHTML = ap.length ? `<b>${AP[ap[0]]}</b>${ap.length > 1 ? ` 외 ${ap.length - 1}가지` : ''}를 한다고 보고 계산했어요` : '';
+      $('hMax').classList.toggle('stale', !!s.stale); if (s.stale) { $('hMaxd').textContent = '손 떼면 계산'; $('hMaxd').className = 'dl wait'; }
+      $('planSum').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)} · 수익률 ${C.rate}%`;
+    }
+    // 나이별 자산(쌓은 면) — 저장된 계획은 점선으로 겹쳐 비교
+    const W = 320, H = 190, L = 32, R = 8, Tp = 8, Bt = 22;
+    function chart(){
+      const Y = cur.years, S0 = saved.years, tot = y => y.g[0] + y.g[1] + y.g[2];
+      if (!Y.length) return;
+      const YMAX = Math.max(1, ...Y.map(tot), ...S0.map(tot)), STEP = YMAX > 1.6e9 ? 5e8 : YMAX > 8e8 ? 2e8 : YMAX > 2e8 ? 1e8 : YMAX > 5e7 ? 2e7 : 1e7, TOP = Math.ceil(YMAX / STEP) * STEP;
+      const x = a => L + (a - NOW) / Math.max(1, 100 - NOW) * (W - L - R), y = v => Tp + (1 - v / TOP) * (H - Tp - Bt);
+      let g = '';
+      for (let v = 0; v <= TOP + 1; v += STEP) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${v ? (v >= 1e8 ? v / 1e8 + '억' : v / 1e4 / 1e3 + '천만') : '0'}</text>`;
+      const acc = Y.map(() => 0);
+      [0, 1, 2].forEach(k => { const lo = acc.slice(); Y.forEach((p, i) => acc[i] += p.g[k]);
+        g += `<path d="${Y.map((p, i) => (i ? 'L' : 'M') + x(p.age).toFixed(1) + ' ' + y(acc[i]).toFixed(1)).join(' ')} ${Y.map((p, i) => 'L' + x(Y[Y.length - 1 - i].age).toFixed(1) + ' ' + y(lo[Y.length - 1 - i]).toFixed(1)).join(' ')}Z" fill="${GC[k]}" opacity=".9"/>`; });
+      if (Object.keys(C).some(k => C[k] !== SAVED[k])) g += `<path d="${S0.map((p, i) => (i ? 'L' : 'M') + x(p.age).toFixed(1) + ' ' + y(tot(p)).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      [NOW, C.ra, 80, 100].filter((v, i, a) => a.indexOf(v) === i && v >= NOW).forEach(a => g += `<text x="${x(a)}" y="${H - 6}" text-anchor="${a === 100 ? 'end' : a === NOW ? 'start' : 'middle'}">${a}세</text>`);
+      g += `<line x1="${x(C.ra)}" x2="${x(C.ra)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/><text x="${x(C.ra) + 4}" y="${Tp + 10}">은퇴</text>`;
+      const p = Y.find(q => q.age === age) || Y.at(-1);
+      g += `<line x1="${x(p.age)}" x2="${x(p.age)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${x(p.age)}" cy="${y(tot(p))}" r="5" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`;
+      $('ach').innerHTML = g;
+      $('lgdSaved').hidden = !Object.keys(C).some(k => C[k] !== SAVED[k]);
+      const prev = Y.find(q => q.age === p.age - 1);
+      $('sAge').textContent = p.age + '세'; $('sTot').textContent = fmt(tot(p));
+      $('sPhase').textContent = p.age < C.ra ? '은퇴 전 · 모으는 시기' : '은퇴 후';
+      $('sRows').innerHTML = [0, 1, 2].filter(k => p.g[k] > 5e3).map(k => `<div class="rw"><span><i class="dot" style="background:${GC[k]}"></i>${GN[k]}</span><b class="num">${fmt(p.g[k])}</b></div>`).join('') +
+        (prev ? `<div class="rw" style="border-top:1px solid var(--line);margin-top:4px"><span>1년 전보다</span><b class="num ${tot(p) < tot(prev) ? 'neg' : ''}">${sgn(tot(p) - tot(prev))}</b></div>` : '');
+      $('age').min = NOW; $('age').value = p.age;
+    }
+    const ach = $('ach');
+    const ageAt = e => { const r = ach.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W; return Math.max(NOW, Math.min(100, Math.round(NOW + (px - L) / (W - L - R) * (100 - NOW)))); };
+    let drag = false;
+    ach.addEventListener('pointerdown', e => { if (!cur) return; drag = true; age = ageAt(e); chart(); });
+    const pm = e => { if (drag && cur) { age = ageAt(e); chart(); } }, pu = () => drag = false;
+    ROOT.addEventListener('pointermove', pm); ROOT.addEventListener('pointerup', pu);
+    $('age').addEventListener('input', e => { age = +e.target.value; if (cur) chart(); });
+
+    // 매달 꺼내 쓰는 곳
+    function monthly(){
+      const S = cur.stages; if (!S.length) { $('chips').innerHTML = ''; $('mRows').innerHTML = ''; return; }
+      si = Math.min(si, S.length - 1);
+      $('chips').innerHTML = S.map((s, i) => `<button type="button" data-i="${i}" aria-pressed="${i === si}" class="${i === si ? 'on' : ''}">${s.a1 >= 100 ? s.a0 + '세~' : s.a0 + '~' + s.a1 + '세'}</button>`).join('');
+      $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { si = +b.dataset.i; monthly(); });
+      const s = S[si], rows = SRC.filter(([k]) => s.src[k] >= 5e3), gross = rows.reduce((t, [k]) => t + s.src[k], 0) || 1, tax = Object.values(s.tax).reduce((a, b) => a + b, 0);
+      $('mStack').innerHTML = rows.map(([k, , c]) => `<i style="width:${s.src[k] / gross * 100}%;background:${c}"></i>`).join('');
+      $('mRows').innerHTML = rows.map(([k, n, c]) => `<div class="rw"><span><i class="dot" style="background:${c}"></i>${n}</span><b class="num">${fmt(s.src[k])}</b></div>`).join('') + `<div class="rw" style="border-top:1px solid var(--line);margin-top:4px;font-weight:800"><span>꺼내는 돈</span><b class="num">${fmt(gross)}</b></div>`;
+      $('mTaxT').textContent = '−' + fmt(tax);
+      $('mNet').textContent = fmt(s.net);
+    }
+    function renderAll(){ hero(); chart(); monthly(); }
+
+    // 엑셀: 누를 때만 라이브러리를 불러와요(앱에 들어 있는 사본, 외부 CDN 안 씀)
+    const loadExcel = () => window.ExcelJS ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/exceljs.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    $('xlsx').onclick = async () => {
+      if (!saved) return;
+      const b = $('xlsx'); b.disabled = true; b.querySelector('span').textContent = '엑셀 만드는 중…';
+      try { await loadExcel(); const wb = await RetireXlsx.build(window.ExcelJS, saved), buf = await wb.xlsx.writeBuffer();
+        await saveFiles([{name: `은퇴설계_${SAVED.ra}세은퇴.xlsx`, buf}]); }
+      catch (e) { rtxToast(ROOT, '엑셀을 만들지 못했어요'); }
+      b.disabled = false; b.querySelector('span').textContent = '엑셀 다운로드';
+    };
+    // 다른 화면으로
+    $('rBack').onclick = rtxBack;
+    $('rSet').onclick = $('rSetup').onclick = () => rtxSetupOpen('review');
+    $('rRep').onclick = () => rtxReportOpen();
+    $('rImp').onclick = $('aply').onclick = () => rtxImproveOpen();
+    $('mTax').onclick = () => rtxDetailOpen(cur && cur.stages[si] ? cur.stages[si].a0 : null);
+
+    $('hK').textContent = `${SAVED.ra}세 은퇴 · 매달 ${fmt(SAVED.spend)} 쓰기`;
+    steppers();
+    full(SAVED).then(m => { saved = cur = m; renderAll(); }).catch(() => { $('hBig').textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
+    // 설정을 바꾸고 돌아오면 다시 계산(그대로면 그대로 둬요)
+    const me = RTX.stack.at(-1), sig = JSON.stringify(RTX.load());
+    me.onShow = () => { if (JSON.stringify(RTX.load()) === sig) return; try { me.off && me.off(); } catch (e) {} me.off = make(me.el) || null; };
+    return () => { document.removeEventListener('keydown', onKey); };
+  };
+  return replace && RTX.stack.length ? rtxReplace('result', make) : rtxOpen('result', make);
+}

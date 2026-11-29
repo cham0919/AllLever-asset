@@ -115,7 +115,7 @@ function goalSegBind(){
 /* ───────── 결과 화면 ───────── */
 const RT_C = {nps: 'var(--accent)', pen: 'var(--saving)', save: 'var(--fixed)', short: '#FFD3D6'};
 const rtAgeText = a => a > 100 ? '100세 이상' : a + '세';
-function viewRetire(){
+function viewRetireOld(){   // 11/29 이전 화면(새 화면: js/rtx.js viewRetire)
   const pts = assetPoints();
   if (!pts.length){ $('#view').innerHTML = goalSegHtml() + `<section class="card hero"><div class="label">은퇴 설계 <span class="rt-beta">베타</span></div>
     <p class="rt-p">자산 탭에 잔액을 먼저 입력하면, 지금 자산으로 언제 은퇴할 수 있는지 계산해 드려요.</p>

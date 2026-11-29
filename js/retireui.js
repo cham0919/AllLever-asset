@@ -3,7 +3,9 @@
 // 입력값은 이 기기에만 저장해요(LS 'retire2', 옛 화면은 'retire'). 시트나 서버로 보내지 않아요.
 S.gview = LS.get('gview', 'goal');   // 목표 탭 위 전환: goal 목표 순자산 / retire 은퇴 설계
 const rtNowYear = () => new Date().getFullYear();
-let RT = null;   // 옛 화면 입력값(쓰지 않아요). 초기화할 때 함께 지워요
+let RT = null;   // 옛 화면 입력값(쓰지 않아요)
+// 옛 은퇴 화면(11/29 이전) 입력값은 새 화면이 쓰지 않아서, 앱을 열 때 남아 있으면 이 기기에서 한 번 지워요
+try { if (localStorage.getItem(LSP + 'retire') != null) LS.del('retire'); } catch (e) {}
 // 은퇴 설계 입력값을 이 기기에서 모두 지워요(앱 초기화·구글 연결 해제)
 function rtClearAll(){ RT = null; ['retire', 'retire2', 'retire.hideDock'].forEach(k => LS.del(k)); if (typeof RTX !== 'undefined') RTX.cache.clear(); }
 

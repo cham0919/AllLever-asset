@@ -78,34 +78,34 @@
   let raf = 0;
   function live(){ if (raf) return; raf = requestAnimationFrame(() => { raf = 0; cur = model(C, true); hero(); chart(); $('calc').classList.add('on'); }); }
   // 조절 카드
-  const SL = [['ra', v => v + '세'], ['saving', v => fmt(v)], ['spend', v => fmt(v)], ['rate', v => v + '%'], ['mix', v => v + '%']];
+  const SL = [['ra', v => v + '세'], ['spend', v => fmt(v)], ['rate', v => v + '%']];
   function steppers(){
     SL.forEach(([k, f]) => { const el = $('s_' + k); if (!el) return; el.value = C[k]; $('v_' + k).textContent = f(C[k]);
       const pct = (C[k] - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', pct + '%');
       const m = $('m_' + k); if (m) { m.style.left = `calc(12px + (100% - 24px) * ${(SAVED[k] - el.min) / (el.max - el.min)})`; m.hidden = C[k] === SAVED[k]; } });
     const changed = Object.keys(C).filter(k => C[k] !== SAVED[k]);
-    $('apply').hidden = !changed.length;
+    $('apply').hidden = !changed.length; $('reset2').disabled = $('apply2').disabled = !changed.length;
     $('chgN').textContent = changed.length ? `${changed.length}개 바꿔 보는 중` : '지금 계획';
-    $('g_saving').hidden = DIRECT || C.ra <= NOW;
   }
   // 미는 동안은 위 두 카드(요약·나이별 자산)를 바로 바꾸고, 손을 떼면 최대 생활비까지 다시 계산
   SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); live(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
   const sheet = $('plan'); let lastFocus = null;
-  const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); document.body.classList.add('planning'); sheet.setAttribute('aria-hidden', 'false'); $('openPlan').setAttribute('aria-expanded', 'true'); scrollTo({top: document.querySelector('.hero').getBoundingClientRect().top + scrollY - document.querySelector('.bar').offsetHeight - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); $('s_ra').focus({preventScroll: true}); };
+  const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); document.body.classList.add('planning'); document.body.style.setProperty('--ph', sheet.offsetHeight + 'px'); sheet.setAttribute('aria-hidden', 'false'); $('openPlan').setAttribute('aria-expanded', 'true'); scrollTo({top: document.querySelector('.hero').getBoundingClientRect().top + scrollY - document.querySelector('.bar').offsetHeight - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); $('s_ra').focus({preventScroll: true}); };
   const closePlan = () => { sheet.classList.remove('on'); document.body.classList.remove('planning'); sheet.setAttribute('aria-hidden', 'true'); $('openPlan').setAttribute('aria-expanded', 'false'); if (lastFocus) lastFocus.focus(); };
   $('openPlan').onclick = openPlan; $('closePlan').onclick = closePlan;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); });
   $('reset').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
-  $('apply').onclick = () => { closePlan(); toast('이 계획으로 저장돼요. 레포트도 다시 계산돼요'); };
+  $('reset2').onclick = () => $('reset').onclick(); $('apply2').onclick = () => $('applyBtn').click();
+  $('applyBtn').onclick = () => { if (cur.sum.stale) return; Object.assign(SAVED, C); saved = cur; steppers(); renderAll(); closePlan(); toast('이 계획으로 저장했어요. 레포트도 다시 계산돼요'); };
 
   function hero(){
     const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
     $('hK').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)} 쓰기`;
-    $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지<br>쓸 수 있어요' : `<em class="bad">${s.lastAge}세</em>에<br>생활비가 모자라요`;
+    $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지 <br>쓸 수 있어요' : `<em class="bad">${s.lastAge}세</em>에 <br>생활비가 모자라요`;
     const tile = (id, v, v0, f) => { $(id).textContent = f(v); const d = $(id + 'd'); d.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; d.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
     tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, fmt);
     $('hMax').classList.toggle('stale', !!s.stale); if (s.stale) { $('hMaxd').textContent = '손 떼면 계산'; $('hMaxd').className = 'dl wait'; }
-    $('planSum').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)}${DIRECT ? '' : ` · 1년 저축 ${fmt(C.saving)}`}`;
+    $('planSum').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)} · 수익률 ${C.rate}%`;
   }
   // 나이별 자산(쌓은 면) — 저장된 계획은 점선으로 겹쳐 비교
   const W = 320, H = 190, L = 32, R = 8, Tp = 8, Bt = 22;

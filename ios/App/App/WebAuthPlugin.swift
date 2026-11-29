@@ -13,6 +13,12 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BiometricPlugin())
         bridge?.registerPluginInstance(SecureStorePlugin())
         bridge?.registerPluginInstance(AppSettingsPlugin())
+        // Xcode 27(iOS 26 이후 SDK)로 빌드하면 iOS가 웹 화면 위·아래 끝에 '스크롤 가장자리 효과'를 그려서
+        // 상태바 뒤가 하얀 띠로 보여요. 화면(CSS)이 안전 영역을 직접 칠하므로 이 효과는 꺼요.
+        if #available(iOS 26.0, *), let scroll = webView?.scrollView {
+            scroll.topEdgeEffect.isHidden = true
+            scroll.bottomEdgeEffect.isHidden = true
+        }
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(hideContent), name: UIApplication.willResignActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(showContent), name: UIApplication.didBecomeActiveNotification, object: nil)

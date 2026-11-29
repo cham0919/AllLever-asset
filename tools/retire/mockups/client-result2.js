@@ -84,8 +84,8 @@
       const pct = (C[k] - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', pct + '%');
       const m = $('m_' + k); if (m) { m.style.left = `calc(12px + (100% - 24px) * ${(SAVED[k] - el.min) / (el.max - el.min)})`; m.hidden = C[k] === SAVED[k]; } });
     const changed = Object.keys(C).filter(k => C[k] !== SAVED[k]);
-    $('apply').hidden = !changed.length; $('reset2').disabled = $('apply2').disabled = !changed.length;
-    $('chgN').textContent = changed.length ? `${changed.length}개 바꿔 보는 중` : '지금 계획';
+    $('reset2').disabled = $('apply2').disabled = !changed.length;
+    $('chgN').textContent = changed.length ? `${changed.length}개 바꿈` : '';
   }
   // 미는 동안은 위 두 카드(요약·나이별 자산)를 바로 바꾸고, 손을 떼면 최대 생활비까지 다시 계산
   SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); live(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
@@ -94,9 +94,8 @@
   const closePlan = () => { sheet.classList.remove('on'); document.body.classList.remove('planning'); sheet.setAttribute('aria-hidden', 'true'); $('openPlan').setAttribute('aria-expanded', 'false'); if (lastFocus) lastFocus.focus(); };
   $('openPlan').onclick = openPlan; $('closePlan').onclick = closePlan;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); });
-  $('reset').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
-  $('reset2').onclick = () => $('reset').onclick(); $('apply2').onclick = () => $('applyBtn').click();
-  $('applyBtn').onclick = () => { if (cur.sum.stale) return; Object.assign(SAVED, C); saved = cur; steppers(); renderAll(); closePlan(); toast('이 계획으로 저장했어요. 레포트도 다시 계산돼요'); };
+  $('reset2').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
+  $('apply2').onclick = () => { if (cur.sum.stale) return; Object.assign(SAVED, C); saved = cur; steppers(); renderAll(); closePlan(); toast('이 계획으로 저장했어요. 레포트도 다시 계산돼요'); };
 
   function hero(){
     const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
@@ -162,14 +161,14 @@
 
   // 엑셀
   $('xlsx').onclick = async () => {
-    const b = $('xlsx'); b.disabled = true; b.querySelector('b').textContent = '엑셀 만드는 중…';
+    const b = $('xlsx'); b.disabled = true; b.querySelector('span').textContent = '엑셀 만드는 중…';
     try {
       const wb = await RetireXlsx.build(ExcelJS, cur), buf = await wb.xlsx.writeBuffer();
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       a.download = `은퇴설계_${C.ra}세은퇴.xlsx`; document.body.appendChild(a); a.click(); a.remove();
       toast('엑셀 파일을 내려받았어요');
     } catch (e) { toast('엑셀을 만들지 못했어요'); }
-    b.disabled = false; b.querySelector('b').textContent = '엑셀로 받기';
+    b.disabled = false; b.querySelector('span').textContent = '엑셀로 받기';
   };
 
   let tt = 0; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200); };

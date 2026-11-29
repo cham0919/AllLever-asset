@@ -33,8 +33,9 @@ const page = `<title>은퇴 설계 결과</title>
 .slw input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--card);border:2px solid var(--accent)}
 .slw .mk{position:absolute;top:4px;width:2px;height:24px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.45;pointer-events:none}
 .slsub{margin:0;font-size:13px;color:var(--sub)}
-.planbtn{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;padding:14px 16px;border:0;border-radius:14px;background:var(--accent-soft);color:var(--ink);text-align:left;cursor:pointer}
-.planbtn span{flex:1;min-width:0}.planbtn b{display:block;font-size:16px;color:var(--accent)}.planbtn small{display:block;font-size:13px;color:var(--sub);margin-top:2px}.planbtn em{font-style:normal;font-size:12px;font-weight:800;color:var(--accent)}.planbtn i{font-style:normal;font-size:20px;color:var(--accent)}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 35%)}body.planning .dock{display:none}
+.planbtn{display:flex;align-items:center;gap:10px;width:100%;max-width:440px;margin:0 auto;padding:13px 18px;border:0;border-radius:18px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.12),0 0 0 1.5px var(--accent) inset;color:var(--ink);text-align:left;cursor:pointer}
+.planbtn span{flex:1;min-width:0}.planbtn b{display:block;font-size:16px;color:var(--accent)}.planbtn small{display:block;font-size:13px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.planbtn em{flex:none;font-style:normal;font-size:12px;font-weight:800;color:#fff;background:var(--accent);border-radius:10px;padding:3px 8px}.planbtn em:empty{display:none}.planbtn i{font-style:normal;font-size:20px;color:var(--accent)}
 .plan{position:fixed;left:0;right:0;bottom:0;z-index:29;max-width:440px;max-height:60dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.2);transform:translateY(105%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}
 .plan.on{transform:none;visibility:visible}
 .ph{display:flex;align-items:center;gap:10px;padding:16px 18px 6px}.ph h2{margin:0;font-size:19px;flex:1}.ph button{border:0;background:none;font-size:15px;font-weight:700;color:var(--sub);cursor:pointer;padding:6px}
@@ -43,19 +44,15 @@ const page = `<title>은퇴 설계 결과</title>
 .pbody{padding:0 18px}
 .pfoot{display:flex;gap:8px;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px))}.pfoot button{height:50px;border:0;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer}.pfoot button:disabled{opacity:.4;cursor:default}
 #reset2{flex:1;background:var(--chip);color:var(--sub)}#apply2{flex:2;background:var(--accent);color:#fff}
-body.planning .applybar{display:none}
-.applybar{z-index:31}
+
 @media (prefers-reduced-motion: reduce){.plan{transition:none}}
-body.planning .repbtn,body.planning .planbtn,body.planning .hero small.k,body.planning .fine,body.planning #age,body.planning .sel{display:none}
+body.planning .repbtn,body.planning .hero small.k,body.planning .fine,body.planning #age,body.planning .sel{display:none}
 body.planning .wrap{padding-bottom:calc(var(--ph,40dvh) + 16px)}
 body.planning .hero .big{font-size:21px;margin:2px 0 10px}body.planning .hero .big br{display:none}
 .plan .sl{padding:8px 0 2px}.plan .slh span{font-size:15px}.plan .slh b{font-size:17px}.plan .slw{margin-top:2px}
 .tiles b.stale{opacity:.45}.dl.wait{color:var(--sub);font-weight:600}
 body.planning .hero{padding-top:14px;padding-bottom:14px}body.planning .tiles div{padding:9px 10px}body.planning .tiles b{margin-top:3px}
 .calc{display:none;font-size:13px;color:var(--accent);font-weight:700}.calc.on{display:inline}
-.applybar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%)}
-.applybar > div{max-width:440px;margin:0 auto;display:flex;gap:8px}.applybar button{height:52px;border:0;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer}
-#reset{flex:1;background:var(--chip);color:var(--sub)}#applyBtn{flex:2;background:var(--accent);color:#fff}
 svg.ch{display:block;width:100%;height:auto;touch-action:pan-y;cursor:pointer}svg.ch text{font-size:11px;fill:var(--sub);font-family:var(--f-body)}
 .rng{width:100%;margin:6px 0 2px;accent-color:var(--accent)}
 .sel{margin-top:10px;padding:14px 16px;border-radius:14px;background:var(--bg)}.sel .t{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.sel .t b{font-size:20px}.sel .t span{font-size:14px;color:var(--sub)}.sel .tot{font-size:24px;font-weight:800;margin:4px 0 8px}
@@ -69,7 +66,7 @@ svg.ch{display:block;width:100%;height:auto;touch-action:pan-y;cursor:pointer}sv
 details{border-top:1px solid var(--line);margin-top:4px}summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:16px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary b{color:var(--bad)}summary span::after{content:" ⌄";color:var(--faint)}details[open] summary span::after{content:" ⌃"}
 .tx{display:flex;flex-direction:column;gap:8px;margin-top:6px}.tx div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:15px}.tx i{grid-column:1 / -1;display:block;height:8px;border-radius:4px;background:var(--bad);opacity:.75}
 .xl{display:flex;align-items:center;gap:14px;width:100%;padding:18px;border:0;border-radius:20px;background:var(--card);text-align:left;cursor:pointer;margin-bottom:14px}.xl svg{flex:none}.xl span{flex:1}.xl b{display:block;font-size:17px}.xl small{display:block;font-size:14px;color:var(--sub);margin-top:3px;line-height:1.5}.xl:disabled{opacity:.6}
-.links{display:flex;flex-direction:column}.links button{display:flex;justify-content:space-between;align-items:center;min-height:56px;border:0;border-top:1px solid var(--line);background:none;font-size:16px;font-weight:700;text-align:left;cursor:pointer}.links button:first-child{border-top:0}.links i{font-style:normal;color:var(--faint);font-size:20px}
+.links{display:flex;flex-direction:column}.links button:disabled{opacity:.6}.links button{display:flex;justify-content:space-between;align-items:center;min-height:56px;border:0;border-top:1px solid var(--line);background:none;font-size:16px;font-weight:700;text-align:left;cursor:pointer}.links button:first-child{border-top:0}.links i{font-style:normal;color:var(--faint);font-size:20px}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}.toast.on{opacity:1}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
@@ -81,7 +78,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <small class="k" id="hK"></small>
   <p class="big" id="hBig"></p>
   <div class="tiles"><div><small>은퇴할 때</small><b class="num" id="hAt"></b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft"></b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>최대로 쓰면 한 달</small><b class="num" id="hMax"></b><span class="dl" id="hMaxd"></span></div></div>
-  <button type="button" class="planbtn" id="openPlan" aria-expanded="false" aria-controls="plan"><span><b>계획 조절하기</b><small id="planSum"></small></span><em id="chgN"></em><i aria-hidden="true">›</i></button>
   <p class="fine">현재 물가 기준 · 집 제외</p>
 </section>
 
@@ -110,27 +106,26 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <div class="tx" id="txRows"></div>
 </section>
 
-<button type="button" class="xl" id="xlsx"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#1F7A4D"/><path d="M13 12l6 8-6 8M27 12l-6 8 6 8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
-  <span><b>엑셀로 받기</b><small>나이별 자산 · 생활비가 들어오는 곳 · 세금을 정리한 표 (지금 화면의 계획 그대로)</small></span></button>
 
 <section class="card links">
   <button type="button" data-toast="나이별 숫자 표가 열려요"><span>계산 내역</span><i>›</i></button>
   <button type="button" data-toast="계획 개선하기가 열려요"><span>계획 개선하기</span><i>›</i></button>
+  <button type="button" id="xlsx"><span>엑셀로 받기</span><i aria-hidden="true">↓</i></button>
   <button type="button" data-toast="처음 설정 화면이 열려요"><span>처음 설정 다시 보기</span><i>›</i></button>
 </section>
 </div>
 <div class="plan" id="plan" role="region" aria-labelledby="planT" aria-hidden="true">
-  <div class="ph"><h2 id="planT">계획 조절하기</h2><span class="calc" id="calc">최대 생활비 계산 중…</span><button type="button" id="closePlan">닫기</button></div>
+  <div class="ph"><h2 id="planT">계획 조절하기</h2><span class="calc" id="calc" hidden></span><button type="button" id="closePlan">닫기</button></div>
   <div class="pbody">
   
   
   <div class="sl" id="g_ra"><div class="slh"><span>은퇴 나이</span><b id="v_ra" class="num"></b></div><div class="slw"><input type="range" id="s_ra" min="${NOW}" max="70" step="1" aria-label="은퇴 나이"><i class="mk" id="m_ra" title="지금 계획" hidden></i></div></div>
   <div class="sl" id="g_spend"><div class="slh"><span>은퇴 후 한 달 생활비</span><b id="v_spend" class="num"></b></div><div class="slw"><input type="range" id="s_spend" min="1000000.0" max="${Math.max(1.5e7, P.spendMonthly * 2)}" step="100000.0" aria-label="은퇴 후 한 달 생활비"><i class="mk" id="m_spend" title="지금 계획" hidden></i></div></div>
-  <div class="sl" id="g_rate"><div class="slh"><span>투자 1년 수익률</span><b id="v_rate" class="num"></b></div><div class="slw"><input type="range" id="s_rate" min="3" max="12" step="0.5" aria-label="투자 1년 수익률"><i class="mk" id="m_rate" title="지금 계획" hidden></i></div><p class="slsub">모든 투자 계좌를 같은 폭으로 바꿔요. 계좌별 차이는 그대로예요.</p></div>
+  <div class="sl" id="g_rate"><div class="slh"><span>투자 1년 수익률</span><b id="v_rate" class="num"></b></div><div class="slw"><input type="range" id="s_rate" min="3" max="12" step="0.5" aria-label="투자 1년 수익률"><i class="mk" id="m_rate" title="지금 계획" hidden></i></div></div>
 </div>
   <div class="pfoot"><button type="button" id="reset2" disabled>되돌리기</button><button type="button" id="apply2" disabled>이대로 바꾸기</button></div>
 </div>
-<div class="applybar" id="apply" hidden><div><button type="button" id="reset">되돌리기</button><button type="button" id="applyBtn">이대로 바꾸기</button></div></div>
+<div class="dock" id="dock"><button type="button" class="planbtn" id="openPlan" aria-expanded="false" aria-controls="plan"><span><b>계획 조절하기</b><small id="planSum"></small></span><em id="chgN"></em><i aria-hidden="true">›</i></button></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>${read('../../../js/rules.js')}</script>
@@ -138,7 +133,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 <script>${read('xlsx-build.js')}</script>
 <script>
 const BASE = ${JSON.stringify(P)};
-${read('client-result2.js').replace("$('apply').onclick", "$('applyBtn').onclick")}
+${read('client-result2.js')}
 </script>`;
 fs.writeFileSync(__dirname + '/retire-result2.html', page);
 console.log('ok', page.length);

@@ -88,7 +88,7 @@ function buildNew(P, file) {
   const applied = Object.keys(baseOpt).filter(k => baseOpt[k] && APPLIED[k]);
   // 직접 해야 하는 것: 엔진 improvements2(계좌 만들기·배우자 명의) + 배당 줄이기(금융소득 1,000만원 넘는 해가 있을 때)
   const im2 = E.improvements2(P);
-  const NAME = {giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정', openIsa: 'ISA 개설 · 만기 시 연금계좌 이전', fillPension: '연금저축·IRP 세액공제 한도 납입'};
+  const NAME = {giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정', openIsa: 'ISA 개설 · 만기 시 연금계좌 이전', fillPension: '연금저축·IRP 개설 · 연 900만원 납입'};
   const cands = im2.list.map(x => ({id: x.id, title: NAME[x.id] || x.title, opt: x.opt}));
   const dmA = E.divMixAdvice(P, baseOpt);
   if (dmA.best) { const o = dmA.best.opt; cands.push({id: 'divMix', title: NAME.divMix, opt: o, dm: dmA.best}); }
@@ -108,9 +108,9 @@ function buildNew(P, file) {
     noDividend: () => ({why: ['건보료 반영 소득', '배당 전액', '매도차익 0원'], pair: [['배당', '건보료·종합과세에 포함'], ['판 이익', '건보료에 안 들어감']],
       todo: [[`${R}세 전에`, '배당이 많은 종목을 배당이 적은 종목으로 나눠서 교체'], ['은퇴 후', '필요한 만큼 팔아서 쓰기']],
       check: ['이자·배당 한 해 1,000만원 넘으면 건보료 소득에 전부 포함', '바꿀 때 판 이익에 양도세 22%(한 해 250만원 공제)']}),
-    openIsa: () => ({why: ['이자·배당 세율', '15.4%', '0~9.9%'], pair: [['일반 계좌 이익', '15.4%'], ['ISA 이익', '0~9.9%']], todo: [['지금', '증권사 앱에서 ISA(중개형) 만들기'], ['3년마다', '만기 때 연금계좌로 옮기기']],
+    openIsa: () => ({why: ['ISA 안 이익 세율', '15.4%', '0~9.9%'], pair: [['일반 계좌 이익', '15.4%'], ['ISA 이익', '0~9.9%']], todo: [['지금', '증권사 앱에서 ISA(중개형) 만들기'], ['3년마다', '만기 때 연금계좌로 옮기기']],
       check: ['해외주식은 국내 상장 해외지수 ETF로', '최근 3년 금융소득 종합과세 대상이면 가입 불가']}),
-    fillPension: () => ({why: ['연 900만원 납입 시 세액공제', '0원', '119만~149만원'], pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
+    fillPension: () => ({why: ['세액공제', '0원', '연 119만~149만원'], pair: [['한 해 900만원 넣으면', '돌려받는 세금'], ['13.2~16.5%', won(9e6 * 0.132) + '~']], todo: [['지금', '연금저축·IRP 만들기'], ['해마다', '900만원까지 넣기']],
       check: ['55세 전에 꺼내면 돌려받은 세금을 16.5%로 다시 냄']})};
   const unit = mon ? '월 생활비' : `${plan}세 잔여 자산`;
   const val = x => mon ? x.m : x.v;
@@ -119,7 +119,44 @@ function buildNew(P, file) {
   const bandsOf = o => { const r = E.simulate(P, null, U(o)), out = [];
     for (let a = R; a <= plan; a += 5) { const ys = r.rows.filter(x => x.phase === 'retire' && x.age >= a && x.age < Math.min(a + 5, plan + 1)); out.push({a, v: ys.reduce((t, x) => t + x.taxTotal / x.infl, 0) / ys.length}); }
     const by = {}; r.rows.filter(x => x.phase === 'retire' && x.age <= plan).forEach(x => Object.entries(x.tax).forEach(([k, v]) => { if (TNM[k]) by[k] = (by[k] || 0) + v / x.infl; })); return {out, by}; };
+  // 절세 효과 카드(공통): 5년마다 세금 막대 · 바뀌는 세금 종류 · 합계
+  const effCard = (x, extra) => { const A = bandsOf(baseOpt), B = bandsOf(x.opt), mx = Math.max(...A.out.map(y => y.v), ...B.out.map(y => y.v), 1);
+    const ch = Object.keys(TNM).map(k => [k, (B.by[k] || 0) - (A.by[k] || 0)]).filter(([, d]) => Math.abs(d) >= 1e5).sort((a, c) => Math.abs(c[1]) - Math.abs(a[1])).slice(0, 5).sort((a, c) => a[1] - c[1]);
+    return `<section class="card mo"><h3>절세 효과</h3><div class="lg"><span><i class="k0"></i>현재</span><span><i class="k1"></i>적용 후</span><small>연평균 세금·건보료(은퇴 후)</small></div>
+      <div class="bars" role="img" aria-label="5년마다 한 해 세금·건보료 비교">${A.out.map((y, j) => `<div class="bg"><div class="bb"><i class="k0" style="height:${y.v / mx * 100}%"></i><i class="k1" style="height:${B.out[j].v / mx * 100}%"></i></div><small>${y.a}세</small></div>`).join('')}</div>
+      ${ch.map(([k, d]) => `<div class="ln2"><span>${TNM[k]}</span><b class="num ${d < 0 ? 'good' : 'bad'}">${d < 0 ? '−' : '+'}${won(Math.abs(d))}</b></div>`).join('')}${extra || ''}
+      <div class="ln2 tot"><span>오늘~${plan}세 합계</span><b class="num ${x.t >= 0 ? 'good' : 'bad'}">${pm(-x.t)}</b></div></section>`; };
   const MORE = {
+    fillPension: x => { const ref = E.simulate(P, null, x.opt).rows.filter(y => y.phase === 'work').reduce((t, y) => t + (y.refund || 0) / y.infl, 0);
+      return `<section class="card mo"><h3>절세 원리</h3>
+        <div class="ln2"><span>세액공제</span><b class="num">0원 → <em class="good">연 119만~149만원</em></b></div>
+        <p>연금저축·IRP에 넣은 돈은 연 900만원(연금저축은 600만원)까지 13.2%를 세액공제로 돌려받아요. 총급여 5,500만원 이하(사업소득이 있으면 종합소득금액 4,500만원 이하)면 16.5%예요.</p>
+        <p>계좌 안에서는 배당·매매차익에 세금이 없고, 55세 이후 연금으로 받을 때 연 1,500만원까지 3.3~5.5%만 내요.</p></section>
+      ${effCard(x, ref >= 1e4 ? `<div class="ln2"><span>은퇴 전 세액공제 환급<small>합계</small></span><b class="num good">−${won(ref)}</b></div>` : '')}
+      <section class="card mo"><h3>진행 순서</h3><ol class="steps">
+        <li><b>지금</b><span>증권사 앱에서 연금저축계좌 개설(근로·사업소득이 있으면 IRP도)</span></li>
+        <li><b>매년</b><span>연금저축 600만원 + IRP 300만원까지 납입, 계좌 안에서 ETF 매수</span></li>
+        <li><b>연말정산·종합소득세 신고</b><span>세액공제 받기 · 환급금은 다시 투자</span></li>
+        <li><b>55세 이후</b><span>연 1,500만원 이내로 연금 수령</span></li></ol></section>
+      <section class="card mo"><h3>유의사항</h3><ul class="ck">
+        <li>55세 전에 해지하면 세액공제 받은 돈과 수익에 16.5%(기타소득세)를 내요</li>
+        <li>세액공제는 근로·사업소득이 있을 때만 받아요</li>
+        <li>연금으로 연 1,500만원을 넘게 받으면 16.5% 분리과세나 종합과세 중 고르게 돼요</li></ul>
+        <p class="law">근거: 소득세법 제59조의3(연금계좌 세액공제), 제64조의4·제129조(연금소득 과세)</p></section>`; },
+    openIsa: x => `<section class="card mo"><h3>절세 원리</h3>
+        <div class="ln2"><span>ISA 안 이익 세율</span><b class="num">15.4% → <em class="good">0~9.9%</em></b></div>
+        <p>ISA에서 번 이익은 200만원(서민형 400만원)까지 비과세이고, 넘는 이익도 9.9% 분리과세예요. 일반 계좌는 15.4%예요.</p>
+        <p>3년 만기 후 연금계좌로 옮기면 옮긴 돈의 10%(300만원까지)를 더 세액공제 받아요.</p></section>
+      ${effCard(x)}
+      <section class="card mo"><h3>진행 순서</h3><ol class="steps">
+        <li><b>지금</b><span>증권사 앱에서 중개형 ISA 개설</span></li>
+        <li><b>매년</b><span>연 2,000만원까지 납입, 국내 상장 해외지수 ETF 등 매수</span></li>
+        <li><b>3년마다</b><span>만기 금액을 연금계좌로 이전하고 새 ISA 개설</span></li></ol></section>
+      <section class="card mo"><h3>유의사항</h3><ul class="ck">
+        <li>3년 안에 해지하면 비과세 혜택이 사라져요</li>
+        <li>해외주식은 직접 담을 수 없어서 국내 상장 해외지수 ETF로 담아요</li>
+        <li>최근 3년 안에 금융소득 종합과세 대상이었다면 가입할 수 없어요</li></ul>
+        <p class="law">근거: 조세특례제한법 제91조의18, 소득세법 제59조의3</p></section>`,
     divMix: x => {
       const d = x.dm, i = d.x.findIndex(v => v != null), from = d.cur[i], to = d.x[i], down = to < from;
       const A = bandsOf(baseOpt), B = bandsOf(x.opt), mx = Math.max(...A.out.map(y => y.v), ...B.out.map(y => y.v), 1);
@@ -174,7 +211,7 @@ function buildNew(P, file) {
       <div class="id" id="d${i}" hidden>
         ${d.why ? `<div class="ln2"><span>${d.why[0]}</span><b class="num">${d.why[1]} → <em class="good">${d.why[2]}</em></b></div>` : ''}
         ${MORE[x.id] ? '' : `<div class="sub">할 일</div>${d.todo.map(([w, t]) => `<div class="td"><span class="num">${w}</span><span>${t}</span></div>`).join('')}<div class="sub">확인할 것</div><ul>${d.check.map(c => `<li>${c}</li>`).join('')}</ul>`}
-        <div class="fx"><span>세금·건보료</span><b class="num">${pm(-x.t)}</b></div><div class="fx"><span>${mon ? `${plan}세 잔여 자산` : '월 생활비'}</span><b class="num">${pm(mon ? x.v : x.m)}</b></div>${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
+        <div class="fx"><span>세금·건보료</span><b class="num">${pm(-x.t)}</b></div>${Math.abs(x.v) < 1e4 && x.r.lastAge !== b.lastAge ? `<div class="fx"><span>자산 소진 시점</span><b>${ageN(b.lastAge)} → ${ageN(x.r.lastAge)}</b></div>` : `<div class="fx"><span>${plan}세 잔여 자산</span><b class="num">${pm(x.v)}</b></div>`}${MORE[x.id] ? `<button type="button" class="more" data-more="${x.id}">상세 보기<i aria-hidden="true">›</i></button>` : ''}
       </div></div>`; };
   // 한쪽만 가진 사람: 안내만(상품을 고르지 않음)
   // 한쪽만 가진 사람: 방법과 같은 줄 모양, 오른쪽에 "참고"(효과 숫자 없음 · 상품을 고르지 않음)
@@ -217,7 +254,7 @@ function buildNew(P, file) {
 .id ul{margin:2px 0 0;padding-left:18px;font-size:14px;color:var(--sub);line-height:1.6}
 .fx{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
 .done .ap{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px dashed var(--line);font-size:15px}.done h3+.ap{border-top:0}.ap small{flex:none;font-size:13px;color:var(--sub)}
-.note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}.none{margin:8px 0 4px;font-size:15px;color:var(--sub)}.hp{margin:10px 0 0;font-size:14px;color:var(--sub);line-height:1.55}.hintit .sub{margin-top:12px}.ih .tag{flex:none;font-size:13px;font-weight:600;color:var(--sub)}.hint p{margin:6px 0 2px;font-size:15px;line-height:1.65}.ln2 span small{font-size:12px;color:var(--sub);margin-left:4px}
+.note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}.none{margin:8px 0 4px;font-size:15px;color:var(--sub)}.bar b{max-width:calc(100% - 120px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hp{margin:10px 0 0;font-size:14px;color:var(--sub);line-height:1.55}.hintit .sub{margin-top:12px}.ih .tag{flex:none;font-size:13px;font-weight:600;color:var(--sub)}.hint p{margin:6px 0 2px;font-size:15px;line-height:1.65}.ln2 span small{font-size:12px;color:var(--sub);margin-left:4px}
 .ln2 em{font-style:normal;font-weight:800}.ln2 b{white-space:nowrap}.ln2{gap:10px}.top .ln2:first-of-type{border-top:1px solid var(--line)}.top .big{margin-bottom:8px}.id .ln2:first-child{border-top:1px dashed var(--line)}.fx{font-size:15px!important}
 .btn{width:100%;height:54px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
@@ -247,3 +284,5 @@ buildNew(P, 'retire-improve2.html');
 const only = d => { const q = JSON.parse(JSON.stringify(P)); q.accounts.forEach(a => { if (a.holdings) a.holdings = [{w: 100, rate: d ? 0.06 : 0.08, div: d ? 0.035 : 0.006}]; }); return q; };
 buildNew(only(false), 'retire-improve2-growth.html');
 buildNew(only(true), 'retire-improve2-div.html');
+const noPen = () => { const q = JSON.parse(JSON.stringify(P)); q.accounts = q.accounts.filter(a => !/IRP|연금/.test(a.kind)); return q; };
+buildNew(noPen(), 'retire-improve2-nopen.html');

@@ -11,7 +11,10 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const $ = id => ROOT.querySelector('#' + id);
   // 키보드가 올라와 화면이 줄면, 입력 중인 칸이 아래 '다음' 버튼이나 키보드에 가리지 않게 화면 가운데로 옮겨요
   const kbFix = () => { if (!ROOT.isConnected) { window.removeEventListener('resize', kbFix); return; }
-    const a = document.activeElement; if (a && a.tagName === 'INPUT' && ROOT.contains(a)) setTimeout(() => { if (document.activeElement === a) a.scrollIntoView({block: 'center'}); }, 80); };
+    const a = document.activeElement; if (a && a.tagName === 'INPUT' && ROOT.contains(a)) setTimeout(() => { if (document.activeElement !== a) return;
+      // 이미 다 보이면(위 막대 아래, 아래 버튼 위) 움직이지 않아요. 가려질 때만 가운데로
+      const r = a.getBoundingClientRect(), top = (ROOT.querySelector('.top')?.getBoundingClientRect().bottom || 0) + 8, bot = (ROOT.querySelector('.foot')?.getBoundingClientRect().top || innerHeight) - 8;
+      if (r.top < top || r.bottom > Math.min(bot, (window.visualViewport ? visualViewport.height : innerHeight))) a.scrollIntoView({block: 'center'}); }, 80); };
   ROOT.addEventListener('focusin', kbFix); window.addEventListener('resize', kbFix);
   const NOW = rtNowYear();
   const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원

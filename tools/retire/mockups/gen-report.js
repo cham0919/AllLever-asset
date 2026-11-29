@@ -136,7 +136,7 @@ function strategyHtml(){
       !first ? '이 계획에서는 다른 돈으로 생활비를 채워서 현금은 그대로 남아요.' : first[0] <= D.R ? '거의 불어나지 않는 돈이라 먼저 써요. 그동안 주식과 연금계좌는 더 불어나요.' : `거의 불어나지 않는 돈이지만, 세금이 적게 붙는 다른 돈을 먼저 쓰고 ${first[0]}세부터 꺼내 써요.`, '', '']); }
   if (npsSt) cards.push(['var(--c-nps)', '국민연금', D.npsSp && D.npsMe ? `나 ${D.npsMe}세, 배우자 ${D.npsSp.age}세부터 받기` : `${npsSt.a0}세부터 받기`, D.npsSp && D.npsMe ? `각자 나이 기준이에요. 배우자가 ${D.npsSp.age}세가 될 때 나는 ${D.npsSp.myAge}세예요. 들어오는 만큼 다른 돈을 덜 꺼내요.` : '들어오는 만큼 다른 돈을 덜 꺼내요.', '', '']);
   if (!X.direct) cards.push(['var(--c-put)', '은퇴 전', `1년에 ${fmt(D.annualSaving)} 저축`,
-    `${O.fillPension ? '연금저축·IRP 900만원을 먼저 채우고, ' : ''}${O.openIsa ? 'ISA 2,000만원을 채우고, ' : ''}${O.fillPension || O.openIsa ? '나머지는' : '저축은'} 지금 계좌 비율대로 나눠 넣어요.`, '', D.debtPaid >= 1e4 ? `은퇴할 때 남은 빚 ${fmt(D.debtPaid)}은 모은 돈으로 한 번에 갚아요.` : '빚은 가계부 상환액대로 갚아서 은퇴 전에 끝나요.']);
+    X.saveSet && X.saveSet.length ? `저축은 직접 정한 비율대로 ${X.saveSet.map(x => `${esc(x.n)} ${x.s}%`).join(', ')}로 넣어요.` : `${O.fillPension ? '연금저축·IRP 900만원을 먼저 채우고, ' : ''}${O.openIsa ? 'ISA 2,000만원을 채우고, ' : ''}${O.fillPension || O.openIsa ? '나머지는' : '저축은'} 지금 계좌 비율대로 나눠 넣어요.`, '', D.debtPaid >= 1e4 ? `은퇴할 때 남은 빚 ${fmt(D.debtPaid)}은 모은 돈으로 한 번에 갚아요.` : '빚은 가계부 상환액대로 갚아서 은퇴 전에 끝나요.']);
   if (X.sev > 0 && !X.direct) cards.push(['var(--c-pen)', '퇴직금', `${fmt(X.sev)}을 IRP로 받아 연금으로`, `퇴직금을 한꺼번에 받으면 퇴직소득세를 다 내요. IRP로 옮겨 연금으로 받으면 그 세금의 70%만(11년째부터 60%) 내요.`, '', `${X.sevNominal.years}년 일한 퇴직금 기준이에요.`]);
   if (X.rentM > 0) cards.push(['var(--c-rent)', '세 준 집', `월세 ${fmt(X.rentM)} 받기`, `집이 두 채라 월세에 세금이 붙어요. 1년 월세가 2,000만원 이하라 14%로 따로 내는 것과 다른 소득과 합쳐 내는 것 중 적은 쪽으로 계산했어요. 한 달 약 ${fmt(X.rentTax)}이에요.`, '', '경비를 몰라서 재산세만 경비로 봤어요. 실제 경비를 넣으면 세금이 줄 수 있어요.']);
   if (X.work) cards.push(['var(--c-work)', '배우자 일', `배우자 ${X.work.to - X.work.gap}세까지 한 달 ${fmt(X.work.m)}`, '사업 순수입이라 소득세와 지역 건강보험료가 붙어요. 일하는 동안은 계좌에서 그만큼 덜 꺼내요.', '', '']);
@@ -171,9 +171,10 @@ const stageHtml = D.st.map((s, i) => {
       <h4>1년에 자산은 <span class="u">1년</span></h4>
       <div class="rw"><span>불어나는 돈</span><b class="num">+${fmt(G)}</b></div>
       <div class="rw"><span>꺼내 쓰는 돈</span><b class="num">−${fmt(Tk)}</b></div>
+      ${C - (G - Tk) >= 1e4 ? `<div class="rw"><span>쓰고 남아 다시 넣는 돈</span><b class="num">+${fmt(C - (G - Tk))}</b></div>` : ''}
       <div class="rw tot"><span>자산 변화</span><b class="num ${C < 0 ? 'neg' : ''}">${C >= 0 ? '+' : '−'}${fmt(Math.abs(C))}</b></div>
       ${f.nps >= 1e4 ? `<div class="rw ext"><span>따로 들어오는 돈(${f.outName})</span><b class="num">+${fmt(f.nps)}</b></div>` : ''}
-      <p>${C >= 0 ? `불어나는 돈 안에서 꺼내 쓰니까 자산이 줄지 않아요.` : G < 1e5 ? `이 시기 돈은 거의 불어나지 않아서 꺼내는 만큼 줄어요.` : `불어나는 돈보다 ${fmt(-C)} 더 꺼내 써서, 그만큼 모아 둔 돈이 줄어요.`}</p>
+      <p>${C >= 0 && G < Tk ? `꺼내 쓰는 돈이 불어나는 돈보다 많지만, 쓰고 남은 ${f.outName}을 다시 넣어서 자산이 늘어요.` : C >= 0 ? `불어나는 돈 안에서 꺼내 쓰니까 자산이 줄지 않아요.` : G < 1e5 ? `이 시기 돈은 거의 불어나지 않아서 꺼내는 만큼 줄어요.` : `불어나는 돈보다 ${fmt(-C)} 더 꺼내 써서, 그만큼 모아 둔 돈이 줄어요.`}</p>
       ${assetBox(s)}
     </div>`}
     <div class="box">
@@ -367,7 +368,7 @@ ${fs.readFileSync(__dirname + '/client.js', 'utf8')}
   const shv = v => { v = v / 1e4; return v >= 1e4 ? (Math.round(v / 1e3) / 10) + '억' : Math.round(v).toLocaleString('ko-KR') + '만'; };
   const ez = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   const set = t => { const e = ez(t); segs.forEach(b => b.style.height = (+b.dataset.h0 + (+b.dataset.h - +b.dataset.h0) * e) + 'px');
-    end.textContent = '100세 끝 ' + shv(+end.dataset.v0 + (+end.dataset.v - +end.dataset.v0) * e); };
+    end.textContent = '100세 끝 ' + shv(+end.dataset.v); };   // 끝 금액은 그림이 움직이기 전부터 최종 값으로(움직이는 중간 값이 결과로 오해되지 않게)
   if (still3) { set(1); return; }
   let played = false, raf = 0; set(0);
   const play = () => { played = true; const t0 = performance.now(), D = 2600;

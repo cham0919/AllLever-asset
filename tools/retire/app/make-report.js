@@ -32,7 +32,7 @@ let page = cut(gen, '<div class="rep">', '<div class="dim" id="dim"></div>');
 page = R(page, [
   ['<small>부부 · 지금 ${D.nowAge}세 · ${D.R}세 은퇴 · 2026년 세법 기준</small>', '<small>${X.couple ? \'부부\' : \'혼자\'} · ${X.direct ? \'\' : `지금 ${D.nowAge}세 · `}${D.R}세 은퇴 · ${Retire.BASE_YEAR}년 세법 기준</small>'],
   ['<small>연금저축·IRP에 남아요 · 세금 내기 전</small>', '<small>세금 내기 전</small>'],
-  ['집 두 채 ${fmt(D.house)}은 꺼내 쓰지 않아요. 월세와 집 세금·건보료만 계산에 넣었어요.', '${D.house > 0 ? `집 ${fmt(D.house)}은 꺼내 쓰지 않아요. ${X.rentM > 0 ? \'월세와 \' : \'\'}집 세금·건보료만 계산에 넣었어요.` : \'\'}'],
+  ['집 두 채 ${fmt(D.house)}은 꺼내 쓰지 않아요. 월세와 집 세금·건보료만 계산에 넣었어요.', '${D.house > 0 ? `자산 탭의 집 ${fmt(D.house)}은 꺼내 쓰지 않아요. ${X.rentM > 0 ? \'월세와 \' : \'\'}집 세금·건보료만 계산에 넣었어요.` : \'\'}'],
   ['연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. 세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>', '${D.left100[1] >= 1e4 ? \'연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. \' : \'\'}세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>'],
   ['<button type="button" class="card go">', '<button type="button" class="card go" id="rpGo">'],
   ['${D.infl * 100}%', '${Math.round(D.infl * 1000) / 10}%'],

@@ -167,7 +167,7 @@
     bars.forEach((b, i) => { const q = Math.max(0, Math.min(1, (t - i * per * .8) / (per * 2.2))), e = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
       b.querySelectorAll('i').forEach(x => x.style.height = (+x.dataset.h0 + (+x.dataset.h - +x.dataset.h0) * e) + 'px');
       if (q > 0) shown = +end.dataset.v0 + (+end.dataset.v - +end.dataset.v0) * (i / (n - 1)) * 1; });
-    end.textContent = shv(t >= 1 ? +end.dataset.v : shown);
+    end.textContent = shv(+end.dataset.v);   // 끝 금액은 처음부터 최종 값
   };
   const play = () => { played = true; const t0 = performance.now(), D = 2600;
     const step = now => { const t = Math.min(1, (now - t0) / D); set(t); if (t < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); };

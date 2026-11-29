@@ -52,75 +52,76 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--btn);outline-of
 .v1 tfoot td{border:0;border-top:2px solid var(--ink);padding-top:12px;font-weight:800;text-align:right}.v1 tfoot td:first-child{text-align:left}
 .v1 .add{margin-top:12px;align-self:flex-start;border:0;background:none;padding:6px 0;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 
-/* 2안: 포켓 */
-.v2 .pocket{margin-top:14px;border-radius:28px;padding:22px 22px 20px;background:var(--paper);box-shadow:0 10px 30px rgba(20,30,60,.06)}
-.v2 .pocket small{font-size:14px;color:var(--sub)}
-.v2 .pocket .amt{margin-top:2px;font-size:30px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.v2 .stack{display:flex;gap:3px;height:12px;margin-top:16px}
-.v2 .stack i{border-radius:6px;transition:flex-basis .35s cubic-bezier(.2,.8,.2,1)}
-.v2 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--sub)}
-.v2 .legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--c)}
-.v2 h1{margin:28px 4px 0;font-size:23px;line-height:1.4;font-weight:700;letter-spacing:-.025em}
-.v2 .rows{margin-top:16px;display:flex;flex-direction:column;gap:10px}
-.v2 .row{border-radius:20px;padding:14px 16px 12px;background:var(--tint)}
-.v2 .rh{display:flex;align-items:center;gap:8px}
-.v2 .rh input{flex:1;min-width:0;font-size:17px;font-weight:700}
-.v2 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.v2 .nums label{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:12px;background:var(--paper)}
-.v2 .nums small{font-size:12px;color:var(--sub);font-weight:600}
-.v2 .nums div{display:flex;align-items:baseline}
-.v2 .nums input{width:3.2em;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
-.v2 .add{margin-top:10px;width:100%;height:48px;border:0;border-radius:16px;background:var(--soft);font-size:15px;font-weight:700;color:var(--sub)}
-.v2 .sum{margin:14px 4px 0;display:flex;justify-content:space-between;font-size:15px;color:var(--sub)}
-.v2 .sum b{color:var(--ink);font-variant-numeric:tabular-nums}
+/* 공통: 토스·뱅크샐러드처럼 흰 바탕, 큰 글자, 테두리 없음 */
+.soft{--bg:#FFFFFF}
+body.w{background:#fff}body.w .foot{background:linear-gradient(rgba(255,255,255,0),#fff 30%)}body.w .pick{background:#fff} @media (prefers-color-scheme: dark){body.w,body.w .pick{background:var(--paper)}body.w .foot{background:var(--paper)}}
+.av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff;background:var(--c)}
+.hd{margin-top:14px}
+.hd small{font-size:15px;color:var(--sub)}
+.hd .amt{margin-top:2px;font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.say{margin:22px 0 0;font-size:22px;line-height:1.45;font-weight:700;letter-spacing:-.02em}
+.say em{font-style:normal}
+.gray{color:var(--sub);font-weight:600}
 
-/* 3안: 슬라이더 */
-.v3 .hd{margin-top:18px;display:flex;align-items:center;gap:12px}
-.v3 .ico{flex:none;width:44px;height:44px;border-radius:14px;background:var(--t1);display:grid;place-items:center}
-.v3 .ico svg{width:22px;height:22px}
-.v3 .hd small{display:block;font-size:13px;color:var(--sub)}
-.v3 .hd b{font-size:17px}
-.v3 .hd strong{margin-left:auto;font-size:17px;font-variant-numeric:tabular-nums}
-.v3 h1{margin:26px 0 0;font-size:25px;line-height:1.38;font-weight:800;letter-spacing:-.03em}
-.v3 .rows{margin-top:20px;display:flex;flex-direction:column;gap:12px}
-.v3 .row{background:var(--paper);border-radius:22px;padding:16px 16px 14px}
-.v3 .rh{display:flex;align-items:center;gap:10px}
-.v3 .sw{flex:none;width:10px;height:28px;border-radius:5px;background:var(--c)}
-.v3 .rh input{flex:1;min-width:0;font-size:17px;font-weight:700}
-.v3 .rh .w{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
-.v3 input[type=range]{width:100%;margin:12px 0 6px;accent-color:var(--c);height:24px}
-.v3 .pair{display:flex;gap:8px}
-.v3 .step{flex:1;display:flex;align-items:center;justify-content:space-between;height:44px;border-radius:14px;background:var(--soft);padding:0 6px}
-.v3 .step small{font-size:12px;color:var(--sub);font-weight:600;padding-left:6px}
-.v3 .step button{width:32px;height:32px;border:0;border-radius:10px;background:var(--paper);font-size:18px}
-.v3 .step b{font-size:16px;font-variant-numeric:tabular-nums}
-.v3 .add{margin-top:12px;align-self:flex-start;height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--paper);font-size:14px;font-weight:700}
-.v3 .sum{margin-top:16px;font-size:15px;color:var(--sub)}
+/* A안: 리스트 + 아래에서 올라오는 편집 */
+.vA .list{margin-top:18px}
+.vA .it{display:flex;align-items:center;gap:14px;width:100%;padding:14px 0;border:0;background:none;text-align:left;cursor:pointer}
+.vA .it span{flex:1;min-width:0}.vA .it span.av{flex:none}
+.vA .it b{display:block;font-size:17px}
+.vA .it small{display:block;margin-top:2px;font-size:14px;color:var(--sub)}
+.vA .it strong{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.vA .it i{font-style:normal;color:var(--faint);font-size:18px;margin-left:4px}
+.vA .plus{display:flex;align-items:center;gap:14px;padding:14px 0;border:0;background:none;font-size:16px;font-weight:600;color:var(--sub);cursor:pointer}
+.vA .plus span{width:40px;height:40px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:22px}
+.vA .tip{margin-top:6px;padding:16px 18px;border-radius:18px;background:var(--soft);font-size:15px;line-height:1.6;color:var(--sub)}
+.dim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;animation:fd .2s}
+.sheet{width:100%;max-width:430px;background:var(--paper);border-radius:26px 26px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,.8,.2,1)}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--rule);margin:0 auto 18px}
+.sheet h2{margin:0;font-size:21px;font-weight:800}
+.sheet .f{margin-top:18px}
+.sheet .f small{font-size:14px;color:var(--sub);font-weight:600}
+.sheet .f div{display:flex;align-items:baseline;gap:4px;border-bottom:2px solid var(--hair);padding:4px 0 6px}
+.sheet .f div:focus-within{border-color:var(--btn)}
+.sheet .f input{flex:1;min-width:0;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.sheet .f em{font-style:normal;font-size:18px;color:var(--sub);font-weight:700}
+.sheet .chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.sheet .chips button{height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--soft);font-size:13px;font-weight:700;color:var(--sub)}
+.sheet .row2{display:flex;gap:8px;margin-top:22px}
+.sheet .row2 button{height:54px;border:0;border-radius:16px;font-size:16px;font-weight:700}
+.sheet .row2 .ghost{flex:1;background:var(--soft);color:var(--sub)}
+.sheet .row2 .done{flex:2;background:var(--btn);color:#fff}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}} @keyframes fd{from{opacity:0}}
+@media (prefers-reduced-motion: reduce){.dim,.sheet{animation:none}}
 
-/* 4안: 큰 숫자 + 링 */
-.v4 .hero{margin-top:16px;display:flex;align-items:center;gap:18px}
-.v4 svg{flex:none}
-.v4 .hero small{display:block;font-size:13px;color:var(--sub)}
-.v4 .hero b{display:block;font-size:19px;margin-top:2px}
-.v4 .hero strong{display:block;font-size:26px;font-weight:800;letter-spacing:-.03em;margin-top:2px;font-variant-numeric:tabular-nums}
-.v4 h1{margin:24px 0 0;font-size:22px;line-height:1.4;font-weight:700;letter-spacing:-.02em}
-.v4 .cards{margin-top:14px;display:flex;flex-direction:column;gap:10px}
-.v4 .card{position:relative;background:var(--paper);border-radius:24px;padding:16px 18px 16px 22px;overflow:hidden}
-.v4 .card::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:5px;border-radius:0 4px 4px 0;background:var(--c)}
-.v4 .card .top2{display:flex;justify-content:space-between;align-items:center}
-.v4 .card input.nm{font-size:16px;font-weight:700;width:60%}
-.v4 .big3{display:grid;grid-template-columns:1.2fr 1fr 1fr;margin-top:10px}
-.v4 .big3 label{display:flex;flex-direction:column}
-.v4 .big3 div{display:flex;align-items:baseline}
-.v4 .big3 input{width:2.3em;font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.v4 .big3 small{font-size:12px;color:var(--sub);font-weight:600;margin-top:2px}
-.v4 .add{width:100%;margin-top:10px;height:52px;border:1.5px solid var(--rule);border-radius:24px;background:none;font-size:15px;font-weight:700;color:var(--sub)}
-.v4 .sum{margin-top:14px;display:flex;gap:22px;font-size:14px;color:var(--sub)}
-.v4 .sum b{display:block;font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+/* B안: 비중 막대가 주인공 */
+.vB .bar{display:flex;gap:4px;height:56px;margin-top:20px}
+.vB .bar i{border-radius:16px;display:flex;align-items:flex-end;padding:0 12px 9px;color:#fff;font-style:normal;font-size:14px;font-weight:800;min-width:0;overflow:hidden;white-space:nowrap;transition:flex-basis .35s cubic-bezier(.2,.8,.2,1)}
+.vB .cards{margin-top:20px;display:flex;flex-direction:column;gap:12px}
+.vB .cd{border-radius:22px;background:var(--soft);padding:16px}
+.vB .ch{display:flex;align-items:center;gap:12px}
+.vB .ch input{flex:1;min-width:0;font-size:17px;font-weight:700}
+.vB .pills{display:flex;gap:8px;margin-top:12px}
+.vB .pl{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;column-gap:2px;padding:8px 4px 8px;border-radius:14px;background:var(--paper)}
+.vB .pl small{flex:0 0 100%;text-align:center;font-size:12px;color:var(--sub);font-weight:600;margin-bottom:2px}
+.vB .pl input{width:2.6em;text-align:right;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.vB .pl em{font-style:normal;font-size:13px;color:var(--sub);font-weight:700}
+.vB .add{margin-top:12px;height:52px;border:0;border-radius:18px;background:none;border:1.5px dashed var(--rule);font-size:15px;font-weight:700;color:var(--sub)}
+
+/* C안: 말하듯이 채우기 */
+.vC .card{margin-top:16px;border-radius:24px;background:var(--soft);padding:20px 20px 18px}
+.vC .card .x{float:right}
+.vC .sent{margin:0;font-size:20px;line-height:2.1;font-weight:600;letter-spacing:-.02em;color:var(--sub)}
+.vC .sent b{color:var(--ink);font-weight:800}
+.vC .blank{display:inline-flex;align-items:baseline;gap:1px;margin:0 2px;padding:0 10px;border-radius:12px;background:var(--paper);color:var(--ink);line-height:1.6}
+.vC .blank input{width:2.4em;text-align:center;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.vC .blank.nm input{width:4.6em;text-align:left}
+.vC .blank em{font-style:normal;font-size:15px;font-weight:700;color:var(--sub)}
+.vC .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:middle}
+.vC .add{margin-top:12px;height:52px;border:0;border-radius:18px;background:var(--soft);font-size:15px;font-weight:700;color:var(--sub);width:100%}
 </style>
 </head>
 <body>
-<div class="pick" role="group" aria-label="시안 고르기"><button data-v="1">1안 잔고표</button><button data-v="2">2안 포켓</button><button data-v="3">3안 슬라이더</button><button data-v="4">4안 큰 숫자</button></div>
+<div class="pick" role="group" aria-label="시안 고르기"><button data-v="1">1안 잔고표</button><button data-v="2">A 목록</button><button data-v="3">B 막대</button><button data-v="4">C 문장</button></div>
 <div class="app" id="app"></div>
 <script>
 const ACC = {kind: '해외주식 계좌', name: '증권 CMA', amt: '1,180만원'};
@@ -150,43 +151,35 @@ const VIEW = {
     <tfoot><tr><td>합계</td><td id="tw"></td><td id="tr"></td><td id="td"></td><td></td></tr></tfoot></table>
     <button type="button" class="add" id="add">한 줄 더 넣기</button>${foot}</div>`,
 
-  2: () => `<div class="v2">${steps}
-    <div class="pocket"><small>${ACC.kind}</small><div class="amt">${ACC.name} ${ACC.amt}</div>
-      <div class="stack" id="stack"></div><div class="legend" id="legend"></div></div>
-    <h1>이 안에 무엇을 담아 두었나요?</h1>
-    <div class="rows">${H.map((h,i) => `<div class="row" style="--tint:var(${TINT[i % 4]})">
-      <div class="rh"><input id="n${i}" value="${h.nm}" placeholder="이름 (예: QQQ)" aria-label="이름">${del(i)}</div>
-      <div class="nums">
-        <label><small>비중</small><div><input id="w${i}" inputmode="decimal" value="${val(h.w)}"><span class="pc">%</span></div></label>
-        <label><small>1년 수익률</small><div><input id="r${i}" inputmode="decimal" value="${val(h.r)}"><span class="pc">%</span></div></label>
-        <label><small>배당률</small><div><input id="d${i}" inputmode="decimal" value="${val(h.d)}"><span class="pc">%</span></div></label></div></div>`).join('')}</div>
-    <button type="button" class="add" id="add">하나 더 담기</button>
-    <div class="sum"><span>합쳐서 1년에</span><span>수익 <b id="tr"></b>  배당 <b id="td"></b></span></div>${foot}</div>`,
+  2: () => `<div class="vA">${steps}
+    <div class="hd"><small>${ACC.kind} ${ACC.name}</small><div class="amt">${ACC.amt}</div></div>
+    <p class="say" id="say"></p>
+    <div class="list">${H.map((h,i) => `<button type="button" class="it" data-e="${i}" style="--c:var(${COL[i % 4]})"><span class="av">${(h.nm || '?').slice(0, 2)}</span>
+      <span><b>${h.nm || '이름 없음'}</b><small>수익률 ${val(h.r)}%, 배당 ${val(h.d)}%</small></span><strong>${h.w || 0}%</strong><i aria-hidden="true">›</i></button>`).join('')}
+      <button type="button" class="plus" id="add"><span aria-hidden="true">+</span>하나 더 넣기</button></div>
+    <p class="tip">누르면 비중과 수익률을 고칠 수 있어요.</p>${foot}</div>`,
 
-  3: () => `<div class="v3">${steps}
-    <div class="hd"><span class="ico" aria-hidden="true">${chart}</span><span><small>${ACC.kind}</small><b>${ACC.name}</b></span><strong>${ACC.amt}</strong></div>
-    <h1>무엇을 얼마나<br>갖고 있나요?</h1>
-    <div class="rows">${H.map((h,i) => `<div class="row" style="--c:var(${COL[i % 4]})">
-      <div class="rh"><span class="sw"></span><input id="n${i}" value="${h.nm}" placeholder="이름 (예: QQQ)" aria-label="이름"><span class="w" id="wv${i}"></span>${del(i)}</div>
-      <input type="range" min="0" max="100" step="5" value="${h.w || 0}" id="w${i}" aria-label="${h.nm || '이 줄'} 비중">
-      <div class="pair">
-        <div class="step"><small>수익률</small><button type="button" data-k="r" data-i="${i}" data-d="-0.5" aria-label="수익률 낮추기">−</button><b id="rv${i}"></b><button type="button" data-k="r" data-i="${i}" data-d="0.5" aria-label="수익률 높이기">+</button></div>
-        <div class="step"><small>배당</small><button type="button" data-k="d" data-i="${i}" data-d="-0.5" aria-label="배당률 낮추기">−</button><b id="dv${i}"></b><button type="button" data-k="d" data-i="${i}" data-d="0.5" aria-label="배당률 높이기">+</button></div></div></div>`).join('')}</div>
-    <button type="button" class="add" id="add">+ 하나 더</button>
-    <p class="sum" id="sum3"></p>${foot}</div>`,
+  3: () => `<div class="vB">${steps}
+    <div class="hd"><small>${ACC.kind} ${ACC.name}</small><div class="amt">${ACC.amt}</div></div>
+    <div class="bar" id="bar"></div>
+    <div class="cards">${H.map((h,i) => `<div class="cd" style="--c:var(${COL[i % 4]})">
+      <div class="ch"><span class="av">${(h.nm || '?').slice(0, 2)}</span><input id="n${i}" value="${h.nm}" placeholder="이름 (예: QQQ)" aria-label="이름">${del(i)}</div>
+      <div class="pills">
+        <label class="pl"><small>비중</small><input id="w${i}" inputmode="decimal" value="${val(h.w)}"><em>%</em></label>
+        <label class="pl"><small>1년 수익률</small><input id="r${i}" inputmode="decimal" value="${val(h.r)}"><em>%</em></label>
+        <label class="pl"><small>배당률</small><input id="d${i}" inputmode="decimal" value="${val(h.d)}"><em>%</em></label></div></div>`).join('')}</div>
+    <button type="button" class="add" id="add">+ 하나 더 넣기</button>
+    <p class="say" id="say" style="font-size:18px"></p>${foot}</div>`,
 
-  4: () => `<div class="v4">${steps}
-    <div class="hero"><svg width="88" height="88" viewBox="0 0 88 88" id="ring" aria-hidden="true"></svg>
-      <span><small>${ACC.kind}</small><b>${ACC.name}</b><strong>${ACC.amt}</strong></span></div>
-    <h1>이 계좌에는 무엇이 있나요?</h1>
-    <div class="cards">${H.map((h,i) => `<div class="card" style="--c:var(${COL[i % 4]})">
-      <div class="top2"><input class="nm" id="n${i}" value="${h.nm}" placeholder="이름 (예: QQQ)" aria-label="이름">${del(i)}</div>
-      <div class="big3">
-        <label><div><input id="w${i}" inputmode="decimal" value="${val(h.w)}"><span class="pc">%</span></div><small>비중</small></label>
-        <label><div><input id="r${i}" inputmode="decimal" value="${val(h.r)}"><span class="pc">%</span></div><small>1년 수익률</small></label>
-        <label><div><input id="d${i}" inputmode="decimal" value="${val(h.d)}"><span class="pc">%</span></div><small>배당률</small></label></div></div>`).join('')}</div>
-    <button type="button" class="add" id="add">하나 더 넣기</button>
-    <div class="sum"><span>합쳐서 수익률<b id="tr"></b></span><span>배당률<b id="td"></b></span></div>${foot}</div>`,
+  4: () => `<div class="vC">${steps}
+    <div class="hd"><small>${ACC.kind} ${ACC.name}</small><div class="amt">${ACC.amt}</div></div>
+    <h1 class="say">이 계좌 안을 알려 주세요</h1>
+    ${H.map((h,i) => `<div class="card" style="--c:var(${COL[i % 4]})"><span class="x">${del(i)}</span>
+      <p class="sent"><span class="dot"></span><label class="blank nm"><input id="n${i}" value="${h.nm}" placeholder="이름" aria-label="이름"></label><br>
+      비중은 <label class="blank"><input id="w${i}" inputmode="decimal" value="${val(h.w)}" aria-label="비중"><em>%</em></label>예요.<br>
+      1년에 <label class="blank"><input id="r${i}" inputmode="decimal" value="${val(h.r)}" aria-label="수익률"><em>%</em></label>쯤 오르고,<br>
+      배당은 <label class="blank"><input id="d${i}" inputmode="decimal" value="${val(h.d)}" aria-label="배당률"><em>%</em></label> 나와요.</p></div>`).join('')}
+    <button type="button" class="add" id="add">+ 하나 더 있어요</button>${foot}</div>`,
 };
 
 function paint(){
@@ -195,33 +188,44 @@ function paint(){
   const pc = x => `${x}<span class="pc">%</span>`;
   set('tw', pc(t.w)); set('tr', V === 1 ? pc(t.r) : `${t.r}%`); set('td', V === 1 ? pc(t.d) : `${t.d}%`);
   if ($('tw')) $('tw').style.color = good ? '' : 'var(--bad)';
-  if (V === 2) {
-    set('stack', H.map((h,i) => h.w ? `<i style="flex:0 0 calc(${(h.w || 0) / Math.max(100, t.w) * 100}% - 3px);background:var(${COL[i % 4]})"></i>` : '').join(''));
-    set('legend', H.map((h,i) => `<span style="--c:var(${COL[i % 4]})">${h.nm || '이름 없음'} ${h.w || 0}%</span>`).join(''));
-  }
-  if (V === 3) { H.forEach((h,i) => { set('wv' + i, `${h.w || 0}%`); set('rv' + i, `${h.r}%`); set('dv' + i, `${h.d}%`); }); set('sum3', `합쳐서 1년 수익률 약 ${t.r}%, 배당 약 ${t.d}%`); }
-  if (V === 4) {
-    let a = -Math.PI / 2; const R = 36, C = 44, gap = H.filter(h => h.w).length > 1 ? 0.12 : 0;
-    $('ring').innerHTML = `<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="var(--soft)" stroke-width="12"/>` + H.map((h,i) => {
-      const f = (h.w || 0) / Math.max(100, t.w); if (!f) return '';
-      if (f >= 0.999) return `<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="var(${COL[i % 4]})" stroke-width="12"/>`;
-      const b = a + f * 2 * Math.PI - gap, p = x => `${C + R * Math.cos(x)} ${C + R * Math.sin(x)}`;
-      const s = `<path d="M ${p(a)} A ${R} ${R} 0 ${f > .5 ? 1 : 0} 1 ${p(b)}" fill="none" stroke="var(${COL[i % 4]})" stroke-width="12" stroke-linecap="round"/>`; a = b + gap; return s; }).join('');
-  }
+  const sayTxt = `합쳐서 1년에 <em>${t.r}%</em>쯤 불어나고,<br>배당은 <em>${t.d}%</em> 나와요`;
+  if (V === 2 || V === 3) set('say', good ? sayTxt : `비중을 합쳐 <em>100%</em>가 되게 해 주세요`);
+  if (V === 3) set('bar', H.map((h,i) => h.w ? `<i style="flex:0 0 calc(${(h.w || 0) / Math.max(100, t.w) * 100}% - 4px);background:var(${COL[i % 4]})">${h.w >= 18 ? `${h.nm || ''} ${h.w}%` : ''}</i>` : '').join(''));
   const m = $('msg'); m.className = 'msg' + (good ? '' : ' bad'); m.textContent = good ? '' : `비중 합계를 100%로 맞춰 주세요 (지금 ${t.w}%)`;
   $('next').disabled = !ok();
 }
 function render(){
-  $('app').innerHTML = VIEW[V]();
+  $('app').innerHTML = VIEW[V](); document.body.classList.toggle('w', V > 1);
   document.querySelectorAll('.pick button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === V));
   H.forEach((h,i) => {
-    $('n' + i).oninput = e => { h.nm = e.target.value; if (V === 2) paint(); };
+    const n = $('n' + i); if (n) n.oninput = e => { h.nm = e.target.value; if (V === 3) paint(); };
     ['w','r','d'].forEach(k => { const e = $(k + i); if (e && e.tagName === 'INPUT') e.oninput = ev => { h[k] = num(ev.target.value); paint(); }; });
   });
   document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const h = H[+b.dataset.i], k = b.dataset.k; h[k] = Math.max(0, Math.round(((h[k] || 0) + +b.dataset.d) * 10) / 10); paint(); });
   document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { H.splice(+b.dataset.x, 1); render(); });
-  $('add').onclick = () => { H.push({nm:'', w:0, r:6, d:1.5}); render(); };
+  $('add').onclick = () => { H.push({nm:'', w:0, r:6, d:1.5}); render(); if (V === 2) sheet(H.length - 1); };
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => sheet(+b.dataset.e));
   paint();
+}
+function sheet(i){
+  const h = H[i], o = {...h}, d = document.createElement('div'); d.className = 'dim';
+  const f = (k, lab, chips) => `<div class="f"><small>${lab}</small><div><input id="s${k}" inputmode="decimal" value="${val(h[k])}"><em>%</em></div>
+    ${chips ? `<div class="chips">${chips.map(c => `<button type="button" data-c="${k}" data-v="${c[1]}">${c[0]}</button>`).join('')}</div>` : ''}</div>`;
+  d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="종목 고치기"><div class="grab"></div>
+    <h2><input id="snm" value="${h.nm}" placeholder="이름 (예: QQQ)" style="font-size:21px;font-weight:800;width:100%"></h2>
+    ${f('w', '이 계좌에서 차지하는 비중')}
+    ${f('r', '1년 수익률 (배당 포함)', [['나스닥 9%', 9], ['S&P 7%', 7], ['배당주 6%', 6]])}
+    ${f('d', '배당률', [['거의 없음 0.5%', 0.5], ['S&P 1.1%', 1.1], ['배당주 3.5%', 3.5]])}
+    <div class="row2">${H.length > 1 ? '<button type="button" class="ghost" id="sdel">빼기</button>' : ''}<button type="button" class="done" id="sok">저장</button></div></div>`;
+  document.body.appendChild(d);
+  const close = () => { d.remove(); render(); };
+  d.onclick = e => { if (e.target === d) { Object.assign(h, o); close(); } };
+  ['w','r','d'].forEach(k => d.querySelector('#s' + k).oninput = e => h[k] = num(e.target.value));
+  d.querySelector('#snm').oninput = e => h.nm = e.target.value;
+  d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { h[b.dataset.c] = +b.dataset.v; d.querySelector('#s' + b.dataset.c).value = b.dataset.v; });
+  d.querySelector('#sok').onclick = close;
+  const x = d.querySelector('#sdel'); if (x) x.onclick = () => { H.splice(i, 1); close(); };
+  d.querySelector('#sw').focus();
 }
 document.querySelectorAll('.pick button').forEach(b => b.onclick = () => { V = +b.dataset.v; try { localStorage.setItem('cma-v', V); } catch (e) {} render(); scrollTo(0, 0); });
 render();

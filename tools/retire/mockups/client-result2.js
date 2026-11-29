@@ -12,22 +12,29 @@
   const NOW = BASE.baseYear - BASE.birthYear;
 
   // ── 조절할 수 있는 것(굵은 것만, 밀어서 조절. 처음 값 = 저장된 계획) ──
-  const STK = BASE.accounts.filter(a => /주식|ETF/.test(a.kind));
-  const hs = STK.flatMap(a => { const w = a.holdings.reduce((t, h) => t + h.w, 0); return a.holdings.map(h => ({v: a.balance * h.w / w, rate: h.rate, div: h.div})); });
-  const hv = hs.reduce((t, h) => t + h.v, 0) || 1;
-  const RATE0 = Math.round(hs.reduce((t, h) => t + h.v * h.rate, 0) / hv * 1000) / 10;           // 주식 1년 수익률(%) 평균
-  const MIX0 = Math.round(hs.filter(h => h.div >= 0.02).reduce((t, h) => t + h.v, 0) / hv * 10) * 10;   // 배당주 비중(%)
+  const isStk = a => /주식|ETF/.test(a.kind), isInv = a => isStk(a) || /ISA|IRP|연금/.test(a.kind);
+  const lotsOf = a => a.holdings && a.holdings.length ? a.holdings : [{w: 1, rate: a.rate != null ? a.rate : BASE.returnRate, div: 0}];
+  const flat = acc => acc.flatMap(a => { const H = lotsOf(a), w = H.reduce((t, h) => t + h.w, 0); return H.map(h => ({v: a.balance * h.w / w, rate: h.rate, div: h.div || 0})); });
+  const avgOf = (hs, f) => { const v = hs.reduce((t, h) => t + h.v, 0) || 1; return hs.reduce((t, h) => t + h.v * f(h), 0) / v; };
+  const INV = flat(BASE.accounts.filter(isInv)), STKH = flat(BASE.accounts.filter(isStk));
+  const RATE0 = Math.round(avgOf(INV, h => h.rate) * 1000) / 10;                                   // 투자 계좌 전체 1년 수익률(%)
+  const MIX0 = Math.round(avgOf(STKH, h => h.div >= 0.02 ? 1 : 0) * 10) * 10;                      // 주식 중 배당주 비중(%)
+  const GROW_D = {rate: 0.08, div: 0.006}, DIV_D = {rate: 0.06, div: 0.035};                         // 한쪽이 없는 계좌에 쓰는 기본값
   const DIRECT = BASE.retireAge <= NOW && !BASE.annualSaving;   // 은퇴할 때 자산을 바로 넣은 사람
   const SAVED = {ra: BASE.retireAge, saving: BASE.annualSaving, spend: BASE.spendMonthly, rate: RATE0, mix: MIX0};
   let C = Object.assign({}, SAVED);
   function params(c){
     const p = JSON.parse(JSON.stringify(BASE));
     p.retireAge = c.ra; p.annualSaving = c.saving; p.spendMonthly = c.spend;
-    const stk = p.accounts.filter(a => /주식|ETF/.test(a.kind)), dRate = (c.rate - RATE0) / 100;
-    stk.forEach(a => {
-      if (c.mix !== MIX0) { const x = c.mix / 100; a.holdings = [{w: 1 - x, rate: 0.08, div: 0.006}, {w: x, rate: 0.06, div: 0.035}].filter(h => h.w > 0); }
-      if (dRate) a.holdings = a.holdings.map(h => Object.assign({}, h, {rate: Math.max(0, h.rate + dRate)}));
+    const dRate = (c.rate - RATE0) / 100;
+    // 배당주 비중: 계좌마다 넣은 종목을 성장 쪽·배당 쪽으로 나눠 그 계좌의 수익률·배당률은 그대로 두고 비율만 바꿈
+    if (c.mix !== MIX0) p.accounts.filter(isStk).forEach(a => {
+      const H = lotsOf(a), side = d => { const g = H.filter(h => (h.div >= 0.02) === d), w = g.reduce((t, h) => t + h.w, 0);
+        return w ? {rate: g.reduce((t, h) => t + h.w * h.rate, 0) / w, div: g.reduce((t, h) => t + h.w * h.div, 0) / w} : (d ? DIV_D : GROW_D); };
+      const x = c.mix / 100; a.holdings = [Object.assign({w: 1 - x}, side(false)), Object.assign({w: x}, side(true))].filter(h => h.w > 0);
     });
+    // 수익률: 주식·ISA·연금저축·IRP 모든 투자 계좌를 같은 폭으로(계좌·종목 사이 차이는 그대로)
+    if (dRate) p.accounts.filter(isInv).forEach(a => { a.holdings = lotsOf(a).map(h => Object.assign({}, h, {rate: Math.max(0, h.rate + dRate)})); });
     return p;
   }
   const optOf = p => E.optimize(p);   // 지금 계좌 안 가장 좋은 방법은 엔진이 알아서 고름
@@ -58,7 +65,7 @@
   }
   function condOf(c, p){
     return [['은퇴 나이', c.ra + '세'], ['한 달 생활비(현재 물가)', Math.round(c.spend / 1e4)], ...(DIRECT ? [] : [['은퇴 전 1년 저축', Math.round(c.saving / 1e4)]]),
-      ['주식 1년 수익률(배당 포함)', c.rate + '%'], ['갖고 있는 주식 중 배당주', c.mix + '%'], ['물가', p.inflation * 100 + '%']];
+      ['투자 계좌 1년 수익률(배당 포함, 평균)', c.rate + '%'], ['갖고 있는 주식 중 배당주', c.mix + '%'], ['물가', p.inflation * 100 + '%']];
   }
 
   // ── 화면 ──
@@ -81,8 +88,13 @@
   }
   // 미는 동안은 숫자만 바꾸고, 손을 떼면 다시 계산
   SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
+  const sheet = $('plan'), dimP = $('pdim'); let lastFocus = null;
+  const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); dimP.classList.add('on'); sheet.setAttribute('aria-hidden', 'false'); $('s_ra').focus(); };
+  const closePlan = () => { sheet.classList.remove('on'); dimP.classList.remove('on'); sheet.setAttribute('aria-hidden', 'true'); if (lastFocus) lastFocus.focus(); };
+  $('openPlan').onclick = openPlan; $('closePlan').onclick = closePlan; dimP.onclick = closePlan;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); });
   $('reset').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
-  $('apply').onclick = () => toast('이 계획으로 저장돼요. 레포트도 다시 계산돼요');
+  $('apply').onclick = () => { closePlan(); toast('이 계획으로 저장돼요. 레포트도 다시 계산돼요'); };
 
   function hero(){
     const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
@@ -90,6 +102,9 @@
     $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지<br>쓸 수 있어요' : `<em class="bad">${s.lastAge}세</em>에<br>생활비가 모자라요`;
     const tile = (id, v, v0, f) => { $(id).textContent = f(v); const d = $(id + 'd'); d.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; d.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
     tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, fmt);
+    tile('pAt', s.atL, b.atL, sh); tile('pLeft', s.left100, b.left100, sh); tile('pMax', s.maxMonthly, b.maxMonthly, fmt);
+    $('pBig').innerHTML = s.lastAge > 100 ? '100세 넘어서까지 쓸 수 있어요' : `<span class="neg">${s.lastAge}세에 생활비가 모자라요</span>`;
+    $('planSum').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)}${DIRECT ? '' : ` · 1년 저축 ${fmt(C.saving)}`}`;
   }
   // 나이별 자산(쌓은 면) — 저장된 계획은 점선으로 겹쳐 비교
   const W = 320, H = 190, L = 32, R = 8, Tp = 8, Bt = 22;

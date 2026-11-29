@@ -177,12 +177,17 @@ function buildNew(P, file) {
       </div></div>`; };
   // 한쪽만 가진 사람: 안내만(상품을 고르지 않음)
   // 한쪽만 가진 사람: 방법과 같은 줄 모양, 오른쪽에 "참고"(효과 숫자 없음 · 상품을 고르지 않음)
-  const hintItem = (h, i) => { const rows = h.kind === 'growthOnly'
-      ? [['은퇴 후 양도세', `연평균 ${won(h.stockTaxYearly)}`], ['배당 연 1,000만원 이내', '15~15.4% 분리과세'], ['건보료 반영', '없음']]
-      : [['은퇴 후 이자·배당', `연평균 ${won(h.finYearly)}`], ['1,000만원 넘는 해', `${h.overYears}년`], ...(h.overYears ? [['그해 건보료', `연평균 ${won(h.healthYearly)}`]] : [])];
-    return `<div class="it hintit"><button type="button" class="ih" aria-expanded="false" aria-controls="h${i}"><span>${h.kind === 'growthOnly' ? '배당주 일부 편입' : '성장주 일부 편입 · 매도 인출'}</span><small class="tag">참고</small><i aria-hidden="true"></i></button>
-      <div class="id" id="h${i}" hidden>${rows.map(([k, v]) => `<div class="ln2"><span>${k}</span><b class="num">${v}</b></div>`).join('')}
-        <div class="fx"><span>${h.kind === 'growthOnly' ? '지금은 성장주만 보유' : '지금은 배당주만 보유'}</span><b>계산 제외</b></div></div></div>`; };
+  const hintItem = (h, i) => { const g = h.kind === 'growthOnly';
+    const now = g ? [['보유 종목', '성장주 100%'], ['은퇴 후 양도세', `연평균 ${won(h.stockTaxYearly)}`]]
+      : [['보유 종목', '배당주 100%'], ['은퇴 후 이자·배당', `연평균 ${won(h.finYearly)}`], ...(h.overYears ? [['건보료 반영', `${h.overYears}년 · 연평균 ${won(h.healthYearly)}`]] : [])];
+    const after = g ? [['배당 연 1,000만원까지', '세율 15~15.4%'], ['건보료 반영', '없음'], ['매도 양도세', '그만큼 감소']]
+      : [['매도 이익', '건보료 반영 없음'], ['해외주식 매도 이익', '연 250만원 비과세'], ['배당 건보료·세금', '그만큼 감소']];
+    return `<div class="it hintit"><button type="button" class="ih" aria-expanded="false" aria-controls="h${i}"><span>${g ? '배당주 일부 편입' : '성장주 일부 편입'}</span><small class="tag">계산 전</small><i aria-hidden="true"></i></button>
+      <div class="id" id="h${i}" hidden>
+        <div class="sub">지금</div>${now.map(([k, v]) => `<div class="ln2"><span>${k}</span><b class="num">${v}</b></div>`).join('')}
+        <div class="sub">${g ? '생활비 일부를 배당으로 받으면' : '생활비 일부를 매도로 마련하면'}</div>${after.map(([k, v]) => `<div class="ln2"><span>${k}</span><b class="num">${v}</b></div>`).join('')}
+        <p class="hp">${g ? '배당주' : '성장주'}를 보유 종목에 입력하면 가장 좋은 비중과 효과를 계산해요.</p>
+        <button type="button" class="more" data-toast="처음 설정의 보유 종목 화면이 열려요">보유 종목 입력<i aria-hidden="true">›</i></button></div></div>`; };
   const hintHtml = dmA.hint.map(hintItem).join('');
   const moreHtml = Object.fromEntries(items.filter(x => MORE[x.id]).map(x => [x.id, {t: x.title, h: MORE[x.id](x)}]));
   const body = `<div id="main"><section class="card top">
@@ -191,7 +196,7 @@ function buildNew(P, file) {
       <div class="ln2"><span>세금·건보료 <small>오늘~${plan}세</small></span><b class="num">${pm(-allT)}</b></div><div class="ln2"><span>${mon ? `${plan}세 잔여 자산` : '월 생활비'}</span><b class="num">${pm(mon ? allV : allM)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
     </section>
     <section class="card list"><h3>개선 방법</h3>${items.length || hintHtml ? items.map(item).join('') + hintHtml : '<p class="none">지금 계획에서 더 좋아지는 방법이 없어요.</p>'}</section>
-    <section class="card list done"><h3>이미 반영된 방법</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span><small>반영됨</small></div>`).join('')}</section>
+    <section class="card list done"><h3>결과에 이미 적용된 방법</h3>${applied.map(k => `<div class="ap"><span>${APPLIED[k]}</span></div>`).join('')}</section>
     <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>
     <button type="button" class="btn" data-toast="개선 방법을 적용해 다시 계산했어요">개선 방법 적용하기</button>
     </div><div id="more" hidden><div id="mb"></div></div>
@@ -212,7 +217,7 @@ function buildNew(P, file) {
 .id ul{margin:2px 0 0;padding-left:18px;font-size:14px;color:var(--sub);line-height:1.6}
 .fx{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
 .done .ap{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px dashed var(--line);font-size:15px}.done h3+.ap{border-top:0}.ap small{flex:none;font-size:13px;color:var(--sub)}
-.note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}.none{margin:8px 0 4px;font-size:15px;color:var(--sub)}.ih .tag{flex:none;font-size:13px;font-weight:600;color:var(--sub)}.hint p{margin:6px 0 2px;font-size:15px;line-height:1.65}.ln2 span small{font-size:12px;color:var(--sub);margin-left:4px}
+.note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}.none{margin:8px 0 4px;font-size:15px;color:var(--sub)}.hp{margin:10px 0 0;font-size:14px;color:var(--sub);line-height:1.55}.hintit .sub{margin-top:12px}.ih .tag{flex:none;font-size:13px;font-weight:600;color:var(--sub)}.hint p{margin:6px 0 2px;font-size:15px;line-height:1.65}.ln2 span small{font-size:12px;color:var(--sub);margin-left:4px}
 .ln2 em{font-style:normal;font-weight:800}.ln2 b{white-space:nowrap}.ln2{gap:10px}.top .ln2:first-of-type{border-top:1px solid var(--line)}.top .big{margin-bottom:8px}.id .ln2:first-child{border-top:1px dashed var(--line)}.fx{font-size:15px!important}
 .btn{width:100%;height:54px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}

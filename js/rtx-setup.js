@@ -14,7 +14,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     const a = document.activeElement; if (a && a.tagName === 'INPUT' && ROOT.contains(a)) setTimeout(() => { if (document.activeElement === a) a.scrollIntoView({block: 'center'}); }, 80); };
   ROOT.addEventListener('focusin', kbFix); window.addEventListener('resize', kbFix);
   const NOW = rtNowYear();
-  const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원
+  const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원
   const num = s => { const v = parseFloat(String(s).replace(/[^\d.]/g, '')); return isNaN(v) ? null : v; };
   const WHO = {me: '나', sp: '배우자'};
   const APP = rtxAppData(), LEDGER = APP.ledger, SAVED = RTX.load();
@@ -129,7 +129,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         <p class="hint">지금까지 낸 기간과 은퇴까지 남은 기간을 더한 거예요. 10년보다 적으면 연금으로 받을 수 없어요.${people().some(npsIncNeed) ? ` 평균 월급을 비워 두면 전체 가입자 평균(약 ${NPS_A}만원)으로 계산해요. 국민연금에는 월 41만~659만원까지만 반영돼요.` : ''}</p>`; },
       bind: () => { ROOT.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { const w = b.dataset.dn; S.npsY[w] = Math.max(0, S.npsY[w] - 1); $('ny_' + w).textContent = S.npsY[w]; });
         ROOT.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const w = b.dataset.up; S.npsY[w] = Math.min(45, S.npsY[w] + 1); $('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },
-      ok: () => true},
+      ok: () => people().every(w => S.npsY[w] != null)},
     npsStart: {
       html: () => { const q = S.npsStart, pct = q.m === 'early' ? -6 * q.y : q.m === 'late' ? 7.2 * q.y : 0;
         return `<h1 class="q">국민연금을<br>언제부터 받을까요?</h1><p class="qs">${S.by.me}년생은 <b style="color:var(--ink)">${CA()}세</b>부터 받아요. 최대 5년 앞당기거나 미룰 수 있어요.</p>

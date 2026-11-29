@@ -26,7 +26,7 @@ function rtxResultOpen(replace){
   const make = ROOT => {
     const B = rtxBase(); if (!B) { ROOT.innerHTML = ''; setTimeout(rtxBack, 0); return; }
     const E = Retire, BASE = B.BASE, $ = id => ROOT.querySelector('#' + id);
-    const fmt = v => { const n = v < 0; v = Math.round(Math.abs(v) / 1e4); if (!v) return '0원'; const e = Math.floor(v / 1e4), m = v % 1e4; return (n ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
+    const fmt = v => { const n = v < 0; v = Math.round(Math.abs(v) / 1e4); if (!v) return '0원'; const e = Math.floor(v / 1e4), m = v % 1e4; return (n ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
     const sh = v => { if (Math.abs(v) < 1e4) return '0원'; const n = v < 0; v = Math.abs(v) / 1e4; return (n ? '−' : '') + (v >= 1e4 ? (Math.round(v / 1e3) / 10) + '억' : Math.round(v).toLocaleString('ko-KR') + '만'); };
     const sgn = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)).replace('−', '');
     const GC = ['var(--c-stock)', 'var(--c-pen)', 'var(--c-cash)'], GN = ['주식', '연금계좌', 'ISA·현금'];
@@ -165,7 +165,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
     function chart(){
       const Y = cur.years, S0 = saved.years, tot = y => y.g[0] + y.g[1] + y.g[2];
       if (!Y.length) return;
-      const YMAX = Math.max(1, ...Y.map(tot), ...S0.map(tot)), STEP = YMAX > 1.6e9 ? 5e8 : YMAX > 8e8 ? 2e8 : YMAX > 2e8 ? 1e8 : YMAX > 5e7 ? 2e7 : 1e7, TOP = Math.ceil(YMAX / STEP) * STEP;
+      const YMAX = Math.max(1, ...Y.map(tot), ...S0.map(tot)), STEP = (() => { const raw = Math.max(1e7, YMAX / 6), p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 5, 10].map(k => k * p).find(v => v >= raw); })(), TOP = Math.ceil(YMAX / STEP) * STEP;   // 눈금은 7개 안팎(80억이어도 촘촘하지 않게)
       const x = a => L + PX + (a - NOW) / Math.max(1, 100 - NOW) * (W - L - R - PX), y = v => Tp + (1 - v / TOP) * (H - Tp - Bt);
       let g = '';
       for (let v = 0; v <= TOP + 1; v += STEP) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${v ? (v >= 1e8 ? v / 1e8 + '억' : v / 1e4 / 1e3 + '천만') : '0'}</text>`;

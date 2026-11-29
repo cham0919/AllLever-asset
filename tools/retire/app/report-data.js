@@ -37,7 +37,7 @@ function rtxReportData(N){
     sev: (atRow.severance || 0) / atRow.infl, sevNominal: P.severance, rentM: rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0, rentTax: rentY ? (rentY.tax.rent || 0) / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: w0 ? w0.untilAge : workRows.at(-1).age, who: w0 && w0.who === 1 ? '배우자 ' : '', biz: !!(w0 && w0.kind === 'business')} : null,
     houses, health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};
-  return {extra, nowAge, R, by: P.birthYear, npsStart: r.params.npsStart || 65, npsNormal: Retire.npsClaimAge(P.birthYear), planAge: P.planAge, spend: P.spendMonthly, realRet: (1 + N.b.plan.rate / 100) / (1 + P.inflation) - 1, ret: N.b.plan.rate / 100, infl: P.inflation,
+  return {extra, nowAge, R, by: P.birthYear, npsStart: r.params.npsStart || 65, npsNormal: Retire.npsClaimAge(P.birthYear), npsSp: P.spouse && P.spouse.nps ? {age: P.spouse.nps.startAge, by: P.spouse.birthYear, myAge: P.spouse.nps.startAge + P.spouse.birthYear - P.birthYear} : null, npsMe: (P.nps && P.nps.startAge) || r.params.npsStart || 65, planAge: P.planAge, spend: P.spendMonthly, realRet: (1 + N.b.plan.rate / 100) / (1 + P.inflation) - 1, ret: N.b.plan.rate / 100, infl: P.inflation,
     annualSaving: P.annualSaving, start, house, grow, savedReal, refundReal, preDebt, debtPaid, atL, atG: grp(atRow.bal, atRow.infl),
     lastAge: r.lastAge, maxMonthly: N.max, st, left100, stockMix: [], strat: {opt: O},
     accts: [...new Set(P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => a.kind))], div: r.rows.filter(x => x.phase === 'retire').map(x => ({a: x.age, div: x.dividend / x.infl, fin: x.finOver}))};

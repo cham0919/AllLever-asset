@@ -145,7 +145,7 @@ function rtxParams(S, app){
     const known = !D && (S.sal[w] > 0 || S.biz[w] > 0);
     const inc = known ? Math.max(S.sal[w] || 0, S.biz[w] || 0) / 12 * 1e4 : (S.npsInc && S.npsInc[w] > 0 ? S.npsInc[w] * 1e4 : RULES['국민연금.A값']['2026']);
     o.nps = S.nps === 'know' ? {mode: 'direct', monthly: (S.npsAmt[w] || 0) * 1e4, startAge: ca}
-      : {mode: 'auto', years: S.npsY[w] || 0, monthlyIncome: inc, startAge: ca};
+      : {mode: 'auto', years: S.npsY[w] ?? Math.max(10, Math.min(40, (S.by.me + S.ra) - S.by[w] - 27)), monthlyIncome: inc, startAge: ca};   // 낸 기간을 아직 안 물었으면(나중에 배우자 추가) 입력 화면과 같은 기본값
     if (!D && S.sal[w] > 0 && S.sev[w].m === 'yes' && working()) { const x = sevAt(w); o.severance = {amount: x.amt * 1e4, years: Math.max(1, Math.round(x.tot))}; }
     const sy = S.acc.find(a => RTX_PENSION(a.k) && !a.pu && a.sy > 0 && (a.o === '배우자') === (w === 'sp'));
     if (sy) o.severanceYearsInIrp = sy.sy;
@@ -231,6 +231,6 @@ function viewRetire(){
   $('#rtxGo').onclick = () => rtxResultOpen(); $('#rtxEdit').onclick = () => rtxSetupOpen('review');
   rtxPlanNow().then(N => { const el = $('#rtxLine'); if (!el || !N) return; const a = N.r.lastAge;
     el.textContent = a > 100 ? '100세 넘어서까지 쓸 수 있어요' : `${a + 1}세에 생활비가 모자라요`;
-    $('#rtxMax').textContent = `최대로 쓰면 한 달 ${N.max >= 4.99e7 ? '5,000만원 이상' : money(N.max)}`; })
+    $('#rtxMax').textContent = `${N.p.planAge || 95}세까지 최대 한 달 ${N.max >= 4.99e7 ? '5,000만원 이상' : money(N.max)}`; })
     .catch(() => { const el = $('#rtxLine'); if (el) el.textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
 }

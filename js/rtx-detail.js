@@ -12,7 +12,7 @@ function rtxDetailOpen(atAge){
 function rtxDetailModel(N){
   const r = N.r, p = r.params;
   const won = v => { const n = v < 0; v = Math.round(Math.abs(v) / 1e4); if (!v) return '0원'; const e = Math.floor(v / 1e4), m = v % 1e4;
-    return (n ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
+    return (n ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
   const rows = r.rows.filter(x => x.phase === 'retire' && x.age <= 100);
   const mo = x => v => (v || 0) / 12 / x.infl;
   const month = x => { const m = mo(x), t = x.tax;

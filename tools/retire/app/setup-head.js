@@ -14,7 +14,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     const a = document.activeElement; if (a && a.tagName === 'INPUT' && ROOT.contains(a)) setTimeout(() => { if (document.activeElement === a) a.scrollIntoView({block: 'center'}); }, 80); };
   ROOT.addEventListener('focusin', kbFix); window.addEventListener('resize', kbFix);
   const NOW = rtNowYear();
-  const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원
+  const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원
   const num = s => { const v = parseFloat(String(s).replace(/[^\d.]/g, '')); return isNaN(v) ? null : v; };
   const WHO = {me: '나', sp: '배우자'};
   const APP = rtxAppData(), LEDGER = APP.ledger, SAVED = RTX.load();

@@ -1,6 +1,6 @@
 // 두 시안이 함께 쓰는 색·글꼴·용어 풀이
 const MAN = 1e4;
-const fmt = v => { const neg = v < 0; v = Math.round(Math.abs(v) / MAN); if (v === 0) return '1만원 미만'; const e = Math.floor(v / 1e4), m = v % 1e4; return (neg ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
+const fmt = v => { const neg = v < 0; v = Math.round(Math.abs(v) / MAN); if (v === 0) return '1만원 미만'; const e = Math.floor(v / 1e4), m = v % 1e4; return (neg ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
 const sh = v => { v = Math.abs(v) / MAN; return v >= 1e4 ? (Math.round(v / 1e3) / 10) + '억' : Math.round(v).toLocaleString('ko-KR') + '만'; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 

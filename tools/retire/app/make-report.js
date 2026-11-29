@@ -14,7 +14,7 @@ body = R(body, [
   ["return '배우자 일 끝남';", "return '일 그만둠';"],
   ["`배우자가 일하는 동안 버는 한 달 ${fmt(s.src.work)}과 `", "`일하는 동안 버는 한 달 ${fmt(s.src.work)}과 `"],
   ["else if (tag === '배우자 일 끝남') w = `배우자가 일을 그만둬서", "else if (tag === '일 그만둠') w = `${X.work ? X.work.who : ''}은퇴 후 하던 일을 그만둬서"],
-  ['1985년생은 65세부터예요.', '${D.by}년생은 ${D.npsNormal}세부터 받아요.${D.npsStart !== D.npsNormal ? ` ${Math.abs(D.npsStart - D.npsNormal)}년 ${D.npsStart < D.npsNormal ? \'앞당겨\' : \'미뤄\'} ${D.npsStart}세부터 받는 것으로 계산했어요.` : \'\'}'],
+  ['1985년생은 65세부터예요.', '${D.by}년생은 ${D.npsNormal}세부터 받아요.${D.npsMe !== D.npsNormal ? ` ${Math.abs(D.npsMe - D.npsNormal)}년 ${D.npsMe < D.npsNormal ? \'앞당겨\' : \'미뤄\'} ${D.npsMe}세부터 받는 것으로 계산했어요.` : \'\'}${D.npsSp ? ` 배우자(${D.npsSp.by}년생)는 ${D.npsSp.age}세부터 받아요. 그때 내 나이는 ${D.npsSp.myAge}세예요.` : \'\'}'],
   ["['배우자 일', 'var(--c-work)', span(s => s.src.work)]", "['은퇴 후 일', 'var(--c-work)', span(s => s.src.work)]"],
   ['const ticks = [A0, 65, 80, 100]', 'const ticks = [A0, D.npsStart, 80, 100]'],
   ["`집이 두 채라 월세에 세금이 붙어요. 1년 월세가 2,000만원 이하라 14%로 따로 내는 것과 다른 소득과 합쳐 내는 것 중 적은 쪽으로 계산했어요. 한 달 약 ${fmt(X.rentTax)}이에요.`, '', '경비를 몰라서 재산세만 경비로 봤어요. 실제 경비를 넣으면 세금이 줄 수 있어요.'",

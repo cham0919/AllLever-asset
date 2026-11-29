@@ -40,7 +40,7 @@ rep("'npsStart', 'work',", "...(CA() > NOW - S.by.me ? ['npsStart'] : []), 'work
 rep("${S.couple ? people().map(w => `<div class=\"flab\">${WHO[w]}</div>${st(w)}`).join('') : st('me')}",
     "${people().map(w => `${S.couple ? `<div class=\"flab\">${WHO[w]}</div>` : ''}${st(w)}${npsIncF(w)}`).join('')}");
 rep("10년보다 적으면 연금으로 받을 수 없어요.</p>`; },", "10년보다 적으면 연금으로 받을 수 없어요.${people().some(npsIncNeed) ? ` 평균 월급을 비워 두면 전체 가입자 평균(약 ${NPS_A}만원)으로 계산해요. 국민연금에는 월 41만~659만원까지만 반영돼요.` : ''}</p>`; },");
-rep("$('ny_' + w).textContent = S.npsY[w]; }); },\n      ok: () => true},\n    npsStart: {", "$('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },\n      ok: () => true},\n    npsStart: {");
+rep("$('ny_' + w).textContent = S.npsY[w]; }); },\n      ok: () => true},\n    npsStart: {", "$('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },\n      ok: () => people().every(w => S.npsY[w] != null)},\n    npsStart: {");   // 나중에 '배우자와 함께'로 바꾸면 배우자 낸 기간을 꼭 물어봐요
 rep("${S.couple ? `·배우자 ${S.npsY.sp}년` : ''} 낸 것으로 대신 계산해요`", "${S.couple ? `·배우자 ${S.npsY.sp}년` : ''} 낸 것으로 대신 계산해요${people().filter(npsIncNeed).map(w => ` · ${S.couple ? WHO[w] + ' ' : ''}평균 월급 ${won(S.npsInc[w] || NPS_A)}`).join('')}`");
 const out = fs.readFileSync(path.join(__dirname, 'setup-head.js'), 'utf8') + mid + '\n' + fs.readFileSync(path.join(__dirname, 'setup-tail.js'), 'utf8');
 fs.writeFileSync(path.join(__dirname, '../../../js/rtx-setup.js'), out);

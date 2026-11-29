@@ -10,13 +10,14 @@ RTX.save = d => { LS.set('retire2', Object.assign({v: 2}, d)); RTX.cache.clear()
 
 /* ───────── 전체 화면 층 (뒤로 가기·밀어서 뒤로) ───────── */
 const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
-.rtx{position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+.rtx{font-size:16px;line-height:normal;font-weight:400;letter-spacing:normal;text-align:start;white-space:normal;text-transform:none;word-break:normal;position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
 .rtx[hidden]{display:none}
 .rtx::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
-.rtx .bar{top:0}
-.rtx .bar .rbk{width:64px;border:0;background:none;padding:0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx .bar .rbk.r{text-align:right}
-.rtx .asm button.rw{width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;padding:0;cursor:pointer;text-align:left}.rtx .asm button.rw b i{font-style:normal;font-size:14px;font-weight:700;color:var(--sub);margin-left:10px}.rtx .asm button.rw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.rtx .bar .rbk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}`;
+.rtx.rtx.rtx[data-p] .bar{top:0}
+.rtx.rtx.rtx[data-p="setup"] .top{position:sticky;top:0;z-index:6;background:var(--bg)}   /* 입력 화면 위 줄(뒤로·진행 막대)도 스크롤해도 남게 */   /* 화면 층이 이미 상태바 높이만큼 비워 둬서, 위 막대는 맨 위에 붙여요 */
+.rtx.rtx[data-p] .bar .rbk{width:64px;border:0;background:none;padding:0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx.rtx[data-p] .bar .rbk.r{text-align:right}
+.rtx.rtx[data-p] .asm button.rw{width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;padding:0;cursor:pointer;text-align:left}.rtx.rtx[data-p] .asm button.rw b i{font-style:normal;font-size:14px;font-weight:700;color:var(--sub);margin-left:10px}.rtx.rtx[data-p] .asm button.rw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rtx.rtx[data-p] .bar .rbk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}`;
 function rtxStyle(p){
   if (!document.getElementById('rtxcss-base')) { const b = document.createElement('style'); b.id = 'rtxcss-base'; b.textContent = RTX_BASE_CSS; document.head.appendChild(b); }
   if (document.getElementById('rtxcss-' + p)) return;

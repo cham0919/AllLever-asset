@@ -9,6 +9,10 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   <div class="foot"><button type="button" class="next" id="next">다음</button><button type="button" class="skip" id="skip" hidden></button></div>
 </div><div class="toast" id="toast" role="status"></div>`;
   const $ = id => ROOT.querySelector('#' + id);
+  // 키보드가 올라와 화면이 줄면, 입력 중인 칸이 아래 '다음' 버튼이나 키보드에 가리지 않게 화면 가운데로 옮겨요
+  const kbFix = () => { if (!ROOT.isConnected) { window.removeEventListener('resize', kbFix); return; }
+    const a = document.activeElement; if (a && a.tagName === 'INPUT' && ROOT.contains(a)) setTimeout(() => { if (document.activeElement === a) a.scrollIntoView({block: 'center'}); }, 80); };
+  ROOT.addEventListener('focusin', kbFix); window.addEventListener('resize', kbFix);
   const NOW = rtNowYear();
   const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원
   const num = s => { const v = parseFloat(String(s).replace(/[^\d.]/g, '')); return isNaN(v) ? null : v; };

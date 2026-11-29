@@ -44,7 +44,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
 <section class="card hero">
   <small class="k" id="hK"></small>
   <p class="big" id="hBig">계산 중…</p>
-  <div class="tiles"><div><small>은퇴할 때</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>최대로 쓰면 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
+  <div class="tiles"><div><small>은퇴할 때</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>${BASE.planAge || 95}세까지 최대 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
   <button type="button" class="aply" id="aply" hidden><span id="aplyT"></span><i aria-hidden="true">›</i></button>
   <p class="fine">현재 물가 기준 · 집 제외${B.guesses.length ? ` · 추정 포함(${B.guesses.join(', ')})` : ''}</p>
 </section>

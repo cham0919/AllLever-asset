@@ -239,7 +239,7 @@
       bind: () => { on('h0', () => { S.house = false; go(1); }); on('h1', () => { S.house = true; go(1); }); }, ok: () => S.house != null},
     houseDetail: {
       html: () => `<h1 class="q">어떤 집인가요?</h1><p class="qs">집마다 알려 주세요. 여러 채면 "+ 집 추가"를 눌러요.</p>
-        <div class="acc">${S.houses.map((h, i) => `<div class="hc"><div class="hch"><b>${i ? '집 ' + (i + 1) : '첫 번째 집'}</b>${i ? `<button type="button" class="hdel" data-del="${i}">빼기</button>` : ''}</div>
+        <div class="acc">${S.houses.map((h, i) => `<div class="hc"><div class="hch"><b>${houseName(i)}</b>${i ? `<button type="button" class="hdel" data-del="${i}">빼기</button>` : ''}</div>
             <div class="mis">${mini('hp' + i, h.pub, '만원', '공시가격')}${mini('hs' + i, h.since, '년', '취득 연도 (모르면 비움)')}</div>
             ${S.couple ? `<div class="flab2">명의</div><div class="chips" style="margin-top:4px">${['나', '배우자', '공동명의'].map(o => `<button type="button" data-ho="${i}" data-v="${o}" class="${(h.o || '나') === o ? 'on' : ''}">${o}</button>`).join('')}</div>
               ${h.o === '공동명의' ? `<div class="mis">${mini('hj' + i, h.js ?? 50, '%', '내 지분')}<div class="mi ro"><span>배우자 지분</span><span class="miv"><b>${100 - (h.js ?? 50)}</b><em>%</em></span></div></div>` : ''}` : ''}
@@ -260,7 +260,7 @@
         document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.houses.splice(+b.dataset.del, 1); render(); });
         on('hadd', () => { S.houses.push({pub: null, use: 'rent', rent: null, dep: null, since: null, reg: false}); render(); }); },
       ok: () => S.houses.length && S.houses.every(h => houseMiss(h) === ''),
-      err: () => { const i = S.houses.findIndex(h => houseMiss(h)); return i >= 0 && S.houses.some(h => h.pub > 0) ? `${i ? '집 ' + (i + 1) : '첫 번째 집'}: ${houseMiss(S.houses[i])}` : ''; }},
+      err: () => { const i = S.houses.findIndex(h => houseMiss(h)); return i >= 0 && S.houses.some(h => h.pub > 0) ? `${houseName(i)}: ${houseMiss(S.houses[i])}` : ''; }},
     region: {
       html: () => `<h1 class="q">어디에 사나요?</h1><p class="qs">기초연금을 받을 수 있는지 계산하는 데 써요.</p>
         <div class="opts">${['대도시', '중소도시', '농어촌'].map((r, i) => opt('rg' + i, S.region === r, r, ['특별시·광역시의 구, 특례시', '도의 시, 세종시', '도의 군'][i])).join('')}</div>`,
@@ -325,6 +325,7 @@
   const syHtml = (a, i) => { if (!(a.sv > 0) || a.st != null) return ''; const sal = S.sal[a.o === '배우자' ? 'sp' : 'me'] || 0;
     if (sal > 0) { const y = Math.min(40, Math.max(1, Math.round(a.sv / (sal / 12)))); return `<p class="hint">이연퇴직소득세를 비워 두면 퇴직금 ÷ 월급(연봉 ÷ 12)으로 <b>약 ${y}년</b> 일했다고 보고 추정해요.</p>`; }
     return `${mini('sy' + i + 'v', a.sy, '년', '그 퇴직금을 받을 때 일한 기간')}<p class="hint">이연퇴직소득세를 모르면 일한 기간으로 추정해요. 비워 두면 10년으로 계산해요.</p>`; };
+  const houseName = i => (['첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][i] || i + 1) + ' 번째 집';
   const houseMiss = h => !(h.pub > 0) ? '공시가격을 넣어 주세요' : h.since != null && !(h.since >= 1950 && h.since <= NOW) ? `취득 연도는 1950~${NOW}년으로 넣어 주세요` : h.use === 'rent' && h.rent == null ? '한 달 월세를 넣어 주세요(전세면 0)' : h.o === '공동명의' && h.js == null ? '내 지분을 넣어 주세요' : '';
   // 사람 탭(부부일 때) — 화면이 바뀌면 '나' 탭부터
   const curP = () => S.couple ? S.ptab : 'me';
@@ -405,7 +406,7 @@
   const big = (id, v, unit, ph) => `<label class="big"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${unit}"><em>${unit}</em></label>${unit === '만원' ? `<div class="conv" id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</div>` : ''}`;
   const mini = (id, v, unit, label) => `<label class="mi"><span>${label}</span><span class="miv"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></span>${unit === '만원' ? `<small id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</small>` : ''}</label>`;
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { const v = num(el.value); set(v); const c = $(id + '_c'); if (c) c.textContent = v >= 1000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
+  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, ''); const v = num(el.value); set(v); const c = $(id + '_c'); if (c) c.textContent = v >= 1000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
   const chipsTo = (id, set) => document.querySelectorAll('.chips [data-v]').forEach(b => b.onclick = () => { set(+b.dataset.v); $(id).value = b.dataset.v; { const c = $(id + '_c'); if (c) c.textContent = +b.dataset.v >= 1000 ? '= ' + won(+b.dataset.v) : ''; } document.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', x === b)); check(); });
   const curKey = () => { const k = flow()[cur]; return k === 'investPer' && S.editAcc != null ? 'holdEdit' : k === 'saveBuy' && S.editNew != null ? 'newEdit' : k; };
   const TABDONE = {salary: w => incDone(w), work: w => !S.work || workDone(w)};

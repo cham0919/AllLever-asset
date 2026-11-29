@@ -48,7 +48,7 @@ button{font:inherit;color:inherit}
 .card{background:var(--card);color:var(--ink);border-radius:22px;padding:22px 18px;margin-bottom:14px}
 .lead{font-size:22px;font-weight:800;line-height:1.5;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
 .lead em{font-style:normal;color:var(--accent)}
-.kv{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;padding:0 14px;border-radius:14px;background:var(--bg);margin-top:8px;font-size:16px}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;padding:12px 16px;border-radius:14px;background:var(--bg);margin-top:10px;font-size:16px}
 .kv b{font-size:17px;white-space:nowrap}.kv.hl{background:var(--accent-soft)}.kv.hl b{color:var(--accent)}
 .kv small{display:block;font-size:13px;color:var(--sub);margin-top:2px;line-height:1.4}
 .kv > span{min-width:0}

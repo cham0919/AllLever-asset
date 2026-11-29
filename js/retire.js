@@ -338,6 +338,33 @@ function growLots(x, f) {
   x.bal *= F;
   syncLots(x);
 }
+// 배당 비중 조정(개선 방법 divMix): 묶음 안 줄을 배당 쪽(배당률 2% 이상)·성장 쪽으로 나눠, 배당 쪽 비중을 목표로
+// frac(0~1)만큼 옮긴다. 파는 쪽은 평균 원금 비율로 이익이 생기고, 세금(tax 함수)을 뗀 나머지로 반대쪽을 산다.
+// 반환: {gain: 판 이익, tax: 낸 세금}. 한쪽이 없으면 아무것도 하지 않는다(앱이 상품을 새로 고르지 않음)
+const DIV_LOT = l => l.d >= 0.02;
+function divShare(x) { return (x.lots || []).reduce((s, l) => s + (DIV_LOT(l) ? l.s : 0), 0); }
+function hasBothSides(x) { const L = x.lots || []; return x.bal > 0 && L.some(DIV_LOT) && L.some(l => !DIV_LOT(l)); }
+function mixStep(x, target, frac, taxOf) {
+  if (!hasBothSides(x) || !(frac > 0)) return { gain: 0, tax: 0 };
+  const cur = divShare(x), move = (target - cur) * frac * x.bal;   // + 배당 쪽으로, − 성장 쪽으로
+  if (Math.abs(move) < 1) return { gain: 0, tax: 0 };
+  const fromDiv = move < 0, amt = Math.abs(move);
+  const gain = 'basis' in x ? amt * clamp0(1 - x.basis / x.bal) : 0;
+  const tax = taxOf(gain);
+  const v = x.lots.map(l => ({ ...l, v: l.s * x.bal }));
+  const fromTot = v.filter(l => DIV_LOT(l) === fromDiv).reduce((s, l) => s + l.v, 0);
+  const toTot = v.filter(l => DIV_LOT(l) !== fromDiv).reduce((s, l) => s + l.v, 0);
+  v.forEach(l => { if (DIV_LOT(l) === fromDiv) l.v -= amt * l.v / fromTot; else l.v += (amt - tax) * l.v / toTot; });
+  if ('basis' in x) x.basis = x.basis * (1 - amt / x.bal) + (amt - tax);
+  x.bal -= tax;
+  const tot = v.reduce((s, l) => s + l.v, 0);
+  x.lots = v.filter(l => l.v > 0).map(l => ({ r: l.r, d: l.d, s: l.v / tot }));
+  // 앞으로 넣는 돈도 같은 비중으로 산다
+  const dv = x.lots.filter(DIV_LOT), gv = x.lots.filter(l => !DIV_LOT(l)), ds = dv.reduce((s, l) => s + l.s, 0), gs = gv.reduce((s, l) => s + l.s, 0);
+  if (ds > 0 && gs > 0) x.newLots = [...dv.map(l => ({ r: l.r, d: l.d, s: l.s / ds * target })), ...gv.map(l => ({ r: l.r, d: l.d, s: l.s / gs * (1 - target) }))].filter(l => l.s > 0);
+  syncLots(x);
+  return { gain, tax };
+}
 // 두 줄 묶음 합치기(가중치 = 금액)
 // 묶음에 새 돈 넣기: newLots(새로 살 비중)가 있으면 그 비중으로 사고, 없으면 지금 비중대로(줄 비중 그대로)
 function addMoney(x, amt, basis = true) {
@@ -693,8 +720,20 @@ function simulate(p0, spendOverride, opt = {}) {
   const rows = [];
   let depletedAge = null, atRetire = null;
   const wr = R('금융소득.원천징수') * (1 + LOCAL);
+  const dm = opt.divMix;   // {x: [사람별 배당주 목표 비중 0~1 또는 null], n: 나눠서 옮길 햇수}
+  const convGainF = ppl.map(() => 0);   // 그해 해외주식 옮기며 생긴 이익(250만 공제를 같이 씀)
+  let convTaxTotal = 0;
   for (let age = nowAge; age <= p.endAge; age++) {
     const t = age - nowAge;
+    let convTax = 0;
+    ppl.forEach((pp, i) => { convGainF[i] = 0;
+      if (!dm || t >= dm.n || dm.x[i] == null) return;
+      const frac = 1 / (dm.n - t);
+      const f = mixStep(pp.b.foreign, dm.x[i], frac, g => foreignStockTax(g)); convGainF[i] = f.gain; convTax += f.tax;
+      convTax += mixStep(pp.b.kretf, dm.x[i], frac, g => g * wr).tax;
+      convTax += mixStep(pp.b.domestic, dm.x[i], frac, () => 0).tax;
+    });
+    convTaxTotal += convTax / Math.pow(1 + p.inflation, t);
     const year = p.baseYear + t;
     const ages = ppl.map(pp => year - pp.birthYear);
     const infl = Math.pow(1 + p.inflation, t);
@@ -702,8 +741,8 @@ function simulate(p0, spendOverride, opt = {}) {
     const publicPrice = house.publicPrice * Math.pow(1 + p.houseGrowth, t);
     const H = houseYear(houses, { t, year, infl, ages, couple, p });
     if (age < p.retireAge) {
-      let workTax = 0;   // 일하는 동안 배당·이자에서 떼는 세금(장부 확인용)
-      for (const pp of ppl) {
+      let workTax = convTax;   // 일하는 동안 배당·이자에서 떼는 세금 + 배당 비중 옮기며 낸 세금
+      for (const [pi, pp] of ppl.entries()) {
         const b = pp.b;
         workTax += b.cash.bal * b.cash.rate * wr + b.foreign.bal * b.foreign.div * 0.15 + (b.domestic.bal * b.domestic.div + b.kretf.bal * b.kretf.div) * wr;
         b.cash.bal *= 1 + b.cash.rate * (1 - wr);
@@ -712,7 +751,7 @@ function simulate(p0, spendOverride, opt = {}) {
         growLots(b.domestic, l => 1 + l.r - l.d * wr);
         growLots(b.kretf, l => 1 + l.r - l.d * wr);
         growLots(b.pension, l => 1 + l.r);
-        if (opt.harvest) b.foreign.basis += Math.min(harvestCap, clamp0(b.foreign.bal - b.foreign.basis));
+        if (opt.harvest) b.foreign.basis += Math.min(clamp0(harvestCap - convGainF[pi]), clamp0(b.foreign.bal - b.foreign.basis));
       }
       // 저축 넣기. 개선 방법: ISA를 먼저(한 해 2,000만) → 연금계좌(한 해 900만) → 나머지는 지금 자산 비율대로
       const me = ppl[0].b, isaR = R('ISA'), cr = R('연금계좌.세액공제');
@@ -864,7 +903,7 @@ function simulate(p0, spendOverride, opt = {}) {
       basicPension: basicSum,
       interest: inc.reduce((s, x) => s + x.interest, 0),
       dividend: inc.reduce((s, x) => s + x.foreignDiv + x.domesticDiv, 0),
-      take: sumTake(plan.take), tax: ev.parts, taxTotal: ev.total, rent: H.rentCash, work: workCash, healthStatus: ev.hh.status,
+      take: sumTake(plan.take), tax: convTax ? Object.assign({}, ev.parts, { stock: ev.parts.stock + convTax }) : ev.parts, taxTotal: ev.total + convTax, rent: H.rentCash, work: workCash, healthStatus: ev.hh.status,
       pensionMethod: ev.per.map(x => x.method), finOver: ev.finOver,
       short: Math.min(plan.short, need),            // 생활비 중 못 쓴 돈
       unpaidTax: clamp0(plan.short - need)          // 돈이 바닥나 못 낸 세금·건보료
@@ -896,7 +935,7 @@ function simulate(p0, spendOverride, opt = {}) {
     rows.push(row);
   }
   const lastAge = depletedAge === null ? p.endAge + 1 : depletedAge - 1;   // 101 = 100세 이상
-  return { params: p, rows, atRetire, lastAge, ok: lastAge >= p.planAge, notes, refunds, isaMoves };
+  return { params: p, rows, atRetire, lastAge, ok: lastAge >= p.planAge, notes, refunds, isaMoves, convTax: convTaxTotal };
 }
 
 function sumTake(takes) {
@@ -1105,13 +1144,70 @@ function improvements2(p0) {
   return { baseOpt, baseMonthly: baseM, list: list.filter(x => x.saving > 10000 || x.monthlyGain > 0).sort((a, c) => c.saving - a.saving) };
 }
 
+// 오늘부터 계획 나이까지 내는 세금·건보료 전체(현재 물가). 일하는 동안 배당·이자 세금·ISA 세금 − 세액공제 환급 + 은퇴 후 세금.
+// 계획 나이에 남은 돈을 한꺼번에 찾을 때의 세금은 넣지 않는다
+function taxAll(r, age) {
+  age = age || r.params.planAge;
+  return r.rows.filter(x => x.age <= age).reduce((s, x) => s + (x.phase === 'work' ? (x.workTax || 0) + (x.isaTax || 0) - (x.refund || 0) : x.taxTotal) / x.infl, 0);
+}
+// 계획 개선하기 결과 점수: 계획 나이까지 버티면 그때 세금 낸 뒤 남는 돈, 아니면 매달 쓸 수 있는 돈 × 12 × 은퇴 기간
+function planScore(p0, opt, short) {
+  const plan = p0.planAge || 95;
+  if (short) return sustainableMonthly(p0, opt) * 12 * (plan - Math.max(p0.retireAge, p0.baseYear - p0.birthYear) + 1);
+  return netWealthAt(simulate(p0, null, opt), plan);
+}
+// 배당 비중 조정: 갖고 있는 성장주·배당주 안에서만 비율을 바꾼다(입력한 종목별 수익률·배당률 그대로).
+// 사람마다 배당주 비중(0~100%, 10% 단위)과 은퇴 전에 나눠 옮길 햇수(1~5년)를 찾는다. 결과가 가장 좋은 것을 고른다
+// 한쪽만 가진 사람에게는 안내용 숫자만 돌려준다(앱이 상품을 고르지 않음)
+function divMixAdvice(p0, baseOpt) {
+  baseOpt = baseOpt || optimize(p0);
+  const b = simulate(p0, null, baseOpt), p = b.params, plan = p.planAge;
+  const nowAge = p.baseYear - p.birthYear, yrs = Math.max(1, Math.min(5, p.retireAge - nowAge));
+  const couple = p.persons.length === 2;
+  const { bs } = makePeople(p.accounts || [], p.returnRate, p.cashRate, couple);
+  const kinds = ['foreign', 'kretf', 'domestic'];
+  const side = bs.map(bk => { const L = kinds.flatMap(k => bk[k].bal > 0 ? bk[k].lots || [] : []);
+    return { both: kinds.some(k => hasBothSides(bk[k])), div: L.some(DIV_LOT), growth: L.some(l => !DIV_LOT(l)) }; });
+  const elig = side.map(x => x.both);
+  // 안내: 한쪽만 가진 사람
+  const rt = b.rows.filter(x => x.phase === 'retire' && x.age <= plan), n = rt.length || 1;
+  const hint = [];
+  if (!elig.some(Boolean)) {
+    if (side.some(x => x.growth) && !side.some(x => x.div))
+      hint.push({ kind: 'growthOnly', stockTaxYearly: rt.reduce((s, x) => s + x.tax.stock / x.infl, 0) / n });
+    if (side.some(x => x.div) && !side.some(x => x.growth)) {
+      const over = rt.filter(x => x.finOver);
+      hint.push({ kind: 'divOnly', finYearly: rt.reduce((s, x) => s + (x.dividend + x.interest) / x.infl, 0) / n, overYears: over.length,
+        healthYearly: over.length ? over.reduce((s, x) => s + x.tax.health / x.infl, 0) / over.length : 0 });
+    }
+    return { best: null, hint };
+  }
+  const short = b.lastAge < plan;
+  const base = planScore(p0, baseOpt, short);
+  const cur = bs.map(bk => { const v = kinds.reduce((s, k) => s + bk[k].bal, 0); return v > 0 ? kinds.reduce((s, k) => s + bk[k].bal * divShare(bk[k]), 0) / v : null; });
+  const grid = short ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const mk = (x, nn) => Object.assign({}, baseOpt, { divMix: { x, n: nn } });
+  let x = elig.map((e, i) => e ? cur[i] : null), nBest = yrs, best = base;
+  // 사람마다 차례로(좌표 탐색), 그다음 햇수
+  for (let pass = 0; pass < 2; pass++) {
+    elig.forEach((e, i) => { if (!e) return;
+      for (const g of grid) { const xx = x.slice(); xx[i] = g; const v = planScore(p0, mk(xx, nBest), short); if (v > best) { best = v; x = xx; } } });
+    for (let nn = 1; nn <= yrs; nn++) { const v = planScore(p0, mk(x, nn), short); if (v > best) { best = v; nBest = nn; } }
+  }
+  const gain = best - base;
+  if (!(gain > (short ? 12 * 1e4 * (plan - p.retireAge + 1) : 1e6))) return { best: null, hint, cur };
+  const opt = mk(x, nBest), r = simulate(p0, null, opt);
+  return { best: { opt, x, n: nBest, cur, gain, short, monthlyGain: sustainableMonthly(p0, opt) - sustainableMonthly(p0, baseOpt),
+    wealthGain: netWealthAt(r, plan) - netWealthAt(b, plan), taxDiff: taxAll(r) - taxAll(b), convTax: r.convTax, lastAge: r.lastAge }, hint, cur };
+}
+
 
 const api = {
   BASE_YEAR, ASSUMPTIONS, ORDER_BASIC, IMPROVEMENTS, KIND,
   progressive, incomeTax, pensionDeduction, pensionAcctRate, comprehensiveTax, privatePensionTax,
   foreignStockTax, pensionAnnualLimit, housePropertyBase, healthPropertyMonthly, healthInsurance,
   propertyTax, jongbuTax, npsEstimate, retireIncomeTax, pensionSplit, retireDrawTax, wageIncomeAmount, growLots, houseYear, healthYear, npsClaimAge, basicPension, basicPensionCouple,
-  simulate, sustainableMonthly, summary, improvements, taxToPlan, effect, netWealthAt, optimize, improvements2
+  simulate, sustainableMonthly, summary, improvements, taxToPlan, effect, netWealthAt, optimize, improvements2, taxAll, divMixAdvice, mixStep
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.Retire = api;

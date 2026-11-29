@@ -432,3 +432,28 @@ test('55. 사업자: 세액공제율은 종합소득금액 4,500만, 서민형 I
   assert.ok(Math.abs(sal / 2 - 9e6 * 0.165) < 2, `연봉 5,000만 → 16.5% ${sal}`);
   assert.equal(none, 0, '소득 없으면 0');
 });
+test('56. 배당 비중 조정: 한 묶음 안 비중 옮기기와 그 세금', () => {
+  // 해외주식 1억(원금 6,000만): 성장 7,000만(배당 0.6%) + 배당 3,000만(배당 3.5%). 배당 쪽 목표 0, 한 번에(frac 1)
+  // 옮기는 돈 3,000만, 이익 = 3,000만 × (1 − 0.6) = 1,200만 → 세금 = (1,200만 − 250만) × 22% = 209만
+  const x = { bal: 1e8, basis: 6e7, div: 0, rate: 0, lots: [{ r: 0.07, d: 0.006, s: 0.7 }, { r: 0.07, d: 0.035, s: 0.3 }] };
+  const r = E.mixStep(x, 0, 1, g => E.foreignStockTax(g));
+  near(r.gain, 1.2e7); near(r.tax, 2090000);
+  near(x.bal, 1e8 - 2090000);
+  assert.ok(x.lots.every(l => l.d < 0.02), '배당 쪽이 모두 성장 쪽으로');
+  // 원금: 6,000만 × 0.7 + (3,000만 − 209만) = 7,091만
+  near(x.basis, 6e7 * 0.7 + 3e7 - 2090000);
+  // 한쪽만 있으면 아무것도 안 함
+  const y = { bal: 1e8, basis: 5e7, lots: [{ r: 0.07, d: 0.006, s: 1 }] };
+  assert.deepEqual(E.mixStep(y, 0.5, 1, () => 0), { gain: 0, tax: 0 });
+});
+test('57. 배당 비중 조정: 지금 비중 그대로면 결과가 같다', () => {
+  const Y = new Date().getFullYear();
+  const p = { birthYear: Y - 45, retireAge: 55, planAge: 90, spendMonthly: 3e6, inflation: 0.02, annualSaving: 1e7, salary: 5e7, nps: { mode: 'direct', monthly: 1e6 },
+    accounts: [{ kind: '해외주식', balance: 2e8, principal: 1.5e8, holdings: [{ w: 60, rate: 0.07, div: 0.006 }, { w: 40, rate: 0.07, div: 0.035 }] }] };
+  const a = E.simulate(p), b = E.simulate(p, null, { divMix: { x: [0.4], n: 3 } });
+  near(E.netWealthAt(a, 90), E.netWealthAt(b, 90), 1e4);
+  assert.equal(b.convTax, 0);
+  // 배당 쪽을 모두 성장 쪽으로: 옮기는 세금이 생긴다
+  const c = E.simulate(p, null, { divMix: { x: [0], n: 1 } });
+  assert.ok(c.convTax > 0, '옮기는 세금');
+});

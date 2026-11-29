@@ -61,11 +61,11 @@ for (let c = 0; c < N; c++) {
     // 계획 나이까지 쓸 수 있는 돈으로 다시 계산하면 계획 나이까지 버텨야 한다
     const m = E.sustainableMonthly(p);
     if (m > 0) check(E.simulate(p, m).lastAge >= r.params.planAge, `쓸 수 있는 돈 ${m}으로 계획 나이 못 감`, p);
-    // 개선 방법 목록: 효과는 양수, 큰 순서, 혼자면 배우자 방법 없음
-    const im = E.improvements(p);
+    // 개선 방법 목록: 효과 조건, 월 생활비 큰 순서, 혼자면 배우자 방법 없음
+    const im = E.improvements2(p);   // 앱이 쓰는 계획 개선하기
     for (let i = 0; i < im.list.length; i++) {
-      check(im.list[i].saving > 0, '효과가 0 이하인 방법이 목록에 있음', p);
-      if (i) check(im.list[i - 1].saving >= im.list[i].saving, '효과 순서가 틀림', p);
+      check(im.list[i].monthlyGain > 1000 || (im.list[i].monthlyGain > -1000 && im.list[i].saving > 1e6), '효과가 없는 방법이 목록에 있음', p);
+      if (i) check(im.list[i - 1].monthlyGain >= im.list[i].monthlyGain, '효과 순서가 틀림', p);
     }
     if (!p.spouse) check(!im.list.some(x => x.id === 'giftToSpouse'), '혼자인데 배우자 방법이 나옴', p);
   }

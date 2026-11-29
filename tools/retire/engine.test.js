@@ -204,18 +204,17 @@ test('25. 배당 대신 팔아서 쓰기: 배당이 0이 된다', () => {
     accounts: [{ kind: '해외주식', balance: 100000000, dividendYield: 0.04, rate: 0.05 }] };
   const y = E.simulate(p).rows[0];
   near(y.dividend, (100000000 - y.take.foreign) * 0.04);   // 배당은 꺼내고 남은 잔액에서 나온다
-  near(E.simulate(p, null, { noDividend: true }).rows[0].dividend, 0);
 });
 
-test('26. 세금 줄이기 목록: 혼자면 배우자 방법이 없고, 효과가 있는 것만 큰 순서로', () => {
+test('26. 계획 개선하기 목록(improvements2): 혼자면 배우자 방법이 없고, 효과가 있는 것만 큰 순서로', () => {
   const p = { birthYear: 1975, retireAge: 55, planAge: 95, spendMonthly: 3000000, annualSaving: 10000000,
     accounts: [{ kind: '해외주식', balance: 2e8, principal: 1.2e8, dividendYield: 0.006 }, { kind: '연금저축', balance: 2e8 }, { kind: '현금', balance: 2e7 }],
     nps: { mode: 'direct', monthly: 1100000 } };
-  const im = E.improvements(p);
+  // 앱이 쓰는 improvements2: 월 생활비가 늘거나(1,000원 넘게) 같으면서 잔여 자산이 100만원 넘게 느는 것만, 월 생활비 큰 순서
+  const im = E.improvements2(p);
   assert.ok(!im.list.some(x => x.id === 'giftToSpouse'));
-  assert.ok(im.list.length > 0);
-  for (let i = 1; i < im.list.length; i++) assert.ok(im.list[i - 1].saving >= im.list[i].saving);
-  assert.ok(im.list.every(x => x.saving > 10000));
+  for (let i = 1; i < im.list.length; i++) assert.ok(im.list[i - 1].monthlyGain >= im.list[i].monthlyGain);
+  assert.ok(im.list.every(x => x.monthlyGain > 1000 || (x.monthlyGain > -1000 && x.saving > 1e6)));
 });
 
 test('27. 빚: 해마다 상환액만큼 줄고, 은퇴할 때 남은 빚은 현금으로 갚는다', () => {

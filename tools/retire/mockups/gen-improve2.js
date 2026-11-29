@@ -1,4 +1,4 @@
-// 계획 개선하기 시안(11/29): 지금 앱 화면(retire-improve-old.html)과 개선안(retire-improve2.html)을 같은 예시로 만든다.
+// 계획 개선하기 시안(11/29): 예시마다 개선안(retire-improve2*.html)을 만든다(옛 앱 화면 재현은 11/29 정리).
 // 개선안 기준: 결과 화면은 이미 "지금 계좌로 할 수 있는 가장 좋은 방법"(optimize)으로 계산된다.
 //   → 계획 개선하기는 사용자가 직접 해야 하는 것(계좌 만들기·배우자 명의·배당 줄이기)만 보여 준다.
 const fs = require('fs');
@@ -24,54 +24,6 @@ ${body}
 </div>
 <script>${js}</script>`;
 
-// ═════════ 지금 앱 화면(같은 예시로 재현) ═════════
-{
-  const im = E.improvements(P), base = E.simulate(P), better = E.simulate(P, null, im.combined.opt);
-  const s = im.combined.saving, has = im.list.length > 0 && s > 0, mon = im.measure === 'monthly';
-  const lanes = r => { const rows = r.rows.filter(x => x.phase === 'retire' && x.age <= plan);
-    const span = f => { const on = rows.filter(f); return on.length ? [on[0].age, on.at(-1).age] : null; };
-    const maxPen = Math.max(0, ...rows.map(x => (x.take.pensionIn + x.take.pensionOut) / x.infl));
-    const L = [['모아 둔 돈', span(x => x.take.foreign + x.take.kretf + x.take.domestic + x.take.isa + x.take.cash > 0), 'var(--c-stock)', ''],
-      ['연금저축·IRP', span(x => x.take.pensionIn + x.take.pensionOut > 0), 'var(--c-pen)', maxPen > 0 ? `한 해 최대 ${won(maxPen)}` : ''],
-      ['국민연금', span(x => x.publicPension > 0), 'var(--accent)', '']];
-    const X = a => (a - R) / (plan + 1 - R) * 100;
-    return L.map(([n, sp, c, note]) => `<div class="lane"><div class="lh"><b>${n}</b><span>${sp ? `${sp[0]}~${sp[1]}세` : '쓰지 않음'}${note ? ' · ' + note : ''}</span></div>
-      <div class="lt">${sp ? `<i style="left:${X(sp[0])}%;width:${X(sp[1] + 1) - X(sp[0])}%;background:${c}"></i>` : ''}</div></div>`).join('')
-      + `<div class="ax"><span>${R}세</span><span>${Math.round((R + plan) / 2)}</span><span>${plan}세</span></div>`; };
-  const taxTypes = r => { const rows = r.rows.filter(x => x.phase === 'retire' && x.age <= plan), sum = k => rows.reduce((t, x) => t + x.tax[k] / x.infl, 0);
-    return [['연금저축·IRP 세금', sum('pensionAcct')], ['해외주식 양도세', sum('stock')], ['건강보험료', sum('health')], ['소득세·배당 세금', sum('income') + sum('foreignDivTax')], ['집 보유세', sum('house')], ['ISA 세금', sum('isa')]]
-      .filter(x => x[1] > 1e4).sort((a, b) => b[1] - a[1]); };
-  const nw = r => E.netWealthAt(r, plan), row3 = (n, a, b) => `<div class="cmp"><span>${n}</span><span class="num">${a}</span><b class="num">${b}</b></div>`;
-  const now = `<section class="card"><h3>지금은 이렇게 꺼내요</h3>${lanes(base)}</section>
-    <section class="card"><h3>세금이 많이 나오는 곳 <small>${plan}세까지</small></h3>${taxTypes(base).slice(0, 4).map(x => `<div class="li"><span>${x[0]}</span><b class="num">${won(x[1])}</b></div>`).join('')}</section>`;
-  const bet = `<section class="card"><h3>개선하면 이렇게 꺼내요</h3>${lanes(better)}</section>
-    <section class="card"><h3>바꾸는 것 <small>${mon ? '더 쓸 수 있는 돈' : '더 남는 돈'}</small></h3>${im.list.map(x => `<div class="li ${x.inCombined === false ? 'off' : ''}"><span>${x.title}${x.notes.length ? `<small>${x.notes.join(' · ')}</small>` : ''}</span><b class="num good">+${won(x.saving)}</b></div>`).join('')}
-      <div class="li sum"><span>함께 바꾸면</span><b class="num good">+${won(s)}</b></div></section>`;
-  const body = `<section class="card"><div class="tl">${mon ? `바꾸면 더 쓸 수 있는 돈 (${plan}세까지)` : `바꾸면 더 남는 돈 (${plan}세, 세금 낸 뒤)`}</div>
-      <div class="tv num">${has ? won(s) : '0원'}</div>
-      ${has ? `<div class="cmp head"><span></span><span>현재</span><b>개선</b></div>
-        ${base.lastAge >= plan && better.lastAge >= plan ? row3(`${plan}세에 남는 돈`, won(nw(base)), won(nw(better))) : ''}
-        ${row3('세금·건보료', won(im.base.tax), won(im.combined.tax))}${row3('은퇴 후 매달', won(im.base.monthly), won(im.combined.monthly))}
-        ${row3('돈이 버티는 나이', ageT(im.base.lastAge), ageT(im.combined.lastAge))}` : ''}</section>
-    <div class="seg2" id="tab"><button type="button" data-v="now" aria-pressed="true">현재</button><button type="button" data-v="bet" aria-pressed="false">개선</button></div>
-    <div id="v">${now}</div>
-    <button type="button" class="rep"><span><b>개선 레포트 보기</b><small>무엇을, 언제, 어떻게 바꾸는지 차근차근 설명해요</small></span><i>›</i></button>
-    <p class="note">${E.BASE_YEAR}년 세법 기준 · 계산 결과일 뿐 추천이 아니에요. 효과는 계좌 수익률을 같게 맞추고 세금 차이만 비교했어요.</p>
-    <button type="button" class="btn">개선 방법으로 계산하기</button>`;
-  const css = `.card h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 10px;font-size:18px}.card h3 small{font-size:14px;font-weight:400;color:var(--sub)}
-.tl{font-size:14px;color:var(--sub)}.tv{font-size:32px;font-weight:800;color:var(--c-pen);margin:4px 0 12px}
-.cmp{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;min-height:44px;border-top:1px solid var(--line);font-size:15px}.cmp span:first-child{color:var(--sub)}.cmp b{color:var(--c-pen)}.cmp.head{border:0;min-height:28px;font-size:13px;color:var(--sub)}
-.seg2{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--chip);margin-bottom:14px}.seg2 button{flex:1;height:40px;border:0;border-radius:9px;background:none;font:inherit;font-size:15px;font-weight:700;color:var(--sub);cursor:pointer}.seg2 button[aria-pressed="true"]{background:var(--card);color:var(--ink)}
-.lane{margin-bottom:12px}.lh{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}.lh span{color:var(--sub)}.lt{position:relative;height:14px;border-radius:7px;background:var(--chip)}.lt i{position:absolute;top:0;bottom:0;border-radius:7px}
-.ax{display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
-.li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px solid var(--line);font-size:16px}.li span small{display:block;font-size:13px;color:var(--sub)}.li.sum{border-top:1.5px solid var(--ink);font-weight:800}.li.off{opacity:.5}.good{color:var(--c-pen)}
-.rep{display:flex;align-items:center;width:100%;gap:10px;padding:18px;border:0;border-radius:20px;background:var(--accent);color:#fff;text-align:left;margin-bottom:12px;font:inherit;cursor:pointer}.rep span{flex:1}.rep b{display:block;font-size:17px}.rep small{display:block;font-size:14px;opacity:.85;margin-top:3px}.rep i{font-style:normal;font-size:20px}
-.note{font-size:14px;color:var(--sub);margin:0 6px 12px;line-height:1.6}
-.btn{width:100%;height:54px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}`;
-  const js = `const V={now:${JSON.stringify(now)},bet:${JSON.stringify(bet)}};document.querySelectorAll('#tab button').forEach(b=>b.onclick=()=>{document.getElementById('v').innerHTML=V[b.dataset.v];document.querySelectorAll('#tab button').forEach(x=>x.setAttribute('aria-pressed',x===b));});`;
-  fs.writeFileSync(__dirname + '/retire-improve-old.html', page('계획 개선하기 (지금)', body, css, js));
-  console.log('old', im.list.map(x => x.id + ' ' + Math.round(x.saving / 1e4)).join(', '), '합', Math.round(s / 1e4));
-}
 
 // ═════════ 개선안 ═════════
 const CAT = {pages: {}, where: {}};   // 경우 모음: 방법별 상세 보기(처음 나온 예시에서)

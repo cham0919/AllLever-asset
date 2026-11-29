@@ -654,7 +654,7 @@ function healthYear({ ppl, inc, per, work, H, ages, year, p, infl }) {
 //   nps: {mode:'direct', monthly, startAge} | {mode:'auto', years, monthlyIncome, startAge},
 //   spouse?: {birthYear, nps}
 // }
-// opt(개선 방법): {pensionEarly, harvest, giftToSpouse, noDividend, openIsa, fillPension}, pensionLast(옛 기본 순서: 연금계좌 맨 마지막, 비교·테스트용)
+// opt(개선 방법): {pensionEarly, harvest, giftToSpouse, openIsa, fillPension, divMix}, pensionLast(옛 기본 순서: 연금계좌 맨 마지막, 비교·테스트용)
 function normalize(p) {
   const q = Object.assign({ planAge: 95, inflation: 0.02, returnRate: 0.06, cashRate: 0.02, annualSaving: 0, debt: 0, annualRepay: 0, holdYears: 0, region: '대도시', order: ORDER_BASIC, endAge: 100, baseYear: BASE_YEAR }, p);
   if (q.retireAge < q.baseYear - q.birthYear) q.retireAge = q.baseYear - q.birthYear;   // 이미 은퇴했으면 올해부터
@@ -696,13 +696,6 @@ function simulate(p0, spendOverride, opt = {}) {
   const totIncome = x => wageIncomeAmount(x.salary || 0) + (x.biz || 0);
   const isaFree = x => (x.biz > 0 ? totIncome(x) <= R('ISA').서민형_종합소득_이하 : x.salary > 0 && x.salary <= R('ISA').서민형_총급여_이하) ? R('ISA').비과세_서민형 : R('ISA').비과세_일반;
   const ppl = p.persons.map((x, i) => Object.assign({ b: bs[i], isaFreeLeft: isaFree(x) }, x));
-  // 세금 효과만 보려고 비교할 때는 현금 빼고 모든 계좌 수익률을 같은 평균으로 맞춘다
-  if (opt.uniformRates) {
-    let w = 0, t = 0;
-    for (const pp of ppl) for (const k of LIQ) if (k !== 'cash') { w += pp.b[k].bal; t += pp.b[k].bal * pp.b[k].rate; }
-    const avg = w > 0 ? t / w : p.returnRate;
-    for (const pp of ppl) for (const k of LIQ) if (k !== 'cash') { pp.b[k].rate = avg; (pp.b[k].lots || []).forEach(l => { l.r = avg; }); (pp.b[k].newLots || []).forEach(l => { l.r = avg; }); }
-  }
   const harvestCap = R('주식.기본공제');
   const notes = [];
   // 개선 3: 해외주식 절반을 배우자 이름으로(증여 시점 가격이 새 원금이 됨, 10년 6억까지 증여세 없음)
@@ -719,8 +712,6 @@ function simulate(p0, spendOverride, opt = {}) {
       if (p.retireAge - (p.baseYear - p.birthYear) < 1) notes.push('증여 후 1년 안에 팔면 효과가 없어요');
     }
   }
-  // 개선 4: 배당 대신 팔아서 쓰기 — 같은 총수익률의 배당 없는 상품으로 본다
-  if (opt.noDividend) ppl.forEach(pp => { for (const k of ['foreign', 'kretf', 'domestic']) { (pp.b[k].lots || []).forEach(l => { l.d = 0; }); (pp.b[k].newLots || []).forEach(l => { l.d = 0; }); pp.b[k].div = 0; } });
   const nowAge = p.baseYear - p.birthYear;
   let debt = p.debt || 0, isaYears = 0, refunds = 0, debtYearly = 0;
   const isaMoves = [];
@@ -1037,104 +1028,13 @@ const better = (a, b) => a.m > b.m + 1000 || (Math.abs(a.m - b.m) <= 1000 && a.w
 
 // 은퇴 후 계획 나이까지 세금·건보료 합계(현재 물가 기준)
 // 계획 나이까지 다 쓰지 못하고 남은 돈은 그때 한꺼번에 찾는다고 보고 그 세금도 더한다
-function taxToPlan(r) {
-  return r.rows.filter(x => x.phase === 'retire' && x.age <= r.params.planAge)
-    .reduce((s, x) => s + (x.taxTotal + (x.residualTax || 0)) / x.infl, 0);
-}
 
-// 화면용 요약(현재 물가 기준)
-function summary(p0, opt = {}) {
-  const r = simulate(p0, null, opt);
-  const p = r.params;
-  const ar = r.atRetire;
-  const liquidAt = ar ? Object.values(ar.bal).reduce((s, v) => s + v, 0) : 0;
-  return {
-    retireAge: p.retireAge, planAge: p.planAge, lastAge: r.lastAge, ok: r.ok,
-    npsMonthly: p.npsMonthly, npsStart: p.npsStart,
-    assetAtRetire: ar ? (liquidAt + ar.housePrice) / ar.infl : 0,
-    liquidAtRetire: ar ? liquidAt / ar.infl : 0,
-    sustainableMonthly: sustainableMonthly(p0, opt),
-    totalTax: taxToPlan(r),
-    notes: r.notes,
-    rows: r.rows
-  };
-}
-
-// ── 세금 줄이기: 개선 방법별 비교 ──────────────────────────
-const IMPROVEMENTS = [
-  { id: 'pensionEarly', title: '연금저축·IRP를 쓸 돈이 적어도 해마다 1,500만원까지 꺼내 두기' },
-  { id: 'harvest', title: '해외주식은 해마다 이익 250만원만큼 팔고 다시 사기' },
-  { id: 'giftToSpouse', title: '해외주식 절반을 배우자 이름으로', couple: true },
-  { id: 'noDividend', title: '배당 대신 팔아서 쓰기', needFinOver: true },
-  { id: 'openIsa', title: 'ISA에 해마다 2,000만원까지 넣고 3년마다 연금계좌로 옮기기', title0: 'ISA를 만들어 해마다 2,000만원까지 넣고 3년마다 연금계좌로 옮기기', acc: 'isa', work: true },
-  { id: 'fillPension', title: '연금저축·IRP에 해마다 900만원까지 넣기', title0: '연금저축·IRP를 만들어 해마다 900만원까지 넣기', acc: 'pension', work: true }
-];
-// 효과 = 같은 생활비를 쓸 때 세금·건보료가 줄어 생기는 돈(현재 물가 기준)
-// - 둘 다 계획 나이까지 버티면: 계획 나이에 세금을 다 내고 남는 돈의 차이
-//   (세금 합계만 비교하면 돈을 더 남기는 방법이 남은 돈의 세금 때문에 불리해 보인다)
-// - 한쪽이라도 중간에 바닥나면: 먼저 바닥나는 나이까지 낸 세금·건보료의 차이
+// 그 나이에 남은 돈에서 한꺼번에 찾을 때 세금을 뺀 금액(현재 물가 기준). 개선 방법을 고를 때 월 생활비가 같으면 이 값으로 비교
 function netWealthAt(r, age) {
   const x = r.rows.find(y => y.age === age);
   if (!x) return 0;
   // 연말 잔액은 연말 물가로 나눈다(연초 물가로 나누면 물가 한 해만큼 크게 보임)
   return (Object.values(x.bal).reduce((s, v) => s + v, 0) - (x.residualTax || 0)) / (x.inflEnd || x.infl);
-}
-function taxUpTo(r, age) {
-  return r.rows.filter(x => x.phase === 'retire' && x.age <= age).reduce((s, x) => s + x.taxTotal / x.infl, 0);
-}
-function effect(base, r) {
-  const plan = base.params.planAge;
-  if (base.lastAge >= plan && r.lastAge >= plan) return netWealthAt(r, plan) - netWealthAt(base, plan);
-  const a = Math.min(base.lastAge, r.lastAge, plan);
-  return taxUpTo(base, a) - taxUpTo(r, a);
-}
-// 계획 나이 전에 돈이 바닥나는 사람: 효과 = 매달 더 쓸 수 있는 돈 × 12 × 은퇴 기간(수익률은 같게 맞춰서)
-function improvements(p0) {
-  const base = simulate(p0);
-  const baseU = simulate(p0, null, { uniformRates: true });
-  const short = baseU.lastAge < baseU.params.planAge;
-  const years = baseU.params.planAge - baseU.params.retireAge + 1;
-  const baseMU = short ? sustainableMonthly(p0, { uniformRates: true }) : 0;
-  const eff = opt => short ? (sustainableMonthly(p0, Object.assign({ uniformRates: true }, opt)) - baseMU) * 12 * years
-    : effect(baseU, simulate(p0, null, Object.assign({ uniformRates: true }, opt)));
-  const couple = base.params.persons.length === 2;
-  const finOver = base.rows.some(x => x.finOver);
-  const baseMonthly = sustainableMonthly(p0);
-  const list = [];
-  for (const m of IMPROVEMENTS) {
-    if (m.couple && !couple) continue;
-    if (m.needFinOver && !finOver) continue;
-    // 은퇴 전 저축으로 넣는 방법: 아직 일하는 해가 있고 저축이 있을 때만
-    if (m.work && !(base.params.annualSaving > 0 && base.rows.some(x => x.phase === 'work'))) continue;
-    const opt = { [m.id]: true };
-    const r = simulate(p0, null, opt);
-    const fresh = m.acc ? !(base.rows[0] && base.rows[0].bal[m.acc] > 0) : false;   // 지금 그 계좌가 없으면 '만들어'
-    list.push({
-      id: m.id, title: fresh && m.title0 ? m.title0 : m.title, fresh,
-      saving: eff(opt),
-      monthlyGain: sustainableMonthly(p0, opt) - baseMonthly,
-      lastAge: r.lastAge, notes: r.notes
-    });
-  }
-  // 효과가 있는 것만(1만원 넘게), 큰 순서. 매달 쓸 수 있는 돈이나 버티는 나이가 줄어드는 방법은 빼요
-  const useful = list.filter(x => x.saving > 10000 && x.monthlyGain >= 0 && x.lastAge >= base.lastAge).sort((a, b) => b.saving - a.saving);
-  // 함께 쓸 묶음: 효과가 큰 것부터 하나씩 더해 보고, 더해서 효과가 커질 때만 넣는다
-  // (예: 저축이 적으면 ISA를 먼저 채우느라 연금계좌 세액공제를 못 받아 둘을 같이 하면 오히려 줄어듦)
-  const allOpt = {};
-  let best = 0;
-  for (const x of useful) {
-    const tryOpt = Object.assign({}, allOpt, { [x.id]: true });
-    const v = Object.keys(allOpt).length ? eff(tryOpt) : x.saving;
-    if (v > best + 10000) { Object.assign(allOpt, { [x.id]: true }); best = v; x.inCombined = true; }
-    else { x.inCombined = false; x.notes = x.notes.concat('다른 방법과 같이 하면 효과가 줄어 함께 계산에서 뺐어요'); }
-  }
-  const all = simulate(p0, null, allOpt);
-  return {
-    base: { tax: taxToPlan(base), monthly: baseMonthly, lastAge: base.lastAge },
-    list: useful,
-    measure: short ? 'monthly' : 'wealth',
-    combined: { opt: allOpt, saving: best, tax: taxToPlan(all), monthly: sustainableMonthly(p0, allOpt), lastAge: all.lastAge }
-  };
 }
 
 // ── 시안(11/26)에서 만든 최적 계산·계획 개선하기를 앱 엔진으로 옮김(11/29) ──
@@ -1279,11 +1179,11 @@ function improveAll(p0, ids) {
 
 
 const api = {
-  BASE_YEAR, ASSUMPTIONS, ORDER_BASIC, IMPROVEMENTS, KIND,
+  BASE_YEAR, ASSUMPTIONS, ORDER_BASIC, KIND,
   progressive, incomeTax, pensionDeduction, pensionAcctRate, comprehensiveTax, privatePensionTax,
   foreignStockTax, pensionAnnualLimit, housePropertyBase, healthPropertyMonthly, healthInsurance,
   propertyTax, jongbuTax, npsEstimate, retireIncomeTax, pensionSplit, retireDrawTax, wageIncomeAmount, growLots, houseYear, healthYear, npsClaimAge, basicPension, basicPensionCouple,
-  simulate, sustainableMonthly, summary, improvements, taxToPlan, effect, netWealthAt, optimize, improvements2, taxAll, divMixAdvice, mixStep, improveAll
+  simulate, sustainableMonthly, netWealthAt, optimize, improvements2, taxAll, divMixAdvice, mixStep, improveAll
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.Retire = api;

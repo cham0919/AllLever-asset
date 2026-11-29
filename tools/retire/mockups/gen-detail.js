@@ -1,4 +1,4 @@
-// 계산 내역 시안(11/29): 지금 앱 화면(retire-detail-old.html)과 개선안(retire-detail.html)을 같은 예시로 만든다.
+// 계산 내역 시안(11/29): 같은 예시로 개선안(retire-detail.html)을 만든다(옛 앱 화면 재현은 11/29 정리).
 // 숫자는 앱 엔진(js/retire.js)으로 미리 계산해 넣고, 화면에서는 고르기(나이·시기)만 바꾼다.
 const fs = require('fs');
 const {CSS} = require('./common.js');
@@ -67,49 +67,6 @@ ${body}
 </div>
 <script>${js}</script>`;
 
-// ═════════ 지금 앱 화면(같은 예시로 재현) ═════════
-{
-  const ages = [...new Set([R, 60, 65, 70, 80, 90].filter(a => a >= R && a <= 100))].slice(0, 6);
-  const sel = ages.find(a => a >= (p.npsStart || 65)) ?? ages[0];
-  const line = (n, sub, v, cls = '') => v > 0.5 * 1e4 ? `<div class="li"><span>${n}${sub ? `<small>${sub}</small>` : ''}</span><b class="num ${cls}">${won(v)}</b></div>` : '';
-  const view = a => { const y = M.find(z => z.age === a), x = rows.find(z => z.age === a), m = mo(x), t = x.tax;
-    const inSum = y.inc.nps + y.inc.basic + y.inc.pen + y.inc.sell + y.inc.div + y.inc.cash;   // 지금 앱은 월세·은퇴 후 번 돈을 합계에 넣지 않음
-    return `<section class="card"><h3>들어오는 돈 <small>한 달</small></h3>
-      ${line('국민연금', `${p.npsStart}세부터 · 물가만큼 올라요`, y.inc.nps)}${line('기초연금', '추정', y.inc.basic)}
-      ${line('연금저축·IRP', x.take.pensionOut > 0 ? '한도를 넘은 돈은 16.5%' : '연금으로 받음', y.inc.pen)}
-      ${line('주식·ETF 판 돈', '', y.inc.sell)}${line('배당·이자', '', m(x.dividend + x.interest))}${line('ISA·현금에서', '', m(x.take.isa + x.take.cash))}
-      <div class="li sum"><span>합계</span><b class="num">${won(inSum)}</b></div></section>
-    <section class="card"><h3>나가는 돈 <small>한 달</small></h3>
-      ${line('연금계좌 세금', y.pm.includes('분리과세') ? '1,500만원 넘어 16.5% 분리과세' : y.pm.includes('종합과세') ? '1,500만원 넘어 종합과세가 유리' : '나이에 따라 3.3~5.5%', m(t.pensionAcct))}
-      ${line('소득세 (국민연금·금융소득)', '', m(t.income))}${line('해외 배당 세금', '미국에서 15%', m(t.foreignDivTax))}
-      ${line('해외주식 양도세', '이익에서 250만원 빼고 22%', m(t.stock))}${line('ISA 세금', '', m(t.isa))}
-      ${line('건강보험료', y.finOver ? '금융소득 1,000만원 넘어 소득에 포함 · 장기요양 포함' : '국민연금 절반 + 집 공시가격 · 장기요양 포함', m(t.health))}${line('집 보유세', '재산세·종부세', m(t.house))}
-      <div class="li sum"><span>합계</span><b class="num bad">${won(m(t.pensionAcct + t.income + t.foreignDivTax + t.stock + t.isa + t.health + t.house))}</b></div></section>
-    <section class="card"><div class="li"><b>생활비로 쓰는 돈</b><b class="num" style="color:var(--accent);font-size:20px">${won(y.net)}</b></div>
-      ${y.debt > 1e4 ? `<div class="li"><span>남은 빚 갚기</span><b class="num">${won(y.debt)}</b></div>` : ''}
-      ${y.short > 1e4 ? `<div class="li"><span>모자라는 돈</span><b class="num bad">${won(y.short)}</b></div>` : ''}</section>`; };
-  const V = Object.fromEntries(ages.map(a => [a, view(a)]));
-  const body = `<section class="card"><div class="tl">은퇴할 때 자산 · ${R}세 · 현재 물가 기준</div><div class="tv num">${won(liq + houseNow)}</div>
-      ${line('해외주식·국내주식', '', f(b.foreign + b.domestic + b.kretf))}${line('연금저축·IRP', '', f(b.pension))}${line('ISA·현금', '', f(b.isa + b.cash))}
-      ${line('집', '꺼내 쓰지 않음', houseNow)}${ar.debtLeft > 0 ? line('남은 빚', '은퇴할 때 갚지 못한 빚', f(ar.debtLeft), 'bad') : ''}</section>
-    <div class="sublab">나이별 한 달 · 현재 물가 기준</div>
-    <div class="chips" id="ages">${ages.map(a => `<button type="button" data-a="${a}" class="${a === sel ? 'on' : ''}">${a}세</button>`).join('')}</div>
-    <div id="v">${V[sel]}</div>
-    <section class="card"><h3>계산 가정 <span class="lk">설정</span></h3>
-      <div class="li"><span>수익률</span><b>연 ${p.returnRate * 100}%</b></div><div class="li"><span>물가</span><b>연 ${p.inflation * 100}%</b></div>
-      <div class="li"><span>세법</span><b>${E.BASE_YEAR}년 기준</b></div><div class="li"><span>계획 나이</span><b>${p.planAge}세</b></div>
-      <ul class="sl">${E.ASSUMPTIONS.map(s => `<li>· ${s}</li>`).join('')}</ul></section>
-    <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>`;
-  const css = `.card h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px;font-size:18px}.card h3 small{font-size:14px;font-weight:400;color:var(--sub)}
-.li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px solid var(--line);font-size:16px}.li span small{display:block;font-size:13px;color:var(--sub);margin-top:2px}
-.li.sum{border-top:1.5px solid var(--ink);font-weight:800}.bad{color:var(--bad)}
-.tl{font-size:14px;color:var(--sub)}.tv{font-size:30px;font-weight:800;color:var(--accent);margin:4px 0 8px}
-.sublab{font-size:14px;color:var(--sub);margin:4px 6px 8px}.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
-.chips button{flex:none;height:38px;padding:0 14px;border:0;border-radius:10px;background:var(--chip);font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}.chips button.on{background:var(--ink);color:var(--card)}
-.lk{font-size:15px;color:var(--accent);font-weight:700}.sl{list-style:none;margin:10px 0 0;padding:0;font-size:14px;color:var(--sub);line-height:1.6}.note{font-size:14px;color:var(--sub);margin:0 6px}`;
-  const js = `const V=${JSON.stringify(V)};document.querySelectorAll('#ages button').forEach(b=>b.onclick=()=>{document.getElementById('v').innerHTML=V[b.dataset.a];document.querySelectorAll('#ages button').forEach(x=>x.classList.toggle('on',x===b));});`;
-  fs.writeFileSync(__dirname + '/retire-detail-old.html', page('계산 내역 (지금)', body, css, js));
-}
 
 // ═════════ 개선안 ═════════
 // 디자인 원칙(볼트) + frontend-design: 안내 문장 없이 줄·선·굵기로 관계를 보이고, 색은 그래프·핵심 숫자에만.

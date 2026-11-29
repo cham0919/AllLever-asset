@@ -105,15 +105,15 @@ function rules(p, withImprove) {
   chk(tw(q => { q.nps = { mode: 'direct', monthly: ((q.nps.mode === 'direct' ? q.nps.monthly : 0) || 0) + 500000 }; }) >= base - 1000 || p.nps.mode === 'auto', '국민연금을 늘렸는데 쓸 수 있는 돈이 줄어듦');
   chk(tw(q => { q.planAge = 100; }) <= base + 1000, '계획 나이를 늘렸는데 쓸 수 있는 돈이 늘어남');
   if (withImprove) {
-    const im = E.improvements(p);
+    // 계획 개선하기(앱이 쓰는 improvements2): 효과 조건, 월 생활비 큰 순서, 혼자면 배우자 방법 없음, 함께 하면(improveAll) 지금보다 나쁘지 않음
+    const im = E.improvements2(p);
     for (const x of im.list) {
-      chk(x.saving > 0, `개선 방법 ${x.id} 효과가 0 이하`);
-      chk(x.monthlyGain >= 0, `개선 방법 ${x.id}가 쓸 수 있는 돈을 줄임`);
+      chk(x.monthlyGain > 1000 || (x.monthlyGain > -1000 && x.saving > 1e6), `개선 방법 ${x.id} 효과 없음`);
+      chk(x.monthlyGain >= -1000, `개선 방법 ${x.id}가 쓸 수 있는 돈을 줄임`);
       if (!p.spouse) chk(x.id !== 'giftToSpouse', '혼자인데 배우자 방법');
     }
-    for (let i = 1; i < im.list.length; i++) chk(im.list[i - 1].saving >= im.list[i].saving, '개선 방법 순서');
-    if (im.list.length) chk(im.combined.monthly >= im.base.monthly - 1000, '함께 바꾸면 쓸 수 있는 돈이 줄어듦');
-    if (im.list.length) chk(im.combined.saving >= Math.max(...im.list.map(x => x.saving)) - 10000, '함께 바꾸기 효과가 가장 좋은 방법 하나보다 작음');
+    for (let i = 1; i < im.list.length; i++) chk(im.list[i - 1].monthlyGain >= im.list[i].monthlyGain, '개선 방법 순서');
+    if (im.list.length) { const A = E.improveAll(p, im.list.map(x => x.id)); chk(E.sustainableMonthly(p, A.opt) >= im.baseMonthly - 1000, '함께 바꾸면 쓸 수 있는 돈이 줄어듦'); }
   }
   return bad;
 }

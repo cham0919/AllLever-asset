@@ -307,7 +307,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           ['region', `사는 곳 <b>${S.region}</b>`],
           ['dependent', S.dependent === 'yes' ? '조건이 맞으면 <b>가족의 피부양자</b>로 계산해요' : '건강보험은 <b>지역가입자</b>로 계산해요']];
         return `<h1 class="q">이대로 계산할까요?</h1><p class="qs">고칠 것이 있으면 눌러서 바꿀 수 있어요.</p>
-        <div class="sum">${L.filter(([k]) => flow().includes(k)).map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span>${t}</span><i>고치기</i></button>`).join('')}</div>
+        <div class="sum">${L.filter(([k]) => flow().includes(k)).map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span>${t}</span><i>수정</i></button>`).join('')}</div>
         ${asmHtml()}`; },
       bind: () => { asmBind(); ROOT.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { back2review = true; S.ptab = 'me'; cur = flow().indexOf(b.dataset.go); render(); ROOT.scrollTo(0, 0); }); },
       ok: () => true, next: '계산하기'}
@@ -390,7 +390,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     const h = H[i], o = {...h}, d = document.createElement('div'); d.className = 'hdim';
     const f = (k, lab, chips) => `<div class="sf"><small>${lab}</small><div class="sfv"><input id="s${k}" inputmode="decimal" value="${h[k] ?? ''}"><em>%</em></div>
       ${chips ? `<div class="schips">${chips.map(c => `<button type="button" data-c="${k}" data-v="${c[1]}">${c[0]}</button>`).join('')}</div>` : ''}</div>`;
-    d.innerHTML = `<div class="hsheet" role="dialog" aria-modal="true" aria-label="고치기"><div class="grab"></div>
+    d.innerHTML = `<div class="hsheet" role="dialog" aria-modal="true" aria-label="수정"><div class="grab"></div>
       <input class="snm" id="snm" value="${h.nm || ''}" placeholder="이름 (예: QQQ)" aria-label="이름">
       ${f('w', '이 계좌에서 차지하는 비중')}
       ${f('r', '1년 수익률 (배당 포함)', [['나스닥 9%', 9], ['S&P 7%', 7], ['배당주 6%', 6]])}
@@ -465,7 +465,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const asmGet = k => k === 'plan' ? (S.planAge || 95) : S.asm[k], asmSet = (k, v) => { if (k === 'plan') S.planAge = v; else S.asm[k] = v; };
   function asmHtml(){
     return `<details class="asm"${S._asmOpen ? ' open' : ''}><summary>계산 가정</summary>
-      ${ASM.filter(x => !(x[3].hide && x[3].hide())).map(([k, n, v]) => `<button type="button" class="rw" data-asm="${k}"><span>${n}</span><b>${v()}<i>고치기</i></b></button>`).join('')}
+      ${ASM.filter(x => !(x[3].hide && x[3].hide())).map(([k, n, v]) => `<button type="button" class="rw" data-asm="${k}"><span>${n}</span><b>${v()}<i>수정</i></b></button>`).join('')}
       <p>세법은 ${Retire.BASE_YEAR}년 기준이에요.</p></details>`;
   }
   function asmBind(){

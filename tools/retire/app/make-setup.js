@@ -22,6 +22,8 @@ rep("render(); ROOT.scrollTo(0, 0); }),\n      ok: () => true, next: '계산하�
 // 가계부 기록이 없으면 평균 안내 줄을 빼요
 rep('<p class="hint">가계부 최근 6개월 평균 지출은 <b>${LEDGER.spend}만원</b>이에요. ', '<p class="hint">${LEDGER.spend ? `가계부 최근 6개월 평균 지출은 <b>${LEDGER.spend}만원</b>이에요. ` : \'\'}');
 rep('<p class="hint">가계부 최근 12개월 저축은 <b>${won(LEDGER.saving)}</b>이에요.</p>', '${LEDGER.saving ? `<p class="hint">가계부 최근 12개월 저축은 <b>${won(LEDGER.saving)}</b>이에요.</p>` : \'\'}');
+rep('<i>고치기</i></button>', '<i>수정</i></button>');
+rep('aria-label="고치기"', 'aria-label="수정"');
 const out = fs.readFileSync(path.join(__dirname, 'setup-head.js'), 'utf8') + mid + '\n' + fs.readFileSync(path.join(__dirname, 'setup-tail.js'), 'utf8');
 fs.writeFileSync(path.join(__dirname, '../../../js/rtx-setup.js'), out);
 console.log('js/rtx-setup.js', out.split('\n').length, '줄');

@@ -10,7 +10,7 @@
   const asmGet = k => k === 'plan' ? (S.planAge || 95) : S.asm[k], asmSet = (k, v) => { if (k === 'plan') S.planAge = v; else S.asm[k] = v; };
   function asmHtml(){
     return `<details class="asm"${S._asmOpen ? ' open' : ''}><summary>계산 가정</summary>
-      ${ASM.filter(x => !(x[3].hide && x[3].hide())).map(([k, n, v]) => `<button type="button" class="rw" data-asm="${k}"><span>${n}</span><b>${v()}<i>고치기</i></b></button>`).join('')}
+      ${ASM.filter(x => !(x[3].hide && x[3].hide())).map(([k, n, v]) => `<button type="button" class="rw" data-asm="${k}"><span>${n}</span><b>${v()}<i>수정</i></b></button>`).join('')}
       <p>세법은 ${Retire.BASE_YEAR}년 기준이에요.</p></details>`;
   }
   function asmBind(){

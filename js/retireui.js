@@ -73,14 +73,35 @@ function rtParams(retireAge){
 }
 // 같은 입력이면 다시 계산하지 않아요
 const rtCache = new Map();
+// 결과는 지금 계좌로 할 수 있는 가장 좋은 방법(엔진 optimize: 최대 월 생활비 기준, 입력한 수익률 그대로)을 넣고 계산해요.
+// 개선 방법을 적용했으면(RT.opt) 그 방법으로 계산해요
 function rtCalc(kind, retireAge, fn){
-  const k = kind + '|' + JSON.stringify(rtParams(retireAge)) + '|' + JSON.stringify(RT.opt || {});
-  if (!rtCache.has(k)){ if (rtCache.size > 60) rtCache.clear(); rtCache.set(k, fn(rtParams(retireAge), RT.opt || {})); }
+  const pj = JSON.stringify(rtParams(retireAge)), k = kind + '|' + pj + '|' + JSON.stringify(RT.opt || {});
+  if (!rtCache.has(k)){
+    if (rtCache.size > 60) rtCache.clear();
+    const ok = 'opt|' + pj; if (!rtCache.has(ok)) rtCache.set(ok, RT.opt || Retire.optimize(rtParams(retireAge)));
+    rtCache.set(k, fn(rtParams(retireAge), rtCache.get(ok)));
+  }
   return rtCache.get(k);
 }
 const rtSim = R => rtCalc('sim', R, (p, o) => Retire.simulate(p, null, o));
 const rtMonthly = R => rtCalc('mon', R, (p, o) => Retire.sustainableMonthly(p, o));
-const rtImprove = R => rtCalc('imp', R, p => Retire.improvements(p));
+// 계획 개선하기(11/29 엔진): 직접 해야 하는 방법(계좌 만들기·배우자 증여)과 보유 종목 배당 비중 조정.
+// 비교는 최대 월 생활비(같으면 잔여 자산), 입력한 수익률 그대로. "함께 하면"은 좋아질 때만 하나씩 더한 값(improveAll)
+const RT_NAME = {giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정', openIsa: 'ISA 개설 · 만기 시 연금계좌 이전', fillPension: '연금저축·IRP 개설 · 연 900만원 납입'};
+const rtImprove = R => rtCalc('imp2', R, (p, base) => {
+  const im = Retire.improvements2(p), d = Retire.divMixAdvice(p, base);
+  const ids = [...im.list.map(x => x.id), ...(d.best ? ['divMix'] : [])];
+  const A = ids.length ? Retire.improveAll(p, ids) : {opt: base, ids: [], skipped: []};
+  const s0 = Retire.simulate(p, null, base), sA = Retire.simulate(p, null, A.opt), m0 = Retire.sustainableMonthly(p, base), mA = Retire.sustainableMonthly(p, A.opt);
+  const list = [...im.list.map(x => ({id: x.id, title: RT_NAME[x.id] || x.title, saving: x.monthlyGain, wealth: x.saving, fresh: true, notes: []})),
+    ...(d.best ? [{id: 'divMix', title: RT_NAME.divMix, saving: d.best.monthlyGain, wealth: d.best.wealthGain, dm: d.best, notes: [`배당주 비중 ${Math.round(d.best.cur.find(v => v != null) * 100)}% → ${Math.round(d.best.x.find(v => v != null) * 100)}%`]}] : [])]
+    .filter(x => x.saving > 1000 || x.wealth > 1e6).sort((a, b) => b.saving - a.saving)
+    .map(x => Object.assign(x, {inCombined: A.ids.includes(x.id), notes: A.ids.includes(x.id) ? x.notes : x.notes.concat('다른 방법과 함께 하면 효과가 줄어 합계에서 뺐어요')}));
+  return {measure: 'monthly', list, hint: d.hint || [],
+    base: {opt: base, tax: Retire.taxAll(s0), monthly: m0, lastAge: s0.lastAge},
+    combined: {opt: A.opt, saving: mA - m0, tax: Retire.taxAll(sA), monthly: mA, lastAge: sA.lastAge}};
+});
 const rtReady = () => RT && RT.done && RT.me.birthYear;
 
 /* ───────── 목표 탭 위 전환 ───────── */
@@ -648,26 +669,26 @@ function rtTaxTypes(r){
     ['소득세·배당 세금', sum('income') + sum('foreignDivTax')], ['집 보유세', sum('house')], ['ISA 세금', sum('isa')]].filter(x => x[1] > 1e4).sort((a, b) => b[1] - a[1]);
 }
 function rtImprovePage(R){
-  const im = rtImprove(R), base = Retire.simulate(rtParams(R)), better = Retire.simulate(rtParams(R), null, im.combined.opt);
+  const im = rtImprove(R), base = Retire.simulate(rtParams(R), null, im.base.opt), better = Retire.simulate(rtParams(R), null, im.combined.opt);
   const plan = RT.planAge, s = im.combined.saving, has = im.list.length > 0 && s > 0, mon = im.measure === 'monthly';
   const tab = S.rtItab === 'better' && has ? 'better' : 'now';
   const nw = r => Retire.netWealthAt(r, plan), row3 = (n, a, b) => `<div class="rt-cmp"><span>${n}</span><span class="num">${a}</span><b class="num">${b}</b></div>`;
   openEd(`<h4>계획 개선하기</h4>
-    <section class="card"><div class="rt-tl">${mon ? `바꾸면 더 쓸 수 있는 돈 (${plan}세까지)` : `바꾸면 더 남는 돈 (${plan}세, 세금 낸 뒤)`}</div>
+    <section class="card"><div class="rt-tl">바꾸면 매달 더 쓸 수 있는 돈 (${plan}세까지)</div>
       <div class="rt-tv big num" style="color:var(--saving)">${has ? money(s) : '0원'}</div>
       ${has ? `<div class="rt-cmp head"><span></span><span>현재</span><b>개선</b></div>
         ${base.lastAge >= plan && better.lastAge >= plan ? row3(`${plan}세에 남는 돈`, money(nw(base)), money(nw(better))) : ''}
-        ${row3('세금·건보료', money(im.base.tax), money(im.combined.tax))}${row3('은퇴 후 매달', money(im.base.monthly), money(im.combined.monthly))}
+        ${row3('세금·건보료 (오늘~' + plan + '세)', money(im.base.tax), money(im.combined.tax))}${row3('은퇴 후 매달', money(im.base.monthly), money(im.combined.monthly))}
         ${row3('돈이 버티는 나이', rtAgeText(im.base.lastAge), rtAgeText(im.combined.lastAge))}`
-        : '<p class="rt-p">지금 계획에서는 바꿔서 더 남는 방법을 찾지 못했어요.</p>'}
+        : '<p class="rt-p">지금 계획에서 더 좋아지는 방법이 없어요. 지금 계좌로 할 수 있는 방법은 결과에 이미 들어 있어요.</p>'}
     </section>
     ${has ? `<div class="seg rt-gap" id="rtItab"><button data-v="now">현재</button><button data-v="better">개선</button></div>` : ''}
     <section class="card"><h3>${tab === 'now' ? '지금은 이렇게 꺼내요' : '개선하면 이렇게 꺼내요'}</h3>${rtLanes(tab === 'now' ? base : better, R)}</section>
     ${tab === 'now' ? `<section class="card"><h3>세금이 많이 나오는 곳 <small>${plan}세까지</small></h3>${rtTaxTypes(base).slice(0, 4).map(x => `<div class="rt-li tall"><span>${x[0]}</span><b class="num">${money(x[1])}</b></div>`).join('')}</section>`
-      : `<section class="card"><h3>바꾸는 것 <small>${mon ? '더 쓸 수 있는 돈' : '더 남는 돈'}</small></h3>${im.list.map(x => `<div class="rt-li tall ${x.inCombined === false ? 'rt-off' : ''}"><span>${esc(x.title)}${x.notes.length ? `<small>${esc(x.notes.join(' · '))}</small>` : ''}</span><b class="num good">+${money(x.saving)}</b></div>`).join('')}
+      : `<section class="card"><h3>바꾸는 것 <small>매달 더 쓸 수 있는 돈</small></h3>${im.list.map(x => `<div class="rt-li tall ${x.inCombined === false ? 'rt-off' : ''}"><span>${esc(x.title)}${x.notes.length ? `<small>${esc(x.notes.join(' · '))}</small>` : ''}</span><b class="num good">+${money(x.saving)}</b></div>`).join('')}
         <div class="rt-li sum"><span>함께 바꾸면</span><b class="num good">+${money(s)}</b></div></section>`}
     ${has ? '<button class="rt-report" id="rtRep"><span><b>개선 레포트 보기</b><small>무엇을, 언제, 어떻게 바꾸는지 차근차근 설명해요</small></span><i>›</i></button>' : ''}
-    <p class="note" style="margin:0 6px 12px">${Retire.BASE_YEAR}년 세법 기준 · 계산 결과일 뿐 추천이 아니에요. 효과는 계좌 수익률을 같게 맞추고 세금 차이만 비교했어요.${mon ? ` 지금 계획으로는 ${plan}세 전에 돈이 바닥나서, 매달 더 쓸 수 있는 돈 × ${plan - R + 1}년으로 비교했어요.` : ''}</p>
+    <p class="note" style="margin:0 6px 12px">${Retire.BASE_YEAR}년 세법 기준 · 계산 결과일 뿐 추천이 아니에요. 입력한 수익률로 계산했고, 지금 계좌로 할 수 있는 방법은 결과에 이미 들어 있어요. 함께 바꾸면 겹치는 효과가 있어 방법별 합과 달라요.</p>
     ${has ? '<button class="btn" id="rtApply">개선 방법으로 계산하기</button>' : ''}`, {tall: true});
   if (has) seg('#rtItab', tab, v => { S.rtItab = v; const y = $('#ed').scrollTop; rtImprovePage(R); $('#ed').scrollTop = y; });
   if ($('#rtRep')) $('#rtRep').onclick = () => rtReport(R);
@@ -676,6 +697,11 @@ function rtImprovePage(R){
 
 /* ───────── 개선 레포트 ───────── */
 const RT_METHOD = {
+  divMix: (R, x) => { const d = x.dm, i = d.x.findIndex(v => v != null), from = Math.round(d.cur[i] * 100), to = Math.round(d.x[i] * 100);
+    return {color: 'var(--fixed)', tag: '배당 비중', head: `배당주 비중을<br><b class="good">${from}% → ${to}%</b>로<br>조정하세요`,
+      body: `<p>갖고 있는 성장주·배당주 안에서 비율만 바꿔요. 은퇴 전 ${d.n}년에 나눠 바꾸고, 바꿀 때 매도 이익에는 양도세(해외주식은 1인당 연 250만원 넘는 이익에 22%)가 붙어요.</p>
+      <p>배당은 받을 때마다 세금이 붙고 금융소득이 연 1,000만원을 넘으면 건강보험료에, 2,000만원을 넘으면 종합과세에 반영돼요.</p>
+      <div class="rt-warn"><b>알아 두세요</b><br>· 입력한 종목별 수익률·배당률로 계산했어요. 비중이 0%나 100%로 나오면 세금보다 수익률 차이가 결과를 크게 좌우한 거예요.<br>· 실제 수익률·배당률은 달라질 수 있어요.</div>`}; },
   pensionEarly: (R, x) => ({color: 'var(--saving)', tag: '연금저축 · IRP', head: `쓸 돈이 적어도<br>해마다 <b class="good">1,500만원</b>까지<br>꺼내 두세요`,
     body: `<p>연금저축·IRP는 한 해에 꺼내는 돈이 1,500만원 이하면 나이에 따라 <b>3.3~5.5%</b>만 내요. 넘으면 꺼낸 돈 전체에 16.5%를 내거나, 다른 소득과 합쳐 세금을 계산해야 해요.</p>
       <div class="rt-two"><div><small>1,500만원 이하</small><b class="good">3.3~5.5%</b></div><div><small>넘으면 전체에</small><b class="bad">16.5%</b></div></div>
@@ -703,7 +729,7 @@ const RT_METHOD = {
       <div class="rt-warn">상품을 바꿀 때 판 이익에는 세금이 붙을 수 있어요. 바꾸는 시기를 나눠서 정하세요.</div>`})
 };
 function rtReport(R){
-  const im = rtImprove(R), p = rtParams(R), base = Retire.simulate(p), better = Retire.simulate(p, null, im.combined.opt), plan = RT.planAge;
+  const im = rtImprove(R), p = rtParams(R), base = Retire.simulate(p, null, im.base.opt), better = Retire.simulate(p, null, im.combined.opt), plan = RT.planAge;
   const used = im.list.filter(x => x.inCombined !== false), mon = im.measure === 'monthly';
   const crRate = RT.me.salary != null && RT.me.salary <= 5500 ? '16.5' : '13.2';
   const bands = []; for (let a = R; a <= plan; a += 5) bands.push(a);
@@ -718,13 +744,14 @@ function rtReport(R){
   if (ids.includes('openIsa')) todo.push(['지금', im.list.find(x => x.id === 'openIsa').fresh ? '증권사 앱에서 ISA(중개형) 만들기' : 'ISA에 해마다 2,000만원까지 넣기', '저축은 ISA를 먼저 채우세요. 3년마다 만기 때 연금계좌로 옮기면 세액공제를 더 받아요.']);
   if (ids.includes('fillPension')) todo.push(['지금', im.list.find(x => x.id === 'fillPension').fresh ? '연금저축·IRP 만들고 해마다 900만원 넣기' : '연금저축·IRP에 해마다 900만원까지 넣기', '연말정산 때 세액공제를 받아요. ISA를 채우고 남는 저축을 넣으세요.']);
   if (ids.includes('pensionEarly')) todo.push([`${Math.max(55, R)}세`, '연금저축·IRP 연금 받기 신청, 한 해 1,500만원으로', '생활비로 다 쓰지 않아도 1,500만원(한 달 125만원)까지 받아 두고, 남는 돈은 다시 투자하세요.']);
+  if (ids.includes('divMix')) { const d = used.find(x => x.id === 'divMix').dm; todo.push(['지금부터', `${d.n}년에 나눠 배당주 비중 조정`, '새로 넣는 저축도 같은 비중으로 사세요.']); }
   todo.push([`${npsStart}세`, '국민연금 받기 시작', '지금 계획과 같아요.']);
   todo.sort((a, b) => (parseInt(a[0]) || 0) - (parseInt(b[0]) || 0));
   const taxT = rtTaxTypes(base);
   openEd(`<h4>개선 레포트</h4><button id="edX" hidden>뒤로</button>
     <div class="rt-rep">
     <div class="rt-rhead"><small>${R}세 은퇴 · ${Retire.BASE_YEAR}년 세법 기준</small><b>은퇴 계획,<br>이렇게 개선할 수 있어요</b></div>
-    <section class="rt-rc center"><div class="rt-rt">${used.length}가지를 바꾸면<br><b class="good">${money(im.combined.saving)}</b>${mon ? '을<br>더 쓸 수 있어요' : '이<br>더 남아요'}</div>
+    <section class="rt-rc center"><div class="rt-rt">${used.length}가지를 바꾸면<br><b class="good">${money(im.combined.saving)}</b>을<br>매달 더 쓸 수 있어요</div>
       <p class="sub">${mon ? `${plan}세까지 매달 더 쓸 수 있는 돈을 합친 금액이에요` : `${plan}세에 세금을 다 내고 남는 돈 기준이에요`}</p>
       <div class="rt-pill"><span>세금·건보료</span><span><s>${money(im.base.tax)}</s> → <b class="good">${money(im.combined.tax)}</b></span></div>
       <div class="rt-pill"><span>매달 쓸 수 있는 돈</span><span><s>${money(im.base.monthly)}</s> → <b class="good">${money(im.combined.monthly)}</b></span></div>

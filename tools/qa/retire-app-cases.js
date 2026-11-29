@@ -106,7 +106,7 @@ function expected(st, app){
     const sy = st.acc.find(a => PENSION(a.k) && !a.pu && a.sy > 0 && (a.o === '배우자') === (w === 'sp')); if (sy) o.severanceYearsInIrp = sy.sy;
     return o; };
   const p = {baseYear: base, birthYear: st.by.me, retireAge: st.ra, planAge: st.planAge || 95, spendMonthly: st.spend * 1e4, inflation: st.asm.infl / 100, returnRate: 0.06, cashRate: st.asm.cash / 100,
-    region: st.region, dependent: st.dependent === 'yes', annualSaving: direct || st.ra <= nowAge ? 0 : st.saving * 1e4, debt: direct ? 0 : app.debt, annualRepay: direct ? 0 : app.repay, ...person('me')};
+    region: st.region, dependent: st.dependent === 'yes', annualSaving: direct || st.ra <= nowAge ? 0 : st.saving * 1e4, debt: direct ? 0 : app.debt, annualRepay: direct ? 0 : app.repay, debtMode: !direct && st.by.me + st.ra <= NOW ? 'yearly' : 'lump', ...person('me')};
   if (st.asm.savG != null && !direct) p.savingGrowth = st.asm.savG / 100;
   if (st.asm.houseG != null) p.houseGrowth = st.asm.houseG / 100;
   if (st.couple) p.spouse = {birthYear: st.by.sp, ...person('sp')};

@@ -291,6 +291,17 @@ test('36. 기초연금 소득역전 방지 감액(부부): 합계를 깎고 비�
   near(r[0], 76000); near(r[1], 76000);
 });
 
+test('37-1. 이미 은퇴한 사람(debtMode yearly)은 빚을 한 번에 갚지 않고 상환액대로 해마다 갚는다', () => {
+  // 빚 3억, 한 해 상환 3,000만 → 은퇴할 때 현금 1억은 그대로, 첫해 3,000만 갚음
+  const r = E.simulate(z({ spendMonthly: 0, debt: 3e8, annualRepay: 3e7, debtMode: 'yearly', accounts: [{ kind: '현금', balance: 1e8, rate: 0 }] }));
+  near(r.atRetire.bal.cash, 1e8); near(r.atRetire.debtLeft, 3e8); near(r.rows[0].debtRepay, 3e7);
+});
+
+test('37-2. 이미 은퇴 + 상환액 없음: 10년에 나눠 갚는다', () => {
+  const r = E.simulate(z({ spendMonthly: 0, debt: 1e8, debtMode: 'yearly', accounts: [{ kind: '현금', balance: 2e8, rate: 0 }] }));
+  near(r.atRetire.debtLeft, 1e8); near(r.rows[0].debtRepay, 1e7);
+});
+
 test('37. 은퇴 때 다 못 갚은 빚은 은퇴 후 해마다 갚는다(상환액 없으면 10년)', () => {
   // 현금 1억으로 3억 중 1억 갚음 → 2억 남음 → 해마다 2,000만
   const r = E.simulate(z({ spendMonthly: 0, debt: 3e8, accounts: [{ kind: '현금', balance: 1e8, rate: 0 }] }));

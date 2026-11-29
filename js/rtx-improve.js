@@ -110,6 +110,21 @@ async function rtxImproveBuild(ROOT){
   const allOpt = IA.opt, all = E.simulate(P, null, allOpt);   // 함께 하면: 좋아질 때만 하나씩 더함
   items.forEach(x => { x.skip = IA.skipped.includes(x.id); });
   const allV = E.netWealthAt(E.simulate(P, null, allOpt), plan) - E.netWealthAt(bU, plan), allM = allMax - baseMax, allT = tax0 - taxOf(allOpt);
+  // ── 테스트 모드: '계획 개선하기 모든 경우 보기' ── 모든 방법·이미 적용된 방법·계산 전 안내를 예시 숫자로 한 화면에(숫자와 흐름은 맞지 않아요. 화면 깨짐 확인용)
+  const PV = RTX.preview === 'improve'; RTX.preview = null;   // 한 번만(다음에 열면 실제 화면)
+  if (PV) {
+    // 켜 본 값으로 엔진이 돌지 않는 방법(값이 객체인 방법 등)은 바뀌지 않은 값으로 그려요
+    const fakeOpt = id => { const o = Object.assign({}, baseOpt, {[id]: id === 'divMix' ? {x: [0.3, 0.3], n: 3} : true}); try { E.simulate(P, null, U(o)); return o; } catch (e) { return baseOpt; } };
+    const fake = (id, i, auto) => ({id, auto, title: auto ? (M[id].nameAuto || M[id].name) : M[id].name, opt: fakeOpt(id), offOpt: baseOpt,
+      m: 12000 * (i + 1), t: 1.5e6 * (i + 1), v: 4e6 * (i + 1), r: b, r0: b, skip: i === 1,
+      dm: {x: [0.3, null], cur: [0.6, null], n: 3, convTax: 2.4e6, opt: baseOpt, monthlyGain: 12000}});
+    const safe = (id, i, auto) => { const x = fake(id, i, auto); try { M[id].why(x); M[id].principle(x); M[id].steps(x); if (M[id].extra) M[id].extra(x); return x; } catch (e) { return Object.assign(x, {title: `${x.title} (화면 오류: ${e.message})`, bad: true}); } };
+    items.length = 0; autos.length = 0;
+    Object.keys(M).forEach((id, i) => { items.push(safe(id, i, false)); autos.push(safe(id, i, true)); });
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].bad) { const x = items.splice(i, 1)[0]; rtxToast(ROOT, x.title); }
+    for (let i = autos.length - 1; i >= 0; i--) if (autos[i].bad) autos.splice(i, 1);
+    dmA.hint = Object.keys(HINT).map(kind => ({kind, stockTaxYearly: 3.2e6, finYearly: 1.4e7, overYears: 12, healthYearly: 1.1e6}));
+  }
   // ── 상세 보기(모든 방법 같은 구조): 절세 원리 · 절세 효과 · 진행 순서 · 유의사항 ──
   const TNM = {pensionAcct: '연금저축·IRP 세금', income: '종합소득세', foreignDivTax: '해외 배당 세금', stock: '해외주식 양도세', isa: 'ISA 세금', rent: '월세 소득세', social: '4대보험', health: '건강보험료', house: '재산세·종부세'};
   const bandsOf = o => { const r = E.simulate(P, null, U(o)), out = [];
@@ -126,13 +141,13 @@ async function rtxImproveBuild(ROOT){
       <div class="ln2 tot"><span>오늘~${plan}세 합계</span><b class="num ${x.t >= 0 ? 'good' : 'bad'}">${pm(-x.t)}</b></div>
       ${pen ? '<p>매도 시 양도세가 줄어 주식 매도를 늘리고 연금계좌 인출을 줄여요. 그래서 연금소득세도 함께 줄어요.</p>' : ''}</section>`; };
   const detailPage = (m, x, why) => `<section class="card mo"><h3>${m.label ? m.label[0] : '절세 원리'}</h3>
-      ${why ? `<div class="ln2"><span>${why[0]}</span><b class="num">${why[1]} → <em class="good">${why[2]}</em></b></div>` : ''}${m.principle(x).map(t => `<p>${t}</p>`).join('')}</section>
+      ${why ? `<div class="ln2 why"><span>${why[0]}</span><b class="num">${why[1]} → <em class="good">${why[2]}</em></b></div>` : ''}${m.principle(x).map(t => `<p>${t}</p>`).join('')}</section>
     ${x && x.opt ? effCard(x) : ''}
     ${m.steps ? `<section class="card mo"><h3>진행 순서</h3><ol class="steps">${m.steps(x).map(([w, t]) => `<li><b>${w}</b><span>${t}</span></li>`).join('')}</ol></section>` : ''}
     <section class="card mo"><h3>유의사항</h3><ul class="ck">${m.caution.map(c => `<li>${c}</li>`).join('')}</ul><p class="law">근거: ${m.law}</p></section>`;
   // ── 목록 줄 ──
   const fxRows = x => `<div class="fx"><span>세금·건보료</span><b class="num">${pm(-x.t)}</b></div>${Math.abs(x.v) < 1e4 && x.r.lastAge !== x.r0.lastAge ? `<div class="fx"><span>자산 소진 시점</span><b>${ageN(x.r0.lastAge)} → ${ageN(x.r.lastAge)}</b></div>` : `<div class="fx"><span>${plan}세 잔여 자산 <small>생활비 ${won(P.spendMonthly)} 기준</small></span><b class="num">${pm(x.v)}</b></div>`}`;
-  const whyRow = w => w ? `<div class="ln2"><span>${w[0]}</span><b class="num">${w[1]} → <em class="good">${w[2]}</em></b></div>` : '';
+  const whyRow = w => w ? `<div class="ln2 why"><span>${w[0]}</span><b class="num">${w[1]} → <em class="good">${w[2]}</em></b></div>` : '';
   const moreBtn = key => `<button type="button" class="more" data-more="${key}">상세 보기<i aria-hidden="true">›</i></button>`;
   const item = (x, i) => `<div class="it"><button type="button" class="ih" aria-expanded="false" aria-controls="d${i}"><span>${x.title}</span><b class="num">${pm(val(x))}</b><i aria-hidden="true"></i></button>
       <div class="id" id="d${i}" hidden>${whyRow(M[x.id].why(x))}${fxRows(x)}${x.skip ? '<p class="hp">다른 방법과 함께 하면 효과가 줄어 개선 효과 합계에서는 뺐어요.</p>' : ''}${moreBtn(x.id)}</div></div>`;
@@ -156,8 +171,8 @@ async function rtxImproveBuild(ROOT){
     <section class="card list"><h3>개선 방법</h3>${items.length || hintHtml ? items.map(item).join('') + hintHtml : '<p class="none">지금 계획에서 더 좋아지는 방법이 없어요.</p>'}</section>
     ${autos.length ? `<section class="card list done"><h3>결과에 이미 적용된 방법</h3>${autos.map(autoItem).join('')}</section>` : ''}
     <p class="note">개선 효과는 방법을 함께 할 때의 값이라, 겹치는 효과 때문에 방법별 숫자의 합과 달라요. 추정치예요. 세무·투자 상담이 아니에요.</p>
-    ${items.some(x => !x.skip) && !applied ? '<button type="button" class="btn" id="iApply">개선 방법 적용하기</button>' : ''}
-    ${applied ? '<button type="button" class="btn" id="iUndo">개선 방법 빼고 계산하기</button>' : ''}`;
+    ${PV ? '<p class="note">테스트 모드: 모든 경우를 예시 숫자로 보여 주는 화면이에요. 숫자는 맞지 않아요.</p>' : items.some(x => !x.skip) && !applied ? '<button type="button" class="btn" id="iApply">개선 방법 적용하기</button>' : ''}
+    ${applied && !PV ? '<button type="button" class="btn" id="iUndo">개선 방법 빼고 계산하기</button>' : ''}`;
   ROOT.querySelectorAll('.ih').forEach(h => h.onclick = () => { const o = h.getAttribute('aria-expanded') === 'true'; h.setAttribute('aria-expanded', !o); ROOT.querySelector('#' + h.getAttribute('aria-controls')).hidden = o; });
   const f = ROOT.querySelector('.ih'); if (f) f.click();
   // 상세 보기: 새 화면으로(뒤로 가면 목록)

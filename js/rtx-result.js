@@ -4,7 +4,7 @@
 // 결과 화면이 쓰는 계산 바탕: 저장된 조건 + "계획 조절하기"로 바꾼 값 → 엔진 값
 function rtxBase(){
   const d = RTX.load(); if (!d || !d.st) return null;
-  const BASE = rtxParams(d.st, rtxAppData());
+  const BASE = rtxParams(d.st, d.dev || rtxAppData());
   const isStk = a => /주식|ETF/.test(a.kind), isInv = a => isStk(a) || /ISA|IRP|연금/.test(a.kind);
   const lotsOf = a => a.holdings && a.holdings.length ? a.holdings : [{w: 1, rate: a.rate != null ? a.rate : BASE.returnRate, div: 0}];
   const flat = acc => acc.flatMap(a => { const H = lotsOf(a), w = H.reduce((t, h) => t + h.w, 0); return H.map(h => ({v: a.balance * h.w / w, rate: h.rate, div: h.div || 0})); });

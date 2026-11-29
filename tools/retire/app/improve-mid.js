@@ -11,3 +11,18 @@
   const allOpt = IA.opt, all = E.simulate(P, null, allOpt);   // 함께 하면: 좋아질 때만 하나씩 더함
   items.forEach(x => { x.skip = IA.skipped.includes(x.id); });
   const allV = E.netWealthAt(E.simulate(P, null, allOpt), plan) - E.netWealthAt(bU, plan), allM = allMax - baseMax, allT = tax0 - taxOf(allOpt);
+  // ── 테스트 모드: '계획 개선하기 모든 경우 보기' ── 모든 방법·이미 적용된 방법·계산 전 안내를 예시 숫자로 한 화면에(숫자와 흐름은 맞지 않아요. 화면 깨짐 확인용)
+  const PV = RTX.preview === 'improve'; RTX.preview = null;   // 한 번만(다음에 열면 실제 화면)
+  if (PV) {
+    // 켜 본 값으로 엔진이 돌지 않는 방법(값이 객체인 방법 등)은 바뀌지 않은 값으로 그려요
+    const fakeOpt = id => { const o = Object.assign({}, baseOpt, {[id]: id === 'divMix' ? {x: [0.3, 0.3], n: 3} : true}); try { E.simulate(P, null, U(o)); return o; } catch (e) { return baseOpt; } };
+    const fake = (id, i, auto) => ({id, auto, title: auto ? (M[id].nameAuto || M[id].name) : M[id].name, opt: fakeOpt(id), offOpt: baseOpt,
+      m: 12000 * (i + 1), t: 1.5e6 * (i + 1), v: 4e6 * (i + 1), r: b, r0: b, skip: i === 1,
+      dm: {x: [0.3, null], cur: [0.6, null], n: 3, convTax: 2.4e6, opt: baseOpt, monthlyGain: 12000}});
+    const safe = (id, i, auto) => { const x = fake(id, i, auto); try { M[id].why(x); M[id].principle(x); M[id].steps(x); if (M[id].extra) M[id].extra(x); return x; } catch (e) { return Object.assign(x, {title: `${x.title} (화면 오류: ${e.message})`, bad: true}); } };
+    items.length = 0; autos.length = 0;
+    Object.keys(M).forEach((id, i) => { items.push(safe(id, i, false)); autos.push(safe(id, i, true)); });
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].bad) { const x = items.splice(i, 1)[0]; rtxToast(ROOT, x.title); }
+    for (let i = autos.length - 1; i >= 0; i--) if (autos[i].bad) autos.splice(i, 1);
+    dmA.hint = Object.keys(HINT).map(kind => ({kind, stockTaxYearly: 3.2e6, finYearly: 1.4e7, overYears: 12, healthYearly: 1.1e6}));
+  }

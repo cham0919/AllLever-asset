@@ -18,7 +18,7 @@ function rtxReportData(N){
   const balAt = a => { if (a === R && r.atRetire) return grp(r.atRetire.bal, r.atRetire.infl); const x = rows.find(z => z.age === a - 1); return x ? grp(x.bal, endDefl(x)) : [0, 0, 0]; };
   const st = merged.map(s => { const n = s.ys.length, avg = f => s.ys.reduce((t, y) => t + f(y), 0) / n, a1 = s.ys.at(-1).a;
     return {a0: s.a0, a1, n, src: Object.fromEntries(['nps', 'rent', 'work', 'pen', 'div', 'sell', 'cash'].map(k => [k, avg(y => y.src[k])])),
-      tax: Object.fromEntries(Object.keys(s.ys[0].tax).map(k => [k, avg(y => y.tax[k])])), hs: s.ys[0].hs, unpaid: avg(y => y.unpaid), short: avg(y => y.short), net: avg(y => y.net), b0: balAt(s.a0), b1: balAt(a1 + 1)}; });
+      tax: Object.fromEntries(Object.keys(s.ys[0].tax).map(k => [k, avg(y => y.tax[k])])), hs: s.ys[0].hs, unpaid: avg(y => y.unpaid), debt: avg(y => y.debt || 0), short: avg(y => y.short), net: avg(y => y.net), b0: balAt(s.a0), b1: balAt(a1 + 1)}; });
   const nowAge = P.baseYear - P.birthYear, work = r.rows.filter(x => x.phase === 'work');
   const start = P.accounts.filter(a => a.kind !== '집').reduce((s, a) => s + a.balance, 0), house = P.accounts.filter(a => a.kind === '집').reduce((s, a) => s + a.balance, 0);
   let put = start; const grow = [{age: nowAge, put, bal: start}];
@@ -33,7 +33,7 @@ function rtxReportData(N){
   const houses = P.accounts.filter(a => a.kind === '집'), d = RTX.load();
   // 모으는 해가 없으면(바로 넣기·이미 은퇴) '은퇴할 때 자산'으로 보여 줘요
   const sevYears = [[P.severance, X0 => ''], [P.spouse && P.spouse.severance, () => '배우자 ']].filter(([v]) => v && v.amount > 0).map(([v, f], i, a) => `${a.length > 1 && !f() ? '나 ' : f()}${v.years}년`).join(', ');
-  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, retired: !(d && d.st && d.st.mode === 'direct') && !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, n: a.name, v: a.balance, o: a.owner})), couple: !!P.spouse, saveSet: d && d.st && d.st.saveMode === 'set' && d.st.saveShare ? d.st.acc.map((a, i) => ({n: a.n, s: d.st.saveShare[i]})).filter(x => x.s > 0).concat(d.st.saveShare.cash > 0 ? [{n: '현금 통장', s: d.st.saveShare.cash}] : []) : null,
+  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, retired: !(d && d.st && d.st.mode === 'direct') && !work.length, debtNow: P.debtMode === 'yearly' ? P.debt || 0 : 0, repay: P.annualRepay || 0, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, n: a.name, v: a.balance, o: a.owner})), couple: !!P.spouse, saveSet: d && d.st && d.st.saveMode === 'set' && d.st.saveShare ? d.st.acc.map((a, i) => ({n: a.n, s: d.st.saveShare[i]})).filter(x => x.s > 0).concat(d.st.saveShare.cash > 0 ? [{n: '현금 통장', s: d.st.saveShare.cash}] : []) : null,
     sev: (atRow.severance || 0) / atRow.infl, sevNominal: P.severance, rentM: rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0, rentTax: rentY ? (rentY.tax.rent || 0) / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: w0 ? w0.untilAge : workRows.at(-1).age, who: w0 && w0.who === 1 ? '배우자 ' : '', biz: !!(w0 && w0.kind === 'business')} : null,
     houses, health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};

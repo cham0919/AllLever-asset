@@ -22,7 +22,7 @@ function rtxReportData(N){
   const balAt = a => { if (a === R && r.atRetire) return grp(r.atRetire.bal, r.atRetire.infl); const x = rows.find(z => z.age === a - 1); return x ? grp(x.bal, endDefl(x)) : [0, 0, 0]; };
   const st = merged.map(s => { const n = s.ys.length, avg = f => s.ys.reduce((t, y) => t + f(y), 0) / n, a1 = s.ys.at(-1).a;
     return {a0: s.a0, a1, n, src: Object.fromEntries(['nps', 'rent', 'work', 'pen', 'div', 'sell', 'cash'].map(k => [k, avg(y => y.src[k])])),
-      tax: Object.fromEntries(Object.keys(s.ys[0].tax).map(k => [k, avg(y => y.tax[k])])), hs: s.ys[0].hs, unpaid: avg(y => y.unpaid), short: avg(y => y.short), net: avg(y => y.net), b0: balAt(s.a0), b1: balAt(a1 + 1)}; });
+      tax: Object.fromEntries(Object.keys(s.ys[0].tax).map(k => [k, avg(y => y.tax[k])])), hs: s.ys[0].hs, unpaid: avg(y => y.unpaid), debt: avg(y => y.debt || 0), short: avg(y => y.short), net: avg(y => y.net), b0: balAt(s.a0), b1: balAt(a1 + 1)}; });
   const nowAge = P.baseYear - P.birthYear, work = r.rows.filter(x => x.phase === 'work');
   const start = P.accounts.filter(a => a.kind !== '집').reduce((s, a) => s + a.balance, 0), house = P.accounts.filter(a => a.kind === '집').reduce((s, a) => s + a.balance, 0);
   let put = start; const grow = [{age: nowAge, put, bal: start}];
@@ -37,7 +37,7 @@ function rtxReportData(N){
   const houses = P.accounts.filter(a => a.kind === '집'), d = RTX.load();
   // 모으는 해가 없으면(바로 넣기·이미 은퇴) '은퇴할 때 자산'으로 보여 줘요
   const sevYears = [[P.severance, X0 => ''], [P.spouse && P.spouse.severance, () => '배우자 ']].filter(([v]) => v && v.amount > 0).map(([v, f], i, a) => `${a.length > 1 && !f() ? '나 ' : f()}${v.years}년`).join(', ');
-  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, retired: !(d && d.st && d.st.mode === 'direct') && !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, n: a.name, v: a.balance, o: a.owner})), couple: !!P.spouse, saveSet: d && d.st && d.st.saveMode === 'set' && d.st.saveShare ? d.st.acc.map((a, i) => ({n: a.n, s: d.st.saveShare[i]})).filter(x => x.s > 0).concat(d.st.saveShare.cash > 0 ? [{n: '현금 통장', s: d.st.saveShare.cash}] : []) : null,
+  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, retired: !(d && d.st && d.st.mode === 'direct') && !work.length, debtNow: P.debtMode === 'yearly' ? P.debt || 0 : 0, repay: P.annualRepay || 0, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, n: a.name, v: a.balance, o: a.owner})), couple: !!P.spouse, saveSet: d && d.st && d.st.saveMode === 'set' && d.st.saveShare ? d.st.acc.map((a, i) => ({n: a.n, s: d.st.saveShare[i]})).filter(x => x.s > 0).concat(d.st.saveShare.cash > 0 ? [{n: '현금 통장', s: d.st.saveShare.cash}] : []) : null,
     sev: (atRow.severance || 0) / atRow.infl, sevNominal: P.severance, rentM: rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0, rentTax: rentY ? (rentY.tax.rent || 0) / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: w0 ? w0.untilAge : workRows.at(-1).age, who: w0 && w0.who === 1 ? '배우자 ' : '', biz: !!(w0 && w0.kind === 'business')} : null,
     houses, health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};
@@ -255,6 +255,7 @@ const stageHtml = D.st.map((s, i) => {
       ${srcRows.map(([k, v, c]) => `<div class="rw"><span><i class="dot" style="background:${k === 'sell' ? 'color-mix(in srgb, var(--c-stock) 45%, var(--card))' : c}"></i>${SN[k]}에서</span><b class="num">${fmt(v)}</b></div>`).join('')}
       <div class="rw tot"><span>꺼내는 돈</span><b class="num">${z0(grossM)}</b></div>
       <div class="rw"><span>세금·${T('건보료')}</span><b class="num neg">${taxM >= 1e4 ? '−' + fmt(taxM) : '0원'}</b></div>
+      ${s.debt >= 1e4 ? `<div class="rw"><span>남은 빚 갚기</span><b class="num neg">−${fmt(s.debt)}</b></div>` : ''}
       <div class="net"><span>손에 남는 돈</span><b class="num">${z0(s.net)}</b></div>
       ${s.short >= 1e4 ? `<div class="rw"><span>모자라는 돈</span><b class="num neg">${fmt(s.short)}</b></div>` : ''}
     </div>
@@ -309,7 +310,7 @@ ${strategyHtml()}
     ${X.accts.map(a => { const sub = [a.n ? a.k : '', a.o === '배우자' ? '배우자 이름' : ''].filter(Boolean).join(' · '); return `<div class="kv"><span>${a.n ? esc(a.n) : a.k}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${fmt(a.v)}</b></div>`; }).join('')}
     ${D.debtPaid >= 1e4 ? `<div class="kv minus"><span>− 남은 빚 갚기<small>모아 둔 돈으로 한 번에</small></span><b class="num">−${fmt(D.debtPaid)}</b></div>` : ''}
     <div class="kv hl"><span><b style="color:inherit">= ${X.retired ? '지금부터 쓰는 돈' : '은퇴할 때'}</b></span><b class="num">${fmt(D.atL)}</b></div>
-    <p class="fine">${X.retired ? '이미 은퇴한 나이라 지금 자산에서 바로 꺼내 쓴다고 계산했어요.' : '은퇴할 때 자산을 바로 넣어서, 모으는 동안은 계산하지 않았어요.'}</p></section>` : `
+    <p class="fine">${X.retired ? `이미 은퇴한 나이라 지금 자산에서 바로 꺼내 쓴다고 계산했어요.${X.debtNow >= 1e4 ? ` 남은 빚 ${fmt(X.debtNow)}은 한 번에 갚지 않고 ${X.repay > 0 ? `가계부 상환액(1년 ${fmt(X.repay)})대로` : '10년에 나눠'} 해마다 갚아요.` : ''}` : '은퇴할 때 자산을 바로 넣어서, 모으는 동안은 계산하지 않았어요.'}</p></section>` : `
   <div class="sec"><h2><span class="sno">1</span>은퇴할 때까지 모으기</h2></div>
   <section class="card">
     <p class="lead">해마다 ${fmt(D.annualSaving)}씩 모으고, 물가를 빼고 1년에 약 ${(Math.round(D.realRet * 1000) / 10)}%씩 불어나요</p>

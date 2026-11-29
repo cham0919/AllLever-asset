@@ -146,13 +146,13 @@ function buildNew(P, file, label) {
       <div class="ln2 tot"><span>오늘~${plan}세 합계</span><b class="num ${x.t >= 0 ? 'good' : 'bad'}">${pm(-x.t)}</b></div>
       ${pen ? '<p>매도 시 양도세가 줄어 주식 매도를 늘리고 연금계좌 인출을 줄여요. 그래서 연금소득세도 함께 줄어요.</p>' : ''}</section>`; };
   const detailPage = (m, x, why) => `<section class="card mo"><h3>${m.label ? m.label[0] : '절세 원리'}</h3>
-      ${why ? `<div class="ln2"><span>${why[0]}</span><b class="num">${why[1]} → <em class="good">${why[2]}</em></b></div>` : ''}${m.principle(x).map(t => `<p>${t}</p>`).join('')}</section>
+      ${why ? `<div class="ln2 why"><span>${why[0]}</span><b class="num">${why[1]} → <em class="good">${why[2]}</em></b></div>` : ''}${m.principle(x).map(t => `<p>${t}</p>`).join('')}</section>
     ${x && x.opt ? effCard(x) : ''}
     ${m.steps ? `<section class="card mo"><h3>진행 순서</h3><ol class="steps">${m.steps(x).map(([w, t]) => `<li><b>${w}</b><span>${t}</span></li>`).join('')}</ol></section>` : ''}
     <section class="card mo"><h3>유의사항</h3><ul class="ck">${m.caution.map(c => `<li>${c}</li>`).join('')}</ul><p class="law">근거: ${m.law}</p></section>`;
   // ── 목록 줄 ──
   const fxRows = x => `<div class="fx"><span>세금·건보료</span><b class="num">${pm(-x.t)}</b></div>${Math.abs(x.v) < 1e4 && x.r.lastAge !== x.r0.lastAge ? `<div class="fx"><span>자산 소진 시점</span><b>${ageN(x.r0.lastAge)} → ${ageN(x.r.lastAge)}</b></div>` : `<div class="fx"><span>${plan}세 잔여 자산 <small>생활비 ${won(P.spendMonthly)} 기준</small></span><b class="num">${pm(x.v)}</b></div>`}`;
-  const whyRow = w => w ? `<div class="ln2"><span>${w[0]}</span><b class="num">${w[1]} → <em class="good">${w[2]}</em></b></div>` : '';
+  const whyRow = w => w ? `<div class="ln2 why"><span>${w[0]}</span><b class="num">${w[1]} → <em class="good">${w[2]}</em></b></div>` : '';
   const moreBtn = key => `<button type="button" class="more" data-more="${key}">상세 보기<i aria-hidden="true">›</i></button>`;
   const item = (x, i) => `<div class="it"><button type="button" class="ih" aria-expanded="false" aria-controls="d${i}"><span>${x.title}</span><b class="num">${pm(val(x))}</b><i aria-hidden="true"></i></button>
       <div class="id" id="d${i}" hidden>${whyRow(M[x.id].why(x))}${fxRows(x)}${x.skip ? '<p class="hp">다른 방법과 함께 하면 효과가 줄어 개선 효과 합계에서는 뺐어요.</p>' : ''}${moreBtn(x.id)}</div></div>`;
@@ -196,7 +196,7 @@ function buildNew(P, file, label) {
 .fx{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px dashed var(--line);font-size:14px;color:var(--sub)}.fx b{color:var(--ink)}
 .done .ap{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border-top:1px dashed var(--line);font-size:15px}.done h3+.ap{border-top:0}.ap small{flex:none;font-size:13px;color:var(--sub)}
 .note{font-size:13px;color:var(--sub);margin:0 6px 12px;padding:0;background:none}.none{margin:8px 0 4px;font-size:15px;color:var(--sub)}.bar b{max-width:calc(100% - 120px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hp{margin:10px 0 0;font-size:14px;color:var(--sub);line-height:1.55}.hintit .sub{margin-top:12px}.ih .tag{flex:none;font-size:13px;font-weight:600;color:var(--sub)}.hint p{margin:6px 0 2px;font-size:15px;line-height:1.65}.ln2 span small{font-size:12px;color:var(--sub);margin-left:4px}
-.ln2 em{font-style:normal;font-weight:800}.ln2 b{white-space:nowrap}.ln2{gap:10px}.top .ln2:first-of-type{border-top:1px solid var(--line)}.top .big{margin-bottom:8px}.id .ln2:first-child{border-top:1px dashed var(--line)}.fx{font-size:15px!important}
+.ln2 em{font-style:normal;font-weight:800}.ln2 b{white-space:nowrap}.ln2{gap:10px}.ln2.why{flex-wrap:wrap;row-gap:2px;padding:8px 0}.ln2.why b{margin-left:auto;text-align:right;white-space:normal}.ln2.why em{white-space:nowrap}.top .ln2:first-of-type{border-top:1px solid var(--line)}.top .big{margin-bottom:8px}.id .ln2:first-child{border-top:1px dashed var(--line)}.fx{font-size:15px!important}
 .btn{width:100%;height:54px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--card);font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
 .more{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;margin-top:6px;padding:0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}.more i{font-style:normal;color:var(--sub);font-size:18px}

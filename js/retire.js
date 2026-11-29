@@ -807,7 +807,8 @@ function simulate(p0, spendOverride, opt = {}) {
     }
     if (!atRetire) {
       // 은퇴할 때 남은 빚은 모아 둔 돈으로 갚는다(현금 → ISA → 해외주식 → 국내상장 해외ETF → 국내주식, 연금계좌 제외)
-      if (debt > 0) {
+      // 이미 은퇴한 사람(debtMode 'yearly')은 한 번에 갚지 않고, 가계부 상환액대로 해마다 갚아요(상환액이 없으면 10년)
+      if (debt > 0 && p.debtMode !== 'yearly') {
         for (const k of ['cash', 'isa', 'foreign', 'kretf', 'domestic']) for (const pp of ppl) {
           const x = pp.b[k], t = Math.min(debt, x.bal);
           if (t <= 0) continue;

@@ -182,6 +182,7 @@ const stageHtml = D.st.map((s, i) => {
       ${srcRows.map(([k, v, c]) => `<div class="rw"><span><i class="dot" style="background:${k === 'sell' ? 'color-mix(in srgb, var(--c-stock) 45%, var(--card))' : c}"></i>${SN[k]}에서</span><b class="num">${fmt(v)}</b></div>`).join('')}
       <div class="rw tot"><span>꺼내는 돈</span><b class="num">${z0(grossM)}</b></div>
       <div class="rw"><span>세금·${T('건보료')}</span><b class="num neg">${taxM >= 1e4 ? '−' + fmt(taxM) : '0원'}</b></div>
+      ${s.debt >= 1e4 ? `<div class="rw"><span>남은 빚 갚기</span><b class="num neg">−${fmt(s.debt)}</b></div>` : ''}
       <div class="net"><span>손에 남는 돈</span><b class="num">${z0(s.net)}</b></div>
       ${s.short >= 1e4 ? `<div class="rw"><span>모자라는 돈</span><b class="num neg">${fmt(s.short)}</b></div>` : ''}
     </div>
@@ -323,7 +324,7 @@ ${strategyHtml()}
     ${X.accts.map(a => { const sub = [a.n ? a.k : '', a.o === '배우자' ? '배우자 이름' : ''].filter(Boolean).join(' · '); return `<div class="kv"><span>${a.n ? esc(a.n) : a.k}${sub ? `<small>${sub}</small>` : ''}</span><b class="num">${fmt(a.v)}</b></div>`; }).join('')}
     ${D.debtPaid >= 1e4 ? `<div class="kv minus"><span>− 남은 빚 갚기<small>모아 둔 돈으로 한 번에</small></span><b class="num">−${fmt(D.debtPaid)}</b></div>` : ''}
     <div class="kv hl"><span><b style="color:inherit">= ${X.retired ? '지금부터 쓰는 돈' : '은퇴할 때'}</b></span><b class="num">${fmt(D.atL)}</b></div>
-    <p class="fine">${X.retired ? '이미 은퇴한 나이라 지금 자산에서 바로 꺼내 쓴다고 계산했어요.' : '은퇴할 때 자산을 바로 넣어서, 모으는 동안은 계산하지 않았어요.'}</p></section>` : `
+    <p class="fine">${X.retired ? `이미 은퇴한 나이라 지금 자산에서 바로 꺼내 쓴다고 계산했어요.${X.debtNow >= 1e4 ? ` 남은 빚 ${fmt(X.debtNow)}은 한 번에 갚지 않고 ${X.repay > 0 ? `가계부 상환액(1년 ${fmt(X.repay)})대로` : '10년에 나눠'} 해마다 갚아요.` : ''}` : '은퇴할 때 자산을 바로 넣어서, 모으는 동안은 계산하지 않았어요.'}</p></section>` : `
   <div class="sec"><h2><span class="sno">1</span>은퇴할 때까지 모으기</h2></div>
   <section class="card">
     <p class="lead">해마다 ${fmt(D.annualSaving)}씩 모으고, 물가를 빼고 1년에 약 ${(Math.round(D.realRet * 1000) / 10)}%씩 불어나요</p>

@@ -11,8 +11,8 @@
     <section class="card list"><h3>개선 방법</h3>${items.length || hintHtml ? items.map(item).join('') + hintHtml : '<p class="none">지금 계획에서 더 좋아지는 방법이 없어요.</p>'}</section>
     ${autos.length ? `<section class="card list done"><h3>결과에 이미 적용된 방법</h3>${autos.map(autoItem).join('')}</section>` : ''}
     <p class="note">개선 효과는 방법을 함께 할 때의 값이라, 겹치는 효과 때문에 방법별 숫자의 합과 달라요. 추정치예요. 세무·투자 상담이 아니에요.</p>
-    ${items.some(x => !x.skip) && !applied ? '<button type="button" class="btn" id="iApply">개선 방법 적용하기</button>' : ''}
-    ${applied ? '<button type="button" class="btn" id="iUndo">개선 방법 빼고 계산하기</button>' : ''}`;
+    ${PV ? '<p class="note">테스트 모드: 모든 경우를 예시 숫자로 보여 주는 화면이에요. 숫자는 맞지 않아요.</p>' : items.some(x => !x.skip) && !applied ? '<button type="button" class="btn" id="iApply">개선 방법 적용하기</button>' : ''}
+    ${applied && !PV ? '<button type="button" class="btn" id="iUndo">개선 방법 빼고 계산하기</button>' : ''}`;
   ROOT.querySelectorAll('.ih').forEach(h => h.onclick = () => { const o = h.getAttribute('aria-expanded') === 'true'; h.setAttribute('aria-expanded', !o); ROOT.querySelector('#' + h.getAttribute('aria-controls')).hidden = o; });
   const f = ROOT.querySelector('.ih'); if (f) f.click();
   // 상세 보기: 새 화면으로(뒤로 가면 목록)

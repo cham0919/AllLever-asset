@@ -20,7 +20,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const won = v => { v = Math.round(v); const e = Math.floor(v / 1e4), m = v % 1e4; return (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + (e || m ? '원' : '0원'); };   // v: 만원
   const num = s => { const v = parseFloat(String(s).replace(/[^\d.]/g, '')); return isNaN(v) ? null : v; };
   const WHO = {me: '나', sp: '배우자'};
-  const APP = rtxAppData(), LEDGER = APP.ledger, SAVED = RTX.load();
+  const SAVED = RTX.load(), APP = (SAVED && SAVED.dev) || rtxAppData(), LEDGER = APP.ledger;   // dev: 테스트 모드 예시 상황
   const NEW = () => ({couple: null, by: {me: null, sp: null}, ra: 55, spend: LEDGER.spend || 300, sal: {me: null, sp: null},
     sev: {me: {m: null, amt: null, yrs: null, unk: true}, sp: {m: null, amt: null, yrs: null, unk: true}},
     nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},

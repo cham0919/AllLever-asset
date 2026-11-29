@@ -191,9 +191,11 @@ const afterSay = (() => { const a = atot(AF[0]), b = atot(AF.at(-1)); const peak
   return b >= a ? `매달 ${fmt(D.spend)}씩 쓰는데도 자산이 ${peak.age === AF.at(-1).age ? '계속' : `${peak.age}세까지`} 늘어나요` : `매달 ${fmt(D.spend)}씩 쓰면서 자산이 천천히 줄어요`; })();
 
 // 한눈에 보기
-const tl = [...(X.direct ? [] : [[D.nowAge, '지금', `${fmt(D.start)}으로 시작해요.`, null]]), [D.R, '은퇴', `${X.direct ? '' : '빚을 갚고 '}${fmt(D.atL)}으로 매달 ${fmt(D.spend)}씩 쓰기 시작해요.`, 's-' + D.R]];
+const tl = [...(X.direct ? [] : [[D.nowAge, '지금', `${fmt(D.start)}으로 시작해요.`, null]]), [D.R, '은퇴', `${!X.direct && D.debtPaid >= 1e4 ? '빚을 갚고 ' : ''}${fmt(D.atL)}으로 매달 ${fmt(D.spend)}씩 쓰기 시작해요.`, 's-' + D.R]];
 D.st.slice(1).forEach((s, i) => tl.push([s.a0, tagOf(s, D.st[i]), sayOf(s), 's-' + s.a0]));
-tl.push([100, D.lastAge > 100 ? '100세' : (D.lastAge + 1) + '세', D.lastAge > 100 ? `${fmt(D.left100.reduce((a, b) => a + b, 0))}이 남아요.` : '생활비가 모자라기 시작해요.', 's-left']);
+// 마지막 줄: 100세까지 버티면 남는 돈, 아니면 모자라기 시작하는 나이(그 나이 시기 줄이 이미 있으면 생략)
+if (D.lastAge > 100) tl.push([100, '100세', `${fmt(D.left100.reduce((a, b) => a + b, 0))}이 남아요.`, 's-left']);
+else if (!tl.some(t => t[0] === D.lastAge + 1)) tl.push([D.lastAge + 1, '생활비가 모자라요', '모아 둔 돈을 다 써서 생활비가 모자라기 시작해요.', 's-left']);
 const left = D.left100.reduce((a, b) => a + b, 0);
 
 const page = `<title>은퇴 계산 레포트</title>

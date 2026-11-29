@@ -1,3 +1,5 @@
-// 은퇴 설계: 레포트(시안 gen-report.js 이식 전 자리)
+// 은퇴 설계: 레포트 자리. 시안(tools/retire/mockups/gen-report.js)은 예시 부부 기준 문장이 많아, 조건에 맞게 바꾸는 작업 뒤에 옮겨요.
+// 옮기기 전까지 결과 화면에서 레포트 버튼을 숨겨요(RTX.report = false).
 'use strict';
-function rtxReportOpen(){ toast('레포트는 다음 업데이트에서 새 화면으로 바뀌어요'); }
+RTX.report = false;
+function rtxReportOpen(){}

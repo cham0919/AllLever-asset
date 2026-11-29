@@ -40,7 +40,7 @@ function rtxResultOpen(replace){
     const spMax = Math.max(1.5e7, Math.ceil(SAVED.spend * 2 / 1e5) * 1e5);
     ROOT.innerHTML = `<div class="wrap">
 <div class="bar"><button type="button" class="rbk" id="rBack" aria-label="뒤로">‹ 뒤로</button><b>은퇴 설계</b><button type="button" class="rbk r" id="rSet">설정</button></div>
-<button type="button" class="repbtn" id="rRep"><span><b>은퇴 계산 레포트</b></span><i>›</i></button>
+${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 계산 레포트</b></span><i>›</i></button>' : ''}
 <section class="card hero">
   <small class="k" id="hK"></small>
   <p class="big" id="hBig">계산 중…</p>
@@ -220,7 +220,7 @@ function rtxResultOpen(replace){
     // 다른 화면으로
     $('rBack').onclick = rtxBack;
     $('rSet').onclick = $('rSetup').onclick = () => rtxSetupOpen('review');
-    $('rRep').onclick = () => rtxReportOpen();
+    if ($('rRep')) $('rRep').onclick = () => rtxReportOpen();
     $('rImp').onclick = $('aply').onclick = () => rtxImproveOpen();
     $('mTax').onclick = () => rtxDetailOpen(cur && cur.stages[si] ? cur.stages[si].a0 : null);
 

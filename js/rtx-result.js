@@ -161,12 +161,12 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       $('planSum').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)} · 수익률 ${C.rate}%`;
     }
     // 나이별 자산(쌓은 면) — 저장된 계획은 점선으로 겹쳐 비교
-    const W = 320, H = 190, L = 32, R = 8, Tp = 8, Bt = 22;
+    const W = 320, H = 190, L = 32, R = 8, Tp = 8, Bt = 22, PX = 10;   // PX: 세로축 숫자와 첫 점(동그라미·은퇴 선)이 겹치지 않게 띄우는 간격
     function chart(){
       const Y = cur.years, S0 = saved.years, tot = y => y.g[0] + y.g[1] + y.g[2];
       if (!Y.length) return;
       const YMAX = Math.max(1, ...Y.map(tot), ...S0.map(tot)), STEP = YMAX > 1.6e9 ? 5e8 : YMAX > 8e8 ? 2e8 : YMAX > 2e8 ? 1e8 : YMAX > 5e7 ? 2e7 : 1e7, TOP = Math.ceil(YMAX / STEP) * STEP;
-      const x = a => L + (a - NOW) / Math.max(1, 100 - NOW) * (W - L - R), y = v => Tp + (1 - v / TOP) * (H - Tp - Bt);
+      const x = a => L + PX + (a - NOW) / Math.max(1, 100 - NOW) * (W - L - R - PX), y = v => Tp + (1 - v / TOP) * (H - Tp - Bt);
       let g = '';
       for (let v = 0; v <= TOP + 1; v += STEP) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${v ? (v >= 1e8 ? v / 1e8 + '억' : v / 1e4 / 1e3 + '천만') : '0'}</text>`;
       const acc = Y.map(() => 0);
@@ -174,7 +174,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
         g += `<path d="${Y.map((p, i) => (i ? 'L' : 'M') + x(p.age).toFixed(1) + ' ' + y(acc[i]).toFixed(1)).join(' ')} ${Y.map((p, i) => 'L' + x(Y[Y.length - 1 - i].age).toFixed(1) + ' ' + y(lo[Y.length - 1 - i]).toFixed(1)).join(' ')}Z" fill="${GC[k]}" opacity=".9"/>`; });
       if (Object.keys(C).some(k => C[k] !== SAVED[k])) g += `<path d="${S0.map((p, i) => (i ? 'L' : 'M') + x(p.age).toFixed(1) + ' ' + y(tot(p)).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
       [NOW, C.ra, 80, 100].filter((v, i, a) => a.indexOf(v) === i && v >= NOW).forEach(a => g += `<text x="${x(a)}" y="${H - 6}" text-anchor="${a === 100 ? 'end' : a === NOW ? 'start' : 'middle'}">${a}세</text>`);
-      g += `<line x1="${x(C.ra)}" x2="${x(C.ra)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/><text x="${x(C.ra) + 4}" y="${Tp + 10}">은퇴</text>`;
+      g += `<line x1="${x(C.ra)}" x2="${x(C.ra)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/>${C.ra > NOW ? `<text x="${x(C.ra) + 4}" y="${Tp + (x(C.ra) - L < 40 ? 24 : 10)}">은퇴</text>` : ''}`;   // 그래프가 은퇴 나이부터 시작하면 글자는 빼요(첫 점과 겹침). 왼쪽 가까이면 맨 위 눈금 숫자와 겹치지 않게 한 줄 내려요
       const p = Y.find(q => q.age === age) || Y.at(-1);
       g += `<line x1="${x(p.age)}" x2="${x(p.age)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${x(p.age)}" cy="${y(tot(p))}" r="5" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`;
       $('ach').innerHTML = g;
@@ -187,7 +187,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       $('age').min = NOW; $('age').value = p.age;
     }
     const ach = $('ach');
-    const ageAt = e => { const r = ach.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W; return Math.max(NOW, Math.min(100, Math.round(NOW + (px - L) / (W - L - R) * (100 - NOW)))); };
+    const ageAt = e => { const r = ach.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W; return Math.max(NOW, Math.min(100, Math.round(NOW + (px - L - PX) / (W - L - R - PX) * (100 - NOW)))); };
     let drag = false;
     ach.addEventListener('pointerdown', e => { if (!cur) return; drag = true; age = ageAt(e); chart(); });
     const pm = e => { if (drag && cur) { age = ageAt(e); chart(); } }, pu = () => drag = false;

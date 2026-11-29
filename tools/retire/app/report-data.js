@@ -33,11 +33,11 @@ function rtxReportData(N){
   const houses = P.accounts.filter(a => a.kind === '집'), d = RTX.load();
   // 모으는 해가 없으면(바로 넣기·이미 은퇴) '은퇴할 때 자산'으로 보여 줘요
   const sevYears = [[P.severance, X0 => ''], [P.spouse && P.spouse.severance, () => '배우자 ']].filter(([v]) => v && v.amount > 0).map(([v, f], i, a) => `${a.length > 1 && !f() ? '나 ' : f()}${v.years}년`).join(', ');
-  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, v: a.balance, o: a.owner})), couple: !!P.spouse,
+  const extra = {direct: (d && d.st && d.st.mode === 'direct') || !work.length, sevYears, after, accts: P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => ({k: a.kind, n: a.name, v: a.balance, o: a.owner})), couple: !!P.spouse,
     sev: (atRow.severance || 0) / atRow.infl, sevNominal: P.severance, rentM: rentY ? (rentY.rent || 0) / 12 / rentY.infl : 0, rentTax: rentY ? (rentY.tax.rent || 0) / 12 / rentY.infl : 0,
     work: workRows.length ? {m: workRows[0].work / 12 / workRows[0].infl, from: workRows[0].age, to: w0 ? w0.untilAge : workRows.at(-1).age, who: w0 && w0.who === 1 ? '배우자 ' : '', biz: !!(w0 && w0.kind === 'business')} : null,
     houses, health: [...new Set(r.rows.filter(x => x.phase === 'retire').map(x => x.healthStatus))]};
-  return {extra, nowAge, R, by: P.birthYear, npsStart: r.params.npsStart || 65, planAge: P.planAge, spend: P.spendMonthly, realRet: (1 + N.b.plan.rate / 100) / (1 + P.inflation) - 1, ret: N.b.plan.rate / 100, infl: P.inflation,
+  return {extra, nowAge, R, by: P.birthYear, npsStart: r.params.npsStart || 65, npsNormal: Retire.npsClaimAge(P.birthYear), planAge: P.planAge, spend: P.spendMonthly, realRet: (1 + N.b.plan.rate / 100) / (1 + P.inflation) - 1, ret: N.b.plan.rate / 100, infl: P.inflation,
     annualSaving: P.annualSaving, start, house, grow, savedReal, refundReal, preDebt, debtPaid, atL, atG: grp(atRow.bal, atRow.infl),
     lastAge: r.lastAge, maxMonthly: N.max, st, left100, stockMix: [], strat: {opt: O},
     accts: [...new Set(P.accounts.filter(a => a.kind !== '집' && a.balance > 0).map(a => a.kind))], div: r.rows.filter(x => x.phase === 'retire').map(x => ({a: x.age, div: x.dividend / x.infl, fin: x.finOver}))};

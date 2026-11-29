@@ -120,7 +120,7 @@ function expected(st, app){
     // 현금 줄 몫은 현금 계좌 잔액 비율로, 현금 잔액이 모두 0이면 똑같이(11/29 규칙: 저축이 사라지면 안 됨)
     const share = a.k === '현금' ? (st.saveShare.cash || 0) * (cashV ? (a.v || 0) / cashV : 1 / cashA.length) : st.saveShare[i] || 0;
     if (!(a.v > 0) && !(share > 0 && st.saveMode === 'set')) return;   // 잔액 0이면 저축을 넣는 계좌만
-    const o = {kind: a.k, balance: a.v * 1e4};
+    const o = {kind: a.k, balance: a.v * 1e4, name: a.n};   // name: 레포트 표시용(계산에는 안 씀)
     if (st.couple) { o.owner = a.o || '나'; if (o.owner === '공동명의') o.share = (a.js ?? 50) / 100; }
     if (PENSION(a.k) && !a.pu) { if (a.sv > 0) { o.severance = a.sv * 1e4; if (a.st != null) o.severanceTax = a.st * 1e4; } if (a.nd > 0) o.nonDeductible = a.nd * 1e4; }
     if (BASIS(a.k) && !a.bu && a.bs != null) o.principal = a.bs * 1e4;

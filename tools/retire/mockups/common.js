@@ -47,7 +47,7 @@ button{font:inherit;color:inherit}
 .sec{padding:22px 6px 10px}.sec h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}.sec p{margin:6px 0 0;font-size:15px;line-height:1.6;opacity:.9}
 .card{background:var(--card);color:var(--ink);border-radius:22px;padding:22px 18px;margin-bottom:14px}
 .lead{font-size:22px;font-weight:800;line-height:1.5;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
-.lead em{font-style:normal;color:var(--accent)}
+.lead em{font-style:normal;color:var(--accent)}.lead em.bad{color:var(--bad)}.sec h2 .sno{margin-right:10px;opacity:.6;font-variant-numeric:tabular-nums}
 .kv{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;padding:12px 16px;border-radius:14px;background:var(--bg);margin-top:10px;font-size:16px}
 .kv b{font-size:17px;white-space:nowrap}.kv.hl{background:var(--accent-soft)}.kv.hl b{color:var(--accent)}
 .kv small{display:block;font-size:13px;color:var(--sub);margin-top:2px;line-height:1.4}

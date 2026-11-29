@@ -44,7 +44,7 @@
     if (curKey() === 'newEdit') { S.editNew = null; render(); ROOT.scrollTo(0, 0); return; }
     if (flow()[cur] === 'review') { document.activeElement?.blur?.(); const had = SAVED && SAVED.done, old = RTX.load() || {}, same = JSON.stringify(Object.assign({}, S, {_asmOpen: undefined, ptab: undefined})) === JSON.stringify(Object.assign(JSON.parse(S0), {_asmOpen: undefined, ptab: undefined}));   // 입력 중 자동 저장과 상관없이, 연 때와 비교
       const nd = {done: true, st: S}; if (old.opt) nd.opt = old.opt; if (same && old.plan) nd.plan = old.plan; else if (old.plan) nd.notice = '설정을 바꿔서 계획 조절 값은 새 설정으로 다시 계산했어요';
-      RTX.save(nd); done = true; if (had && RTX.stack.length > 1) rtxBack(); else rtxResultOpen(true); return; }
+      RTX.save(nd); done = true; if (had && RTX.stack.length > 1) rtxBack(); else { rtxResultOpen(true); if (!had && RTX.report) rtxReportOpen(); } return; }   // 처음 계산하면 레포트를 먼저 보여 주고, 뒤로 가면 결과 화면
     const t = tabNext(); if (t) { S.ptab = t; render(); ROOT.scrollTo(0, 0); return; }
     go(1); persist();
   };

@@ -40,7 +40,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   // 국민연금 '잘 몰라요': 연봉을 모르는 사람(바로 넣기·지금 소득 없음)은 낸 동안 평균 월급을 따로 받아요
   const NPS_A = Math.round(RULES['국민연금.A값']['2026'] / 1e4);   // 전체 가입자 평균 소득월액(만원)
   const npsIncNeed = w => S.nps === 'auto' && (S.mode === 'direct' || !(S.sal[w] > 0 || S.biz[w] > 0));
-  const npsIncF = w => npsIncNeed(w) ? mini('ni_' + w, S.npsInc[w], '만원', '국민연금 낸 동안 평균 월급(세전)') : '';
+  const npsIncF = w => npsIncNeed(w) ? `<div style="margin-top:20px">${mini('ni_' + w, S.npsInc[w], '만원', '국민연금 낸 동안 평균 월급(세전)')}</div>` : '';
   const KINDS = ['현금', '해외주식', '국내주식', '국내상장 해외ETF', 'ISA', '연금저축', 'IRP', '빼기'];
   const TAXABLE = k => ['해외주식', '국내주식', '국내상장 해외ETF'].includes(k);   // 배당을 받을 때마다 세금이 붙는 계좌
   const SHELTER = k => ['ISA', '연금저축', 'IRP'].includes(k);                     // 계좌 안에서는 배당·이익에 세금이 없는 계좌
@@ -275,7 +275,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
               <p class="hint">${h.expU !== false ? '재산세만 경비로 보고 계산해요. 세금이 실제보다 많이 나올 수 있어서 결과에 "추정"으로 표시해요. ' : ''}월세가 1년 2,000만원 이하면 법에서 정한 경비율(50%, 등록 60%)로도 계산해 보고 세금이 적은 쪽을 골라요.</p>` : ''}</div>`).join('')}
           <button type="button" class="hadd" id="hadd">+ 집 추가</button></div>
         <div class="err" id="err" hidden></div>
-        <p class="hint">취득 연도는 오래 가진 1주택의 종부세 공제에 써요(모르면 비워 두세요. 올해 취득한 것으로 보고 보수적으로 계산해요). 지분은 사람마다 매기는 종부세와 월세 소득에, 임대사업자 등록은 월세 세금의 필요경비·공제에 써요.</p>`,
+        <p class="hint">취득 연도는 오래 가진 1주택의 종부세 공제에 써요(모르면 비워 두세요. 올해 취득한 것으로 보고 보수적으로 계산해요). ${S.couple ? '지분은 사람마다 매기는 종부세와 월세 소득에, ' : ''}임대사업자 등록은 월세 세금의 필요경비·공제에 써요.</p>`,
       bind: () => { S.houses.forEach((h, i) => { inp('hp' + i, v => h.pub = v); inp('hs' + i, v => h.since = v); inp('hr' + i, v => h.rent = v); inp('hd' + i, v => h.dep = v); inp('hx' + i, v => h.exp = v); inp('hj' + i, v => h.js = v == null ? null : Math.min(100, v)); });
         ROOT.querySelectorAll('[data-hu]').forEach(b => b.onclick = () => { S.houses[+b.dataset.hu].use = b.dataset.v; render(); });
         ROOT.querySelectorAll('[data-ho]').forEach(b => b.onclick = () => { const h = S.houses[+b.dataset.ho]; h.o = b.dataset.v; if (h.o === '공동명의' && h.js == null) h.js = 50; render(); });
@@ -509,7 +509,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     if (curKey() === 'newEdit') { S.editNew = null; render(); ROOT.scrollTo(0, 0); return; }
     if (flow()[cur] === 'review') { document.activeElement?.blur?.(); const had = SAVED && SAVED.done, old = RTX.load() || {}, same = JSON.stringify(Object.assign({}, S, {_asmOpen: undefined, ptab: undefined})) === JSON.stringify(Object.assign(JSON.parse(S0), {_asmOpen: undefined, ptab: undefined}));   // 입력 중 자동 저장과 상관없이, 연 때와 비교
       const nd = {done: true, st: S}; if (old.opt) nd.opt = old.opt; if (same && old.plan) nd.plan = old.plan; else if (old.plan) nd.notice = '설정을 바꿔서 계획 조절 값은 새 설정으로 다시 계산했어요';
-      RTX.save(nd); done = true; if (had && RTX.stack.length > 1) rtxBack(); else rtxResultOpen(true); return; }
+      RTX.save(nd); done = true; if (had && RTX.stack.length > 1) rtxBack(); else { rtxResultOpen(true); if (!had && RTX.report) rtxReportOpen(); } return; }   // 처음 계산하면 레포트를 먼저 보여 주고, 뒤로 가면 결과 화면
     const t = tabNext(); if (t) { S.ptab = t; render(); ROOT.scrollTo(0, 0); return; }
     go(1); persist();
   };

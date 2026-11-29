@@ -167,6 +167,10 @@ async function run(browser, sc){
       if (sc.asmInfl) { if (await tryV('infl', sc.asmInfl)) issue('가정', '물가 입력 막힘'); }
     }
     await nx(); // 계산하기
+    // 처음 계산하면 레포트가 먼저 열리고(결과 > 레포트), 뒤로 가면 결과 화면이에요
+    { let ok = false; for (let i = 0; i < 40; i++) { const st = await p.evaluate(() => RTX.stack.map(x => x.page).join('>')); if (st === 'result>report') { ok = true; break; } await wait(250); }
+      if (!ok) issue('흐름', '처음 계산 뒤 레포트가 먼저 열리지 않음: ' + await p.evaluate(() => RTX.stack.map(x => x.page).join('>')));
+      else { await wait(2500); await scan('레포트(처음)'); await p.evaluate(() => rtxBack()); await wait(600); } }
     // ── 결과 ──
     const waitResult = async (lab) => { for (let i = 0; i < 120; i++) { const t = await p.evaluate(() => { const e = document.querySelector('.rtx:not([hidden]) #hBig'), m = document.querySelector('.rtx:not([hidden]) #hMax'); return e && m && m.textContent !== '–' ? e.textContent : null; }); if (t && !/계산 중/.test(t)) return t; await wait(250); } issue('결과', lab + ': 30초 넘게 계산 중…'); return null; };
     let big = await waitResult('처음 결과'); await wait(300);

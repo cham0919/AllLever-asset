@@ -251,7 +251,7 @@
               <p class="hint">${h.expU !== false ? '재산세만 경비로 보고 계산해요. 세금이 실제보다 많이 나올 수 있어서 결과에 "추정"으로 표시해요. ' : ''}월세가 1년 2,000만원 이하면 법에서 정한 경비율(50%, 등록 60%)로도 계산해 보고 세금이 적은 쪽을 골라요.</p>` : ''}</div>`).join('')}
           <button type="button" class="hadd" id="hadd">+ 집 추가</button></div>
         <div class="err" id="err" hidden></div>
-        <p class="hint">취득 연도는 오래 가진 1주택의 종부세 공제에 써요(모르면 비워 두세요. 올해 취득한 것으로 보고 보수적으로 계산해요). 지분은 사람마다 매기는 종부세와 월세 소득에, 임대사업자 등록은 월세 세금의 필요경비·공제에 써요.</p>`,
+        <p class="hint">취득 연도는 오래 가진 1주택의 종부세 공제에 써요(모르면 비워 두세요. 올해 취득한 것으로 보고 보수적으로 계산해요). ${S.couple ? '지분은 사람마다 매기는 종부세와 월세 소득에, ' : ''}임대사업자 등록은 월세 세금의 필요경비·공제에 써요.</p>`,
       bind: () => { S.houses.forEach((h, i) => { inp('hp' + i, v => h.pub = v); inp('hs' + i, v => h.since = v); inp('hr' + i, v => h.rent = v); inp('hd' + i, v => h.dep = v); inp('hx' + i, v => h.exp = v); inp('hj' + i, v => h.js = v == null ? null : Math.min(100, v)); });
         document.querySelectorAll('[data-hu]').forEach(b => b.onclick = () => { S.houses[+b.dataset.hu].use = b.dataset.v; render(); });
         document.querySelectorAll('[data-ho]').forEach(b => b.onclick = () => { const h = S.houses[+b.dataset.ho]; h.o = b.dataset.v; if (h.o === '공동명의' && h.js == null) h.js = 50; render(); });

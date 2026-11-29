@@ -14,7 +14,7 @@ const page = `<title>은퇴 설계 결과</title>
 .h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 4px}.h2 h2{margin:0;font-size:19px}.h2 small{font-size:13px;color:var(--sub)}
 .hint{font-size:14px;color:var(--sub);margin:0 0 10px}
 .hero small.k{font-size:15px;color:var(--sub)}.hero .big{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.35;margin:4px 0 14px}.hero .big em{font-style:normal;color:var(--accent)}.hero .big em.bad{color:var(--bad)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tiles div{background:var(--bg);border-radius:14px;padding:12px 10px}.tiles small{display:block;font-size:13px;color:var(--sub);line-height:1.35}.tiles b{display:block;font-size:17px;margin-top:6px;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tiles div{display:flex;flex-direction:column;background:var(--bg);border-radius:14px;padding:12px 10px}.tiles small{display:block;font-size:13px;color:var(--sub);line-height:1.35}.tiles b{display:block;font-size:17px;margin-top:auto;padding-top:6px;white-space:nowrap}
 .tiles div.hl{background:var(--accent-soft)}.tiles div.hl b{color:var(--accent)}.dl{display:block;min-height:17px;font-size:12px;font-weight:800;margin-top:2px}.dl.pos{color:var(--c-pen)}.dl.neg{color:var(--bad)}
 /* 계획 조절하기 */
 .ctl .grp{padding:14px 0;border-top:1px solid var(--line)}.ctl .grp:first-of-type{border-top:0;padding-top:4px}

@@ -150,7 +150,7 @@ async function rtxImproveBuild(ROOT){
   const d0 = RTX.load(), applied = !!(d0 && d0.opt);
   ROOT.querySelector('#iBody').innerHTML = `<section class="card top">
       <div class="ln"><span>개선 효과</span><small>${unit} · 함께 하면</small></div>
-      <div class="big num">${pm(allM)}</div>
+      <div class="big num"${Math.abs(allM) < 500 ? ' style="color:var(--sub)"' : ''}>${pm(allM)}</div>
       <div class="ln2"><span>세금·건보료 <small>오늘~${plan}세</small></span><b class="num">${pm(-allT)}</b></div><div class="ln2"><span>${plan}세 잔여 자산</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
     </section>
     <section class="card list"><h3>개선 방법</h3>${items.length || hintHtml ? items.map(item).join('') + hintHtml : '<p class="none">지금 계획에서 더 좋아지는 방법이 없어요.</p>'}</section>

@@ -59,6 +59,7 @@
       </div>
       <button type="button" class="again">다시 보기</button>
     </div></div>`;
+    { const st = el.querySelector('.mk-stage'), w = el.clientWidth; if (w && w < 300) st.style.zoom = (w / 300).toFixed(3); }   // 좁은 화면(폭 320 등)에서는 그림 전체를 줄여 좌우로 넘치지 않게
     el._g = {f, g, h, has, base, items, gross, taxH};
   }
   function draw(el, p){

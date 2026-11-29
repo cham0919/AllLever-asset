@@ -10,9 +10,10 @@ RTX.save = d => { LS.set('retire2', Object.assign({v: 2}, d)); RTX.cache.clear()
 
 /* ───────── 전체 화면 층 (뒤로 가기·밀어서 뒤로) ───────── */
 const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
-.rtx{font-size:16px;line-height:normal;font-weight:400;letter-spacing:normal;text-align:start;white-space:normal;text-transform:none;word-break:normal;position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+.rtx{font-size:16px;line-height:normal;font-weight:400;letter-spacing:normal;text-align:start;white-space:normal;text-transform:none;word-break:keep-all;overflow-wrap:break-word;position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
 .rtx[hidden]{display:none}
 .rtx::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
+.rtx.rtx.rtx[data-p] :focus:not(:focus-visible){outline:none}   /* 손가락으로 누른 뒤 남는 테두리는 숨기고, 키보드로 옮길 때만 보여요 */
 .rtx.rtx.rtx[data-p] .bar{top:0}
 .rtx.rtx.rtx[data-p="setup"] .top{position:sticky;top:0;z-index:6;background:var(--bg)}   /* 입력 화면 위 줄(뒤로·진행 막대)도 스크롤해도 남게 */   /* 화면 층이 이미 상태바 높이만큼 비워 둬서, 위 막대는 맨 위에 붙여요 */
 .rtx.rtx[data-p] .bar .rbk{width:64px;border:0;background:none;padding:0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx.rtx[data-p] .bar .rbk.r{text-align:right}
@@ -164,7 +165,7 @@ function rtxParams(S, app){
   p.accounts = S.acc.map((a, i) => {
     const cashSave = S.saveMode === 'set' && a.k === '현금' && S.saveShare.cash > 0 && !(cashTot > 0);   // 현금 잔액이 모두 0원일 때만 0원 계좌에 저축을 넣어요
     if (!a.k || a.k === '빼기' || !(a.v > 0) && !(S.saveShare[i] > 0) && !cashSave) return null;
-    const o = {kind: a.k, balance: (a.v || 0) * 1e4};
+    const o = {kind: a.k, balance: (a.v || 0) * 1e4, name: a.n};   // name은 레포트에 계좌 이름을 보여 주는 데만 써요
     if (S.couple) { o.owner = a.o || '나'; if (o.owner === '공동명의') o.share = (a.js ?? 50) / 100; }
     if (RTX_PENSION(a.k) && !a.pu) { if (a.sv > 0) { o.severance = a.sv * 1e4; if (a.st != null) o.severanceTax = a.st * 1e4; } if (a.nd > 0) o.nonDeductible = a.nd * 1e4; }
     if (RTX_BASIS(a.k) && !a.bu && a.bs != null) o.principal = a.bs * 1e4;

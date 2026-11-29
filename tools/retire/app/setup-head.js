@@ -40,4 +40,4 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   // 국민연금 '잘 몰라요': 연봉을 모르는 사람(바로 넣기·지금 소득 없음)은 낸 동안 평균 월급을 따로 받아요
   const NPS_A = Math.round(RULES['국민연금.A값']['2026'] / 1e4);   // 전체 가입자 평균 소득월액(만원)
   const npsIncNeed = w => S.nps === 'auto' && (S.mode === 'direct' || !(S.sal[w] > 0 || S.biz[w] > 0));
-  const npsIncF = w => npsIncNeed(w) ? mini('ni_' + w, S.npsInc[w], '만원', '국민연금 낸 동안 평균 월급(세전)') : '';
+  const npsIncF = w => npsIncNeed(w) ? `<div style="margin-top:20px">${mini('ni_' + w, S.npsInc[w], '만원', '국민연금 낸 동안 평균 월급(세전)')}</div>` : '';

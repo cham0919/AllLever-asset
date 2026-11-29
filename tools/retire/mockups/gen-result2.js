@@ -1,7 +1,7 @@
 // 결과 화면 v2 시안(11/29): 화면 안에서 엔진을 돌려 은퇴 나이·은퇴 전/후 운용을 바꿔 보고, 엑셀로 받는다.
 const fs = require('fs');
 const {CSS} = require('./common.js');
-const P = require('./data.js').P();
+const P = require('./data.js').P(), NOW = P.baseYear - P.birthYear;
 const read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 const seg = (k, items) => `<div class="seg" role="radiogroup">${items.map(([v, t]) => `<button type="button" role="radio" data-c="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
 const stepper = (id, dn, up, lab) => `<div class="stp"><button type="button" id="${dn}" aria-label="${lab} 줄이기">−</button><b id="${id}" class="num"></b><button type="button" id="${up}" aria-label="${lab} 늘리기">+</button></div>`;
@@ -23,6 +23,16 @@ const page = `<title>은퇴 설계 결과</title>
 .stp{display:flex;align-items:center;gap:10px}.stp button{width:36px;height:36px;border:0;border-radius:12px;background:var(--chip);font-size:20px;cursor:pointer}.stp b{min-width:86px;text-align:center;font-size:17px}
 .lab{font-size:14px;color:var(--sub);font-weight:600;margin:10px 0 6px}
 .seg{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--chip)}.seg button{flex:1;min-width:0;height:40px;border:0;border-radius:9px;background:transparent;color:var(--sub);font-size:14px;font-weight:700;line-height:1.2;cursor:pointer;padding:0 4px;word-break:keep-all}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.sl{padding:14px 0 6px;border-top:1px solid var(--line)}.sl:first-of-type{border-top:0}.sl[hidden]{display:none}
+.slh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.slh span{font-size:16px;font-weight:600}.slh b{font-size:20px;font-weight:800}
+.slw{position:relative;margin-top:6px}
+.slw input{width:100%;height:32px;margin:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer;--p:50%}
+.slw input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p),var(--chip) var(--p))}
+.slw input::-moz-range-track{height:6px;border-radius:3px;background:var(--chip)}.slw input::-moz-range-progress{height:6px;border-radius:3px;background:var(--accent)}
+.slw input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.slw input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--card);border:2px solid var(--accent)}
+.slw .mk{position:absolute;top:4px;width:2px;height:24px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.45;pointer-events:none}
+.slsub{margin:0;font-size:13px;color:var(--sub)}
 .calc{display:none;font-size:13px;color:var(--accent);font-weight:700}.calc.on{display:inline}
 .applybar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%)}
 .applybar > div{max-width:440px;margin:0 auto;display:flex;gap:8px}.applybar button{height:52px;border:0;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer}
@@ -57,18 +67,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 <section class="card ctl">
   <div class="h2"><h2>계획 조절하기</h2><small><span class="calc" id="calc">계산 중…</span> <span id="chgN"></span></small></div>
-  <p class="hint">바꾸면 바로 다시 계산해요. 마음에 들면 아래 "이대로 바꾸기"를 눌러 저장하세요.</p>
-  <div class="grp"><h3>은퇴 시기</h3>
-    <div class="row"><span>은퇴 나이</span>${stepper('cRa', 'raDn', 'raUp', '은퇴 나이')}</div></div>
-  <div class="grp" id="preSec"><h3>은퇴할 때까지</h3>
-    <div class="row"><span>1년 저축</span>${stepper('cSave', 'svDn', 'svUp', '1년 저축')}</div>
-    <p class="lab">저축 넣는 곳</p>${seg('where', [['auto', '세금 혜택 큰 계좌부터'], ['ratio', '지금 계좌 비율대로']])}
-    <p class="lab">새로 넣는 돈으로 사는 것</p>${seg('buy', [['same', '지금 비중대로'], ['growth', '성장주'], ['div', '배당주']])}</div>
-  <div class="grp"><h3>은퇴한 뒤</h3>
-    <div class="row"><span>한 달 생활비</span>${stepper('cSpend', 'spDn', 'spUp', '한 달 생활비')}</div>
-    <p class="lab">갖고 있는 주식의 배당주 비중</p>${seg('mix', [['now', '지금'], ['none', '0%'], ['half', '50%'], ['all', '100%']])}
-    <p class="lab">국민연금 받기 시작</p>${seg('nps', [['early', '3년 일찍'], ['normal', '제때(65세)'], ['late', '3년 늦게']])}
-    <p class="lab">연금저축·IRP 꺼내는 방식</p>${seg('pen', [['auto', '가장 유리하게'], ['early', '한도까지 미리'], ['last', '맨 나중에']])}</div>
+  <p class="hint">밀어서 바꾸면 손을 뗄 때 다시 계산해요. 작은 설정은 "처음 설정 다시 보기"에서 바꿔요.</p>
+  <div class="sl" id="g_ra"><div class="slh"><span>은퇴 나이</span><b id="v_ra" class="num"></b></div><div class="slw"><input type="range" id="s_ra" min="${NOW}" max="70" step="1" aria-label="은퇴 나이"><i class="mk" id="m_ra" title="지금 계획" hidden></i></div></div>
+  <div class="sl" id="g_saving"><div class="slh"><span>은퇴할 때까지 1년 저축</span><b id="v_saving" class="num"></b></div><div class="slw"><input type="range" id="s_saving" min="0" max="${Math.max(1e8, P.annualSaving * 2)}" step="1000000.0" aria-label="은퇴할 때까지 1년 저축"><i class="mk" id="m_saving" title="지금 계획" hidden></i></div></div>
+  <div class="sl" id="g_spend"><div class="slh"><span>은퇴 후 한 달 생활비</span><b id="v_spend" class="num"></b></div><div class="slw"><input type="range" id="s_spend" min="1000000.0" max="${Math.max(1.5e7, P.spendMonthly * 2)}" step="100000.0" aria-label="은퇴 후 한 달 생활비"><i class="mk" id="m_spend" title="지금 계획" hidden></i></div></div>
+  <div class="sl" id="g_rate"><div class="slh"><span>주식 1년 수익률</span><b id="v_rate" class="num"></b></div><div class="slw"><input type="range" id="s_rate" min="3" max="12" step="0.5" aria-label="주식 1년 수익률"><i class="mk" id="m_rate" title="지금 계획" hidden></i></div><p class="slsub">배당 포함 평균이에요. 모든 주식 계좌에 같이 적용해요.</p></div>
+  <div class="sl" id="g_mix"><div class="slh"><span>갖고 있는 주식 중 배당주</span><b id="v_mix" class="num"></b></div><div class="slw"><input type="range" id="s_mix" min="0" max="100" step="10" aria-label="갖고 있는 주식 중 배당주"><i class="mk" id="m_mix" title="지금 계획" hidden></i></div><p class="slsub">0%는 성장주(QQQ 같은)만, 100%는 배당주(SCHD 같은)만이에요.</p></div>
 </section>
 
 <section class="card">

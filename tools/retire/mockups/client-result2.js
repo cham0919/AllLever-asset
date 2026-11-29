@@ -11,32 +11,32 @@
   const TN = {pensionAcct: '연금저축·IRP 세금', income: '종합소득세', foreignDivTax: '해외 배당 세금', stock: '해외주식 양도세', isa: 'ISA 세금', rent: '월세 소득세', social: '일하는 동안 4대보험', health: '건강보험료', house: '재산세·종부세'};
   const NOW = BASE.baseYear - BASE.birthYear;
 
-  // ── 조절할 수 있는 것(처음 값 = 저장된 계획) ──
-  const SAVED = {ra: BASE.retireAge, saving: BASE.annualSaving, where: 'auto', buy: 'same', spend: BASE.spendMonthly, mix: 'now', nps: 'normal', pen: 'auto'};
+  // ── 조절할 수 있는 것(굵은 것만, 밀어서 조절. 처음 값 = 저장된 계획) ──
+  const STK = BASE.accounts.filter(a => /주식|ETF/.test(a.kind));
+  const hs = STK.flatMap(a => { const w = a.holdings.reduce((t, h) => t + h.w, 0); return a.holdings.map(h => ({v: a.balance * h.w / w, rate: h.rate, div: h.div})); });
+  const hv = hs.reduce((t, h) => t + h.v, 0) || 1;
+  const RATE0 = Math.round(hs.reduce((t, h) => t + h.v * h.rate, 0) / hv * 1000) / 10;           // 주식 1년 수익률(%) 평균
+  const MIX0 = Math.round(hs.filter(h => h.div >= 0.02).reduce((t, h) => t + h.v, 0) / hv * 10) * 10;   // 배당주 비중(%)
+  const DIRECT = BASE.retireAge <= NOW && !BASE.annualSaving;   // 은퇴할 때 자산을 바로 넣은 사람
+  const SAVED = {ra: BASE.retireAge, saving: BASE.annualSaving, spend: BASE.spendMonthly, rate: RATE0, mix: MIX0};
   let C = Object.assign({}, SAVED);
-  const npsNormal = 65;
   function params(c){
     const p = JSON.parse(JSON.stringify(BASE));
     p.retireAge = c.ra; p.annualSaving = c.saving; p.spendMonthly = c.spend;
-    const stk = p.accounts.filter(a => /주식|ETF/.test(a.kind));
-    if (c.buy !== 'same') stk.forEach(a => a.newHoldings = [c.buy === 'growth' ? {w: 1, rate: 0.08, div: 0.006} : {w: 1, rate: 0.06, div: 0.035}]);
-    if (c.mix !== 'now') { const x = {none: 0, half: 0.5, all: 1}[c.mix]; stk.forEach(a => a.holdings = [{w: 1 - x, rate: 0.08, div: 0.006}, {w: x, rate: 0.06, div: 0.035}].filter(h => h.w > 0)); }
-    p.nps = Object.assign({}, p.nps, {startAge: {early: npsNormal - 3, normal: npsNormal, late: npsNormal + 3}[c.nps]});
+    const stk = p.accounts.filter(a => /주식|ETF/.test(a.kind)), dRate = (c.rate - RATE0) / 100;
+    stk.forEach(a => {
+      if (c.mix !== MIX0) { const x = c.mix / 100; a.holdings = [{w: 1 - x, rate: 0.08, div: 0.006}, {w: x, rate: 0.06, div: 0.035}].filter(h => h.w > 0); }
+      if (dRate) a.holdings = a.holdings.map(h => Object.assign({}, h, {rate: Math.max(0, h.rate + dRate)}));
+    });
     return p;
   }
-  const fixedOpt = c => Object.assign({}, c.where === 'ratio' ? {fillPension: false, openIsa: false} : {}, c.pen === 'early' ? {pensionEarly: true} : c.pen === 'last' ? {pensionLast: true} : {});
-  // 지금 계좌 안 가장 좋은 방법(엔진 optimize) — 사용자가 고른 것은 고정
-  function optOf(p, c){
-    const f = fixedOpt(c), o = E.optimize(p, Object.fromEntries(Object.entries(f).filter(([, v]) => v)));
-    if (c.where === 'ratio') { delete o.fillPension; delete o.openIsa; }
-    return o;
-  }
+  const optOf = p => E.optimize(p);   // 지금 계좌 안 가장 좋은 방법은 엔진이 알아서 고름
 
   // ── 계산 결과를 화면·엑셀용으로 ──
   const liq = b => b.cash + b.isa + b.foreign + b.domestic + b.kretf + b.pension;
   const grp = (b, d) => [(b.foreign + b.domestic + b.kretf) / d, b.pension / d, (b.isa + b.cash) / d];
   function model(c){
-    const p = params(c), o = optOf(p, c), r = E.simulate(p, null, o), R = c.ra;
+    const p = params(c), o = optOf(p), r = E.simulate(p, null, o), R = c.ra;
     const endDefl = x => x.inflEnd || x.infl * (1 + p.inflation);
     const years = r.rows.filter(x => x.age <= 100).map(x => {
       const mo = v => v / 12 / x.infl;
@@ -57,10 +57,8 @@
       cond: condOf(c, p)};
   }
   function condOf(c, p){
-    return [['은퇴 나이', c.ra + '세'], ['한 달 생활비(현재 물가)', Math.round(c.spend / 1e4)], ['은퇴 전 1년 저축', Math.round(c.saving / 1e4)],
-      ['저축 넣는 곳', c.where === 'auto' ? '세금 혜택 큰 계좌부터' : '지금 계좌 비율대로'], ['새로 넣는 돈으로 사는 것', {same: '지금 비중대로', growth: '성장주(QQQ 같은)', div: '배당주(SCHD 같은)'}[c.buy]],
-      ['갖고 있는 주식 배당주 비중', {now: '지금 그대로', none: '0%', half: '50%', all: '100%'}[c.mix]], ['국민연금 받기 시작', {early: npsNormal - 3, normal: npsNormal, late: npsNormal + 3}[c.nps] + '세'],
-      ['연금저축·IRP 꺼내는 방식', {auto: '가장 유리하게(자동)', early: '1년 1,500만원까지 미리', last: '다른 돈을 다 쓴 뒤'}[c.pen]], ['물가 / 수익률', `${p.inflation * 100}% / 계좌별 입력값`]];
+    return [['은퇴 나이', c.ra + '세'], ['한 달 생활비(현재 물가)', Math.round(c.spend / 1e4)], ...(DIRECT ? [] : [['은퇴 전 1년 저축', Math.round(c.saving / 1e4)]]),
+      ['주식 1년 수익률(배당 포함)', c.rate + '%'], ['갖고 있는 주식 중 배당주', c.mix + '%'], ['물가', p.inflation * 100 + '%']];
   }
 
   // ── 화면 ──
@@ -71,19 +69,18 @@
     busy = setTimeout(() => { cur = model(C); $('calc').classList.remove('on'); renderAll(); }, 30);
   }
   // 조절 카드
+  const SL = [['ra', v => v + '세'], ['saving', v => fmt(v)], ['spend', v => fmt(v)], ['rate', v => v + '%'], ['mix', v => v + '%']];
   function steppers(){
-    $('cRa').textContent = C.ra + '세'; $('cSpend').textContent = fmt(C.spend); $('cSave').textContent = fmt(C.saving);
-    document.querySelectorAll('[data-c]').forEach(b => { const on = C[b.dataset.c] === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    SL.forEach(([k, f]) => { const el = $('s_' + k); if (!el) return; el.value = C[k]; $('v_' + k).textContent = f(C[k]);
+      const pct = (C[k] - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', pct + '%');
+      const m = $('m_' + k); if (m) { m.style.left = `calc(12px + (100% - 24px) * ${(SAVED[k] - el.min) / (el.max - el.min)})`; m.hidden = C[k] === SAVED[k]; } });
     const changed = Object.keys(C).filter(k => C[k] !== SAVED[k]);
     $('apply').hidden = !changed.length;
     $('chgN').textContent = changed.length ? `${changed.length}개 바꿔 보는 중` : '지금 계획';
-    $('preSec').hidden = C.ra <= NOW;
+    $('g_saving').hidden = DIRECT || C.ra <= NOW;
   }
-  const step = (k, d, lo, hi) => () => { C[k] = Math.max(lo, Math.min(hi, C[k] + d)); steppers(); recompute(); };
-  $('raDn').onclick = step('ra', -1, NOW, 70); $('raUp').onclick = step('ra', 1, NOW, 70);
-  $('spDn').onclick = step('spend', -500000, 1e6, 2e7); $('spUp').onclick = step('spend', 500000, 1e6, 2e7);
-  $('svDn').onclick = step('saving', -5e6, 0, 1e8); $('svUp').onclick = step('saving', 5e6, 0, 1e8);
-  document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { C[b.dataset.c] = b.dataset.v; steppers(); recompute(); });
+  // 미는 동안은 숫자만 바꾸고, 손을 떼면 다시 계산
+  SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
   $('reset').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
   $('apply').onclick = () => toast('이 계획으로 저장돼요. 레포트도 다시 계산돼요');
 

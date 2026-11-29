@@ -1174,6 +1174,7 @@ function divMixAdvice(p0, baseOpt) {
   const side = bs.map(bk => { const L = kinds.flatMap(k => bk[k].bal > 0 ? bk[k].lots || [] : []);
     return { both: kinds.some(k => hasBothSides(bk[k])), div: L.some(DIV_LOT), growth: L.some(l => !DIV_LOT(l)) }; });
   const elig = side.map(x => x.both);
+  if (baseOpt.giftToSpouse && couple && elig[0]) elig[1] = true;   // 증여로 배우자에게 간 해외주식도 같은 종목 구성
   // 안내: 한쪽만 가진 사람
   const rt = b.rows.filter(x => x.phase === 'retire' && x.age <= plan), n = rt.length || 1;
   const hint = [];
@@ -1189,6 +1190,7 @@ function divMixAdvice(p0, baseOpt) {
   }
   const base = planScore(p0, baseOpt, 0), sc = o => planScore(p0, o, base.m);
   const cur = bs.map(bk => { const v = kinds.reduce((s, k) => s + bk[k].bal, 0); return v > 0 ? kinds.reduce((s, k) => s + bk[k].bal * divShare(bk[k]), 0) / v : null; });
+  if (elig[1] && cur[1] == null) cur[1] = cur[0];
   const grid = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
   const mk = (x, nn) => Object.assign({}, baseOpt, { divMix: { x, n: nn } });
   let x = elig.map((e, i) => e ? cur[i] : null), nBest = yrs, best = base;
@@ -1204,13 +1206,34 @@ function divMixAdvice(p0, baseOpt) {
     wealthGain: netWealthAt(r, plan) - netWealthAt(b, plan), taxDiff: taxAll(r) - taxAll(b), convTax: r.convTax, lastAge: r.lastAge }, hint, cur };
 }
 
+// 계획 개선하기 "함께 하면": 직접 해야 하는 방법들을 효과 큰 것부터 하나씩 더해 보고, 최대 월 생활비(같으면 잔여 자산)가
+// 좋아질 때만 넣는다. 배당 비중 조정은 그때까지 넣은 방법을 바탕으로 다시 찾는다. 반환: {opt, ids(넣은 것), skipped(뺀 것)}
+function improveAll(p0, ids) {
+  let opt = optimize(p0), best = planScore(p0, opt, 0);
+  const left = ids.slice(), used = [], skipped = [];
+  for (;;) {
+    let pick = null, pOpt = null, pv = best;
+    for (const id of left) {
+      let o;
+      if (id === 'divMix') { const d = divMixAdvice(p0, opt); if (!d.best) continue; o = d.best.opt; }
+      else { o = optimize(p0, Object.assign(Object.fromEntries(used.filter(k => k !== 'divMix').map(k => [k, true])), { [id]: true }));
+        if (used.includes('divMix')) { const d = divMixAdvice(p0, o); if (d.best) o = d.best.opt; } }   // 바탕이 바뀌면 배당 비중도 다시 찾음
+      const v = planScore(p0, o, best.m);
+      if (better(v, pv)) { pv = v; pick = id; pOpt = o; }
+    }
+    if (!pick) break;
+    used.push(pick); left.splice(left.indexOf(pick), 1); opt = pOpt; best = pv;
+  }
+  return { opt, ids: used, skipped: left };
+}
+
 
 const api = {
   BASE_YEAR, ASSUMPTIONS, ORDER_BASIC, IMPROVEMENTS, KIND,
   progressive, incomeTax, pensionDeduction, pensionAcctRate, comprehensiveTax, privatePensionTax,
   foreignStockTax, pensionAnnualLimit, housePropertyBase, healthPropertyMonthly, healthInsurance,
   propertyTax, jongbuTax, npsEstimate, retireIncomeTax, pensionSplit, retireDrawTax, wageIncomeAmount, growLots, houseYear, healthYear, npsClaimAge, basicPension, basicPensionCouple,
-  simulate, sustainableMonthly, summary, improvements, taxToPlan, effect, netWealthAt, optimize, improvements2, taxAll, divMixAdvice, mixStep
+  simulate, sustainableMonthly, summary, improvements, taxToPlan, effect, netWealthAt, optimize, improvements2, taxAll, divMixAdvice, mixStep, improveAll
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.Retire = api;

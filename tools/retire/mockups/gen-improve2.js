@@ -174,7 +174,8 @@ function buildNew(P, file, label) {
   const items = cands.map(c => ({...c, ...measure(c.opt, baseOpt)})).filter(x => (x.m > 1000 || (x.m > -1000 && x.v > 1e6)) && x.r.lastAge >= b.lastAge).sort((a, c) => c.m - a.m || c.v - a.v);   // 결과가 좋아지는 것만, 큰 순서
   // 이미 적용된 방법: 그 방법을 뺐을 때와 비교한 효과
   const autos = appliedIds.map(k => { const off = Object.assign({}, baseOpt); delete off[k]; return {id: k, auto: true, title: M[k].nameAuto || M[k].name, opt: baseOpt, offOpt: off, ...measure(baseOpt, off)}; });
-  const allOpt = Object.assign(E.optimize(P, Object.fromEntries(items.filter(x => x.id !== 'divMix').map(x => [x.id, true]))), items.some(x => x.id === 'divMix') ? {divMix: (d => ({n: d.n, x: d.x.map(v => v != null ? v : d.x.find(w => w != null))}))(items.find(x => x.id === 'divMix').opt.divMix)} : {}), all = E.simulate(P, null, allOpt);
+  const IA = E.improveAll(P, items.map(x => x.id)), allOpt = IA.opt, all = E.simulate(P, null, allOpt);   // 함께 하면: 좋아질 때만 하나씩 더함
+  items.forEach(x => { x.skip = IA.skipped.includes(x.id); });
   const allV = eff(allOpt), allM = E.sustainableMonthly(P, U(allOpt)) - baseMU, allT = tax0 - taxOf(allOpt);
   // ── 상세 보기(모든 방법 같은 구조): 절세 원리 · 절세 효과 · 진행 순서 · 유의사항 ──
   const TNM = {pensionAcct: '연금저축·IRP 세금', income: '종합소득세', foreignDivTax: '해외 배당 세금', stock: '해외주식 양도세', isa: 'ISA 세금', rent: '월세 소득세', social: '4대보험', health: '건강보험료', house: '재산세·종부세'};
@@ -201,7 +202,7 @@ function buildNew(P, file, label) {
   const whyRow = w => w ? `<div class="ln2"><span>${w[0]}</span><b class="num">${w[1]} → <em class="good">${w[2]}</em></b></div>` : '';
   const moreBtn = key => `<button type="button" class="more" data-more="${key}">상세 보기<i aria-hidden="true">›</i></button>`;
   const item = (x, i) => `<div class="it"><button type="button" class="ih" aria-expanded="false" aria-controls="d${i}"><span>${x.title}</span><b class="num">${pm(val(x))}</b><i aria-hidden="true"></i></button>
-      <div class="id" id="d${i}" hidden>${whyRow(M[x.id].why(x))}${fxRows(x)}${moreBtn(x.id)}</div></div>`;
+      <div class="id" id="d${i}" hidden>${whyRow(M[x.id].why(x))}${fxRows(x)}${x.skip ? '<p class="hp">다른 방법과 함께 하면 효과가 줄어 개선 효과 합계에서는 뺐어요.</p>' : ''}${moreBtn(x.id)}</div></div>`;
   const autoItem = (x, i) => `<div class="it"><button type="button" class="ih" aria-expanded="false" aria-controls="a${i}"><span>${x.title}</span><small class="tag">${x.m > 1000 ? '월 ' + pm(x.m) : '적용 중'}</small><i aria-hidden="true"></i></button>
       <div class="id" id="a${i}" hidden>${whyRow(M[x.id].why(x))}${fxRows(x)}${moreBtn('auto_' + x.id)}</div></div>`;
   const hintItem = (h, i) => { const H = HINT[h.kind];

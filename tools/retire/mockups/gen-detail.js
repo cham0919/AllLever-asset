@@ -147,20 +147,13 @@ ${body}
     ['모으고 불리기', ['해마다 연초에 꺼내 쓰고, 남은 돈은 한 해 동안 불어남', '은퇴 전 저축은 처음 설정에서 정한 계좌 비율대로(정하지 않으면 현금을 뺀 투자 계좌에 잔액 비율대로)', '은퇴 후 쓰고 남는 돈은 해외주식에 다시 넣음(없으면 현금)', '빚은 가계부 상환액만큼 해마다 줄고, 은퇴할 때 남은 빚은 모아 둔 돈으로 갚음. 그래도 남으면 은퇴 후에도 해마다 갚음']],
     ['세금', ['해외주식은 미국 주식으로 보고 배당에서 미국 세금 15%를 뗌', '국민연금은 받는 금액 전체를 과세(2002년 전 납부분 비과세 미반영)', '연금저축·IRP 납입금은 모두 세액공제를 받은 것으로 봄. 일하는 동안 부부 각자 소득에 따라 13.2% 또는 16.5% 환급(한 사람 한 해 900만원까지), 환급액은 다시 넣음', '55세 전에는 다른 돈을 다 쓴 뒤에만 연금계좌를 해지하고 16.5%를 냄', '월세는 한 해 2,000만원 이하면 분리과세(필요경비 50%, 등록 임대 60%), 넘으면 종합과세', '세금 합계에는 계획 나이에 남은 돈을 한꺼번에 찾을 때의 세금도 포함']],
     ['건강보험료·은퇴 후 일', ['건강보험료는 그해 소득으로 계산(실제로는 1~2년 늦게 반영)', '건강보험료 재산은 집 공시가격만(전월세·대출 공제 미반영)', '소득·재산 기준을 맞추면 직장 다니는 가족의 피부양자로 봄', '60~64세에 버는 돈이 많으면 국민연금이 깎임', '은퇴 후 직장에 다니면 4대보험을 냄(65세 넘어 새로 들어가면 고용보험 제외)']]];
-  const body = `<section class="card at">
-      <div class="ln hd"><span class="nm">은퇴할 때 자산<small>${R}세 · 오늘 돈 가치로</small></span><b class="num big">${won(liq)}</b></div>
-      <div class="where" aria-hidden="true">${atRows.map(([, v, c]) => `<i style="flex:${v / liq};background:${c}"></i>`).join('')}</div>
-      ${atRows.map(([n, v, c]) => line(n, '', v, {dot: c})).join('')}
-      <div class="sep"></div>
-      ${line('집', '꺼내 쓰지 않음', houseNow, {cls: 'mute'})}${ar.debtLeft > 0 ? line('남은 빚', '', f(ar.debtLeft), {cls: 'mute', minus: true}) : ''}</section>
-    <section class="card per">
+  const body = `<section class="card per">
       <div class="tabs" id="stg" role="tablist" aria-label="시기">${stages.map((s, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}"><b class="num">${s.a0}~${s.a1}세</b><small>${s.tag}</small></button>`).join('')}</div>
       <div id="v" role="tabpanel">${V[0]}</div>
     </section>
     <section class="card list">
       <details><summary><span>계산 가정</span><small>수익률 ${Math.round(p.returnRate * 1000) / 10}% · 물가 ${p.inflation * 100}% · ${E.BASE_YEAR}년 세법</small></summary>
         ${G.map(([h, ls]) => `<div class="ag"><h4>${h}</h4><ul>${ls.map(s => `<li>${s}</li>`).join('')}</ul></div>`).join('')}</details>
-      <button type="button" class="row" data-toast="엑셀을 내려받았어요"><span>엑셀로 받기</span><small>나이별 숫자</small></button>
     </section>
     <p class="note">추정치예요. 세무·투자 상담이 아니에요.</p>
     <div class="toast" id="toast" role="status"></div>`;

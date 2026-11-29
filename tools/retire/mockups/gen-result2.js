@@ -64,6 +64,7 @@ svg.ch{display:block;width:100%;height:auto;touch-action:pan-y;cursor:pointer}sv
 .chips button{flex:none;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:19px;background:var(--card);font-size:15px;font-weight:700;color:var(--sub);cursor:pointer}.chips button.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
 .stack{display:flex;height:18px;border-radius:5px;overflow:hidden;margin:4px 0 10px}.stack i{display:block;height:100%}
 .net{display:flex;justify-content:space-between;align-items:center;min-height:52px;margin-top:6px;padding:0 14px;border-radius:12px;background:var(--accent-soft);font-size:16px;font-weight:800}.net b{font-size:21px;color:var(--accent)}
+.taxln{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin-top:4px;padding:0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:16px;color:var(--ink);cursor:pointer;text-align:left}.taxln span{flex:1}.taxln i{font-style:normal;color:var(--faint);font-size:20px}
 details{border-top:1px solid var(--line);margin-top:4px}summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:16px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary b{color:var(--bad)}summary span::after{content:" ⌄";color:var(--faint)}details[open] summary span::after{content:" ⌃"}
 .tx{display:flex;flex-direction:column;gap:8px;margin-top:6px}.tx div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:15px}.tx i{grid-column:1 / -1;display:block;height:8px;border-radius:4px;background:var(--bad);opacity:.75}
 .xl{display:flex;align-items:center;gap:14px;width:100%;padding:18px;border:0;border-radius:20px;background:var(--card);text-align:left;cursor:pointer;margin-bottom:14px}.xl svg{flex:none}.xl span{flex:1}.xl b{display:block;font-size:17px}.xl small{display:block;font-size:14px;color:var(--sub);margin-top:3px;line-height:1.5}.xl:disabled{opacity:.6}
@@ -97,14 +98,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <div class="chips" id="chips" role="group" aria-label="시기 고르기"></div>
   <div class="stack" id="mStack"></div>
   <div id="mRows"></div>
-  <details><summary><span>세금·건보료</span><b class="num" id="mTaxT"></b></summary><div id="mTaxRows"></div></details>
+  <button type="button" class="taxln" id="mTax" data-toast="계산 내역이 열려요"><span>세금·건보료</span><b class="num neg" id="mTaxT"></b><i aria-hidden="true">›</i></button>
   <div class="net"><span>손에 남는 돈</span><b class="num" id="mNet"></b></div>
-</section>
-
-<section class="card">
-  <div class="h2"><h2>은퇴 후 내는 세금·건보료</h2><small>100세까지 합계</small></div>
-  <p class="num" id="txTot" style="font-size:24px;font-weight:800;margin:6px 0 4px"></p>
-  <div class="tx" id="txRows"></div>
 </section>
 
 

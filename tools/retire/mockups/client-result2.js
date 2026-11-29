@@ -152,16 +152,9 @@
     $('mStack').innerHTML = rows.map(([k, , c]) => `<i style="width:${s.src[k] / gross * 100}%;background:${c}"></i>`).join('');
     $('mRows').innerHTML = rows.map(([k, n, c]) => `<div class="rw"><span><i class="dot" style="background:${c}"></i>${n}</span><b class="num">${fmt(s.src[k])}</b></div>`).join('') + `<div class="rw" style="border-top:1px solid var(--line);margin-top:4px;font-weight:800"><span>꺼내는 돈</span><b class="num">${fmt(gross)}</b></div>`;
     $('mTaxT').textContent = '−' + fmt(tax);
-    $('mTaxRows').innerHTML = Object.entries(s.tax).filter(([, v]) => v >= 5e3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="rw sub"><span>${TN[k]}</span><b class="num neg">−${fmt(v)}</b></div>`).join('');
     $('mNet').textContent = fmt(s.net);
   }
-  function taxes(){
-    const sum = {}; cur.stages.forEach(x => Object.entries(x.tax).forEach(([k, v]) => sum[k] = (sum[k] || 0) + v * 12 * x.n));
-    const rows = Object.entries(sum).filter(([, v]) => v >= 1e5).sort((a, b) => b[1] - a[1]), tot = rows.reduce((t, r) => t + r[1], 0), mx = rows[0] ? rows[0][1] : 1;
-    $('txTot').textContent = fmt(tot);
-    $('txRows').innerHTML = rows.map(([k, v]) => `<div><span>${TN[k]}</span><b class="num">${fmt(v)}</b><i style="width:${v / mx * 100}%"></i></div>`).join('');
-  }
-  function renderAll(){ hero(); chart(); monthly(); taxes(); }
+  function renderAll(){ hero(); chart(); monthly(); }
 
   // 엑셀
   $('xlsx').onclick = async () => {

@@ -374,8 +374,15 @@
   const sayTxtNd = H => { const m = holdSum(H); return m.w === 100 ? `합쳐서 1년에 ${m.r}%쯤 불어나요` : `비중을 합쳐 100%가 되게 해 주세요<br><span class="gray">지금 ${m.w}%</span>`; };
   function listBind(H, nd){
     document.querySelectorAll('[data-le]').forEach(b => b.onclick = () => holdSheet(H, +b.dataset.le, nd));
-    on('ladd', () => { H.push({nm: '', w: Math.max(0, 100 - holdSum(H).w) || null, r: 6, d: nd ? 0 : 1.5}); render(); holdSheet(H, H.length - 1, nd); });
+    on('ladd', () => { H.push({nm: '', w: nextW(H), r: 6, d: nd ? 0 : 1.5}); render(); holdSheet(H, H.length - 1, nd); });
   }
+  // 종목 비중 자동 맞춤: 추가하면 남은 비중을(없으면 가장 큰 종목의 절반을) 새 종목에, 둘뿐이면 하나를 고칠 때 나머지를 100%에 맞춰요, 하나만 남으면 100%
+  function nextW(H){ const left = 100 - holdSum(H).w; if (left > 0) return left;
+    const big = H.reduce((a, h) => (h.w || 0) > (a.w || 0) ? h : a, H[0]); if (!big || !(big.w > 1)) return null;
+    const half = Math.floor(big.w / 2); big.w -= half; return half; }
+  function pairW(H, h){ if (H.length !== 2 || h.w == null || h.w < 0 || h.w > 100) return null; const o = H[0] === h ? H[1] : H[0]; o.w = Math.round((100 - h.w) * 10) / 10; return o; }
+  // 빼면 그 비중은 가장 큰 종목에 돌려줘요(하나만 남으면 100%)
+  const dropHold = (H, i) => { const w = H[i].w || 0; H.splice(i, 1); if (H.length === 1) H[0].w = 100; else if (w && H.length){ const big = H.reduce((a, h) => (h.w || 0) > (a.w || 0) ? h : a, H[0]); big.w = Math.round(((big.w || 0) + w) * 10) / 10; } };
   function holdSheet(H, i, nd){
     const h = H[i], o = {...h}, d = document.createElement('div'); d.className = 'hdim';
     const f = (k, lab, chips) => `<div class="sf"><small>${lab}</small><div class="sfv"><input id="s${k}" inputmode="decimal" value="${h[k] ?? ''}"><em>%</em></div>
@@ -388,19 +395,22 @@
       <div class="srow">${H.length > 1 ? '<button type="button" class="sghost" id="sdel">빼기</button>' : ''}<button type="button" class="sdone" id="sok">저장</button></div></div>`;
     document.body.appendChild(d);
     const close = () => { d.remove(); render(); };
-    d.onclick = e => { if (e.target === d) { Object.assign(h, o); close(); } };
-    ['w', 'r', 'd'].forEach(k => { const el = d.querySelector('#s' + k); if (el) el.oninput = e => h[k] = num(e.target.value); });
+    const o2 = H.length === 2 ? {...H[1 - i]} : null;   // 둘일 때 함께 바뀐 나머지 종목도 취소하면 되돌려요
+    d.onclick = e => { if (e.target === d) { Object.assign(h, o); if (o2) Object.assign(H[1 - i], o2); close(); } };
+    ['w', 'r', 'd'].forEach(k => { const el = d.querySelector('#s' + k); if (el) el.oninput = e => { h[k] = num(e.target.value); if (k === 'w') pairW(H, h); }; });
     d.querySelector('#snm').oninput = e => h.nm = e.target.value;
     d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { h[b.dataset.c] = +b.dataset.v; d.querySelector('#s' + b.dataset.c).value = b.dataset.v; });
     d.querySelector('#sok').onclick = close;
-    const x = d.querySelector('#sdel'); if (x) x.onclick = () => { H.splice(i, 1); close(); };
+    const x = d.querySelector('#sdel'); if (x) x.onclick = () => { dropHold(H, i); close(); };
     d.querySelector('#sw').focus();
   }
   function holdBind(H, p){
-    H.forEach((h, i) => { ['w', 'r', 'd'].forEach(k => inp(p + k + i, v => { h[k] = v; const el = $(p + 'sum'); if (el) { el.innerHTML = hsumTxt(H); el.classList.toggle('bad', holdSum(H).w !== 100); } }));
+    H.forEach((h, i) => { ['w', 'r', 'd'].forEach(k => inp(p + k + i, v => { h[k] = v;
+        if (k === 'w'){ const o = pairW(H, h); if (o){ const oe = $(p + 'w' + H.indexOf(o)); if (oe) oe.value = o.w; } }
+        const el = $(p + 'sum'); if (el) { el.innerHTML = hsumTxt(H); el.classList.toggle('bad', holdSum(H).w !== 100); } }));
       const n = $(p + 'n' + i); if (n) n.oninput = () => h.nm = n.value; });
-    document.querySelectorAll('[data-hx]').forEach(b => b.onclick = () => { H.splice(+b.dataset.hx, 1); render(); });
-    on('hadd', () => { const left = Math.max(0, 100 - holdSum(H).w); H.push({nm: '', w: left || null, r: null, d: null}); render(); });
+    document.querySelectorAll('[data-hx]').forEach(b => b.onclick = () => { dropHold(H, +b.dataset.hx); render(); });
+    on('hadd', () => { H.push({nm: '', w: nextW(H), r: null, d: null}); render(); });
   }
   const okYear = y => y >= 1930 && y <= NOW - 15;
   const opt = (id, on, t, d) => `<button type="button" class="opt ${on ? 'on' : ''}" id="${id}" aria-pressed="${on}"><span><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span><i></i></button>`;

@@ -198,7 +198,7 @@ function budgetSnap(ops){
   for (const o of ops) if (o.t === 'tx' && o.y && o.m){ const k = o.y + '-' + o.m; if (out[k]) continue;
     const Y = S.years?.[o.y]; if (!Y) continue;
     const bud = (Y.budget[o.m] || []).filter(i => EXP_KINDS.includes(i.kind)).reduce((a, i) => a + (i.bud || 0), 0);
-    out[k] = {bud, exp: bMonth(o.m, o.y).expense}; }
+    out[k] = {bud, exp: (Y.budget[o.m] || []).filter(i => EXP_KINDS.includes(i.kind)).reduce((a, i) => a + toDate(o.y, o.m, i), 0)}; }   // 오늘까지 쓴 돈(미리 넣은 반복 거래 제외)
   return out;
 }
 

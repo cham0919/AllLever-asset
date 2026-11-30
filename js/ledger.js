@@ -75,15 +75,15 @@ const bindPay = (id, st) => document.querySelectorAll(`#${id} button`).forEach(b
 const groupKey = t => t.sub || t.name;
 const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
 
-// 반복 거래: 날짜가 된 것부터 그 달 거래 내역에 넣어요 (같은 반복은 ID로 한 번만)
+// 반복 거래: 등록된 달이면 앞으로 올 날짜까지 미리 거래 내역에 넣어요 (같은 반복은 ID로 한 번만, 지운 달은 건너뜀 표시로 다시 안 넣음)
+// 미리 넣은 앞날짜 거래는 예산의 '쓴 돈'·고정비 '냈어요'에는 그날이 되어야 들어가요(budState의 toDate)
 function applyReps(){
-  const now = new Date(), cy = now.getFullYear(), cm = now.getMonth() + 1, cd = now.getDate(), ops = [];
+  const ops = [];
   for (const y of yearsList()){
-    const Y = S.years[y]; if (!Y?.txMode || y > cy || !canEdit(y)) continue;
+    const Y = S.years[y]; if (!Y?.txMode || !canEdit(y)) continue;
     for (let m = 1; m <= 12; m++){
-      if (y === cy && m > cm) break;
       for (const r of Y.reps?.[m] || []){
-        if (r.amt == null || (y === cy && m === cm && r.day > cd)) continue;
+        if (r.amt == null) continue;
         const id = repId(r); if ((Y.tx?.[m] || []).some(t => t.id === id)) continue;
         if (!(Y.budget[m] || []).some(i => i.kind === r.kind && i.name === r.name)) continue;
         ops.push({t: 'tx', y, m, act: 'set', tx: {id, d: Math.min(r.day, daysIn(y, m)), kind: r.kind, name: r.name, sub: r.sub, amt: r.amt, pay: r.pay, memo: r.memo || '반복', skip: false}});
@@ -146,21 +146,28 @@ function budNote(y, m, kind, name){
   const r = it.amt / it.bud;
   return r > 1 ? `${it.name} 예산을 ${money(it.amt - it.bud)} 넘었어요` : `${it.name} 예산 ${Math.round(r * 100)}% 썼어요 (남은 ${money(it.bud - it.amt)})`;
 }
+// 오늘까지 쓴 돈: 이번 달·앞으로 올 달은 오늘 날짜까지의 거래만 (미리 넣은 반복 거래가 '쓴 돈'에 먼저 잡히지 않게)
+function toDate(y, m, i){
+  const Y = S.years[y], now = new Date(), cur = now.getFullYear() === y && now.getMonth() + 1 === m, ended = new Date(y, m, 1) <= now;
+  if (!Y?.txMode || (ended && !cur)) return i.amt;
+  const lim = cur ? now.getDate() : 0;
+  return (Y.tx?.[m] || []).filter(t => !t.skip && t.kind === i.kind && t.name === i.name && t.d <= lim).reduce((a, t) => a + t.amt, 0);
+}
 function budState(y, m){
   const items = (S.years[y]?.budget?.[m] || []).filter(i => EXP_KINDS.includes(i.kind));
   const nd = daysIn(y, m), now = new Date(), cur = now.getFullYear() === y && now.getMonth() + 1 === m, ended = new Date(y, m, 1) <= now;
   const day = cur ? now.getDate() : ended ? nd : 0, frac = day / nd, canProj = cur && day >= 3;
   const rows = items.filter(i => i.bud > 0).map(i => {
-    const fixed = i.kind === '고정비', exp = fixed ? Math.min(i.amt, i.bud) : i.bud * frac;
-    const proj = fixed ? Math.max(i.amt, i.bud) : canProj ? i.amt / frac : ended ? i.amt : Math.max(i.amt, i.bud);
-    const st = i.amt > i.bud ? 'over' : fixed ? (i.amt >= i.bud ? 'done' : 'plan') : (cur && i.amt > exp * 1.1 && i.amt - exp >= 1e4) || i.amt / i.bud >= .85 ? 'warn' : cur && i.amt > exp ? 'fit' : 'ok';
-    return {it: i, fixed, exp, proj, st};
+    const a = toDate(y, m, i), fixed = i.kind === '고정비', exp = fixed ? Math.min(a, i.bud) : i.bud * frac;
+    const proj = fixed ? Math.max(a, i.bud) : canProj ? a / frac : ended ? a : Math.max(a, i.bud);
+    const st = a > i.bud ? 'over' : fixed ? (a >= i.bud ? 'done' : 'plan') : (cur && a > exp * 1.1 && a - exp >= 1e4) || a / i.bud >= .85 ? 'warn' : cur && a > exp ? 'fit' : 'ok';
+    return {it: i, amt: a, fixed, exp, proj, st};
   });
-  const unb = items.filter(i => !(i.bud > 0) && i.amt > 0), unbAmt = unb.reduce((a, i) => a + i.amt, 0);
-  const total = rows.reduce((a, r) => a + r.it.bud, 0), spent = rows.reduce((a, r) => a + r.it.amt, 0);   // 예산을 정한 항목만 비교
+  const unb = items.filter(i => !(i.bud > 0) && toDate(y, m, i) > 0), unbAmt = unb.reduce((a, i) => a + toDate(y, m, i), 0);
+  const total = rows.reduce((a, r) => a + r.it.bud, 0), spent = rows.reduce((a, r) => a + r.amt, 0);   // 예산을 정한 항목만 비교
   const okLine = rows.reduce((a, r) => a + r.exp, 0);
   const proj = rows.reduce((a, r) => a + r.proj, 0);
-  const fixedLeft = rows.filter(r => r.fixed).reduce((a, r) => a + Math.max(0, r.it.bud - r.it.amt), 0);
+  const fixedLeft = rows.filter(r => r.fixed).reduce((a, r) => a + Math.max(0, r.it.bud - r.amt), 0);
   const left = cur ? nd - day + 1 : 0, daily = left ? Math.max(0, total - spent - fixedLeft) / left : 0;
   const varBud = rows.filter(r => !r.fixed).reduce((a, r) => a + r.it.bud, 0);
   return {y, m, nd, day, frac, cur, ended, canProj, rows, unb, unbAmt, total, spent, okLine, proj, left, daily, dayBase: varBud / nd};
@@ -179,7 +186,7 @@ function viewBud(){
     $('#view').innerHTML = html + `<section class="card bempty"><b>${m}월 예산</b>
       ${ed ? `<button class="btn" data-act="budEdit">예산 정하기</button>` : `<p class="note">${esc(editNote(y))}</p>`}</section>`; return; }
   const rem = bs.total - bs.spent, r = bs.spent / bs.total;
-  const tops = bs.rows.filter(x => !x.fixed && x.it.amt > x.exp).sort((a, z) => (z.it.amt - z.exp) - (a.it.amt - a.exp)).slice(0, 2).map(x => x.it.name);
+  const tops = bs.rows.filter(x => !x.fixed && x.amt > x.exp).sort((a, z) => (z.amt - z.exp) - (a.amt - a.exp)).slice(0, 2).map(x => x.it.name);
   // 월말에 넘을 것 같을 때만 경고
   const alert = bs.canProj && bs.proj > bs.total ? `<div class="balert bad">이 속도면 월말에 <b>${money(bs.proj - bs.total)} 초과</b>해요.${tops.length ? ` ${tops.map(esc).join('·')}${josa(tops.at(-1), '을', '를')} 줄이면 맞출 수 있어요.` : ''}</div>` : '';
   html += `<section class="card bhero"><div class="lab">${bs.cur ? '이번 달' : `${m}월`} 예산 ${money(bs.total)} 중</div>
@@ -188,27 +195,51 @@ function viewBud(){
     ${bs.cur ? `<div class="bmeta2"><span>오늘까지 적정 <b>${money(bs.okLine)}</b> · 쓴 돈 <b class="${bs.spent > bs.okLine + 1e4 ? 'up' : ''}">${money(bs.spent)}</b></span><span>${bs.left}일 남음</span></div>` : ''}${alert}</section>`;
   // 변동비: 오른쪽에 남은 돈(넘으면 빨간 '넘음'), 넘은 항목부터. 고정비: 냈는지만 체크 목록으로
   const L = S.model.budget[m] || [], ORD = {over: 0, warn: 1, fit: 2, ok: 3};
-  const left = i => i.amt > i.bud ? `<span class="up">${money(i.amt - i.bud)} 넘음</span>` : `${money(i.bud - i.amt)} 남음`;
-  const varRow = x => { const i = x.it, rr = i.amt / i.bud;
+  const left = (i, a) => a > i.bud ? `<span class="up">${money(a - i.bud)} 넘음</span>` : `${money(i.bud - a)} 남음`;
+  const varRow = x => { const i = x.it, a = x.amt, rr = a / i.bud;
     return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit" data-bi="${L.indexOf(i)}">
-      <div class="r1"><span class="nm">${esc(i.name)}</span><span class="lf num">${left(i)}</span></div>
+      <div class="r1"><span class="nm">${esc(i.name)}</span><span class="lf num">${left(i, a)}</span></div>
       <div class="btrack sm"><i class="${bClass(rr)}" style="width:${Math.min(rr, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${bs.frac * 100}%"></b>` : ''}</div>
-      <div class="bsub num"><span>${money(i.amt)} 씀</span><span>예산 ${money(i.bud)}</span></div></button></div>`; };
-  const fixRow = x => { const i = x.it, paid = i.amt >= i.bud;
+      <div class="bsub num"><span>${money(a)} 씀</span><span>예산 ${money(i.bud)}</span></div></button></div>`; };
+  const fixRow = x => { const i = x.it, a = x.amt, paid = a >= i.bud;
     return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit bfx${paid ? ' paid' : ''}" data-bi="${L.indexOf(i)}">
-      <span class="ck" aria-label="${paid ? '냈어요' : '아직 안 냈어요'}">${paid ? '✓' : ''}</span><span class="nm">${esc(i.name)}${paid ? '' : `<small>${i.amt ? `${money(i.amt)} 냈어요` : '아직 안 냈어요'}</small>`}</span>
-      <span class="am num">${i.amt > i.bud ? `<span class="up">${money(i.amt - i.bud)} 넘음</span>` : money(i.bud)}</span></button></div>`; };
-  const V = bs.rows.filter(x => x.it.kind === '변동비').sort((a, z) => ORD[a.st] - ORD[z.st] || z.it.amt / z.it.bud - a.it.amt / a.it.bud);
-  const F = bs.rows.filter(x => x.it.kind === '고정비').sort((a, z) => (a.it.amt >= a.it.bud) - (z.it.amt >= z.it.bud) || z.it.bud - a.it.bud);
-  const nAdd = budAddable(y, m).length, nPaid = F.filter(x => x.it.amt >= x.it.bud).length;
+      <span class="ck" data-ck="1" role="checkbox" aria-checked="${paid}" aria-label="${esc(i.name)} ${paid ? '냈어요' : '아직 안 냈어요'}">${paid ? '✓' : ''}</span><span class="nm">${esc(i.name)}${paid ? '' : `<small>${a ? `${money(a)} 냈어요` : '아직 안 냈어요'}</small>`}</span>
+      <span class="am num">${a > i.bud ? `<span class="up">${money(a - i.bud)} 넘음</span>` : money(i.bud)}</span></button></div>`; };
+  const V = bs.rows.filter(x => x.it.kind === '변동비').sort((a, z) => ORD[a.st] - ORD[z.st] || z.amt / z.it.bud - a.amt / a.it.bud);
+  const F = bs.rows.filter(x => x.it.kind === '고정비').sort((a, z) => (a.amt >= a.it.bud) - (z.amt >= z.it.bud) || z.it.bud - a.it.bud);
+  const nAdd = budAddable(y, m).length, nPaid = F.filter(x => x.amt >= x.it.bud).length;
   html += `<section class="card"><h3>항목별 예산 ${ed ? '<button class="bedit" data-act="budEdit">편집 ›</button>' : ''}</h3>${V.map(varRow).join('')}
     ${ed && nAdd ? '<button class="badd" data-act="budAdd">+ 예산 항목 추가</button>' : ''}</section>
   ${F.length ? `<section class="card"><h3>고정비 <small>${F.length}개 중 ${nPaid}개 냈어요</small></h3>${F.map(fixRow).join('')}</section>` : ''}`;
   $('#view').innerHTML = html;
   $('#view').querySelectorAll('.swrap').forEach(w => { const el = w.querySelector('[data-bi]'), it = (S.model.budget[m] || [])[+el.dataset.bi];
-    el.onclick = () => ed ? openBudItem(m, +el.dataset.bi) : openItemTx(m, +el.dataset.bi);
+    el.onclick = e => { if (e.target.closest('[data-ck]')) return fixCheck(y, m, it, bs.rows.find(x => x.it === it));   // 고정비 동그라미: 냈어요 체크
+      ed ? openBudItem(m, +el.dataset.bi) : openItemTx(m, +el.dataset.bi); };
     if (ed) swipeDel(w, () => budDrop(y, m, it)); else w.querySelector('.sdel').remove(); });
 }
+// 고정비 '냈어요' 체크: 동그라미를 누르면
+//  - 안 냈을 때: 이 달에 미리 넣어 둔 앞날짜 거래(반복)가 있으면 오늘 날짜로 당기고, 없으면 남은 금액을 오늘(지난 달은 말일) 거래로 넣어요
+//  - 냈을 때: 체크로 넣은 거래가 있으면 지울지 묻고, 아니면 그 항목의 거래 목록을 열어요
+async function fixCheck(y, m, it, row){
+  if (!canEdit(y)) return toast(editNote(y));
+  const Y = S.years[y], T = Y.tx?.[m] || [], now = new Date(), cur = now.getFullYear() === y && now.getMonth() + 1 === m;
+  if (new Date(y, m - 1, 1) > now) return toast('아직 오지 않은 달이에요');
+  const day = cur ? now.getDate() : new Date(y, m - 1, 1) > now ? 1 : daysIn(y, m), paid = row ? row.amt >= it.bud : it.amt >= it.bud;
+  const mine = T.filter(t => !t.skip && t.kind === it.kind && t.name === it.name);
+  if (paid){
+    const chk = mine.filter(t => t.memo === CHECK_MEMO);
+    if (!chk.length) return openItemTx(m, (Y.budget[m] || []).indexOf(it));
+    if (!(await ask(`체크할 때 넣은 거래 ${chk.length}건이 지워져요.`, {title: `${it.name} 체크를 풀까요?`, ok: '풀기', danger: true}))) return;
+    haptic('light'); return commit(chk.map(t => ({t: 'tx', y, m, act: 'del', tx: {id: t.id}})));
+  }
+  const later = mine.filter(t => t.d > day).sort((a, z) => a.d - z.d);
+  haptic('success');
+  if (later.length){ const t = later[0]; S.sel = {y, m, d: day}; commit([{t: 'tx', y, m, act: 'set', tx: {...t, d: day}}]); return toast(`${it.name} ${t.d}일 거래를 오늘로 당겼어요`); }
+  const need = Math.max(0, it.bud - (row ? row.amt : it.amt)); if (!need) return;
+  commit([{t: 'tx', y, m, act: 'set', tx: {id: newTxId(), d: day, kind: it.kind, name: it.name, sub: '', amt: need, pay: '', memo: CHECK_MEMO, skip: false}}]);
+  toast(`${it.name} ${money(need)} 냈어요`);
+}
+const CHECK_MEMO = '냈어요 체크';
 // 예산 참고값: 지난달 지출 · 최근 3개월 평균 · 지난달 예산 · 반복 거래
 function budRef(y, m, i){
   const prevIt = k => { const [pm, py] = wrapYM(m - k, y), P = S.years[py]; if (!P?.txMode) return null; const f = findBudget(P, pm, i.kind, i.name, 0); return f && bMonth(pm, py).has ? f : null; };
@@ -452,7 +483,7 @@ function editTx(id, presetDay){
     ops.push({t: 'tx', y, m: st.m, act: 'set', tx});
     closeEd(); S.sel = {y, m: st.m, d: st.d}; if (st.m !== m0) S.month.budget = st.m;
     if (!st.mode) S.saveNote = () => budNote(y, st.m, st.kind, st.name);
-    commit(ops);
+    commit(ops); if (st.rep) applyReps();   // 매달 반복: 다음 달부터의 거래도 미리 넣어요
   };
   draw();
 }
@@ -506,10 +537,13 @@ function editRep(ri, direct){
       if (past) toast(`이번 달 ${rep.day}일은 지나서 다음 달부터 넣어요`);
       for (const mm of months().filter(mm => !past || mm > m)){ const L = (Y.reps[mm] || []).filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
         ops.push({t: 'reps', y, m: mm, reps: rep ? [...L, rep] : L}); }
+      // 고치거나 그만두면: 미리 넣어 둔 앞날짜 거래(오늘 이후)는 지우고, 고친 내용으로 다시 넣어요. 지난 거래·건너뛴 달은 그대로
+      if (oid) for (const mm of months()) for (const t of Y.tx?.[mm] || [])
+        if (t.id === oid && !t.skip && new Date(y, mm - 1, t.d) > now) ops.push({t: 'tx', y, m: mm, act: 'del', tx: {id: t.id}});
       closeEd(); commit(ops); applyReps(); };
     $('#edSave').onclick = () => { keep(); if (st.amt == null || Number.isNaN(st.amt) || st.amt <= 0) return toast('금액을 넣어 주세요'); if (!st.name) return toast('항목을 골라 주세요');
       save({day: st.day, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : (st.pay || ''), memo: st.memo}); };
-    if (old) $('#rpDel').onclick = async () => { if (await ask('이미 들어간 거래는 그대로 있어요.', {title: '이 반복 거래를 그만할까요?', ok: '그만하기', danger: true})) save(null); };
+    if (old) $('#rpDel').onclick = async () => { if (await ask('지난 거래는 그대로 있고, 앞으로 들어갈 거래는 지워져요.', {title: '이 반복 거래를 그만할까요?', ok: '그만하기', danger: true})) save(null); };
   };
   draw();
 }

@@ -399,8 +399,11 @@ function viewAsset(){
     ${BIGS.map(big=>{
       const its = list.filter(a=>a.big===big); if (!its.length) return '';
       const tot = big==='유동자산'?c.liquid:big==='비유동자산'?c.fixedA:c.debt;
+      // 이번 달·지난달 모두 0원(입력 안 함)인 중분류는 줄을 숨겨요. 대분류 전체가 그렇다면 대분류도 숨겨요
+      const mids = midsOf(big).map((md,k)=>[md,k]).filter(([md])=>its.some(a=>a.mid===md&&(c.val(a)||(p.val&&p.val(a)))));
+      if (!mids.length) return '';
       return `<div class="agp"><div class="agh2"><span>${big}</span><b class="num">${money(tot)}</b></div>
-      ${midsOf(big).map((md,k)=>{
+      ${mids.map(([md,k])=>{
         const sub = its.filter(a=>a.mid===md), st = sub.reduce((s,a)=>s+c.val(a),0), sp = sub.reduce((s,a)=>s+(p.val?p.val(a):0),0);
         const shown = sub.filter(a=>c.val(a)), multi = shown.length > 1, key = big+'|'+md, open = multi && assetOpen.has(key);
         return `<button class="amid"${multi?` aria-expanded="${open}" data-k="${esc(key)}"`:''}><i class="dot" style="background:${big==='부채'?'var(--expense)':PALETTE[k%PALETTE.length]}"></i><span class="n">${esc(md)}</span>
@@ -447,7 +450,9 @@ function viewAsset(){
     $('#pickInfo').innerHTML = pts.length>=2 ? `${pts[0][0]}월 → ${pts.at(-1)[0]}월: <b class="${dir(pts.at(-1)[1]-pts[0][1])}">${signed(pts.at(-1)[1]-pts[0][1])}</b>${pts[0][1]?` (${pct((pts.at(-1)[1]-pts[0][1])/Math.abs(pts[0][1]))})`:''}` : '';
   };
   drawPick();
-  $('#pick').onchange = e => { S.assetPick = e.target.value; LS.set('assetPick', S.assetPick); drawPick(); };
+  // 고르는 창이 열린 동안 화면이 다시 그려지면(저장 대기 표시·동기화) 이 select는 화면에서 빠진 옛 요소예요.
+  // 그때도 고른 값이 남도록, 옛 요소에서 바뀌었으면 화면을 다시 그려요.
+  $('#pick').onchange = e => { S.assetPick = e.target.value; LS.set('assetPick', S.assetPick); if (e.target.isConnected) drawPick(); else render(); };
 }
 
 function emptyMonth(m, what){

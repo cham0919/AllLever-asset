@@ -13,7 +13,7 @@
 <script src="vendor/capacitor.js"></script>
 <script src="js/boot-lock.js"></script>
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://docs.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://docs.google.com https://www.gstatic.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com https://auth.alllever.app; frame-src https://docs.google.com https://drive.google.com https://accounts.google.com https://content.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://docs.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://docs.google.com https://www.gstatic.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://raw.githubusercontent.com https://www.googleapis.com https://sheets.googleapis.com https://auth.alllever.app; frame-src https://docs.google.com https://drive.google.com https://accounts.google.com https://content.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -102,7 +102,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .ins{font-size:14px;line-height:1.6;margin:0;padding-left:18px}.ins li{margin-bottom:4px}
 
 /* 처음 시작 */
-body.onboarding nav.tabs,body.onboarding #stepper,body.onboarding #syncBtn,body.onboarding #title,body.onboarding #status{visibility:hidden}body.onboarding nav.tabs,body.onboarding #stepper{display:none!important}
+body.onboarding nav.tabs,body.onboarding #stepper,body.onboarding #syncBtn,body.onboarding #ntcBtn,body.onboarding #title,body.onboarding #status{visibility:hidden}body.onboarding nav.tabs,body.onboarding #stepper{display:none!important}
 .ob{max-width:440px;margin:0 auto;padding:8px 16px 40px}
 .ob h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:6px 0 6px}
 .ob-sub{color:var(--sub);font-size:15px;margin:0 0 18px;line-height:1.55}
@@ -570,6 +570,14 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 .zt{display:block;width:100%;padding:12px 0 2px;font-size:13px;font-weight:600;color:var(--sub);text-align:center}
 .gmark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#fff;margin-right:4px;flex:none}.gmark svg{width:18px;height:18px}
 .ymlabel{min-width:132px;text-align:center;font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
+#ntcBtn{position:relative}#ntcBtn.new::after{content:"";position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:#F04452;box-shadow:0 0 0 2px var(--card)}
+#svNotice.new{color:#F04452;font-weight:700}
+.ntc{background:var(--card);border-radius:16px;padding:16px 16px 14px;margin:0 0 10px}
+.ntc .d{font-size:12.5px;color:var(--sub)}
+.ntc b{display:block;margin-top:4px;font-size:16px;font-weight:800;color:var(--ink);line-height:1.4}
+.ntc.new b::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;vertical-align:middle;border-radius:50%;background:#F04452}
+.ntc p{margin:8px 0 0;font-size:14.5px;line-height:1.6;color:var(--sub);word-break:keep-all;overflow-wrap:break-word}
+.ntc-l{margin-top:10px;font-size:14px;font-weight:700;color:var(--accent);padding:4px 0}
 .ymlabel .ymr{display:block;margin-top:1px;font-size:12.5px;font-weight:600;color:var(--sub);letter-spacing:0}
 .cal .d .cmk{font-size:9.5px;font-style:normal;font-weight:700;color:var(--accent);margin-right:2px;letter-spacing:-.03em}.cal .d.today .cmk{color:inherit}
 .wsh-bg{position:fixed;inset:0;z-index:85;display:flex;align-items:flex-end;background:rgba(20,20,24,.38);opacity:0;transition:opacity .2s}
@@ -656,6 +664,7 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     </div>
     <div style="display:flex;gap:8px;align-items:center;min-width:0">
       <div class="status" id="status"></div>
+      <button class="icon-btn" id="ntcBtn" aria-label="공지사항"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
       <button class="icon-btn" id="syncBtn" aria-label="동기화"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></button>
       <button class="icon-btn" id="setBtn" aria-label="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
@@ -704,6 +713,7 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
   <input type="file" id="fileInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
   <h5 class="shd">정보</h5>
   <div class="slist">
+    <button class="srow" data-go="notice"><span>공지사항</span><em id="svNotice"></em><i>›</i></button>
     <button class="srow" data-go="contact"><span>문의하기</span><i>›</i></button>
     <button class="srow" id="btnDemo"><span>예시 데이터로 보기</span><i>›</i></button>
     <a class="srow" href="privacy.html" target="_blank" rel="noopener"><span>개인정보 처리방침</span><i>›</i></a>
@@ -829,6 +839,10 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     <button class="btn ghost" id="shBack">수정하기</button>
   </div>
 </div>
+<div class="spage" data-page="notice">
+  <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>공지사항</b><span></span></div>
+  <div id="ntcList"></div>
+</div>
 <div class="spage" data-page="contact">
   <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>문의하기</b><span></span></div>
   <div id="ctForm">
@@ -892,6 +906,7 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 <script src="js/ledger.js"></script>
 <script src="js/onboard.js"></script>
 <script src="js/native.js"></script>
+<script src="js/notice.js"></script>
 <script src="js/share.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/retire.js"></script>

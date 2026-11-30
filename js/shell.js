@@ -11,6 +11,7 @@ function render(){
   if (S.tab === 'settings'){ syncSheet(); sPage(S.spage || 'main'); return; }
   if (!S.model) return emptyMonth(null, '');
   ({home:viewHome, budget:viewBudget, asset:viewAsset, analysis:viewAnalysis})[S.tab]();
+  if (S.tab === 'home' && typeof nyCard === 'function'){ const c = nyCard(); if (c) $('#view').insertAdjacentHTML('afterbegin', c); }   // 다음 연도 시트 공유 카드
 }
 function renderHead(){
   if (!tabOn(S.tab)) S.tab = 'home';

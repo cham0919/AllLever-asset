@@ -224,7 +224,7 @@ function gChooser(files){
   const noPicker = false;
   const day = t => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} 수정`; };
   el.innerHTML = `<h5>연결할 시트 고르기</h5>
-    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}"><span>${esc(f.name)}<small>${day(f.modifiedTime)}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
+    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}" checked><span>${esc(f.name)}<small>${day(f.modifiedTime)}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
       : S.gfiles.length ? `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트는 모두 연결돼 있어요.${noPicker ? '' : ' 다른 시트는 아래 <b>구글 선택 창</b>에서 찾아 주세요.'}</p>`
       : `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트가 아직 없어요. ${noPicker ? '' : '아래 <b>구글 선택 창</b>에서 시트를 고르거나, '}<b>템플릿으로 새 시트 만들기</b>를 눌러 주세요.</p>`}
     <div class="row2">${files.length ? '<button class="btn" id="gcOk">연결하기</button>' : ''}<button class="btn ghost" id="gcCancel">닫기</button></div>
@@ -347,6 +347,21 @@ async function gFillPaths(list, after){   // list: 경로를 채울 파일들 ({
     for (const f of need){ f.path = await gPathOf(f.id, tok); after(); } }
   catch(e){} finally { gPathsBusy = false; }
 }
+// 템플릿으로 y년 시트를 드라이브 '머니머슬' 폴더에 만들고 기준 연도를 적어요 → {f: {id, name, mimeType}, folder}
+async function gMakeSheet(y, tok){
+  const tpl = await fetch('template.xlsx'); if (!tpl.ok) throw new Error('템플릿 파일을 찾지 못했어요');
+  let folder = null; try { folder = await gFolder(tok); } catch(e){}   // 폴더를 못 만들면 내 드라이브 맨 위에라도 만들어요
+  const name = await gFreeName(`가계부_${y}`, folder || 'root', tok);   // 같은 폴더에 같은 이름이 있으면 '가계부_2026 (2)'처럼
+  const meta = {name, mimeType: MIME_SHEET, ...(folder ? {parents: [folder]} : {})};
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(meta)], {type: 'application/json'}));
+  form.append('file', new Blob([await tpl.arrayBuffer()], {type: MIME_XLSX}));
+  const f = await (await gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType', {method: 'POST', body: form}, tok)).json();
+  if (!f.id) throw new Error('시트를 만들지 못했어요');
+  await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${f.id}/values/${encodeURIComponent('설정!B4')}?valueInputOption=USER_ENTERED`,   // 기준 연도
+    {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({values: [[y]]})}, tok);
+  return {f, folder};
+}
 async function gCreate(year){
   if (!gReady()) return toast('개발자 설정이 필요해요');
   if (!(await leaveLocalOk())) return;
@@ -363,17 +378,7 @@ async function gCreate(year){
   try {
     const tok = await gToken(true, 'create:' + y); if (!S.guser) await gWhoAmI(tok);
     busy('생성 중입니다', `구글 드라이브 '${FOLDER}' 폴더에 ${y}년 시트를 만들고 있어요`);
-    const tpl = await fetch('template.xlsx'); if (!tpl.ok) throw new Error('템플릿 파일을 찾지 못했어요');
-    let folder = null; try { folder = await gFolder(tok); } catch(e){}   // 폴더를 못 만들면 내 드라이브 맨 위에라도 만들어요
-    const name = await gFreeName(`가계부_${y}`, folder || 'root', tok);   // 같은 폴더에 같은 이름이 있으면 '가계부_2026 (2)'처럼
-    const meta = {name, mimeType: MIME_SHEET, ...(folder ? {parents: [folder]} : {})};
-    const form = new FormData();
-    form.append('metadata', new Blob([JSON.stringify(meta)], {type: 'application/json'}));
-    form.append('file', new Blob([await tpl.arrayBuffer()], {type: MIME_XLSX}));
-    const f = await (await gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType', {method: 'POST', body: form}, tok)).json();
-    // 기준 연도
-    await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${f.id}/values/${encodeURIComponent('설정!B4')}?valueInputOption=USER_ENTERED`,
-      {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({values: [[y]]})}, tok);
+    const {f, folder} = await gMakeSheet(y, tok);
     gAdd([{id: f.id, name: f.name, mime: f.mimeType}]);
     busy('거의 다 됐어요', '만든 시트를 불러오고 있어요');
     await syncGoogle(true);
@@ -458,7 +463,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       toast(`${y}년 시트는 이미 연결돼 있어서 '${d.name}'${dup.length > 1 ? ` 외 ${dup.length - 1}개` : ''}는 연결하지 않았어요`); }
     else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${fail[0].e.message}`);
     else if (interactive) toast('최신 데이터로 업데이트했어요');
-  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); }
+  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); }   // 다음 연도 시트 준비 (뒤에서)
 }
 // 새 양식 시트를 처음 봤을 때 한 번 알려요 (시트마다 한 번)
 const STORE_URL = () => window.Capacitor?.getPlatform?.() === 'android' ? 'https://play.google.com/store/apps/details?id=com.alllever.asset' : 'https://apps.apple.com/app/id6829369619';
@@ -486,6 +491,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
     if (a === 'homeLedger' && P.cur){ const n = new Date(); S.sel = {y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate()}; }   // 홈 '오늘 ›': 오늘 날짜를 골라 둔 달력으로
     S.bview = a === 'homeBud' ? 'bud' : 'cal'; LS.set('bview', S.bview); go('budget'); if (a === 'homeBud') openBudEdit(); }
   else if (a === 'homeGoal') go('analysis');
+  else if (a === 'nyJoin') nyJoin(b.dataset.id);
   else if (a === 'homeAsset'){ const c = assetPoints().at(-1); if (c){ setYear(c.y); S.month.asset = c.m; } go('asset'); } else if (a === 'budAdd') openBudAdd(); else if (a === 'goBud'){ S.bview = 'bud'; LS.set('bview', 'bud'); render(); }
   else if (a === 'addB') addBudgetItem(S.month.budget, b.dataset.kind);
   else if (a === 'zeroItems'){ S.showZero = !S.showZero; render(); } });

@@ -46,12 +46,13 @@ async function shareLoadNames(tok){
     try { const j = await (await drive(`${encodeURIComponent(f.id)}?fields=appProperties`, {cache: 'no-store'}, tok)).json();
       for (const [k, v] of Object.entries(j.appProperties || {})){
         if (k.startsWith('n.')) names[k.slice(2)] = cleanName(v);
-        if (k.startsWith('j.')) joined[k.slice(2)] = true; } }
+        if (k.startsWith('j.')) joined[k.slice(2)] = true; }
+      if (isJoinedFile(f.id) && typeof nyFound === 'function') nyFound(j.appProperties); }   // 다음 연도 시트 공유 (홈 '연결하기' 카드)
     catch(e){}
   }));
-  const before = JSON.stringify(shareNames());
+  const before = JSON.stringify(shareNames()), nyBefore = JSON.stringify(LS.get('nyInv', []));
   LS.set('snames', names); LS.set('sjoined', joined);
-  if (JSON.stringify(names) !== before) render();
+  if (JSON.stringify(names) !== before || JSON.stringify(LS.get('nyInv', [])) !== nyBefore) render();
 }
 
 /* ───── 설정 › 공유 ───── */
@@ -346,6 +347,7 @@ async function shareFinish(ids, code){
     if (!found.length) return ask('이 계정으로는 열 수 없는 초대 링크예요.', {ok: '확인', cancel: ''});
     const docs = found.filter(d => d.ok).map(({ok, ...d}) => d);
     if (!docs.length){ used(); if (joinTop()) rtxBack(); return ask(EXPIRED, {ok: '확인', cancel: ''}); }
+    const quiet = jn.quiet; jn.quiet = false;
     const n = gAdd(docs); jn.ids = [];
     if (n) await syncGoogle(true, true); else toast('이미 연결된 시트예요');
     // 실제로 연결된 시트에만 '연결됨' 표시를 남겨요 (같은 연도 시트 변경을 취소했으면 남기지 않아요)
@@ -353,7 +355,8 @@ async function shareFinish(ids, code){
     if (!kept.length) return;   // 같은 연도 시트 변경을 취소했으면 링크는 그대로 다시 쓸 수 있어요
     used();
     LS.set('sjoinedf', [...new Set([...(LS.get('sjoinedf', []) || []), ...kept.map(d => d.id)])]);   // 내가 공유받은 시트
-    joinDone();
+    if (quiet){ const y = S.gfiles.find(f => f.id === kept[0].id)?.year; toast(y ? `${y}년 가계부를 연결했어요` : '가계부를 연결했어요'); if (typeof nyJoined === 'function') nyJoined(kept.map(d => d.id), tok); render(); }
+    else joinDone();
     const props = {['j.' + MY_TAG]: '1', ['i.' + code]: null};   // 연결됨 표시 + 쓴 초대 코드 지우기 (일회용)
     if (!shareNames()[MY_TAG]) props['n.' + MY_TAG] = S.guser.split('@')[0];
     await setProps(kept, props, tok);

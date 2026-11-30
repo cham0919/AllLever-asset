@@ -408,7 +408,7 @@ function editTx(id, presetDay){
     const amtV = st.amtTxt ?? (st.amt ? fmtWon(st.amt) : '');
     openEd(`<h4>${old ? '거래 고치기' : '거래 추가'} <button class="ex" id="edX">취소</button></h4><div style="height:10px"></div>
       ${modeSeg('txKind', st.mode)}
-      <label class="tamt"><span>금액</span><input id="txAmt" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(amtV)}"${old ? '' : ' autofocus'}><b>원</b></label>
+      <label class="tamt"><span>금액</span><input id="txAmt" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(amtV)}"${old || st.drawn ? '' : ' autofocus'}><b>원</b></label>
       <div class="ehint" id="txHint"></div>
       <div class="tform">
         <div class="trow"><div class="tlbl">항목</div><div class="tchips" id="txItem">${its.map(i => `<button data-k="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${esc(i.name)}</button>`).join('') || '<span class="note">항목이 없어요</span>'}</div></div>
@@ -421,6 +421,7 @@ function editTx(id, presetDay){
       </div>
       ${old ? '' : `<label class="echeck"><input type="checkbox" id="txRep"${st.rep ? ' checked' : ''}> 매달 반복 <span class="muted" id="txRepNote">(매달 ${st.d}일, ${st.m < 12 ? `${st.m}~12월` : '12월'})</span></label>`}
       <button class="btn" id="edSave">저장</button>${old ? '<button class="btn ghost danger" id="txDel">삭제</button>' : ''}`);
+    st.drawn = true;   // 항목·세부분류를 눌러 다시 그릴 때는 금액 칸에 다시 포커스(키보드)를 주지 않아요
     const inp = $('#txAmt'), hint = v => $('#txHint').textContent = v == null ? '예: 12000 또는 1.2만' : isNaN(v) ? '숫자만 넣어 주세요 (예: 1.2만)' : fmtWon(v) === inp.value.replace(/\s/g, '') ? '' : '= ' + fmtWon(v) + '원';
     bindWon(inp, hint); hint(parseWon(inp.value));
     const keep = () => { st.amtTxt = inp.value; st.amt = parseWon(inp.value); st.memo = $('#txMemo').value.trim(); if ($('#txRep')) st.rep = $('#txRep').checked;

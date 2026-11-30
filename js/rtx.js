@@ -221,14 +221,14 @@ function rtxStart(){
 function rtxRetiredNow(d){ return !!(d && d.st && d.st.mode !== 'direct' && rtNowYear() - d.st.by.me >= ((d.plan && d.plan.ra) ?? d.st.ra)); }
 function viewRetire(){
   const pts = assetPoints(), d = RTX.load(), done = d && d.done && d.st;
-  const head = goalSegHtml() + `<section class="card hero rtx-entry"><div class="label">은퇴 설계 <span class="rt-beta">베타</span>${d && d.dev ? ' <span class="rt-beta">예시</span>' : ''}</div>`;
+  const head = goalSegHtml() + `<section class="card hero rtx-entry"><div class="label">은퇴 설계${d && d.dev ? ' <span class="rt-beta">예시</span>' : ''}</div>`;
   const tail = rtxDevHtml(!!done);
   if (!pts.length && !(d && d.dev)) { $('#view').innerHTML = head + `<p class="rt-p">자산 탭에 잔액을 먼저 입력하면, 지금 자산으로 은퇴 후 매달 얼마를 쓸 수 있는지 계산해 드려요.</p>
     <button class="btn" data-act="homeAsset">잔액 입력하기</button></section>` + tail; goalSegBind(); rtxDevBind(); return; }
   if (!done) { $('#view').innerHTML = head + `<div class="big2" style="margin:6px 0 4px">은퇴 후 매달 얼마를 쓸 수 있을까요</div>
     <p class="rt-p">자산 탭 잔액과 가계부 지출로 은퇴 후 쓸 수 있는 돈, 세금·건강보험료까지 계산해요.</p>
     <button class="btn" id="rtxGo">시작하기</button></section>
-    <p class="note" style="margin:2px 6px 0">베타 기능이에요. 입력한 값은 이 기기에만 저장돼요.</p>` + tail;
+    <p class="note" style="margin:2px 6px 0">입력한 값은 이 기기에만 저장돼요.</p>` + tail;
     goalSegBind(); rtxDevBind(); $('#rtxGo').onclick = () => rtxSetupOpen(); return; }
   const P = d.plan || {}, ra = P.ra ?? d.st.ra, spend = P.spend != null ? P.spend : d.st.spend * 1e4;
   $('#view').innerHTML = head + `<div class="big2" id="rtxLine" style="margin:6px 0 4px">계산 중…</div>
@@ -246,10 +246,12 @@ function viewRetire(){
 }
 
 /* ───────── 테스트 모드(설정 › 버전 7번 누르기) ─────────
-   화면 확인용이에요. 이 기기의 은퇴 계산 저장값(retire2)만 바꾸고, 가계부·자산 탭·구글 시트·서버는 건드리지 않아요. */
-const rtxDevOn = () => !!LS.get('rtxDev', false);
+   화면 확인용이에요. 이 기기의 은퇴 계산 저장값(retire2)만 바꾸고, 가계부·자산 탭·구글 시트·서버는 건드리지 않아요.
+   스토어 출시 버전에서는 꺼 둬요(앱스토어 가이드라인 2.5.19: 숨긴 기능 금지). 다시 쓰려면 RTX_DEV_ENABLED를 true로. */
+const RTX_DEV_ENABLED = false;
+const rtxDevOn = () => RTX_DEV_ENABLED && !!LS.get('rtxDev', false);
 { let n = 0, t = 0;
-  document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('#sVerRow')) return;
+  document.addEventListener('click', e => { if (!RTX_DEV_ENABLED || !e.target.closest || !e.target.closest('#sVerRow')) return;
     const now = Date.now(); n = now - t < 1500 ? n + 1 : 1; t = now;
     if (n < 7) return; n = 0;
     const on = !rtxDevOn(); if (on) LS.set('rtxDev', true); else LS.del('rtxDev');

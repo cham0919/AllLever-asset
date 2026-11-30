@@ -31,11 +31,12 @@ function rtxResultOpen(replace){
     const sgn = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)).replace('−', '');
     const GC = ['var(--c-stock)', 'var(--c-pen)', 'var(--c-cash)'], GN = ['주식', '연금계좌', 'ISA·현금'];
     const STK2 = 'color-mix(in srgb, var(--c-stock) 45%, var(--card))';
-    const SRC = [['nps', '국민연금', 'var(--c-nps)'], ['work', '은퇴 후 번 돈', 'var(--c-work)'], ['rent', '월세', 'var(--c-rent)'], ['cash', 'ISA·현금', 'var(--c-cash)'], ['div', '주식 배당', 'var(--c-stock)'], ['sell', '주식 판 돈', STK2], ['pen', '연금저축·IRP', 'var(--c-pen)']];
+    const SRC = [['nps', '국민연금', 'var(--c-nps)'], ['basic', '기초연금', 'var(--c-basic)'], ['work', '은퇴 후 번 돈', 'var(--c-work)'], ['rent', '월세', 'var(--c-rent)'], ['cash', 'ISA·현금', 'var(--c-cash)'], ['div', '주식 배당', 'var(--c-stock)'], ['sell', '주식 판 돈', STK2], ['pen', '연금저축·IRP', 'var(--c-pen)']];
     const TN = {pensionAcct: '연금저축·IRP 세금', income: '종합소득세', foreignDivTax: '해외 배당 세금', stock: '해외주식 양도세', isa: 'ISA 세금', rent: '월세 소득세', social: '일하는 동안 4대보험', health: '건강보험료', house: '재산세·종부세'};
     const NOW = BASE.baseYear - BASE.birthYear;
     const DIRECT = B.d.st.mode === 'direct';
     const SAVED = Object.assign({}, B.plan);
+    const RETIRED = !DIRECT && NOW >= SAVED.ra;   // 이미 은퇴한 나이: 은퇴 나이 막대를 숨기고 '지금 N세'로 보여요
     let C = Object.assign({}, SAVED);
     const spMax = Math.max(1.5e7, Math.ceil(SAVED.spend * 2 / 1e5) * 1e5);
     ROOT.innerHTML = `<div class="wrap">
@@ -44,7 +45,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
 <section class="card hero">
   <small class="k" id="hK"></small>
   <p class="big" id="hBig">계산 중…</p>
-  <div class="tiles"><div><small>은퇴할 때</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>${BASE.planAge || 95}세까지 최대 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
+  <div class="tiles"><div><small>${RETIRED ? '지금 자산' : '은퇴할 때'}</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>${BASE.planAge || 95}세까지 최대 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
   <button type="button" class="aply" id="aply" hidden><span id="aplyT"></span><i aria-hidden="true">›</i></button>
   <p class="fine">현재 물가 기준 · 집 제외${B.guesses.length ? ` · 추정 포함(${B.guesses.join(', ')})` : ''}</p>
 </section>
@@ -75,7 +76,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
 <div class="plan" id="plan" role="region" aria-labelledby="planT" aria-hidden="true">
   <div class="ph"><h2 id="planT">계획 조절하기</h2><span class="calc" id="calc" hidden></span><button type="button" id="closePlan">닫기</button></div>
   <div class="pbody">
-  <div class="sl" id="g_ra"><div class="slh"><span>은퇴 나이</span><b id="v_ra" class="num"></b></div><div class="slw"><input type="range" id="s_ra" min="${Math.min(NOW, SAVED.ra)}" max="${Math.max(70, SAVED.ra)}" step="1" aria-label="은퇴 나이"${DIRECT ? ' disabled' : ''}><i class="mk" id="m_ra" title="지금 계획" hidden></i></div></div>
+  <div class="sl" id="g_ra"${RETIRED ? ' hidden' : ''}><div class="slh"><span>은퇴 나이</span><b id="v_ra" class="num"></b></div><div class="slw"><input type="range" id="s_ra" min="${Math.min(NOW, SAVED.ra)}" max="${Math.max(70, SAVED.ra)}" step="1" aria-label="은퇴 나이"${DIRECT ? ' disabled' : ''}><i class="mk" id="m_ra" title="지금 계획" hidden></i></div></div>
   <div class="sl" id="g_spend"><div class="slh"><span>은퇴 후 한 달 생활비</span><b id="v_spend" class="num"></b></div><div class="slw"><input type="range" id="s_spend" min="1000000" max="${spMax}" step="100000" aria-label="은퇴 후 한 달 생활비"><i class="mk" id="m_spend" title="지금 계획" hidden></i></div></div>
   <div class="sl" id="g_rate"><div class="slh"><span>투자 1년 수익률</span><b id="v_rate" class="num"></b></div><div class="slw"><input type="range" id="s_rate" min="${Math.min(3, Math.floor(SAVED.rate))}" max="${Math.max(12, Math.ceil(SAVED.rate))}" step="0.5" aria-label="투자 1년 수익률"><i class="mk" id="m_rate" title="지금 계획" hidden></i></div></div>
   </div>
@@ -93,7 +94,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       const years = r.rows.filter(x => x.age <= 100).map(x => {
         const mo = v => v / 12 / x.infl;
         return {age: x.age, year: x.year, phase: x.phase, g: grp(x.bal, endDefl(x)),
-          src: x.phase === 'retire' ? {nps: mo(x.publicPension + x.basicPension), rent: mo(x.rent || 0), work: mo(x.work || 0), pen: mo(x.take.pensionIn + x.take.pensionOut), div: mo(x.dividend), sell: mo(x.take.foreign + x.take.kretf + x.take.domestic), cash: mo(x.take.cash + x.take.isa + x.interest)} : null,
+          src: x.phase === 'retire' ? {nps: mo(x.publicPension), basic: mo(x.basicPension || 0), rent: mo(x.rent || 0), work: mo(x.work || 0), pen: mo(x.take.pensionIn + x.take.pensionOut), div: mo(x.dividend), sell: mo(x.take.foreign + x.take.kretf + x.take.domestic), cash: mo(x.take.cash + x.take.isa + x.interest)} : null,
           tax: x.phase === 'retire' ? Object.fromEntries(Object.keys(TN).map(k => [k, mo(x.tax[k] || 0)])) : null,
           net: mo(Math.max(0, x.need - x.short - (x.debtRepay || 0))), debt: mo(x.debtRepay || 0), short: mo(x.short || 0)};
       });
@@ -112,11 +113,11 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
     const full = c => rtxCalc('plan', B.params(c), B.d.opt || null).then(h => model(c, h));   // 개선 방법을 적용했으면 그 방법으로
 
     // ── 화면 ──
-    let saved = null, cur = null, age = SAVED.ra, si = 0, ticket = 0;
+    let saved = null, cur = null, age = RETIRED ? NOW : SAVED.ra, si = 0, ticket = 0;
     function recompute(){
       $('calc').hidden = false; $('calc').classList.add('on');
       const my = ++ticket; if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      full(C).then(m => { if (my !== ticket) return; if (raf) { cancelAnimationFrame(raf); raf = 0; } cur = m; $('calc').classList.remove('on'); $('calc').hidden = true; renderAll(); steppers(); })
+      full(C).then(m => { if (my !== ticket) return; if (raf) { cancelAnimationFrame(raf); raf = 0; } cur = m; if (!Object.keys(C).some(k => C[k] !== SAVED[k])) rtxPrefetchImprove(m.p, m.opt); $('calc').classList.remove('on'); $('calc').hidden = true; renderAll(); steppers(); })
         .catch(() => { $('calc').classList.remove('on'); rtxToast(ROOT, '계산하지 못했어요. 값을 바꿔 다시 해 주세요'); });
     }
     let raf = 0;
@@ -150,7 +151,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
       const ageNow = rtNowYear() - BASE.birthYear, retired = !DIRECT && ageNow >= C.ra;   // 이미 은퇴한 나이면 '55세 은퇴' 대신 지금 나이로
       $('hK').textContent = `${retired ? `지금 ${ageNow}세` : `${C.ra}세 은퇴`} · 매달 ${fmt(C.spend)} 쓰기`;
-      $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지 <br>쓸 수 있어요' : `<em class="bad">${s.lastAge + 1}세</em>에 <br>생활비가 모자라요`;
+      $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지 <br>쓸 수 있어요' : s.lastAge >= (BASE.planAge || 95) ? `<em>${s.lastAge}세</em>까지 <br>쓸 수 있어요` : `<em class="bad">${s.lastAge + 1}세</em>에 <br>생활비가 모자라요`;
       const tile = (id, v, v0, f) => { $(id).textContent = f(v); const dl = $(id + 'd'); dl.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; dl.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
       tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, v => v >= 4.99e7 ? '5,000만원 이상' : fmt(v));
       // 결과에 이미 넣은 행동(엔진이 고른 방법)을 첫 화면에 알림
@@ -159,7 +160,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       $('aply').hidden = !ap.length;
       $('aplyT').innerHTML = ap.length ? `<b>${AP[ap[0]]}</b>${ap.length > 1 ? ` 외 ${ap.length - 1}가지` : ''}를 한다고 보고 계산했어요` : '';
       $('hMax').classList.toggle('stale', !!s.stale); if (s.stale) { $('hMaxd').textContent = '손 떼면 계산'; $('hMaxd').className = 'dl wait'; }
-      $('planSum').textContent = `${C.ra}세 은퇴 · 매달 ${fmt(C.spend)} · 수익률 ${C.rate}%`;
+      $('planSum').textContent = `${RETIRED ? `지금 ${NOW}세` : `${C.ra}세 은퇴`} · 매달 ${fmt(C.spend)} · 수익률 ${C.rate}%`;
     }
     // 나이별 자산(쌓은 면) — 저장된 계획은 점선으로 겹쳐 비교
     const W = 320, H = 190, L = 32, R = 8, Tp = 8, Bt = 22, PX = 10;   // PX: 세로축 숫자와 첫 점(동그라미·은퇴 선)이 겹치지 않게 띄우는 간격
@@ -174,7 +175,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       [0, 1, 2].forEach(k => { const lo = acc.slice(); Y.forEach((p, i) => acc[i] += p.g[k]);
         g += `<path d="${Y.map((p, i) => (i ? 'L' : 'M') + x(p.age).toFixed(1) + ' ' + y(acc[i]).toFixed(1)).join(' ')} ${Y.map((p, i) => 'L' + x(Y[Y.length - 1 - i].age).toFixed(1) + ' ' + y(lo[Y.length - 1 - i]).toFixed(1)).join(' ')}Z" fill="${GC[k]}" opacity=".9"/>`; });
       if (Object.keys(C).some(k => C[k] !== SAVED[k])) g += `<path d="${S0.map((p, i) => (i ? 'L' : 'M') + x(p.age).toFixed(1) + ' ' + y(tot(p)).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
-      [NOW, C.ra, 80, 100].filter((v, i, a) => a.indexOf(v) === i && v >= NOW).forEach(a => g += `<text x="${x(a)}" y="${H - 6}" text-anchor="${a === 100 ? 'end' : a === NOW ? 'start' : 'middle'}">${a}세</text>`);
+      [NOW, C.ra, 80, 100].filter((v, i, a) => a.indexOf(v) === i && v >= NOW).filter((v, i, a) => i === 0 || x(v) - x(a[i - 1]) >= 34).forEach(a => g += `<text x="${x(a)}" y="${H - 6}" text-anchor="${a === 100 ? 'end' : a === NOW ? 'start' : 'middle'}">${a}세</text>`);
       g += `<line x1="${x(C.ra)}" x2="${x(C.ra)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/>${C.ra > NOW ? `<text x="${x(C.ra) + 4}" y="${Tp + (x(C.ra) - L < 40 ? 24 : 10)}">은퇴</text>` : ''}`;   // 그래프가 은퇴 나이부터 시작하면 글자는 빼요(첫 점과 겹침). 왼쪽 가까이면 맨 위 눈금 숫자와 겹치지 않게 한 줄 내려요
       const p = Y.find(q => q.age === age) || Y.at(-1);
       g += `<line x1="${x(p.age)}" x2="${x(p.age)}" y1="${Tp}" y2="${H - Bt}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${x(p.age)}" cy="${y(tot(p))}" r="5" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`;
@@ -232,7 +233,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
     $('rImp').onclick = $('aply').onclick = () => rtxImproveOpen();
     $('mTax').onclick = () => rtxDetailOpen(cur && cur.stages[si] ? cur.stages[si].a0 : null);
 
-    $('hK').textContent = `${SAVED.ra}세 은퇴 · 매달 ${fmt(SAVED.spend)} 쓰기`;
+    $('hK').textContent = `${RETIRED ? `지금 ${NOW}세` : `${SAVED.ra}세 은퇴`} · 매달 ${fmt(SAVED.spend)} 쓰기`;
     steppers();
     if (B.d.notice) { const d = RTX.load(); delete d.notice; LS.set('retire2', d); setTimeout(() => rtxToast(ROOT, B.d.notice), 300); }
     full(SAVED).then(m => { saved = cur = m; renderAll(); steppers(); }).catch(() => { $('hBig').textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });

@@ -7,15 +7,15 @@ const JOBS = {
   plan(p, fixedOpt) { const opt = fixedOpt || Retire.optimize(p); return { opt, max: Retire.sustainableMonthly(p, opt) }; },
   // 계획 개선하기: 직접 할 방법·배당 비중 조정·함께 하면
   improve(p, base) {
-    const im = Retire.improvements2(p), d = Retire.divMixAdvice(p, base);
+    const im = Retire.improvements2(p, base), d = Retire.divMixAdvice(p, base);
     const ids = [...im.list.map(x => x.id), ...(d.best ? ['divMix'] : [])];
-    const A = ids.length ? Retire.improveAll(p, ids) : { opt: base, ids: [], skipped: [] };
+    const A = ids.length ? Retire.improveAll(p, ids, base) : { opt: base, ids: [], skipped: [] };
     return { im, d, A };
   },
   // 이미 적용된 방법마다 뺐을 때의 최대 월 생활비
   without(p, base) {
     const out = {};
-    for (const k of Object.keys(base || {})) { if (!base[k] || k === 'divMix') continue; const o = Object.assign({}, base); delete o[k]; out[k] = { opt: o, max: Retire.sustainableMonthly(p, o) }; }
+    for (const k of Object.keys(base || {})) { if (!base[k]) continue; const o = Object.assign({}, base); delete o[k]; out[k] = { opt: o, max: Retire.sustainableMonthly(p, o) }; }
     return out;
   },
   monthly(p, opt) { return Retire.sustainableMonthly(p, opt); },

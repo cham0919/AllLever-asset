@@ -471,6 +471,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
   else if (a === 'addTx') editTx(null); else if (a === 'reps') openReps(); else if (a === 'addRep') editRep(null, true); else if (a === 'cats') openCats(); else if (a === 'budEdit') openBudEdit();
   else if (a === 'homeLedger' || a === 'homeBud' || a === 'homeAddTx'){ const P = homeLedgerPos(); if (!P) return; setYear(P.y); S.month.budget = P.m;
     if (a === 'homeAddTx') return editTx(null);
+    if (a === 'homeLedger' && P.cur){ const n = new Date(); S.sel = {y: P.y, m: P.m, d: n.getDate()}; }   // 홈 '오늘 ›': 오늘 날짜를 골라 둔 달력으로
     S.bview = a === 'homeBud' ? 'bud' : 'cal'; LS.set('bview', S.bview); go('budget'); if (a === 'homeBud') openBudEdit(); }
   else if (a === 'homeGoal') go('analysis');
   else if (a === 'homeAsset'){ const c = assetPoints().at(-1); if (c){ setYear(c.y); S.month.asset = c.m; } go('asset'); } else if (a === 'budAdd') openBudAdd(); else if (a === 'goBud'){ S.bview = 'bud'; LS.set('bview', 'bud'); render(); }

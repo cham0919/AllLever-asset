@@ -41,6 +41,7 @@ function makeCase(c){
     sal: {me: null, sp: null}, biz: {me: null, sp: null}, inc: {me: null, sp: null},
     sev: {me: {m: null, amt: null, yrs: null, unk: true}, sp: {m: null, amt: null, yrs: null, unk: true}},
     nps: c.nps, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsStart: {m: c.npsStart.replace(/\d/, ''), y: +(c.npsStart.match(/\d/) || [1])[0]},
+    ...(c.couple ? {npsStartSp: (x => ({m: x.replace(/\d/, ''), y: +(x.match(/\d/) || [1])[0]}))(pick(D.npsStart))} : {}),   // 배우자는 따로(1.0.58)
     ptab: 'me', work: c.work !== 'none', wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
     saving: c.saving, mode: c.mode, acc: [], saveMode: c.saveMode, saveShare: {}, newHold: {}, editNew: null,
     invest: c.invest, hold: [{nm: '', w: 100, r: 6, d: 1.5}], accHold: {}, editAcc: null,
@@ -90,8 +91,9 @@ const lawClaim = by => by <= 1952 ? 60 : by <= 1956 ? 61 : by <= 1960 ? 62 : by 
 function expected(st, app){
   const direct = st.mode === 'direct', base = direct ? Math.max(NOW, st.by.me + st.ra) : NOW, nowAge = base - st.by.me;
   // 11/29 규칙: 내가 지금(2026) 이미 받는 나이가 지났으면 일찍·늦게를 묻지 않음(적용 안 함). 사람마다 이미 받는 나이가 지났으면 그 나이 그대로
-  const off = lawClaim(st.by.me) <= NOW - st.by.me ? 0 : st.npsStart.m === 'early' ? -st.npsStart.y : st.npsStart.m === 'late' ? st.npsStart.y : 0;
-  const startOf = w => lawClaim(st.by[w]) <= NOW - st.by[w] ? lawClaim(st.by[w]) : lawClaim(st.by[w]) + off;
+  // 1.0.58: 사람마다 고른 시기(배우자 npsStartSp, 없으면 나와 같게)
+  const offOf = q => q.m === 'early' ? -q.y : q.m === 'late' ? q.y : 0, qOf = w => w === 'sp' ? st.npsStartSp || st.npsStart : st.npsStart;
+  const startOf = w => lawClaim(st.by[w]) <= NOW - st.by[w] ? lawClaim(st.by[w]) : lawClaim(st.by[w]) + offOf(qOf(w));
   // 11/29 규칙: '잘 몰라요' 국민연금 소득 = 연봉을 아는 사람(불려서 계산 + 월급·사업 소득 있음)은 max(연봉, 사업)/12, 모르면 입력한 평균 월급, 비우면 A값 3,193,511원
   const working = !direct && st.by.me + st.ra > NOW;   // 이미 은퇴: 지금 소득은 쓰지 않아요
   const npsInc = w => working && (st.sal[w] > 0 || st.biz[w] > 0) ? Math.max(st.sal[w] || 0, st.biz[w] || 0) / 12 * 1e4 : (st.npsInc && st.npsInc[w] > 0 ? st.npsInc[w] * 1e4 : 3193511);

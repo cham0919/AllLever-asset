@@ -2,8 +2,8 @@ const fs = require('fs');
 const {fmt, sh, esc, TERMS, T, CSS} = require('./common.js');
 const D = require('./data.js').base();
 const IM = require('./data.js').improveMock()[0];
-const NAME = {nps: '국민연금', rent: '월세', work: '은퇴 후 번 돈', pen: '연금저축·IRP', stock: '주식', cash: 'ISA·현금'};
-const X = D.extra, outM = s => s.src.nps + s.src.rent + s.src.work;   // 자산 밖에서 들어오는 돈
+const NAME = {nps: '국민연금', basic: '기초연금', rent: '월세', work: '은퇴 후 번 돈', pen: '연금저축·IRP', stock: '주식', cash: 'ISA·현금'};
+const X = D.extra, bas = s => s.src.basic || 0, outM = s => s.src.nps + bas(s) + s.src.rent + s.src.work;   // 자산 밖에서 들어오는 돈(기초연금은 국민연금과 따로)   // 자산 밖에서 들어오는 돈
 const GN = ['주식', '연금저축·IRP', 'ISA·현금'], GC = ['var(--c-stock)', 'var(--c-pen)', 'var(--c-cash)'];
 const has = (s, k) => s.src[k] >= 1e4;
 const stockM = s => s.src.sell + s.src.div;
@@ -11,8 +11,10 @@ const stockM = s => s.src.sell + s.src.div;
 // 시기 카드 글
 function tagOf(s, pv){
   if (!pv) return s.a0 < 65 ? '국민연금 받기 전' : '';
+  if (!(s.b0.reduce((a, b) => a + b, 0) >= 1e4)) return '모아 둔 돈 없음';   // 이미 다 쓴 뒤의 시기(이때 '주식 다 팖' 같은 말은 맞지 않아요)
   if (s.short >= 1e4 && !(pv.short >= 1e4)) return '모아 둔 돈 다 씀';
   if (has(s, 'nps') && !has(pv, 'nps')) return '국민연금 시작';
+  if (bas(s) >= 1e4 && !(bas(pv) >= 1e4)) return '기초연금 시작';
   if (!has(s, 'work') && has(pv, 'work')) return '배우자 일 끝남';
   if (has(s, 'pen') && !has(pv, 'pen')) return '연금계좌 시작';
   if (!has(s, 'pen') && has(pv, 'pen')) return '연금계좌 다 씀';
@@ -23,7 +25,7 @@ function tagOf(s, pv){
   return yl[k] <= s.n + 1 ? GN[k] + ' 거의 다 씀' : '꺼내는 비중 바뀜';
 }
 function sayOf(s){
-  const parts = [['nps', s.src.nps], ['work', s.src.work], ['rent', s.src.rent], ['cash', s.src.cash], ['stock', stockM(s)], ['pen', s.src.pen]].filter(x => x[1] >= 1e4).sort((a, b) => b[1] - a[1]);
+  const parts = [['nps', s.src.nps], ['basic', bas(s)], ['work', s.src.work], ['rent', s.src.rent], ['cash', s.src.cash], ['stock', stockM(s)], ['pen', s.src.pen]].filter(x => x[1] >= 1e4).sort((a, b) => b[1] - a[1]);
   if (!parts.length) return '꺼내 쓸 돈이 없어 생활비를 채우지 못해요.';
   return `한 달 생활비를 ${parts.map(([k, v]) => `${NAME[k]} ${fmt(v)}`).join(', ')}으로 채워요.`;
 }
@@ -32,15 +34,20 @@ function whyOf(s, pv){
   const tag = tagOf(s, pv);
   // 이 시기에 실제로 꺼내는 곳에 맞춰 말해요(현금을 안 쓰는 시기에 '현금부터 써요'라고 하지 않게)
   const rest = has(s, 'cash') ? `거의 불어나지 않는 현금·${T('ISA')}부터 쓰고, 모자라면 주식을 팔아요.` : stockM(s) >= 1e4 ? '모자라는 만큼 주식 배당과 판 돈으로 채워요.' : '';
-  if (!pv) w = has(s, 'pen')
+  if (!pv) w = has(s, 'pen') && s.a0 < 55
+    ? `55세 전이지만 다른 돈만으로는 모자라 ${T('IRP', '연금저축·IRP')}도 꺼내요. 55세 전에는 연금으로 받을 수 없어 꺼낸 돈에 16.5%가 붙어요. ${rest ? '나머지는 ' + rest : ''}`.trim()
+    : has(s, 'pen')
     ? `${T('IRP', '연금저축·IRP')}는 55세부터 1년에 1,500만원 안에서 꺼내면 세금이 3.3~5.5%로 낮아요. 그래서 처음부터 함께 써요. ${rest ? '나머지는 ' + rest : ''}`.trim()
     : s.a0 < 55 ? `55세 전에는 ${T('IRP', '연금저축·IRP')}를 연금으로 받을 수 없어요. ${rest ? '그래서 ' + rest : ''}`.trim()
     : rest || '꺼내는 곳이 한 곳뿐이에요.';
   if (!pv) { if (has(s, 'work') || has(s, 'rent')) w = `${has(s, 'work') ? `배우자가 일하는 동안 버는 한 달 ${fmt(s.src.work)}과 ` : ''}${has(s, 'rent') ? `세 준 집 월세 ${fmt(s.src.rent)}이 ` : ''}먼저 생활비를 채워요. 모자라는 만큼만 계좌에서 꺼내요. ` + w; }
   else if (tag === '배우자 일 끝남') w = `배우자가 일을 그만둬서 한 달 ${fmt(pv.src.work)}이 빠져요. 그만큼 계좌에서 더 꺼내요. 대신 일하는 동안 내던 소득세와 4대보험이 없어져요.`;
+  else if (tag === '모아 둔 돈 없음') w = '모아 둔 돈을 이미 다 써서, 들어오는 돈만으로는 생활비가 모자라요. 계획 개선하기에서 이 나이를 늦추는 방법을 볼 수 있어요.';
+  else if (tag === '기초연금 시작') w = `65세부터 소득과 재산이 기준보다 적으면 기초연금을 받아요. 한 달 약 ${fmt(bas(s))}이에요(추정). 들어오는 만큼 다른 돈을 덜 꺼내요.`;
   else if (tag === '모아 둔 돈 다 씀') w = '꺼내 쓸 돈을 다 써서 생활비가 모자라요. 계획 개선하기에서 이 나이를 늦추는 방법을 볼 수 있어요.';
   else if (tag === '국민연금 시작') w = `국민연금은 태어난 해에 따라 받는 나이가 정해져 있어요. 1985년생은 65세부터예요. 국민연금이 들어오는 만큼 다른 돈을 덜 꺼내요. 대신 국민연금의 절반이 ${T('건보료')} 계산에 들어가요.`;
   else if (!(s.b0.reduce((a, b) => a + b, 0) >= 1e4)) w = '모아 둔 돈을 다 써서 꺼낼 돈이 없어요. 계획 개선하기에서 이 나이를 늦추는 방법을 볼 수 있어요.';
+  else if (tag === '연금계좌 시작' && s.a0 < 55) w = `다른 돈이 모자라 ${T('IRP', '연금저축·IRP')}를 55세 전에 꺼내기 시작해요. 55세 전에는 연금으로 받을 수 없어 꺼낸 돈에 16.5%가 붙어요. 55세부터는 1년에 1,500만원 안에서 3.3~5.5%로 낮아져요.`;
   else if (tag === '연금계좌 시작') w = `55세가 지나 ${T('IRP', '연금저축·IRP')}를 연금으로 꺼내기 시작해요. 1년에 1,500만원 안에서 꺼내면 세금이 3.3~5.5%로 낮아서, 그만큼 다른 계좌에서 덜 꺼내요.`;
   else if (tag === '연금계좌 다 씀') w = '연금저축·IRP를 다 꺼내 썼어요. 남은 다른 돈으로 생활비를 채워요.';
   else if (tag === '현금·ISA 다 씀') w = `현금과 ISA를 다 썼어요. 이제 주식을 팔아 채워요. 주식은 판 돈 전체가 아니라 이익에만 ${T('양도세')}가 붙어요. 오래 갖고 있던 주식일수록 이익이 커서 세금도 늘어요.`;
@@ -52,7 +59,7 @@ function whyOf(s, pv){
     w = `남은 ${GN[k]}이 ${fmt(s.b0[k])}뿐이라 이 시기에 다 쓰게 돼요. 그만큼 ${NAME[up[0]]}에서 더 꺼내요(한 달 ${fmt(before)} → ${fmt(after)}).`;
   } else {
     // 그 밖: 가장 많이 늘어난 곳을 숫자로 말해요
-    const M = x => ({pen: x.src.pen, stock: stockM(x), cash: x.src.cash, nps: x.src.nps}), a0 = M(pv), a1 = M(s);
+    const M = x => ({pen: x.src.pen, stock: stockM(x), cash: x.src.cash, nps: x.src.nps, basic: bas(x)}), a0 = M(pv), a1 = M(s);
     const up = Object.keys(a1).map(k => [k, a1[k] - a0[k]]).sort((a, b) => b[1] - a[1])[0];
     w = up && up[1] >= 1e4 ? `${a0[up[0]] < 1e4 ? `이제 ${NAME[up[0]]}에서도 꺼내요(한 달 ${fmt(a1[up[0]])}).` : `${NAME[up[0]]}에서 꺼내는 돈이 늘어요(한 달 ${fmt(a0[up[0]])} → ${fmt(a1[up[0]])}).`} 계좌마다 세금이 적게 붙는 순서로 나눠 꺼내요.` : '꺼내는 곳의 비중이 조금 바뀌어요.';
   }
@@ -67,7 +74,7 @@ const F = D.st.map(s => {
   const chg = s.b0.map((b, k) => (s.b1[k] - b) / s.n);
   const grow = chg.map((c, k) => s.b0[k] > 0 ? Math.max(0, c + take[k]) : 0);
   const tax = (Object.values(s.tax).reduce((a, b) => a + b, 0) - s.unpaid) * 12;
-  const outName = [['국민연금', s.src.nps], ['월세', s.src.rent], ['번 돈', s.src.work]].filter(x => x[1] >= 1e4).map(x => x[0]).join('·');
+  const outName = [['국민연금', s.src.nps], ['기초연금', bas(s)], ['월세', s.src.rent], ['번 돈', s.src.work]].filter(x => x[1] >= 1e4).map(x => x[0]).join('·');
   return {take, grow, chg, b0: s.b0, nps: outM(s) * 12, outName, tax, net: s.net * 12, a0: s.a0, a1: s.a1};
 });
 
@@ -116,16 +123,17 @@ function strategyHtml(){
   // ① 언제 무엇을 쓰나: 나이 축 위 줄 그래프
   const A0 = D.R, A1 = 100, pos = a => (a - A0) / (A1 + 1 - A0) * 100;
   const span = f => { const r = []; D.st.forEach(s => { if (f(s) >= 1e4) { const l = r.at(-1); if (l && l[1] === s.a0 - 1) l[1] = s.a1; else r.push([s.a0, s.a1]); } }); return r; };
-  const lanes = [['현금·ISA', 'var(--c-cash)', span(s => s.src.cash)], ['해외주식', 'var(--c-stock)', span(s => s.src.div + s.src.sell)], ['연금저축·IRP', 'var(--c-pen)', span(s => s.src.pen)], ['국민연금', 'var(--c-nps)', span(s => s.src.nps)], ['월세', 'var(--c-rent)', span(s => s.src.rent)], ['배우자 일', 'var(--c-work)', span(s => s.src.work)]].filter(l => l[2].length);
+  const lanes = [['현금·ISA', 'var(--c-cash)', span(s => s.src.cash)], ['해외주식', 'var(--c-stock)', span(s => s.src.div + s.src.sell)], ['연금저축·IRP', 'var(--c-pen)', span(s => s.src.pen)], ['국민연금', 'var(--c-nps)', span(s => s.src.nps)], ['기초연금', 'var(--c-basic)', span(bas)], ['월세', 'var(--c-rent)', span(s => s.src.rent)], ['배우자 일', 'var(--c-work)', span(s => s.src.work)]].filter(l => l[2].length);
   const ticks = [A0, 65, 80, 100].filter((v, i, x) => x.indexOf(v) === i).filter((v, i, x) => i === 0 || pos(v) - pos(x[i - 1]) >= 24);   // 너무 가까운 눈금(55세·62세 등)은 빼서 글자가 붙지 않게
   const lane = ([n, c, rs]) => `<div class="ln"><span>${n}</span><div class="lt">${rs.map(([x, y]) => `<i class="${pos(y + 1) - pos(x) < 26 ? 'nar' : ''}" style="left:${pos(x)}%;width:${pos(y + 1) - pos(x)}%;background:${c}"><em>${x}${y >= 100 ? '세~' : '~' + y + '세'}</em></i>`).join('')}${n === '연금저축·IRP' && overSt ? `<b class="over" style="left:${pos(overSt.a0)}%;width:${100 - pos(overSt.a0)}%"></b>` : ''}</div></div>`;
   const when = `<div class="lanes">${lanes.map(lane).join('')}<div class="ln ax"><span></span><div class="lt">${ticks.map(t => `<s style="left:${pos(t)}%">${t}세</s>`).join('')}</div></div></div>
     ${overSt ? `<p class="lnote"><i></i>빗금: 1년 한도 1,500만원을 넘겨 꺼내는 때</p>` : ''}`;
   // ② 계좌별 규칙 카드
   const cards = [];
-  if (penSt) cards.push(['var(--c-pen)', T('IRP', '연금저축·IRP'), `${penSt.a0}세부터, 1년에 1,500만원까지`, '이 안에서 연금으로 꺼내면 세금이 3.3~5.5%예요. 55세 전에 꺼내거나 한도를 넘기면 16.5%까지 올라가요.',
+  if (penSt) cards.push(['var(--c-pen)', T('IRP', '연금저축·IRP'), penSt.a0 < 55 ? `${penSt.a0}세부터 꺼내요(55세 전)` : `${penSt.a0}세부터, 1년에 1,500만원까지`,
+    penSt.a0 < 55 ? '55세 전에는 연금으로 받을 수 없어 꺼낸 돈에 16.5%가 붙어요. 55세부터는 1년에 1,500만원 안에서 꺼내면 3.3~5.5%예요.' : '이 안에서 연금으로 꺼내면 세금이 3.3~5.5%예요. 55세 전에 꺼내거나 한도를 넘기면 16.5%까지 올라가요.',
     overSt ? `${overSt.a0}세부터는 다른 돈을 다 써서 한도를 넘겨 꺼내요` : '',
-    `1,500만원은 물가가 올라도 그대로예요. 지금 돈으로 치면 ${penSt.a0}세에 약 ${fmt(capReal(penSt.a0))}, 80세에 약 ${fmt(capReal(80))}이에요.`]);
+    `1,500만원은 물가가 올라도 그대로예요. 지금 돈으로 치면 ${Math.max(55, penSt.a0)}세에 약 ${fmt(capReal(Math.max(55, penSt.a0)))}, 80세에 약 ${fmt(capReal(80))}이에요.`]);
   if (has('해외주식')) cards.push(['var(--c-stock)', '해외주식', O.harvest ? '해마다 이익 250만원만큼 팔았다가 다시 사기' : '모자라는 만큼 팔기',
     `이익 250만원까지는 ${T('양도세')}가 없어요.${O.harvest ? ' 해마다 세금 없이 이익을 정리해 두면, 나중에 팔 때 세금이 줄어요.' : ' 넘는 이익의 22%를 내요.'}`, '', '']);
   if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'), divOver.length ? `${divOver[0].a}~${divOver.at(-1).a}세에 1년 1,000만원 넘음` : divMax.n < 1e4 ? '배당이 거의 없음' : '1년에 1,000만원 아래로 받기',
@@ -134,15 +142,16 @@ function strategyHtml(){
     // 현금을 은퇴하자마자 쓰면 '먼저 쓰기', 다른 돈을 먼저 쓰고 나중에 쓰면 그 나이를 그대로 말해요
     if (has('현금')) cards.push(['var(--c-cash)', '현금', !first ? '꺼내 쓰지 않고 두기' : first[0] <= D.R ? `${ageT(first)} 먼저 쓰기` : `${ageT(first)} 쓰기`,
       !first ? '이 계획에서는 다른 돈으로 생활비를 채워서 현금은 그대로 남아요.' : first[0] <= D.R ? '거의 불어나지 않는 돈이라 먼저 써요. 그동안 주식과 연금계좌는 더 불어나요.' : `거의 불어나지 않는 돈이지만, 세금이 적게 붙는 다른 돈을 먼저 쓰고 ${first[0]}세부터 꺼내 써요.`, '', '']); }
-  if (npsSt) cards.push(['var(--c-nps)', '국민연금', D.npsSp && D.npsMe ? `나 ${D.npsMe}세, 배우자 ${D.npsSp.age}세부터 받기` : `${npsSt.a0}세부터 받기`, D.npsSp && D.npsMe ? `각자 나이 기준이에요. 배우자가 ${D.npsSp.age}세가 될 때 나는 ${D.npsSp.myAge}세예요. 들어오는 만큼 다른 돈을 덜 꺼내요.` : '들어오는 만큼 다른 돈을 덜 꺼내요.', '', '']);
+  if (npsSt) cards.push(['var(--c-nps)', '국민연금', D.npsSp && D.npsMe ? `나 ${D.npsMe}세, 배우자 ${D.npsSp.age}세부터 받기` : X.retired && npsSt.a0 <= D.nowAge ? '지금 받는 중' : `${npsSt.a0}세부터 받기`, D.npsSp && D.npsMe ? `각자 나이 기준이에요. 배우자가 ${D.npsSp.age}세가 될 때 나는 ${D.npsSp.myAge}세예요. 들어오는 만큼 다른 돈을 덜 꺼내요.` : '들어오는 만큼 다른 돈을 덜 꺼내요.', '', '']);
+  { const bs = span(bas); if (bs.length) cards.push(['var(--c-basic)', '기초연금', `${bs[0][0]}세부터 받기(추정)`, `65세부터 소득과 재산이 기준보다 적은 해에 받아요. 국민연금과 따로예요. 재산·소득이 바뀌면 달라져서 추정이에요.`, '', '']); }
   if (!X.direct) cards.push(['var(--c-put)', '은퇴 전', `1년에 ${fmt(D.annualSaving)} 저축`,
-    X.saveSet && X.saveSet.length ? `저축은 직접 정한 비율대로 ${X.saveSet.map(x => `${esc(x.n)} ${x.s}%`).join(', ')}로 넣어요.` : `${O.fillPension ? '연금저축·IRP 900만원을 먼저 채우고, ' : ''}${O.openIsa ? 'ISA 2,000만원을 채우고, ' : ''}${O.fillPension || O.openIsa ? '나머지는' : '저축은'} 지금 계좌 비율대로 나눠 넣어요.`, '', D.debtPaid >= 1e4 ? `은퇴할 때 남은 빚 ${fmt(D.debtPaid)}은 모은 돈으로 한 번에 갚아요.` : '빚은 가계부 상환액대로 갚아서 은퇴 전에 끝나요.']);
-  if (X.sev > 0 && !X.direct) cards.push(['var(--c-pen)', '퇴직금', `${fmt(X.sev)}을 IRP로 받아 연금으로`, `퇴직금을 한꺼번에 받으면 퇴직소득세를 다 내요. IRP로 옮겨 연금으로 받으면 그 세금의 70%만(11년째부터 60%) 내요.`, '', `${X.sevNominal.years}년 일한 퇴직금 기준이에요.`]);
+    X.saveSet && X.saveSet.length ? `저축은 직접 정한 비율대로 ${X.saveSet.map(x => `${esc(x.n)} ${x.s}%`).join(', ')}로 넣어요.` : `${O.fillPension ? '연금저축·IRP 900만원을 먼저 채우고, ' : ''}${O.openIsa ? 'ISA 2,000만원을 채우고, ' : ''}${O.fillPension || O.openIsa ? '나머지는' : '저축은'} 지금 계좌 비율대로 나눠 넣어요.`, '', D.debtPaid >= 1e4 ? `은퇴할 때 남은 빚 ${fmt(D.debtPaid)}은 모은 돈으로 한 번에 갚아요.` : X.hadDebt ? '빚은 가계부 상환액대로 갚아서 은퇴 전에 끝나요.' : '']);
+  if (X.sev > 0 && !X.direct) cards.push(['var(--c-pen)', '퇴직금', `${fmt(X.sev)}을 IRP로 받아 연금으로`, `퇴직금을 한꺼번에 받으면 퇴직소득세를 다 내요. IRP로 옮겨 연금으로 받으면 그 세금의 70%만 내요(11~20년째 60%, 21년째부터 50%).`, '', `${X.sevNominal.years}년 일한 퇴직금 기준이에요.`]);
   if (X.rentM > 0) cards.push(['var(--c-rent)', '세 준 집', `월세 ${fmt(X.rentM)} 받기`, `집이 두 채라 월세에 세금이 붙어요. 1년 월세가 2,000만원 이하라 14%로 따로 내는 것과 다른 소득과 합쳐 내는 것 중 적은 쪽으로 계산했어요. 한 달 약 ${fmt(X.rentTax)}이에요.`, '', '경비를 몰라서 재산세만 경비로 봤어요. 실제 경비를 넣으면 세금이 줄 수 있어요.']);
   if (X.work) cards.push(['var(--c-work)', '배우자 일', `배우자 ${X.work.to - X.work.gap}세까지 한 달 ${fmt(X.work.m)}`, '사업 순수입이라 소득세와 지역 건강보험료가 붙어요. 일하는 동안은 계좌에서 그만큼 덜 꺼내요.', '', '']);
   cards.push(['var(--c-cash)', '집 세금·건강보험료', '해마다 재산세·종부세와 건보료', `집 두 채(사는 집은 부부 공동명의)라 1세대 1주택 공제를 받지 못해요. 재산세·종부세와 집값이 들어가는 ${T('건보료')}를 매년 내요.`, '', '']);
   // 은퇴 전을 맨 앞에, 그다음은 위 '언제 무엇을 꺼내 쓰나요'와 같은 순서
-  const ORD = ['은퇴 전', '퇴직금', '배우자 일', '세 준 집', '현금', '해외주식', '배당', '연금저축·IRP', '국민연금', '집 세금'], ordOf = n => ORD.findIndex(k => n.includes(k));
+  const ORD = ['은퇴 전', '퇴직금', '배우자 일', '세 준 집', '현금', '해외주식', '배당', '연금저축·IRP', '국민연금', '기초연금', '집 세금'], ordOf = n => ORD.findIndex(k => n.includes(k));
   cards.sort((x, y) => ordOf(x[1]) - ordOf(y[1]));
   const card = ([c, name, rule, why, warn, more]) => `<div class="rc"><div class="rch"><i style="background:${c}"></i><span>${name}</span></div>
       <p class="rule">${rule}</p><p class="rwhy">${why}</p>${warn ? `<p class="warn">${warn}</p>` : ''}${more ? `<p class="more">${more}</p>` : ''}</div>`;
@@ -156,8 +165,8 @@ const stageHtml = D.st.map((s, i) => {
   const G = f.grow.reduce((a, b) => a + b, 0), Tk = f.take.reduce((a, b) => a + b, 0), C = f.chg.reduce((a, b) => a + b, 0);
   const t0 = s.b0.reduce((a, b) => a + b, 0), t1 = s.b1.reduce((a, b) => a + b, 0);
   const grossM = outM(s) + s.src.pen + s.src.div + s.src.sell + s.src.cash, taxM = Object.values(s.tax).reduce((a, b) => a + b, 0) - s.unpaid;
-  const srcRows = [['nps', s.src.nps, 'var(--c-nps)'], ['work', s.src.work, 'var(--c-work)'], ['rent', s.src.rent, 'var(--c-rent)'], ['cash', s.src.cash, 'var(--c-cash)'], ['div', s.src.div, 'var(--c-stock)'], ['sell', s.src.sell, 'var(--c-stock)'], ['pen', s.src.pen, 'var(--c-pen)']].filter(x => x[1] >= 5e3);
-  const SN = {nps: '국민연금', work: '은퇴 후 번 돈', rent: '월세', cash: 'ISA·현금', div: '주식 배당', sell: '주식 판 돈', pen: '연금저축·IRP'};
+  const srcRows = [['nps', s.src.nps, 'var(--c-nps)'], ['basic', bas(s), 'var(--c-basic)'], ['work', s.src.work, 'var(--c-work)'], ['rent', s.src.rent, 'var(--c-rent)'], ['cash', s.src.cash, 'var(--c-cash)'], ['div', s.src.div, 'var(--c-stock)'], ['sell', s.src.sell, 'var(--c-stock)'], ['pen', s.src.pen, 'var(--c-pen)']].filter(x => x[1] >= 5e3);
+  const SN = {nps: '국민연금', basic: '기초연금', work: '은퇴 후 번 돈', rent: '월세', cash: 'ISA·현금', div: '주식 배당', sell: '주식 판 돈', pen: '연금저축·IRP'};
   const TN = {pensionAcct: '연금저축·IRP 세금', income: '국민연금·금융소득 세금', foreignDivTax: '해외 배당 세금', stock: '해외주식 양도세', isa: 'ISA 세금', rent: '월세 소득세', social: '일하는 동안 4대보험', health: '건강보험료', house: '집 보유세'};
   const max = Math.max(G, Tk, 1);
   return `
@@ -200,9 +209,9 @@ const grew = D.preDebt - D.start - D.savedReal - D.refundReal;
 // 은퇴 후 자산 흐름(해마다, 주식·연금계좌·ISA·현금 쌓기) — 왼쪽부터 한 해씩 채워지는 애니메이션
 const AF = X.after.filter(a => a.age === D.R || a.age % 5 === 0 || a.age === X.after.at(-1).age).filter((a, i, x) => x.findIndex(y => y.age === a.age) === i);
 const amax = Math.max(...AF.map(a => a.g.reduce((x, y) => x + y, 0))), atot = a => a.g.reduce((x, y) => x + y, 0);
-// 모으기 그래프처럼: 처음엔 모든 막대가 은퇴할 때 모습으로 서 있다가, 나이마다 크기·비율이 바뀌어요
+// 막대는 바닥에서부터 한 해씩 올라와요(예전처럼 모두 은퇴할 때 모습으로 서 있다가 줄어들면, 일찍 바닥나는 계획에서 잠깐 꽉 찬 막대가 보여 헷갈렸어요)
 const afterHtml = `<div class="ach"><div class="gtop"><span class="num">${D.R}세 ${sh(atot(AF[0]))}</span><span class="num" id="aEnd" data-v="${atot(AF.at(-1))}" data-v0="${atot(AF[0])}">100세 끝 ${sh(atot(AF.at(-1)))}</span></div>
-  <div class="abars" id="abars">${AF.map(a => `<div title="${a.age}세">${[2, 1, 0].map(k => `<i data-h="${a.g[k] / amax * 150}" data-h0="${AF[0].g[k] / amax * 150}" style="height:${a.g[k] / amax * 150}px;background:${GC[k]}"></i>`).join('')}</div>`).join('')}</div>
+  <div class="abars" id="abars">${AF.map(a => `<div title="${a.age}세">${[2, 1, 0].map(k => `<i data-h="${a.g[k] / amax * 150}" data-h0="0" style="height:${a.g[k] / amax * 150}px;background:${GC[k]}"></i>`).join('')}</div>`).join('')}</div>
   <div class="gax">${AF.map(a => `<span>${a.age === AF.at(-1).age && a.age > 100 ? '' : a.age + '세'}</span>`).join('')}</div>
   <div class="lgd">${[0, 1, 2].map(k => `<span><i style="background:${GC[k]}"></i>${GN[k]}</span>`).join('')}</div></div>`;
 const afterSay = (() => { const a = atot(AF[0]), b = atot(AF.at(-1)); const peak = AF.reduce((m, x) => atot(x) > atot(m) ? x : m, AF[0]);
@@ -211,10 +220,14 @@ const afterSay = (() => { const a = atot(AF[0]), b = atot(AF.at(-1)); const peak
 
 // 한눈에 보기
 const tl = [...(X.direct ? [] : [[D.nowAge, '지금', `${fmt(D.start)}으로 시작해요.`, null]]), [D.R, '은퇴', `${!X.direct && D.debtPaid >= 1e4 ? '빚을 갚고 ' : ''}${fmt(D.atL)}으로 매달 ${fmt(D.spend)}씩 쓰기 시작해요.`, 's-' + D.R]];
-D.st.slice(1).forEach((s, i) => tl.push([s.a0, tagOf(s, D.st[i]), sayOf(s), 's-' + s.a0]));
-// 마지막 줄: 100세까지 버티면 남는 돈, 아니면 모자라기 시작하는 나이(그 나이 시기 줄이 이미 있으면 생략)
+// 돈이 바닥난 뒤의 계좌 이야기('주식 다 팖' 등)는 빼고, 바닥나는 나이는 따로 한 줄로. 나이순으로 정렬해요
+const DRY = D.lastAge <= 100 ? D.lastAge + 1 : 999, KEEP = ['국민연금 시작', '기초연금 시작'];
+D.st.slice(1).forEach((s, i) => { const tg = tagOf(s, D.st[i]);
+  if (tg === '모아 둔 돈 다 씀' || tg === '모아 둔 돈 없음' || (s.a0 >= DRY && !KEEP.includes(tg) && !/일 (그만둠|끝남)$/.test(tg))) return;
+  tl.push([s.a0, tg, sayOf(s), 's-' + s.a0]); });
 if (D.lastAge > 100) tl.push([100, '100세', `${fmt(D.left100.reduce((a, b) => a + b, 0))}이 남아요.`, 's-left']);
-else if (!tl.some(t => t[0] === D.lastAge + 1)) tl.push([D.lastAge + 1, '생활비가 모자라요', '모아 둔 돈을 다 써서 생활비가 모자라기 시작해요.', 's-left']);
+else tl.push([DRY, '생활비가 모자라요', '모아 둔 돈을 다 써서 생활비가 모자라기 시작해요.', 's-left']);
+tl.sort((a, b) => a[0] - b[0]);
 const left = D.left100.reduce((a, b) => a + b, 0);
 
 const page = `<title>은퇴 계산 레포트</title>
@@ -309,8 +322,8 @@ details{margin-top:10px;border-top:1px solid var(--line)}summary{min-height:46px
 <div class="rep">
   <div class="rhead"><small>부부 · 지금 ${D.nowAge}세 · ${D.R}세 은퇴 · 2026년 세법 기준</small><h1>내 은퇴 계획</h1></div>
   <section class="card">
-    <p class="lead">${D.lastAge < D.R ? `${X.retired ? '지금' : D.R + '세에 은퇴하면'} 매달 <em>${fmt(D.spend)}</em>씩<br>쓰기에는 <em class="bad">자산이 모자라요</em>` : `${X.retired ? '지금부터' : D.R + '세에 은퇴하면'}<br>매달 <em>${fmt(D.spend)}</em>씩<br><em${D.lastAge > 100 ? '' : ' class="bad"'}>${D.lastAge > 100 ? '100세 넘어서' : D.lastAge + '세'}</em>까지 쓸 수 있어요`}</p>
-    <div class="kv"><span>${X.retired ? '지금 자산' : X.direct ? '은퇴할 때 자산' : '은퇴할 때 모이는 돈'}${X.retired ? `<small>${D.debtPaid >= 1e4 ? `남은 빚 ${fmt(D.debtPaid)}을 갚은 뒤` : '자산 탭 잔액'}</small>` : X.direct ? '<small>직접 넣은 금액</small>' : D.debtPaid >= 1e4 ? `<small>남은 빚 ${fmt(D.debtPaid)}을 갚은 뒤</small>` : '<small>빚은 은퇴 전에 다 갚아요</small>'}</span><b class="num">${fmt(D.atL)}</b></div>
+    <p class="lead">${D.lastAge < D.R ? `${X.retired ? '지금' : D.R + '세에 은퇴하면'} 매달 <em>${fmt(D.spend)}</em>씩<br>쓰기에는 <em class="bad">자산이 모자라요</em>` : `${X.retired ? '지금부터' : D.R + '세에 은퇴하면'}<br>매달 <em>${fmt(D.spend)}</em>씩<br>${D.lastAge > 100 ? '<em>100세 넘어서</em>까지 쓸 수 있어요' : D.lastAge >= D.planAge ? `<em>${D.lastAge}세</em>까지 쓸 수 있어요` : `<em class="bad">${D.lastAge + 1}세</em>에 자산이 바닥나요`}`}</p>
+    <div class="kv"><span>${X.retired ? '지금 자산' : X.direct ? '은퇴할 때 자산' : '은퇴할 때 모이는 돈'}${X.retired ? `<small>${D.debtPaid >= 1e4 ? `남은 빚 ${fmt(D.debtPaid)}을 갚은 뒤` : '자산 탭 잔액'}</small>` : X.direct ? '<small>직접 넣은 금액</small>' : D.debtPaid >= 1e4 ? `<small>남은 빚 ${fmt(D.debtPaid)}을 갚은 뒤</small>` : (X.hadDebt ? '<small>빚은 은퇴 전에 다 갚아요</small>' : '')}</span><b class="num">${fmt(D.atL)}</b></div>
     <div class="kv"><span>매달 쓰는 돈<small>세금·건보료를 내고 손에 남는 돈</small></span><b class="num">${fmt(D.spend)}</b></div>
     <div class="kv"><span>100세에 남는 돈<small>연금저축·IRP에 남아요 · 세금 내기 전</small></span><b class="num">${D.lastAge > 100 ? fmt(left) : '0원'}</b></div>
     <div class="kv hl"><span>최대로 쓰면<small>${D.planAge}세까지 바닥나지 않는 가장 큰 금액</small></span><b class="num">한 달 ${fmt(D.maxMonthly)}</b></div>
@@ -333,9 +346,10 @@ ${strategyHtml()}
     <div class="kv"><span>+ ${D.R - D.nowAge}년 동안 저축</span><b class="num">${fmt(D.savedReal)}</b></div>
     <div class="kv"><span>+ 돌려받은 세금<small>연금저축·IRP에 넣어 돌려받은 돈</small></span><b class="num">${fmt(D.refundReal)}</b></div>
     <div class="kv"><span>+ 불어난 몫</span><b class="num">${fmt(grew)}</b></div>
+    ${X.sev >= 1e4 ? `<div class="kv"><span>+ 퇴직금<small>은퇴할 때 IRP로 받아요</small></span><b class="num">${fmt(X.sev)}</b></div>` : ''}
     ${D.debtPaid >= 1e4 ? `<div class="kv minus"><span>− 남은 빚 갚기<small>은퇴할 때 모은 돈으로 한 번에</small></span><b class="num">−${fmt(D.debtPaid)}</b></div>` : ''}
     <div class="kv hl"><span><b style="color:inherit">= 은퇴할 때</b></span><b class="num">${fmt(D.atL)}</b></div>
-    <p class="fine">수익률 ${D.ret * 100}%에서 물가 ${D.infl * 100}%를 빼고 계산했어요. 빚은 해마다 갚다가 은퇴할 때 남은 만큼 한 번에 갚는다고 봤어요.</p>
+    <p class="fine">수익률 ${D.ret * 100}%에서 물가 ${D.infl * 100}%를 빼고 계산했어요. ${X.hadDebt ? '빚은 가계부 상환액만큼 해마다 갚다가 은퇴할 때 남은 만큼 한 번에 갚는다고 봤어요.' : ''}</p>
   </section>`}
   <div class="sec"><h2><span class="sno">2</span>은퇴 후 자산은 이렇게 바뀌어요</h2></div>
   <section class="card">
@@ -347,9 +361,9 @@ ${strategyHtml()}
   ${stageHtml}
   <div class="sec" id="s-left"><h2><span class="sno">4</span>100세에 남는 돈</h2></div>
   <section class="card">
-    <p class="lead">${D.lastAge > 100 ? `100세가 되어도<br><em>${fmt(left)}</em>이 남아요` : `${D.lastAge + 1}세에 바닥나요`}</p>
+    <p class="lead">${D.lastAge > 100 ? `100세가 되어도<br><em>${fmt(left)}</em>이 남아요` : D.lastAge >= D.planAge ? `계획한 ${D.planAge}세까지 쓸 수 있어요` : `${D.lastAge + 1}세에 바닥나요`}</p>
     ${D.lastAge > 100 ? `<div class="left">${[0, 1, 2].filter(k => D.left100[k] >= 1e4).map(k => `<div class="rw"><span><i class="dot" style="background:${GC[k]}"></i>${GN[k]}</span><b class="num">${fmt(D.left100[k])}</b></div>`).join('')}</div>
-    <p class="fine">연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. 세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>이 돈을 살면서 더 쓰고 싶다면 매달 최대 ${fmt(D.maxMonthly)}까지 쓸 수 있어요.</p>` : `<p class="fine">${D.planAge}세까지 쓰려면 한 달 생활비를 ${fmt(D.maxMonthly)} 안으로 줄여야 해요. 계획 개선하기에서 바닥나는 나이를 늦추는 방법을 볼 수 있어요.</p>`}
+    <p class="fine">연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. 세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>이 돈을 살면서 더 쓰고 싶다면 매달 최대 ${fmt(D.maxMonthly)}까지 쓸 수 있어요.</p>` : D.lastAge >= D.planAge ? `<p class="fine">${D.lastAge + 1}세부터는 모자라요. 더 오래 대비하려면 계획 개선하기에서 방법을 볼 수 있어요.</p>` : `<p class="fine">${D.planAge}세까지 쓰려면 한 달 생활비를 ${fmt(D.maxMonthly)} 안으로 줄여야 해요. 계획 개선하기에서 바닥나는 나이를 늦추는 방법을 볼 수 있어요.</p>`}
   </section>
   <button type="button" class="card go"><span><b>결과 화면에서 자세히 보기</b><small>나이별 자산, 주식 전략, 세금을 보고 바꿀 수 있어요</small></span><i>›</i></button>
   <div class="rnote"><b>알아 두세요</b><ul><li>수익률 ${D.ret * 100}%, 물가 ${D.infl * 100}%로 계산했어요. 실제 수익률은 해마다 달라요.</li><li>2026년 세법으로 계산했어요. 세법이 바뀌면 금액도 달라져요.</li><li>계산 결과일 뿐 투자 추천이 아니에요.</li></ul></div>

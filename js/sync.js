@@ -197,7 +197,10 @@ async function flushQueue(interactive){
     for (const op of S.queue.filter(o => !o.err && LT.includes(o.t))) (byMon[op.fileId + '|' + op.m] = byMon[op.fileId + '|' + op.m] || []).push(op);
     for (const ops of Object.values(byMon)){
       const fileId = ops[0].fileId, title = ops[0].m + '월'; curFile = fileId;
-      const [V] = await readRanges(fileId, [`${qs(title)}!A1:Z2200`], tok);
+      // 그 달 시트를 읽지 못하면(탭이 없음 등) 그 달 입력만 '저장 안 됨'으로 표시하고 다음 달은 계속해요.
+      // 예전에는 여기서 멈춰서 '저장 대기'가 이유 없이 계속 남았어요(1.0.57 점검: 세부분류 추가·삭제 뒤 12건)
+      let V; try { [V] = await readRanges(fileId, [`${qs(title)}!A1:Z2200`], tok); }
+      catch (e){ if (e instanceof TypeError || e.status === 403 || e.status === 404) throw e; ops.forEach(o => o.err = `${title} 시트를 읽지 못했어요`); continue; }
       const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = h >= 0 ? ledgerCols(V, h) : null;
       if (!C || C.tx < 0 || C.rep < 0 || C.sub < 0){ ops.forEach(o => o.err = `${title} 시트에 거래 내역 칸이 없어요 (새 양식 시트가 필요해요)`); continue; }
       const curTx = readTx(V, C.txH, C.tx, ops[0].m), curRep = readReps(V, C.repH, C.rep, C.repEnd), L = locateBudget(V);

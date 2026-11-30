@@ -71,32 +71,37 @@ function rtxToast(root, m){ const t = root.querySelector('.toast'); if (!t) retu
 
 /* ───────── 무거운 계산: Web Worker (안 되면 화면에서 바로) ───────── */
 RTX.cache = new Map();
-RTX.worker = null; RTX.seq = 0; RTX.wait = new Map();
-function rtxWorker(){
-  if (RTX.worker !== null) return RTX.worker;
+RTX.workers = {}; RTX.seq = 0; RTX.wait = new Map();
+// 계산 Worker 2개: 'main'은 결과 화면(조절 막대 등), 'bg'는 계획 개선하기(오래 걸려서 따로 돌려요. 결과 화면을 열 때 미리 계산해 둬요)
+const RTX_BG_JOBS = ['improve', 'without'];
+function rtxWorker(slot){
+  slot = slot || 'main';
+  if (RTX.workers[slot] !== undefined) return RTX.workers[slot];
   try {
     const w = new Worker('js/retire-worker.js');
     w.onmessage = e => { const {id, ok, v, e: err} = e.data || {}; const f = RTX.wait.get(id); if (!f) return; RTX.wait.delete(id); ok ? f.res(v) : f.rej(new Error(err)); };
-    w.onerror = () => { RTX.worker = false; for (const f of RTX.wait.values()) f.retry(); RTX.wait.clear(); };
-    RTX.worker = w;
-  } catch (e) { RTX.worker = false; }
-  return RTX.worker;
+    w.onerror = () => { RTX.workers[slot] = false; for (const [id, f] of RTX.wait) if (f.slot === slot) { RTX.wait.delete(id); f.retry(); } };
+    RTX.workers[slot] = w;
+  } catch (e) { RTX.workers[slot] = false; }
+  return RTX.workers[slot];
 }
 const RTX_LOCAL = {
   plan: (p, o) => { const opt = o || Retire.optimize(p); return {opt, max: Retire.sustainableMonthly(p, opt)}; },
-  improve: (p, base) => { const im = Retire.improvements2(p), d = Retire.divMixAdvice(p, base), ids = [...im.list.map(x => x.id), ...(d.best ? ['divMix'] : [])];
-    return {im, d, A: ids.length ? Retire.improveAll(p, ids) : {opt: base, ids: [], skipped: []}}; },
-  without: (p, base) => { const out = {}; for (const k of Object.keys(base || {})) { if (!base[k] || k === 'divMix') continue; const o = Object.assign({}, base); delete o[k]; out[k] = {opt: o, max: Retire.sustainableMonthly(p, o)}; } return out; },
+  improve: (p, base) => { const im = Retire.improvements2(p, base), d = Retire.divMixAdvice(p, base), ids = [...im.list.map(x => x.id), ...(d.best ? ['divMix'] : [])];
+    return {im, d, A: ids.length ? Retire.improveAll(p, ids, base) : {opt: base, ids: [], skipped: []}}; },
+  without: (p, base) => { const out = {}; for (const k of Object.keys(base || {})) { if (!base[k]) continue; const o = Object.assign({}, base); delete o[k]; out[k] = {opt: o, max: Retire.sustainableMonthly(p, o)}; } return out; },
   monthly: (p, o) => Retire.sustainableMonthly(p, o),
 };
 // 같은 입력은 다시 계산하지 않아요
+// 결과 화면을 열면 계획 개선하기 계산을 미리 시작해 둬요(같은 입력이면 저장된 결과를 바로 써요)
+function rtxPrefetchImprove(p, opt){ setTimeout(() => { rtxCalc('improve', p, opt).then(W => rtxCalc('monthly', p, W.A.opt)).catch(() => {}); rtxCalc('without', p, opt).catch(() => {}); }, 800); }
 function rtxCalc(job, ...args){
   const key = job + '|' + JSON.stringify(args);
   if (RTX.cache.has(key)) return RTX.cache.get(key);
   if (RTX.cache.size > 80) RTX.cache.clear();
   const local = () => new Promise((res, rej) => setTimeout(() => { try { res(RTX_LOCAL[job](...args)); } catch (e) { rej(e); } }, 0));
-  const w = rtxWorker();
-  const pr = !w ? local() : new Promise((res, rej) => { const id = ++RTX.seq; RTX.wait.set(id, {res, rej, retry: () => local().then(res, rej)}); w.postMessage({id, job, args}); });
+  const slot = RTX_BG_JOBS.includes(job) ? 'bg' : 'main', w = rtxWorker(slot);
+  const pr = !w ? local() : new Promise((res, rej) => { const id = ++RTX.seq; RTX.wait.set(id, {slot, res, rej, retry: () => local().then(res, rej)}); w.postMessage({id, job, args}); });
   RTX.cache.set(key, pr); pr.catch(() => RTX.cache.delete(key));
   return pr;
 }
@@ -132,7 +137,8 @@ function rtxParams(S, app){
   const base = D ? Math.max(NOW, S.by.me + S.ra) : NOW;   // 바로 넣기: 은퇴하는 해를 '지금'으로 보고, 넣은 금액(지금 돈 가치)으로 계산
   const nowAge = base - S.by.me;
   // 일찍·늦게 받기: 내가 이미 받는 나이가 지났으면 묻지 않아서(조건 입력에서 건너뜀) 적용하지 않아요
-  const claimOff = Retire.npsClaimAge(S.by.me) <= NOW - S.by.me ? 0 : S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.m === 'late' ? S.npsStart.y : 0;
+  // 사람마다 고른 시기(배우자는 npsStartSp, 예전 저장값은 나와 같게). 이미 받는 나이가 지났으면 적용하지 않아요
+  const offOf = q => q.m === 'early' ? -q.y : q.m === 'late' ? q.y : 0, claimOffW = w => offOf(w === 'sp' ? S.npsStartSp || S.npsStart : S.npsStart);
   const sevAt = w => { const q = S.sev[w], left = Math.max(0, S.by.me + S.ra - NOW), tot = (q.yrs || 0) + left;
     return {tot, amt: q.unk || !(q.amt > 0) ? (S.sal[w] || 0) / 12 * tot : q.yrs > 0 ? q.amt / q.yrs * tot : q.amt}; };
   const working = () => !D && S.by.me + S.ra > NOW;   // 부부는 같은 해에 은퇴
@@ -140,7 +146,7 @@ function rtxParams(S, app){
     const o = {};
     if (working()) { o.salary = (S.sal[w] || 0) * 1e4; if (S.biz[w] > 0) o.bizIncome = S.biz[w] * 1e4; }   // 이미 은퇴했으면 지금 소득은 묻지 않고 쓰지 않아요(은퇴 후 일로 넣어요)
     // 받는 나이: 출생연도별 나이 ± 일찍·늦게(이미 받는 나이가 지났으면 그대로)
-    const ca0 = Retire.npsClaimAge(S.by[w]), ca = ca0 > NOW - S.by[w] ? ca0 + claimOff : ca0;
+    const ca0 = Retire.npsClaimAge(S.by[w]), ca = ca0 > NOW - S.by[w] ? ca0 + claimOffW(w) : ca0;
     // '잘 몰라요': 연봉으로 추정. 연봉을 모르면(바로 넣기·지금 소득 없음) 입력한 낸 동안 평균 월급, 비우면 전체 가입자 평균(A값)
     const known = working() && (S.sal[w] > 0 || S.biz[w] > 0);
     const inc = known ? Math.max(S.sal[w] || 0, S.biz[w] || 0) / 12 * 1e4 : (S.npsInc && S.npsInc[w] > 0 ? S.npsInc[w] * 1e4 : RULES['국민연금.A값']['2026']);
@@ -211,6 +217,8 @@ function rtxStart(){
   rtxSetupOpen();
 }
 // 목표 탭 위 "은퇴 설계": 처음이면 시작하기, 입력을 마쳤으면 요약 한 장 + 결과 보기
+// 이미 은퇴한 나이인지(모으기 계산인데 지금 나이가 은퇴 나이 이상)
+function rtxRetiredNow(d){ return !!(d && d.st && d.st.mode !== 'direct' && rtNowYear() - d.st.by.me >= ((d.plan && d.plan.ra) ?? d.st.ra)); }
 function viewRetire(){
   const pts = assetPoints(), d = RTX.load(), done = d && d.done && d.st;
   const head = goalSegHtml() + `<section class="card hero rtx-entry"><div class="label">은퇴 설계 <span class="rt-beta">베타</span>${d && d.dev ? ' <span class="rt-beta">예시</span>' : ''}</div>`;
@@ -224,15 +232,16 @@ function viewRetire(){
     goalSegBind(); rtxDevBind(); $('#rtxGo').onclick = () => rtxSetupOpen(); return; }
   const P = d.plan || {}, ra = P.ra ?? d.st.ra, spend = P.spend != null ? P.spend : d.st.spend * 1e4;
   $('#view').innerHTML = head + `<div class="big2" id="rtxLine" style="margin:6px 0 4px">계산 중…</div>
-    <p class="rt-p num">${ra}세 은퇴 · 매달 ${money(spend)}</p>
-    <div class="rtx-max" id="rtxMax"></div>
+    <p class="rt-p num">${rtxRetiredNow(d) ? `지금 ${rtNowYear() - d.st.by.me}세` : `${ra}세 은퇴`} · 매달 ${money(spend)}</p>
+    <div class="rtx-max" id="rtxMax">\u00a0</div>
     <button class="btn" id="rtxGo">결과 보기</button><button class="btn ghost" id="rtxEdit">처음 설정 다시 보기</button></section>
     <p class="note" style="margin:2px 6px 0">${Retire.BASE_YEAR}년 세법 기준 추정이에요. 세무·투자 상담이 아니에요.</p>` + tail;
   goalSegBind(); rtxDevBind();
   $('#rtxGo').onclick = () => rtxResultOpen(); $('#rtxEdit').onclick = () => rtxSetupOpen('review');
   rtxPlanNow().then(N => { const el = $('#rtxLine'); if (!el || !N) return; const a = N.r.lastAge;
-    el.textContent = a > 100 ? '100세 넘어서까지 쓸 수 있어요' : `${a + 1}세에 생활비가 모자라요`;
-    $('#rtxMax').textContent = `${N.p.planAge || 95}세까지 최대 한 달 ${N.max >= 4.99e7 ? '5,000만원 이상' : money(N.max)}`; })
+    const plan = N.p.planAge || 95;
+    el.textContent = a > 100 ? '100세 넘어서까지 쓸 수 있어요' : a >= plan ? `${a}세까지 쓸 수 있어요` : `${a + 1}세에 생활비가 모자라요`;
+    $('#rtxMax').textContent = `${N.p.planAge || 95}세까지 최대 한 달 ${N.max >= 4.99e7 ? '5,000만원 이상' : S.unit === 'full' ? money(N.max) : money(Math.round(N.max / 1e4) * 1e4)}`;   /* 결과 화면과 같게 만원 단위로 */ })
     .catch(() => { const el = $('#rtxLine'); if (el) el.textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
 }
 
@@ -257,10 +266,10 @@ function rtxDevHtml(done){
 }
 function rtxDevBind(){
   if (!rtxDevOn()) return;
-  const r = $('#rtxDevReset'); if (r) r.onclick = () => { if (!confirm('이 기기에 저장된 은퇴 계산을 모두 지울까요?')) return; rtClearAll(); toast('은퇴 계산을 지웠어요'); render(); };
+  const r = $('#rtxDevReset'); if (r) r.onclick = async () => { if (!(await ask('', {title: '이 기기에 저장된 은퇴 계산을 모두 지울까요?', ok: '지우기', danger: true}))) return; rtClearAll(); toast('은퇴 계산을 지웠어요'); render(); };
   const im = $('#rtxDevImp'); if (im) im.onclick = () => { RTX.preview = 'improve'; rtxImproveOpen(); };
-  document.querySelectorAll('[data-dev-sample]').forEach(b => b.onclick = () => {
-    const cur = RTX.load(); if (cur && cur.st && !confirm('지금 저장된 은퇴 계산을 예시로 바꿀까요? 지금 값은 지워져요.')) return;
+  document.querySelectorAll('[data-dev-sample]').forEach(b => b.onclick = async () => {
+    const cur = RTX.load(); if (cur && cur.st && !(await ask('지금 값은 지워져요.', {title: '저장된 은퇴 계산을 예시로 바꿀까요?', ok: '바꾸기'}))) return;
     const x = rtxDevSample(b.dataset.devSample); rtClearAll(); RTX.save({done: true, st: x.st, dev: x.app});
     render(); rtxResultOpen(); if (RTX.report) rtxReportOpen(); });
 }
@@ -268,8 +277,8 @@ function rtxDevBind(){
 function rtxDevSample(k){
   const NOW = rtNowYear();
   const st = {couple: false, by: {me: NOW - 45, sp: null}, ra: 60, spend: 300, sal: {me: 6000, sp: null},
-    sev: {me: {m: null, amt: null, yrs: null, unk: true}, sp: {m: null, amt: null, yrs: null, unk: true}},
-    nps: 'auto', npsAmt: {me: null, sp: null}, npsY: {me: 20, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},
+    sev: {me: {m: 'no', amt: null, yrs: null, unk: true}, sp: {m: 'no', amt: null, yrs: null, unk: true}},
+    nps: 'auto', npsAmt: {me: null, sp: null}, npsY: {me: 20, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1}, npsStartSp: {m: 'normal', y: 1},
     inc: {me: 'wage', sp: null}, biz: {me: null, sp: null}, ptab: 'me',
     work: false, wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
     saving: 2400, mode: 'grow', acc: [], saveMode: 'def', saveShare: {}, newHold: {}, editNew: null,
@@ -277,9 +286,9 @@ function rtxDevSample(k){
     house: false, houses: [], region: '대도시', dependent: 'no', planAge: 95,
     asm: {infl: 2, cash: 2, savG: null, houseG: null}};
   const app = {acc: [], estate: 0, debt: 0, repay: 0, ledger: {spend: 300, saving: 2400}};
-  const A = (n, kind, v, o) => Object.assign({key: 'dev' + st.acc.length, n, k: kind, v}, o || {});
+  let seq = 0; const A = (n, kind, v, o) => Object.assign({key: 'dev' + seq++, n, k: kind, v}, o || {});   // 계좌마다 다른 key(같으면 설정 화면에서 계좌가 서로 덮여요)
   const couple = (bySp, salSp) => { st.couple = true; st.by.sp = bySp; st.sal.sp = salSp; st.inc.sp = salSp ? 'wage' : 'none'; st.npsY.sp = 15; };
-  if (k === 'couple') { couple(NOW - 43, 4500); st.spend = 450; st.saving = 3600;
+  if (k === 'couple') { couple(NOW - 43, 4500); st.spend = 450; st.saving = 3600; st.sev.me = {m: 'yes', amt: null, yrs: 10, unk: true};
     st.acc = [A('생활비 통장', '현금', 3000, {o: '공동명의', js: 50}), A('해외주식 계좌', '해외주식', 12000, {o: '나', bs: 9000}), A('국내주식', '국내주식', 4000, {o: '배우자'}),
       A('ISA', 'ISA', 2500, {o: '나', bs: 2000}), A('연금저축', '연금저축', 6000, {o: '나', sv: 3000}), A('IRP', 'IRP', 3000, {o: '배우자', pu: true})];
     st.house = true; st.houses = [{pub: 60000, use: 'live', rent: null, dep: null, since: 2015, reg: false, o: '공동명의', js: 50},

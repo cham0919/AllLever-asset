@@ -11,7 +11,10 @@ function rtxImproveOpen(){
 }
 async function rtxImproveBuild(ROOT){
   const N = await rtxPlanNow(); if (!N || !ROOT.isConnected) return;
-  const E = Retire, P = N.p, baseOpt = N.opt, baseMax = N.max;
+  const P = N.p, baseOpt = N.opt, baseMax = N.max;
+  // 같은 방법 조합으로 여러 번 계산하지 않게 결과를 기억해요(휴대폰에서 이 화면이 느렸던 원인)
+  const SIM = new Map(), E = Object.assign({}, Retire, {simulate: (p, a, o) => { if (p !== P || a) return Retire.simulate(p, a, o);
+    const k = JSON.stringify(o || null); if (!SIM.has(k)) SIM.set(k, Retire.simulate(p, a, o)); return SIM.get(k); }});
   const [W, WO] = await Promise.all([rtxCalc('improve', P, baseOpt), rtxCalc('without', P, baseOpt)]);
   const allMax = await rtxCalc('monthly', P, W.A.opt);
   if (!ROOT.isConnected) return;
@@ -101,15 +104,20 @@ async function rtxImproveBuild(ROOT){
   const appliedIds = Object.keys(baseOpt).filter(k => baseOpt[k] && M[k]);
   const im2 = W.im, dmA = W.d, IA = W.A;
   const cands = im2.list.filter(x => M[x.id]).map(x => ({id: x.id, title: M[x.id].name, opt: x.opt, m: x.monthlyGain}));
-  if (dmA.best) cands.push({id: 'divMix', title: M.divMix.name, opt: dmA.best.opt, dm: dmA.best, m: dmA.best.monthlyGain});
+  if (dmA.best && !baseOpt.divMix) cands.push({id: 'divMix', title: M.divMix.name, opt: dmA.best.opt, dm: dmA.best, m: dmA.best.monthlyGain});
   const taxOf = o => E.taxAll(E.simulate(P, null, U(o)), plan), tax0 = taxOf(baseOpt);   // 오늘부터 계획 나이까지 세금·건보료 전체(현재 물가)
   const measure = (o, ref, m) => ({t: taxOf(ref) - taxOf(o), v: E.netWealthAt(E.simulate(P, null, o), plan) - E.netWealthAt(E.simulate(P, null, ref), plan), m, r: E.simulate(P, null, o), r0: E.simulate(P, null, ref)});
   const items = cands.map(c => ({...c, ...measure(c.opt, baseOpt, c.m)})).filter(x => (x.m > 1000 || (x.m > -1000 && x.v > 1e6)) && x.r.lastAge >= b.lastAge).sort((a, c) => c.m - a.m || c.v - a.v);
   // 이미 적용된 방법: 그 방법을 뺐을 때와 비교한 효과
-  const autos = appliedIds.filter(k => WO[k]).map(k => { const off = WO[k].opt; return {id: k, auto: true, title: M[k].nameAuto || M[k].name, opt: baseOpt, offOpt: off, ...measure(baseOpt, off, baseMax - WO[k].max)}; });
+  const autos = appliedIds.filter(k => WO[k]).map(k => { const off = WO[k].opt;
+    // 배당 비중 조정을 이미 적용했으면 상세 화면에 쓸 비중(지금 → 적용한 값)을 같이 넘겨요
+    const dm = k === 'divMix' ? {x: baseOpt.divMix.x, n: baseOpt.divMix.n, cur: dmA.cur || baseOpt.divMix.x, convTax: b.convTax || 0, opt: baseOpt} : undefined;
+    return {id: k, auto: true, title: M[k].nameAuto || M[k].name, opt: baseOpt, offOpt: off, dm, ...measure(baseOpt, off, baseMax - WO[k].max)}; });
   const allOpt = IA.opt, all = E.simulate(P, null, allOpt);   // 함께 하면: 좋아질 때만 하나씩 더함
   items.forEach(x => { x.skip = IA.skipped.includes(x.id); });
-  const allV = E.netWealthAt(E.simulate(P, null, allOpt), plan) - E.netWealthAt(bU, plan), allM = allMax - baseMax, allT = tax0 - taxOf(allOpt);
+  // 함께 하면이 지금보다 나쁘면(이미 다 적용한 경우 등) 변화 없음으로 보여요
+  const allBad = allMax < baseMax - 500;
+  const allV = allBad ? 0 : E.netWealthAt(E.simulate(P, null, allOpt), plan) - E.netWealthAt(bU, plan), allM = allBad ? 0 : allMax - baseMax, allT = allBad ? 0 : tax0 - taxOf(allOpt);
   // ── 테스트 모드: '계획 개선하기 모든 경우 보기' ── 모든 방법·이미 적용된 방법·계산 전 안내를 예시 숫자로 한 화면에(숫자와 흐름은 맞지 않아요. 화면 깨짐 확인용)
   const PV = RTX.preview === 'improve'; RTX.preview = null;   // 한 번만(다음에 열면 실제 화면)
   if (PV) {
@@ -166,12 +174,12 @@ async function rtxImproveBuild(ROOT){
   ROOT.querySelector('#iBody').innerHTML = `<section class="card top">
       <div class="ln"><span>개선 효과</span><small>${unit} · 함께 하면</small></div>
       <div class="big num"${Math.abs(allM) < 500 ? ' style="color:var(--sub)"' : ''}>${pm(allM)}</div>
-      <div class="ln2"><span>세금·건보료 <small>오늘~${plan}세</small></span><b class="num">${pm(-allT)}</b></div><div class="ln2"><span>${plan}세 잔여 자산</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
+      <div class="ln2"><span>세금·건보료 <small>오늘~${plan}세</small></span><b class="num">${pm(-allT)}</b></div><div class="ln2"><span>${plan}세 잔여 자산</span><b class="num">${pm(allV)}</b></div><div class="ln2"><span>자산 소진 시점</span><b>${ageN(b.lastAge)}${!allBad && all.lastAge !== b.lastAge ? ` → ${ageN(all.lastAge)}` : ''}</b></div>
     </section>
     <section class="card list"><h3>개선 방법</h3>${items.length || hintHtml ? items.map(item).join('') + hintHtml : '<p class="none">지금 계획에서 더 좋아지는 방법이 없어요.</p>'}</section>
     ${autos.length ? `<section class="card list done"><h3>결과에 이미 적용된 방법</h3>${autos.map(autoItem).join('')}</section>` : ''}
     <p class="note">개선 효과는 방법을 함께 할 때의 값이라, 겹치는 효과 때문에 방법별 숫자의 합과 달라요. 추정치예요. 세무·투자 상담이 아니에요.</p>
-    ${PV ? '<p class="note">테스트 모드: 모든 경우를 예시 숫자로 보여 주는 화면이에요. 숫자는 맞지 않아요.</p>' : items.some(x => !x.skip) && !applied ? '<button type="button" class="btn" id="iApply">개선 방법 적용하기</button>' : ''}
+    ${PV ? '<p class="note">테스트 모드: 모든 경우를 예시 숫자로 보여 주는 화면이에요. 숫자는 맞지 않아요.</p>' : items.some(x => !x.skip) && !allBad ? '<button type="button" class="btn" id="iApply">개선 방법 적용하기</button>' : ''}
     ${applied && !PV ? '<button type="button" class="btn" id="iUndo">개선 방법 빼고 계산하기</button>' : ''}`;
   ROOT.querySelectorAll('.ih').forEach(h => h.onclick = () => { const o = h.getAttribute('aria-expanded') === 'true'; h.setAttribute('aria-expanded', !o); ROOT.querySelector('#' + h.getAttribute('aria-controls')).hidden = o; });
   const f = ROOT.querySelector('.ih'); if (f) f.click();

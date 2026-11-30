@@ -144,7 +144,7 @@
         return `<h1 class="q">${D ? '은퇴할 때 자산을<br>계좌별로 넣어 주세요' : '이 자산으로<br>계산할게요'}</h1><p class="qs">${D ? '지금 돈 가치로 넣어요. 자산 탭 잔액을 미리 채워 뒀어요. 퇴직금을 받는다면 받을 계좌에 더해 주세요. 모두' : '자산 탭 최근 잔액이에요. 모두'} <b style="color:var(--ink)" id="acTot">${won(tot)}</b>${need ? `. <b style="color:var(--bad)">${need}개</b>는 종류를 골라 주세요.` : '.'}</p>
         <div class="acc">${S.acc.map((a, i) => `<div class="ac"><span><b>${a.n}</b>${D ? `<label class="acv"><input id="av${i}" inputmode="numeric" value="${a.v}" aria-label="${a.n} 은퇴할 때 금액"><em>만원</em></label>` : `<small>${won(a.v)}</small>`}</span><button type="button" data-i="${i}" class="${a.k ? '' : 'need'}">${a.k || '종류 고르기'} ⌄</button></div>
           ${openAcc === i ? `<div class="kinds">${KINDS.map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>` : ''}`).join('')}</div>
-        <p class="hint">계좌 종류마다 세금이 달라요. 차처럼 꺼내 쓰지 않는 것은 "빼기"를 고르세요.</p>`; },
+        <p class="hint">계좌 종류마다 세금이 달라요. 차처럼 꺼내 쓰지 않는 것은 "빼기"를 고르세요.</p>${S.acc.filter(a => a.k === 'ISA').length > (S.couple ? 2 : 1) ? `<p class="hint" style="color:var(--bad)">ISA는 한 사람이 한 계좌만 가질 수 있어요. ISA가 ${S.acc.filter(a => a.k === 'ISA').length}개예요. 다른 종류의 계좌가 아닌지 확인해 주세요.</p>` : ''}`; },
       bind: () => { if (S.mode === 'direct') S.acc.forEach((a, i) => inp('av' + i, v => { a.v = v || 0; $('acTot').textContent = won(S.acc.filter(x => x.k !== '빼기').reduce((t, x) => t + x.v, 0)); }));
         document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { openAcc = openAcc === +b.dataset.i ? -1 : +b.dataset.i; render(); });
         document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S.acc[openAcc].k = b.dataset.k; openAcc = -1; render(); }); },
@@ -153,10 +153,10 @@
       html: () => `<h1 class="q">누구 이름으로 된<br>계좌인가요?</h1><p class="qs">세금은 사람마다 따로 매겨져서 명의가 중요해요. 해외주식 이익 250만원 공제, 연금 1년 1,500만원 한도, 금융소득 2,000만원 기준이 한 사람마다 있어요.</p>
         <div class="acc">${S.acc.filter(a => a.k !== '빼기').map(a => { const i = S.acc.indexOf(a), joint = a.k === '현금';
           return `<div class="hc"><div class="hch"><b>${a.n}</b><span class="hint" style="margin:0">${a.k} · ${won(a.v)}</span></div><div class="chips" style="margin-top:8px">${(joint ? ['나', '배우자', '공동명의'] : ['나', '배우자']).map(o => `<button type="button" data-own="${i}" data-o="${o}" class="${(a.o || '나') === o ? 'on' : ''}">${o}</button>`).join('')}</div>
-            ${a.o === '공동명의' ? `<div class="mis">${mini('js' + i, a.js ?? 50, '%', '내 몫')}<div class="mi ro"><span>배우자 몫</span><span class="miv"><b>${100 - (a.js ?? 50)}</b><em>%</em></span></div></div>` : ''}</div>`; }).join('')}</div>
+            ${a.o === '공동명의' ? `<div class="mis">${mini('js' + i, a.js ?? 50, '%', '내 몫')}<div class="mi ro"><span>배우자 몫</span><span class="miv"><b id="js${i}_o">${100 - (a.js ?? 50)}</b><em>%</em></span></div></div>` : ''}</div>`; }).join('')}</div>
         <p class="hint">주식·ISA·연금 계좌는 한 사람 이름으로 계산해요. 공동명의 예금은 이자를 몫대로 나눠 각자의 금융소득으로 계산해요.</p>`,
       bind: () => { document.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { const x = S.acc[+b.dataset.own]; x.o = b.dataset.o; if (x.o === '공동명의' && x.js == null) x.js = 50; render(); });
-        S.acc.forEach((a, i) => inp('js' + i, v => { a.js = v == null ? null : Math.min(100, v); })); },
+        S.acc.forEach((a, i) => inp('js' + i, v => { a.js = v == null ? null : Math.min(100, v); const o = $('js' + i + '_o'); if (o) o.textContent = 100 - (a.js ?? 50); })); },
       ok: () => S.acc.every(a => a.o !== '공동명의' || (a.js != null && a.js >= 0 && a.js <= 100)), next: '이대로 좋아요'},
     pensionSrc: {
       html: () => `<h1 class="q">연금 계좌에 이런 돈이<br>들어 있나요?</h1><p class="qs">꺼낼 때 붙는 세금이 돈마다 달라요. 없으면 비워 두세요.</p>
@@ -180,7 +180,7 @@
           return `<div class="hc"><div class="hch"><b>${a.n}</b><span class="hint" style="margin:0">${a.k} · 지금 ${won(a.v)}</span></div>
             ${a.bu ? '' : mini('bs' + i, a.bs, '만원', '넣은 원금')}<div class="chips" style="margin-top:8px"><button type="button" data-bu="${i}" class="${a.bu ? 'on' : ''}">모르겠어요</button></div>
             ${a.bu ? '<p class="hint">잔액을 원금으로 보고 계산해요. 세금이 실제보다 적게 나올 수 있어서 결과에 "추정"으로 표시해요.</p>' : ''}</div>`; }).join('')}</div>
-        <p class="hint">국내 상장 주식은 조금 가진 사람이면 팔아도 세금이 없어서 묻지 않아요.</p>`,
+        ${S.acc.some(a => a.k === '국내주식') ? '<p class="hint">국내 상장 주식은 조금 가진 사람이면 팔아도 세금이 없어서 묻지 않아요.</p>' : ''}`,
       bind: () => { S.acc.forEach((a, i) => inp('bs' + i, v => a.bs = v)); document.querySelectorAll('[data-bu]').forEach(b => b.onclick = () => { const a = S.acc[+b.dataset.bu]; a.bu = !a.bu; render(); }); },
       ok: () => S.acc.filter(a => basisAcc(a)).every(a => a.bu || a.bs != null)},
     invest: {
@@ -229,7 +229,7 @@
       ok: () => true},
     newEdit: {
       html: () => { const i = S.editNew, a = S.acc[i], H = S.newHold[i];
-        if (SHELTER(a.k)) return listHtml(a, H, true, `새로 넣는 돈 · 1년에 ${won(saveOf(i))}`) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>';
+        if (SHELTER(a.k)) return listHtml(a, H, true, `지금 ${won(a.v)} · 새로 넣는 돈`, `1년에 ${won(saveOf(i))}`) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>';
         return holdHtml(`${a.n}에 새로 넣는 돈으로<br>무엇을 사나요?`, `1년에 ${won(saveOf(i))} · ${a.k}`, H, 'n', false) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>'; },
       bind: () => { const i = S.editNew, a = S.acc[i]; if (SHELTER(a.k)) listBind(S.newHold[i], true); else holdBind(S.newHold[i], 'n');
         on('nreset', () => { delete S.newHold[i]; S.editNew = null; render(); scrollTo(0, 0); }); },
@@ -243,7 +243,7 @@
         <div class="acc">${S.houses.map((h, i) => `<div class="hc"><div class="hch"><b>${houseName(i)}</b>${i ? `<button type="button" class="hdel" data-del="${i}">빼기</button>` : ''}</div>
             <div class="mis">${mini('hp' + i, h.pub, '만원', '공시가격')}${mini('hs' + i, h.since, '년', '취득 연도 (모르면 비움)')}</div>
             ${S.couple ? `<div class="flab2">명의</div><div class="chips" style="margin-top:4px">${['나', '배우자', '공동명의'].map(o => `<button type="button" data-ho="${i}" data-v="${o}" class="${(h.o || '나') === o ? 'on' : ''}">${o}</button>`).join('')}</div>
-              ${h.o === '공동명의' ? `<div class="mis">${mini('hj' + i, h.js ?? 50, '%', '내 지분')}<div class="mi ro"><span>배우자 지분</span><span class="miv"><b>${100 - (h.js ?? 50)}</b><em>%</em></span></div></div>` : ''}` : ''}
+              ${h.o === '공동명의' ? `<div class="mis">${mini('hj' + i, h.js ?? 50, '%', '내 지분')}<div class="mi ro"><span>배우자 지분</span><span class="miv"><b id="hj${i}_o">${100 - (h.js ?? 50)}</b><em>%</em></span></div></div>` : ''}` : ''}
             <div class="flab2">쓰임</div><div class="chips" style="margin-top:4px">${[['live', '내가 사는 집'], ['rent', '세 준 집'], ['empty', '비어 있는 집']].map(([v, t]) => `<button type="button" data-hu="${i}" data-v="${v}" class="${h.use === v ? 'on' : ''}">${t}</button>`).join('')}</div>
             ${h.use === 'rent' ? `<div class="mis">${mini('hr' + i, h.rent, '만원', '한 달 월세')}${mini('hd' + i, h.dep, '만원', '보증금')}</div>
               <div class="chips"><button type="button" data-hreg="${i}" class="${h.reg ? 'on' : ''}">주택임대사업자로 등록했어요</button></div>
@@ -253,7 +253,7 @@
           <button type="button" class="hadd" id="hadd">+ 집 추가</button></div>
         <div class="err" id="err" hidden></div>
         <p class="hint">취득 연도는 오래 가진 1주택의 종부세 공제에 써요(모르면 비워 두세요. 올해 취득한 것으로 보고 보수적으로 계산해요). ${S.couple ? '지분은 사람마다 매기는 종부세와 월세 소득에, ' : ''}임대사업자 등록은 월세 세금의 필요경비·공제에 써요.</p>`,
-      bind: () => { S.houses.forEach((h, i) => { inp('hp' + i, v => h.pub = v); inp('hs' + i, v => h.since = v); inp('hr' + i, v => h.rent = v); inp('hd' + i, v => h.dep = v); inp('hx' + i, v => h.exp = v); inp('hj' + i, v => h.js = v == null ? null : Math.min(100, v)); });
+      bind: () => { S.houses.forEach((h, i) => { inp('hp' + i, v => h.pub = v); inp('hs' + i, v => h.since = v); inp('hr' + i, v => h.rent = v); inp('hd' + i, v => h.dep = v); inp('hx' + i, v => h.exp = v); inp('hj' + i, v => { h.js = v == null ? null : Math.min(100, v); const o = $('hj' + i + '_o'); if (o) o.textContent = 100 - (h.js ?? 50); }); });
         document.querySelectorAll('[data-hu]').forEach(b => b.onclick = () => { S.houses[+b.dataset.hu].use = b.dataset.v; render(); });
         document.querySelectorAll('[data-ho]').forEach(b => b.onclick = () => { const h = S.houses[+b.dataset.ho]; h.o = b.dataset.v; if (h.o === '공동명의' && h.js == null) h.js = 50; render(); });
         document.querySelectorAll('[data-hxu]').forEach(b => b.onclick = () => { const h = S.houses[+b.dataset.hxu]; h.expU = h.expU === false; render(); });
@@ -364,10 +364,10 @@
   }
   // 계좌 안 구성 — 목록(A2 시안 11/29): 줄을 누르면 아래에서 고치기 창
   const sayTxt = H => { const m = holdSum(H); return m.w === 100 ? `합쳐서 1년에 ${m.r}%쯤 불어나고,<br>배당은 ${m.d}% 나와요` : `비중을 합쳐 100%가 되게 해 주세요<br><span class="gray">지금 ${m.w}%</span>`; };
-  function listHtml(a, H, nd, sub){
-    return `<div class="lhd"><small>${a.k} 계좌 ${a.n}${sub ? ' · ' + sub : ''}</small><div class="lamt">${won(a.v)}</div></div>
+  function listHtml(a, H, nd, sub, big){
+    return `<div class="lhd"><small>${a.k} 계좌 ${a.n}${sub ? ' · ' + sub : ''}</small><div class="lamt">${big || won(a.v)}</div></div>
       <p class="say" id="lsay">${nd ? sayTxtNd(H) : sayTxt(H)}</p>
-      <div class="llist">${H.map((h, i) => `<button type="button" class="lit" data-le="${i}"><span><b>${h.nm || '이름 없음'}</b><small>수익률 ${h.r ?? '-'}%${nd ? '' : `, 배당 ${h.d ?? '-'}%`}</small></span><strong>${h.w || 0}%</strong><i aria-hidden="true">›</i></button>`).join('')}
+      <div class="llist">${H.map((h, i) => `<button type="button" class="lit" data-le="${i}"><span><b>${h.nm || '종목 ' + (i + 1)}</b><small>수익률 ${h.r ?? '-'}%${nd ? '' : `, 배당 ${h.d ?? '-'}%`}</small></span><strong>${h.w || 0}%</strong><i aria-hidden="true">›</i></button>`).join('')}
         <button type="button" class="hadd" id="ladd">+ 나눠서 더 넣기</button></div>
       <p class="ltip">누르면 비중과 수익률을 고칠 수 있어요.${nd ? ` ${a.k} 안에서는 배당·매매차익에 그때 세금이 없어 수익률만 넣어요.` : ''}</p>`;
   }
@@ -407,8 +407,9 @@
   const big = (id, v, unit, ph) => `<label class="big"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${unit}"><em>${unit}</em></label>${unit === '만원' ? `<div class="conv" id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</div>` : ''}`;
   const mini = (id, v, unit, label) => `<label class="mi"><span>${label}</span><span class="miv"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></span>${unit === '만원' ? `<small id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</small>` : ''}</label>`;
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, ''); const v = num(el.value); set(v); const c = $(id + '_c'); if (c) c.textContent = v >= 1000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
-  const chipsTo = (id, set) => document.querySelectorAll('.chips [data-v]').forEach(b => b.onclick = () => { set(+b.dataset.v); $(id).value = b.dataset.v; { const c = $(id + '_c'); if (c) c.textContent = +b.dataset.v >= 1000 ? '= ' + won(+b.dataset.v) : ''; } document.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', x === b)); check(); });
+  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, ''); const v = num(el.value); set(v); if (CHIP_FOR === id) document.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', +x.dataset.v === v)); const c = $(id + '_c'); if (c) c.textContent = v >= 1000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
+  let CHIP_FOR = null;   // 칩과 이어진 입력칸: 직접 입력하면 같은 값의 칩만 선택돼 보여요
+  const chipsTo = (id, set) => (CHIP_FOR = id, document.querySelectorAll('.chips [data-v]').forEach(b => b.onclick = () => { set(+b.dataset.v); $(id).value = b.dataset.v; { const c = $(id + '_c'); if (c) c.textContent = +b.dataset.v >= 1000 ? '= ' + won(+b.dataset.v) : ''; } document.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', x === b)); check(); }));
   const curKey = () => { const k = flow()[cur]; return k === 'investPer' && S.editAcc != null ? 'holdEdit' : k === 'saveBuy' && S.editNew != null ? 'newEdit' : k; };
   const TABDONE = {salary: w => incDone(w), work: w => !S.work || workDone(w)};
   const tabNext = () => { const f = TABDONE[curKey()]; if (!S.couple || !f || (curKey() === 'work' && !S.work) || !f(curP())) return null; return people().find(w => w !== curP() && !f(w)) || null; };

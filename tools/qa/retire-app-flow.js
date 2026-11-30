@@ -14,7 +14,7 @@ const NOW = new Date().getFullYear();
 const K0 = {'주식계좌1': '해외주식', '주식계좌2': '국내상장 해외ETF', '비트코인': '빼기'};
 const SC = [
   {name: 's01-혼자-월급-퇴직금모름', couple: false, byMe: 1985, ra: 55, mode: 'grow', inc: {me: ['wage', 6000]}, sev: {me: ['yes', 10]}, nps: 'auto', npsStart: ['normal'], work: null, saving: 2400, kinds: K0, invest: 'def', saveMode: 'def', house: [{pub: 50000, since: 2015}], region: 0, dependent: 'no', dark: true},
-  {name: 's02-부부-월급둘-퇴직금앎', couple: true, byMe: 1980, bySp: 1982, ra: 60, mode: 'grow', inc: {me: ['wage', 8000], sp: ['wage', 5000]}, sev: {me: ['yes', 15, 6000], sp: ['yes', 8]}, nps: 'know', npsAmt: {me: 140, sp: 90}, npsStart: ['late', 2], work: null, saving: 3000, kinds: K0, owners: {'주식계좌2': '배우자', '현금': '공동명의'}, invest: 'all', saveMode: 'set', house: [{pub: 60000, since: 2010, o: '공동명의', js: 60}], region: 0, dependent: 'no'},
+  {name: 's02-부부-월급둘-퇴직금앎', couple: true, byMe: 1980, bySp: 1982, ra: 60, mode: 'grow', inc: {me: ['wage', 8000], sp: ['wage', 5000]}, sev: {me: ['yes', 15, 6000], sp: ['yes', 8]}, nps: 'know', npsAmt: {me: 140, sp: 90}, npsStart: ['late', 2], npsStartSp: ['early', 2], work: null, saving: 3000, kinds: K0, owners: {'주식계좌2': '배우자', '현금': '공동명의'}, invest: 'all', saveMode: 'set', house: [{pub: 60000, since: 2010, o: '공동명의', js: 60}], region: 0, dependent: 'no'},
   {name: 's03-혼자-이미은퇴-1960', couple: false, byMe: 1960, ra: 60, mode: 'grow', inc: {me: ['none']}, nps: 'know', npsAmt: {me: 120}, npsStart: ['normal'], work: null, kinds: K0, invest: 'def', house: null, region: 1, dependent: 'yes'},
   {name: 's04-혼자-바로넣기-국민연금모름', couple: false, byMe: 1975, ra: 58, mode: 'direct', nps: 'auto', npsStart: ['early', 3], work: null, kinds: K0, directV: {'주식계좌1': 50000, '퇴직연금1': 20000}, invest: 'per', house: [{pub: 40000}], region: 0, dependent: 'no'},
   {name: 's05-부부-사업+월급-은퇴후일', couple: true, byMe: 1970, bySp: 1972, ra: 62, mode: 'grow', inc: {me: ['biz', 5000], sp: ['both', 4000, 2000]}, sev: {sp: ['dc']}, nps: 'auto', npsStart: ['early', 1], work: {me: ['사업·프리랜서', 150, 70], sp: ['근로', 100, 68]}, saving: 1200, kinds: {...K0, '주식계좌2': 'ISA'}, invest: 'def', saveMode: 'def', house: [{pub: 30000, use: 'live'}, {pub: 25000, use: 'rent', rent: 120, dep: 5000, reg: true}], region: 0, dependent: 'no'},
@@ -106,7 +106,12 @@ async function run(browser, sc){
         await shot('severance'); await nx(); continue; }
       if (/국민연금예상액/.test(t)) { if (sc.nps === 'know') { await click('#n0'); for (const w of sc.couple ? ['me', 'sp'] : ['me']) await fill('na_' + w, sc.npsAmt[w]); await nx(); } else await click('#n1'); continue; }
       if (/몇년내게/.test(t)) { await nx(); continue; }
-      if (/언제부터받을까요/.test(t)) { const [m, y] = sc.npsStart; if (m === 'normal') { await click('#ns0'); continue; } await click(m === 'early' ? '#ns1' : '#ns2'); for (let i = 1; i < y; i++) await click('#up'); await nx(); continue; }
+      if (/언제부터받을까요/.test(t)) {
+        if (await p.$(`${T} #ns0`)) { const [m, y] = sc.npsStart; if (m === 'normal') { await click('#ns0'); continue; } await click(m === 'early' ? '#ns1' : '#ns2'); for (let i = 1; i < y; i++) await click('[data-nsu="me"]'); await nx(); continue; }
+        // 부부(1.0.58): 사람마다 한 줄 선택. 배우자는 npsStartSp(없으면 정해진 나이)
+        for (const [w, q] of [['me', sc.npsStart], ['sp', sc.npsStartSp || ['normal']]]) { if (!(await p.$(`${T} [data-sg="ns_${w}"]`))) continue;
+          await click(`[data-sg="ns_${w}"][data-v="${q[0]}"]`); for (let i = 1; i < (q[1] || 1); i++) await click(`[data-nsu="${w}"]`); }
+        await nx(); continue; }
       if (/버는돈이있나요/.test(t)) { if (!sc.work) { await click('#w0'); continue; } await click('#w1');
         for (const w of sc.couple ? ['me', 'sp'] : ['me']) { if (sc.couple) await click(`[data-pt="${w}"]`); const x = sc.work[w];
           if (!x) { if (sc.couple) await click('[data-sg="wk"][data-v="none"]'); continue; }
@@ -181,7 +186,7 @@ async function run(browser, sc){
     R.N0 = N0;
     const resNum = async () => p.evaluate(() => { const r = document.querySelector('.rtx:not([hidden])'); const g = id => r.querySelector('#' + id) ? r.querySelector('#' + id).textContent : ''; return {big: g('hBig'), max: g('hMax'), at: g('hAt'), left: g('hLeft'), k: g('hK')}; });
     let RN = await resNum();
-    const bigAge = /(\d+)세에/.exec(RN.big); const expBig = N0.last > 100 ? '100세 넘어서' : (N0.last + 1) + '세';
+    const bigAge = /(\d+)세에/.exec(RN.big); const expBig = N0.last > 100 ? '100세 넘어서' : N0.last >= (N0.plan || 95) ? N0.last + '세' : (N0.last + 1) + '세';   // 1.0.58: 계획 나이까지 버티면 'N세까지 쓸 수 있어요'
     if (!(RN.big.includes(expBig))) issue('C', `결과 큰 글 «${RN.big}» vs 엔진 lastAge ${N0.last}`);
     // 매달 꺼내 쓰는 곳: 시기마다 꺼내는 돈 − 세금 = 손에 남는 돈, 손에 남는 돈 = 생활비(모자라지 않는 시기)
     const chips = await p.$$eval(T + ' #chips button', bs => bs.map(b => b.textContent));
@@ -216,7 +221,7 @@ async function run(browser, sc){
     RN = await resNum();
     const N1 = await p.evaluate(async () => { const N = await rtxPlanNow(); return {last: N.r.lastAge, max: N.max, spend: N.p.spendMonthly, ra: N.p.retireAge}; }); R.N1 = N1;
     if (money(RN.max) !== Math.round(N1.max / 1e4) && N1.max < 4.99e7) issue('C', `적용 후 결과 '최대로 쓰면' ${RN.max} vs 다른 화면 계산(rtxPlanNow) ${Math.round(N1.max / 1e4)}만원`);
-    if (!RN.big.includes(N1.last > 100 ? '100세 넘어서' : (N1.last + 1) + '세')) issue('C', `적용 후 결과 큰 글 «${RN.big}» vs rtxPlanNow lastAge ${N1.last}`);
+    if (!RN.big.includes(N1.last > 100 ? '100세 넘어서' : N1.last >= (N0.plan || 95) ? N1.last + '세' : (N1.last + 1) + '세')) issue('C', `적용 후 결과 큰 글 «${RN.big}» vs rtxPlanNow lastAge ${N1.last}`);
     // ── 계산 내역: 모든 시기 ──
     await p.click(T + ' #mTax'); for (let i = 0; i < 80; i++) { if (await p.$(T + ' #stg')) break; await wait(250); }
     if (!(await p.$(T + ' #stg'))) { issue('계산 내역', '탭이 안 나옴'); await scan('계산 내역'); }
@@ -283,7 +288,7 @@ async function run(browser, sc){
         await wait(300); await scan('레포트'); await shot('report-end');
         const lead = await p.evaluate(T => document.querySelector(T + ' .lead').textContent, T);
         const repMax = await p.evaluate(T => { const k = [...document.querySelectorAll(T + ' .kv.hl')].find(x => /최대로 쓰면/.test(x.textContent)); return k ? k.querySelector('b.num').textContent : ''; }, T);
-        const expLead = NR.last > 100 ? '100세 넘어서까지' : NR.last + '세까지';
+        const expLead = NR.last > 100 ? '100세 넘어서까지' : NR.last >= (N0.plan || 95) ? NR.last + '세까지' : (NR.last + 1) + '세에 자산이 바닥나요';   // 1.0.58
         if (!(NR.last < NR.ra ? /자산이 모자라요/.test(lead) : lead.replace(/\s/g, '').includes(expLead.replace(/\s/g, '')))) issue('C', `레포트 리드 «${lead}» vs lastAge ${NR.last}`);   // 은퇴 첫해부터 모자라면 '자산이 모자라요'
         if (!lead.includes(NR.ra + '세에 은퇴') && !/^지금(부터)?/.test(lead)) issue('C', `레포트 리드 은퇴 나이 «${lead}» vs ${NR.ra}`);   // 이미 은퇴: '지금부터'
         if (!lead.includes((NR.spend / 1e4).toLocaleString('ko-KR') + '만원') && NR.spend < 1e8) issue('C', `레포트 리드 생활비 «${lead}» vs ${NR.spend / 1e4}만원(슬라이더 반영)`);

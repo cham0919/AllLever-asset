@@ -23,7 +23,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const SAVED = RTX.load(), APP = (SAVED && SAVED.dev) || rtxAppData(), LEDGER = APP.ledger;   // dev: 테스트 모드 예시 상황
   const NEW = () => ({couple: null, by: {me: null, sp: null}, ra: 55, spend: LEDGER.spend || 300, sal: {me: null, sp: null},
     sev: {me: {m: null, amt: null, yrs: null, unk: true}, sp: {m: null, amt: null, yrs: null, unk: true}},
-    nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},
+    nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1}, npsStartSp: {m: 'normal', y: 1},
     inc: {me: null, sp: null}, biz: {me: null, sp: null}, ptab: 'me',
     work: null, wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
     saving: LEDGER.saving > 0 ? LEDGER.saving : 0, mode: null, acc: [],
@@ -33,6 +33,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     asm: {infl: 2, cash: 2, savG: null, houseG: null}});   // 계산 가정(%). savG·houseG가 null이면 물가만큼
   // 저장된 입력 + 자산 탭 최근 잔액. 계좌는 자산 탭 항목(key)으로 맞추고, 계좌 번호로 저장한 값(종목·저축 비율)도 새 번호로 옮겨요
   const S = Object.assign(NEW(), SAVED && SAVED.st ? JSON.parse(JSON.stringify(SAVED.st)) : {});
+  if (SAVED && SAVED.st && !SAVED.st.npsStartSp) S.npsStartSp = Object.assign({}, S.npsStart);   // 예전 저장값: 배우자도 나와 같은 시기였어요
   { const old = S.acc || [], byKey = new Map(old.map((a, i) => [a.key, [a, i]])), map = {};
     S.acc = APP.acc.map((x, i) => { const s = byKey.get(x.key); if (!s) return {key: x.key, n: x.n, k: x.k, v: x.v};
       map[s[1]] = i; const a = Object.assign({}, s[0], {key: x.key, n: x.n}); if (S.mode !== 'direct' || a.v == null) a.v = x.v; if (!a.k) a.k = x.k; return a; });
@@ -40,6 +41,13 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     S.accHold = re(S.accHold); S.newHold = re(S.newHold); S.saveShare = re(S.saveShare); S.editAcc = S.editNew = null; }
   const S0 = JSON.stringify(S);   // 연 때의 입력값(확인 화면에서 바뀌었는지 비교)
   const CA = () => Retire.npsClaimAge(S.by.me || NOW - 40);   // 출생연도별 국민연금 받는 나이
+  // 사람마다: 받는 나이, 아직 안 받는 사람(시기를 고를 수 있는 사람), 고른 시기(배우자는 npsStartSp, 예전 저장값은 나와 같게)
+  const CAw = w => Retire.npsClaimAge(S.by[w] || NOW - 40);
+  const NSW = () => people().filter(w => CAw(w) > NOW - (S.by[w] || NOW - 40));
+  const NSQ = w => w === 'sp' ? (S.npsStartSp || (S.npsStartSp = Object.assign({}, S.npsStart))) : S.npsStart;
+  const NSTXT = () => { const t = w => { const q = NSQ(w), a = NSW().includes(w) && q.m !== 'normal' ? CAw(w) + (q.m === 'early' ? -q.y : q.y) : CAw(w);
+      return `<b>${a}세</b>부터${NSW().includes(w) && q.m !== 'normal' ? ` (${q.m === 'early' ? '일찍' : '늦게'})` : ''}`; };
+    return S.couple ? `국민연금은 나 ${t('me')} · 배우자 ${t('sp')}` : `국민연금은 ${t('me')}`; };
   // 국민연금 '잘 몰라요': 연봉을 모르는 사람(바로 넣기·지금 소득 없음)은 낸 동안 평균 월급을 따로 받아요
   const NPS_A = Math.round(RULES['국민연금.A값']['2026'] / 1e4);   // 전체 가입자 평균 소득월액(만원)
   const npsIncNeed = w => S.nps === 'auto' && (S.mode === 'direct' || !(S.sal[w] > 0 || S.biz[w] > 0));
@@ -134,13 +142,23 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         ROOT.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const w = b.dataset.up; S.npsY[w] = Math.min(45, S.npsY[w] + 1); $('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },
       ok: () => people().every(w => S.npsY[w] != null)},
     npsStart: {
-      html: () => { const q = S.npsStart, pct = q.m === 'early' ? -6 * q.y : q.m === 'late' ? 7.2 * q.y : 0;
-        return `<h1 class="q">국민연금을<br>언제부터 받을까요?</h1><p class="qs">${S.by.me}년생은 <b style="color:var(--ink)">${CA()}세</b>부터 받아요. 최대 5년 앞당기거나 미룰 수 있어요.</p>
-        <div class="opts">${opt('ns0', q.m === 'normal', CA() + '세부터', '정해진 나이에 받아요')}${opt('ns1', q.m === 'early', '일찍 받기', '1년 앞당길 때마다 6%씩 줄어요')}${opt('ns2', q.m === 'late', '늦게 받기', '1년 미룰 때마다 7.2%씩 늘어요')}</div>
-        ${q.m !== 'normal' ? `<div class="stepper"><button type="button" id="dn" aria-label="1년 줄이기">−</button><b><span>${q.y}</span><small>년 ${q.m === 'early' ? '앞당겨' : '미뤄'}</small></b><button type="button" id="up" aria-label="1년 늘리기">+</button></div>
-          <p class="hint"><b>${CA() + (q.m === 'early' ? -q.y : q.y)}세</b>부터 받고, 금액은 <b>${pct > 0 ? '+' : ''}${Math.round(pct * 10) / 10}%</b>가 돼요.</p>` : ''}`; },
-      bind: () => { on('ns0', () => { S.npsStart.m = 'normal'; go(1); }); on('ns1', () => { S.npsStart.m = 'early'; render(); }); on('ns2', () => { S.npsStart.m = 'late'; render(); });
-        on('dn', () => { S.npsStart.y = Math.max(1, S.npsStart.y - 1); render(); }); on('up', () => { S.npsStart.y = Math.min(5, S.npsStart.y + 1); render(); }); },
+      // 국민연금 받는 시기: 사람마다 따로(이미 받는 나이가 지난 사람은 빼요). 혼자면 큰 선택지, 부부면 사람마다 한 줄 선택(1.0.57 점검)
+      html: () => { const ws = NSW(), one = ws.length === 1 && !S.couple;
+        const pctOf = q => q.m === 'early' ? -6 * q.y : q.m === 'late' ? 7.2 * q.y : 0;
+        const hint = (w, q) => q.m !== 'normal' ? `<div class="stepper" style="margin-top:${one ? 24 : 10}px"><button type="button" data-nsd="${w}" aria-label="1년 줄이기">−</button><b><span>${q.y}</span><small>년 ${q.m === 'early' ? '앞당겨' : '미뤄'}</small></b><button type="button" data-nsu="${w}" aria-label="1년 늘리기">+</button></div>
+          <p class="hint"><b>${CAw(w) + (q.m === 'early' ? -q.y : q.y)}세</b>부터 받고, 금액은 <b>${pctOf(q) > 0 ? '+' : ''}${Math.round(pctOf(q) * 10) / 10}%</b>가 돼요.</p>` : '';
+        if (one) { const q = NSQ('me');
+          return `<h1 class="q">국민연금을<br>언제부터 받을까요?</h1><p class="qs">${S.by.me}년생은 <b style="color:var(--ink)">${CAw('me')}세</b>부터 받아요. 최대 5년 앞당기거나 미룰 수 있어요.</p>
+          <div class="opts">${opt('ns0', q.m === 'normal', CAw('me') + '세부터', '정해진 나이에 받아요')}${opt('ns1', q.m === 'early', '일찍 받기', '1년 앞당길 때마다 6%씩 줄어요')}${opt('ns2', q.m === 'late', '늦게 받기', '1년 미룰 때마다 7.2%씩 늘어요')}</div>${hint('me', q)}`; }
+        return `<h1 class="q">국민연금을<br>언제부터 받을까요?</h1><p class="qs">태어난 해마다 받는 나이가 달라요. 사람마다 최대 5년 앞당기거나 미룰 수 있어요. 1년 앞당기면 6%씩 줄고, 미루면 7.2%씩 늘어요.</p>
+          ${people().map(w => { const q = NSQ(w);
+            if (!ws.includes(w)) return `<div class="flab">${WHO[w]} · ${S.by[w]}년생</div><p class="hint" style="margin:0">이미 받는 나이(${CAw(w)}세)가 지나서 그대로 계산해요.</p>`;
+            return `<div class="flab">${WHO[w]} · ${S.by[w]}년생은 ${CAw(w)}세부터</div>${seg('ns_' + w, [['normal', CAw(w) + '세부터'], ['early', '일찍'], ['late', '늦게']], q.m)}${hint(w, q)}`; }).join('')}`; },
+      bind: () => { const one = NSW().length === 1 && !S.couple;
+        if (one) { on('ns0', () => { NSQ('me').m = 'normal'; go(1); }); on('ns1', () => { NSQ('me').m = 'early'; render(); }); on('ns2', () => { NSQ('me').m = 'late'; render(); }); }
+        else people().forEach(w => bindSeg('ns_' + w, v => { NSQ(w).m = v; render(); }));
+        ROOT.querySelectorAll('[data-nsd]').forEach(b => b.onclick = () => { const q = NSQ(b.dataset.nsd); q.y = Math.max(1, q.y - 1); render(); });
+        ROOT.querySelectorAll('[data-nsu]').forEach(b => b.onclick = () => { const q = NSQ(b.dataset.nsu); q.y = Math.min(5, q.y + 1); render(); }); },
       ok: () => true},
     work: {
       html: () => { people().forEach(w => { const a = NOW - S.by[w]; if (S.wk[w].to <= a) S.wk[w].to = Math.min(100, a + 5); });   // 이미 그 나이가 지났으면 '몇 살까지' 기본값을 지금 나이 + 5로
@@ -171,7 +189,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         return `<h1 class="q">${D ? '은퇴할 때 자산을<br>계좌별로 넣어 주세요' : '이 자산으로<br>계산할게요'}</h1><p class="qs">${D ? '지금 돈 가치로 넣어요. 자산 탭 잔액을 미리 채워 뒀어요. 퇴직금을 받는다면 받을 계좌에 더해 주세요. 모두' : '자산 탭 최근 잔액이에요. 모두'} <b style="color:var(--ink)" id="acTot">${won(tot)}</b>${need ? `. <b style="color:var(--bad)">${need}개</b>는 종류를 골라 주세요.` : '.'}</p>
         <div class="acc">${S.acc.map((a, i) => `<div class="ac"><span><b>${esc(a.n)}</b>${D ? `<label class="acv"><input id="av${i}" inputmode="numeric" value="${a.v}" aria-label="${esc(a.n)} 은퇴할 때 금액"><em>만원</em></label>` : `<small>${won(a.v)}</small>`}</span><button type="button" data-i="${i}" class="${a.k ? '' : 'need'}">${a.k || '종류 고르기'} ⌄</button></div>
           ${openAcc === i ? `<div class="kinds">${KINDS.map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>` : ''}`).join('')}</div>
-        <p class="hint">계좌 종류마다 세금이 달라요. 차처럼 꺼내 쓰지 않는 것은 "빼기"를 고르세요.</p>`; },
+        <p class="hint">계좌 종류마다 세금이 달라요. 차처럼 꺼내 쓰지 않는 것은 "빼기"를 고르세요.</p>${S.acc.filter(a => a.k === 'ISA').length > (S.couple ? 2 : 1) ? `<p class="hint" style="color:var(--bad)">ISA는 한 사람이 한 계좌만 가질 수 있어요. ISA가 ${S.acc.filter(a => a.k === 'ISA').length}개예요. 다른 종류의 계좌가 아닌지 확인해 주세요.</p>` : ''}`; },
       bind: () => { if (S.mode === 'direct') S.acc.forEach((a, i) => inp('av' + i, v => { a.v = v || 0; $('acTot').textContent = won(S.acc.filter(x => x.k !== '빼기').reduce((t, x) => t + x.v, 0)); }));
         ROOT.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { openAcc = openAcc === +b.dataset.i ? -1 : +b.dataset.i; render(); });
         ROOT.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S.acc[openAcc].k = b.dataset.k; openAcc = -1; render(); }); },
@@ -180,10 +198,10 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
       html: () => `<h1 class="q">누구 이름으로 된<br>계좌인가요?</h1><p class="qs">세금은 사람마다 따로 매겨져서 명의가 중요해요. 해외주식 이익 250만원 공제, 연금 1년 1,500만원 한도, 금융소득 2,000만원 기준이 한 사람마다 있어요.</p>
         <div class="acc">${S.acc.filter(a => a.k !== '빼기').map(a => { const i = S.acc.indexOf(a), joint = a.k === '현금';
           return `<div class="hc"><div class="hch"><b>${esc(a.n)}</b><span class="hint" style="margin:0">${a.k} · ${won(a.v)}</span></div><div class="chips" style="margin-top:8px">${(joint ? ['나', '배우자', '공동명의'] : ['나', '배우자']).map(o => `<button type="button" data-own="${i}" data-o="${o}" class="${(a.o || '나') === o ? 'on' : ''}">${o}</button>`).join('')}</div>
-            ${a.o === '공동명의' ? `<div class="mis">${mini('js' + i, a.js ?? 50, '%', '내 몫')}<div class="mi ro"><span>배우자 몫</span><span class="miv"><b>${100 - (a.js ?? 50)}</b><em>%</em></span></div></div>` : ''}</div>`; }).join('')}</div>
+            ${a.o === '공동명의' ? `<div class="mis">${mini('js' + i, a.js ?? 50, '%', '내 몫')}<div class="mi ro"><span>배우자 몫</span><span class="miv"><b id="js${i}_o">${100 - (a.js ?? 50)}</b><em>%</em></span></div></div>` : ''}</div>`; }).join('')}</div>
         <p class="hint">주식·ISA·연금 계좌는 한 사람 이름으로 계산해요. 공동명의 예금은 이자를 몫대로 나눠 각자의 금융소득으로 계산해요.</p>`,
       bind: () => { ROOT.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { const x = S.acc[+b.dataset.own]; x.o = b.dataset.o; if (x.o === '공동명의' && x.js == null) x.js = 50; render(); });
-        S.acc.forEach((a, i) => inp('js' + i, v => { a.js = v == null ? null : Math.min(100, v); })); },
+        S.acc.forEach((a, i) => inp('js' + i, v => { a.js = v == null ? null : Math.min(100, v); const o = $('js' + i + '_o'); if (o) o.textContent = 100 - (a.js ?? 50); })); },
       ok: () => S.acc.every(a => a.o !== '공동명의' || (a.js != null && a.js >= 0 && a.js <= 100)), next: '이대로 좋아요'},
     pensionSrc: {
       html: () => `<h1 class="q">연금 계좌에 이런 돈이<br>들어 있나요?</h1><p class="qs">꺼낼 때 붙는 세금이 돈마다 달라요. 없으면 비워 두세요.</p>
@@ -207,7 +225,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           return `<div class="hc"><div class="hch"><b>${esc(a.n)}</b><span class="hint" style="margin:0">${a.k} · 지금 ${won(a.v)}</span></div>
             ${a.bu ? '' : mini('bs' + i, a.bs, '만원', '넣은 원금')}<div class="chips" style="margin-top:8px"><button type="button" data-bu="${i}" class="${a.bu ? 'on' : ''}">모르겠어요</button></div>
             ${a.bu ? '<p class="hint">잔액을 원금으로 보고 계산해요. 세금이 실제보다 적게 나올 수 있어서 결과에 "추정"으로 표시해요.</p>' : ''}</div>`; }).join('')}</div>
-        <p class="hint">국내 상장 주식은 조금 가진 사람이면 팔아도 세금이 없어서 묻지 않아요.</p>`,
+        ${S.acc.some(a => a.k === '국내주식') ? '<p class="hint">국내 상장 주식은 조금 가진 사람이면 팔아도 세금이 없어서 묻지 않아요.</p>' : ''}`,
       bind: () => { S.acc.forEach((a, i) => inp('bs' + i, v => a.bs = v)); ROOT.querySelectorAll('[data-bu]').forEach(b => b.onclick = () => { const a = S.acc[+b.dataset.bu]; a.bu = !a.bu; render(); }); },
       ok: () => S.acc.filter(a => basisAcc(a)).every(a => a.bu || a.bs != null)},
     invest: {
@@ -256,7 +274,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
       ok: () => true},
     newEdit: {
       html: () => { const i = S.editNew, a = S.acc[i], H = S.newHold[i];
-        if (SHELTER(a.k)) return listHtml(a, H, true, `새로 넣는 돈 · 1년에 ${won(saveOf(i))}`) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>';
+        if (SHELTER(a.k)) return listHtml(a, H, true, `지금 ${won(a.v)} · 새로 넣는 돈`, `1년에 ${won(saveOf(i))}`) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>';
         return holdHtml(`${esc(a.n)}에 새로 넣는 돈으로<br>무엇을 사나요?`, `1년에 ${won(saveOf(i))} · ${a.k}`, H, 'n', false) + '<button type="button" class="skip" id="nreset">지금과 같게 되돌리기</button>'; },
       bind: () => { const i = S.editNew, a = S.acc[i]; if (SHELTER(a.k)) listBind(S.newHold[i], true); else holdBind(S.newHold[i], 'n');
         on('nreset', () => { delete S.newHold[i]; S.editNew = null; render(); ROOT.scrollTo(0, 0); }); },
@@ -270,7 +288,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         <div class="acc">${S.houses.map((h, i) => `<div class="hc"><div class="hch"><b>${houseName(i)}</b>${i ? `<button type="button" class="hdel" data-del="${i}">빼기</button>` : ''}</div>
             <div class="mis">${mini('hp' + i, h.pub, '만원', '공시가격')}${mini('hs' + i, h.since, '년', '취득 연도 (모르면 비움)')}</div>
             ${S.couple ? `<div class="flab2">명의</div><div class="chips" style="margin-top:4px">${['나', '배우자', '공동명의'].map(o => `<button type="button" data-ho="${i}" data-v="${o}" class="${(h.o || '나') === o ? 'on' : ''}">${o}</button>`).join('')}</div>
-              ${h.o === '공동명의' ? `<div class="mis">${mini('hj' + i, h.js ?? 50, '%', '내 지분')}<div class="mi ro"><span>배우자 지분</span><span class="miv"><b>${100 - (h.js ?? 50)}</b><em>%</em></span></div></div>` : ''}` : ''}
+              ${h.o === '공동명의' ? `<div class="mis">${mini('hj' + i, h.js ?? 50, '%', '내 지분')}<div class="mi ro"><span>배우자 지분</span><span class="miv"><b id="hj${i}_o">${100 - (h.js ?? 50)}</b><em>%</em></span></div></div>` : ''}` : ''}
             <div class="flab2">쓰임</div><div class="chips" style="margin-top:4px">${[['live', '내가 사는 집'], ['rent', '세 준 집'], ['empty', '비어 있는 집']].map(([v, t]) => `<button type="button" data-hu="${i}" data-v="${v}" class="${h.use === v ? 'on' : ''}">${t}</button>`).join('')}</div>
             ${h.use === 'rent' ? `<div class="mis">${mini('hr' + i, h.rent, '만원', '한 달 월세')}${mini('hd' + i, h.dep, '만원', '보증금')}</div>
               <div class="chips"><button type="button" data-hreg="${i}" class="${h.reg ? 'on' : ''}">주택임대사업자로 등록했어요</button></div>
@@ -280,7 +298,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           <button type="button" class="hadd" id="hadd">+ 집 추가</button></div>
         <div class="err" id="err" hidden></div>
         <p class="hint">취득 연도는 오래 가진 1주택의 종부세 공제에 써요(모르면 비워 두세요. 올해 취득한 것으로 보고 보수적으로 계산해요). ${S.couple ? '지분은 사람마다 매기는 종부세와 월세 소득에, ' : ''}임대사업자 등록은 월세 세금의 필요경비·공제에 써요.</p>`,
-      bind: () => { S.houses.forEach((h, i) => { inp('hp' + i, v => h.pub = v); inp('hs' + i, v => h.since = v); inp('hr' + i, v => h.rent = v); inp('hd' + i, v => h.dep = v); inp('hx' + i, v => h.exp = v); inp('hj' + i, v => h.js = v == null ? null : Math.min(100, v)); });
+      bind: () => { S.houses.forEach((h, i) => { inp('hp' + i, v => h.pub = v); inp('hs' + i, v => h.since = v); inp('hr' + i, v => h.rent = v); inp('hd' + i, v => h.dep = v); inp('hx' + i, v => h.exp = v); inp('hj' + i, v => { h.js = v == null ? null : Math.min(100, v); const o = $('hj' + i + '_o'); if (o) o.textContent = 100 - (h.js ?? 50); }); });
         ROOT.querySelectorAll('[data-hu]').forEach(b => b.onclick = () => { S.houses[+b.dataset.hu].use = b.dataset.v; render(); });
         ROOT.querySelectorAll('[data-ho]').forEach(b => b.onclick = () => { const h = S.houses[+b.dataset.ho]; h.o = b.dataset.v; if (h.o === '공동명의' && h.js == null) h.js = 50; render(); });
         ROOT.querySelectorAll('[data-hxu]').forEach(b => b.onclick = () => { const h = S.houses[+b.dataset.hxu]; h.expU = h.expU === false; render(); });
@@ -307,7 +325,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           ['salary', P.map(w => `${S.couple ? WHO[w] + ' ' : ''}${[S.sal[w] ? `연봉 <b>${won(S.sal[w])}</b>` : '', S.biz[w] ? `사업 순수입 <b>${won(S.biz[w])}</b>` : ''].filter(Boolean).join(' + ') || '버는 돈 없음'}`).join(' · ')],
           ...(earners().length ? [['severance', earners().map(w => `${S.couple ? WHO[w] + ' ' : ''}퇴직금 ${S.sev[w].m === 'yes' ? `은퇴할 때 약 <b>${won(sevAt(w).amt)}</b>${S.sev[w].unk ? ' (연봉으로 계산)' : ''}` : S.sev[w].m === 'dc' ? '퇴직연금에 쌓임' : '없음'}`).join(' · ')]] : []),
           ['nps', S.nps === 'know' ? `국민연금 한 달 <b>${won(S.npsAmt.me)}</b>${S.couple ? ` · 배우자 ${won(S.npsAmt.sp)}` : ''}` : `국민연금은 <b>${S.npsY.me}년</b>${S.couple ? `·배우자 ${S.npsY.sp}년` : ''} 낸 것으로 대신 계산해요${people().filter(npsIncNeed).map(w => ` · ${S.couple ? WHO[w] + ' ' : ''}평균 월급 ${won(S.npsInc[w] || NPS_A)}`).join('')}`],
-          ['npsStart', S.npsStart.m === 'normal' ? `국민연금은 <b>${CA()}세</b>부터` : `국민연금은 <b>${CA() + (S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.y)}세</b>부터 (${S.npsStart.m === 'early' ? '일찍' : '늦게'})`],
+          ['npsStart', NSTXT()],
           ['work', S.work ? people().filter(w => S.wk[w].on).map(w => `${S.couple ? WHO[w] + ' ' : ''}한 달 <b>${won(S.wk[w].amt)}</b> ${S.wk[w].kind === '근로' ? '월급' : '순수입'} (${S.wk[w].to}세까지)`).join(' · ') : '은퇴 후 버는 돈 없음'],
           ...(S.mode !== 'direct' ? [['saving', `은퇴 전까지 1년에 <b>${won(S.saving)}</b>씩 모아요`]] : []),
           ['acc', `${S.mode === 'direct' ? '은퇴할 때 ' : ''}자산 <b>${won(tot)}</b> (${S.acc.filter(a => a.k !== '빼기').length}개)`],
@@ -367,7 +385,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   // 한 화면의 답에 따라 새로 나오는 화면들
   const CHILD = {mode: ['salary', 'severance', 'saving', 'acc'], who: ['birth', 'salary'], salary: ['severance'], nps: ['npsYears'], acc: ['owner', 'pensionSrc', 'basis', 'invest'], invest: ['investAll', 'investPer'],
     saving: ['saveTo'], saveTo: ['saveSplit', 'saveBuy'], saveSplit: ['saveBuy'], house: ['houseDetail']};
-  const flow = () => ['intro', 'who', 'birth', 'retire', 'mode', 'spend', ...(S.mode !== 'direct' && S.by.me + S.ra > NOW ? ['salary', ...(earners().length ? ['severance'] : [])] : []), 'nps', ...(S.nps === 'auto' ? ['npsYears'] : []), ...(CA() > NOW - S.by.me ? ['npsStart'] : []), 'work', ...(S.mode !== 'direct' && S.by.me + S.ra > NOW ? ['saving'] : []),
+  const flow = () => ['intro', 'who', 'birth', 'retire', 'mode', 'spend', ...(S.mode !== 'direct' && S.by.me + S.ra > NOW ? ['salary', ...(earners().length ? ['severance'] : [])] : []), 'nps', ...(S.nps === 'auto' ? ['npsYears'] : []), ...(NSW().length ? ['npsStart'] : []), 'work', ...(S.mode !== 'direct' && S.by.me + S.ra > NOW ? ['saving'] : []),
     'acc', ...(S.couple ? ['owner'] : []), ...(S.acc.some(a => PENSION(a.k)) ? ['pensionSrc'] : []), ...(S.acc.some(basisAcc) ? ['basis'] : []),
     ...(invAcc().length ? ['invest', ...(S.invest === 'all' ? ['investAll'] : S.invest === 'per' ? ['investPer'] : [])] : []),
     ...(S.mode !== 'direct' && S.saving > 0 && S.by.me + S.ra > NOW ? ['saveTo', ...(S.saveMode === 'set' ? ['saveSplit'] : []), ...(buyAcc().length ? ['saveBuy'] : [])] : []),
@@ -388,10 +406,10 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   }
   // 계좌 안 구성 — 목록(A2 시안 11/29): 줄을 누르면 아래에서 고치기 창
   const sayTxt = H => { const m = holdSum(H); return m.w === 100 ? `합쳐서 1년에 ${m.r}%쯤 불어나고,<br>배당은 ${m.d}% 나와요` : `비중을 합쳐 100%가 되게 해 주세요<br><span class="gray">지금 ${m.w}%</span>`; };
-  function listHtml(a, H, nd, sub){
-    return `<div class="lhd"><small>${a.k} 계좌 ${esc(a.n)}${sub ? ' · ' + sub : ''}</small><div class="lamt">${won(a.v)}</div></div>
+  function listHtml(a, H, nd, sub, big){
+    return `<div class="lhd"><small>${a.k} 계좌 ${esc(a.n)}${sub ? ' · ' + sub : ''}</small><div class="lamt">${big || won(a.v)}</div></div>
       <p class="say" id="lsay">${nd ? sayTxtNd(H) : sayTxt(H)}</p>
-      <div class="llist">${H.map((h, i) => `<button type="button" class="lit" data-le="${i}"><span><b>${h.nm ? esc(h.nm) : '이름 없음'}</b><small>수익률 ${h.r ?? '-'}%${nd ? '' : `, 배당 ${h.d ?? '-'}%`}</small></span><strong>${h.w || 0}%</strong><i aria-hidden="true">›</i></button>`).join('')}
+      <div class="llist">${H.map((h, i) => `<button type="button" class="lit" data-le="${i}"><span><b>${h.nm ? esc(h.nm) : '종목 ' + (i + 1)}</b><small>수익률 ${h.r ?? '-'}%${nd ? '' : `, 배당 ${h.d ?? '-'}%`}</small></span><strong>${h.w || 0}%</strong><i aria-hidden="true">›</i></button>`).join('')}
         <button type="button" class="hadd" id="ladd">+ 나눠서 더 넣기</button></div>
       <p class="ltip">누르면 비중과 수익률을 고칠 수 있어요.${nd ? ` ${a.k} 안에서는 배당·매매차익에 그때 세금이 없어 수익률만 넣어요.` : ''}</p>`;
   }
@@ -431,8 +449,9 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const big = (id, v, unit, ph) => `<label class="big"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${unit}"><em>${unit}</em></label>${unit === '만원' ? `<div class="conv" id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</div>` : ''}`;
   const mini = (id, v, unit, label) => `<label class="mi"><span>${label}</span><span class="miv"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></span>${unit === '만원' ? `<small id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</small>` : ''}</label>`;
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, ''); const v = num(el.value); set(v); const c = $(id + '_c'); if (c) c.textContent = v >= 1000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
-  const chipsTo = (id, set) => ROOT.querySelectorAll('.chips [data-v]').forEach(b => b.onclick = () => { set(+b.dataset.v); $(id).value = b.dataset.v; { const c = $(id + '_c'); if (c) c.textContent = +b.dataset.v >= 1000 ? '= ' + won(+b.dataset.v) : ''; } ROOT.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', x === b)); check(); });
+  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, ''); const v = num(el.value); set(v); if (CHIP_FOR === id) ROOT.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', +x.dataset.v === v)); const c = $(id + '_c'); if (c) c.textContent = v >= 1000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
+  let CHIP_FOR = null;   // 칩과 이어진 입력칸: 직접 입력하면 같은 값의 칩만 선택돼 보여요
+  const chipsTo = (id, set) => (CHIP_FOR = id, ROOT.querySelectorAll('.chips [data-v]').forEach(b => b.onclick = () => { set(+b.dataset.v); $(id).value = b.dataset.v; { const c = $(id + '_c'); if (c) c.textContent = +b.dataset.v >= 1000 ? '= ' + won(+b.dataset.v) : ''; } ROOT.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', x === b)); check(); }));
   const curKey = () => { const k = flow()[cur]; return k === 'investPer' && S.editAcc != null ? 'holdEdit' : k === 'saveBuy' && S.editNew != null ? 'newEdit' : k; };
   const TABDONE = {salary: w => incDone(w), work: w => !S.work || workDone(w)};
   const tabNext = () => { const f = TABDONE[curKey()]; if (!S.couple || !f || (curKey() === 'work' && !S.work) || !f(curP())) return null; return people().find(w => w !== curP() && !f(w)) || null; };

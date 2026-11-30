@@ -23,7 +23,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const SAVED = RTX.load(), APP = (SAVED && SAVED.dev) || rtxAppData(), LEDGER = APP.ledger;   // dev: 테스트 모드 예시 상황
   const NEW = () => ({couple: null, by: {me: null, sp: null}, ra: 55, spend: LEDGER.spend || 300, sal: {me: null, sp: null},
     sev: {me: {m: null, amt: null, yrs: null, unk: true}, sp: {m: null, amt: null, yrs: null, unk: true}},
-    nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1},
+    nps: null, npsAmt: {me: null, sp: null}, npsY: {me: null, sp: null}, npsInc: {me: null, sp: null}, npsStart: {m: 'normal', y: 1}, npsStartSp: {m: 'normal', y: 1},
     inc: {me: null, sp: null}, biz: {me: null, sp: null}, ptab: 'me',
     work: null, wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
     saving: LEDGER.saving > 0 ? LEDGER.saving : 0, mode: null, acc: [],
@@ -33,6 +33,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     asm: {infl: 2, cash: 2, savG: null, houseG: null}});   // 계산 가정(%). savG·houseG가 null이면 물가만큼
   // 저장된 입력 + 자산 탭 최근 잔액. 계좌는 자산 탭 항목(key)으로 맞추고, 계좌 번호로 저장한 값(종목·저축 비율)도 새 번호로 옮겨요
   const S = Object.assign(NEW(), SAVED && SAVED.st ? JSON.parse(JSON.stringify(SAVED.st)) : {});
+  if (SAVED && SAVED.st && !SAVED.st.npsStartSp) S.npsStartSp = Object.assign({}, S.npsStart);   // 예전 저장값: 배우자도 나와 같은 시기였어요
   { const old = S.acc || [], byKey = new Map(old.map((a, i) => [a.key, [a, i]])), map = {};
     S.acc = APP.acc.map((x, i) => { const s = byKey.get(x.key); if (!s) return {key: x.key, n: x.n, k: x.k, v: x.v};
       map[s[1]] = i; const a = Object.assign({}, s[0], {key: x.key, n: x.n}); if (S.mode !== 'direct' || a.v == null) a.v = x.v; if (!a.k) a.k = x.k; return a; });
@@ -40,6 +41,13 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     S.accHold = re(S.accHold); S.newHold = re(S.newHold); S.saveShare = re(S.saveShare); S.editAcc = S.editNew = null; }
   const S0 = JSON.stringify(S);   // 연 때의 입력값(확인 화면에서 바뀌었는지 비교)
   const CA = () => Retire.npsClaimAge(S.by.me || NOW - 40);   // 출생연도별 국민연금 받는 나이
+  // 사람마다: 받는 나이, 아직 안 받는 사람(시기를 고를 수 있는 사람), 고른 시기(배우자는 npsStartSp, 예전 저장값은 나와 같게)
+  const CAw = w => Retire.npsClaimAge(S.by[w] || NOW - 40);
+  const NSW = () => people().filter(w => CAw(w) > NOW - (S.by[w] || NOW - 40));
+  const NSQ = w => w === 'sp' ? (S.npsStartSp || (S.npsStartSp = Object.assign({}, S.npsStart))) : S.npsStart;
+  const NSTXT = () => { const t = w => { const q = NSQ(w), a = NSW().includes(w) && q.m !== 'normal' ? CAw(w) + (q.m === 'early' ? -q.y : q.y) : CAw(w);
+      return `<b>${a}세</b>부터${NSW().includes(w) && q.m !== 'normal' ? ` (${q.m === 'early' ? '일찍' : '늦게'})` : ''}`; };
+    return S.couple ? `국민연금은 나 ${t('me')} · 배우자 ${t('sp')}` : `국민연금은 ${t('me')}`; };
   // 국민연금 '잘 몰라요': 연봉을 모르는 사람(바로 넣기·지금 소득 없음)은 낸 동안 평균 월급을 따로 받아요
   const NPS_A = Math.round(RULES['국민연금.A값']['2026'] / 1e4);   // 전체 가입자 평균 소득월액(만원)
   const npsIncNeed = w => S.nps === 'auto' && (S.mode === 'direct' || !(S.sal[w] > 0 || S.biz[w] > 0));

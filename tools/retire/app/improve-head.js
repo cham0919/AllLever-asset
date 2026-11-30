@@ -11,7 +11,10 @@ function rtxImproveOpen(){
 }
 async function rtxImproveBuild(ROOT){
   const N = await rtxPlanNow(); if (!N || !ROOT.isConnected) return;
-  const E = Retire, P = N.p, baseOpt = N.opt, baseMax = N.max;
+  const P = N.p, baseOpt = N.opt, baseMax = N.max;
+  // 같은 방법 조합으로 여러 번 계산하지 않게 결과를 기억해요(휴대폰에서 이 화면이 느렸던 원인)
+  const SIM = new Map(), E = Object.assign({}, Retire, {simulate: (p, a, o) => { if (p !== P || a) return Retire.simulate(p, a, o);
+    const k = JSON.stringify(o || null); if (!SIM.has(k)) SIM.set(k, Retire.simulate(p, a, o)); return SIM.get(k); }});
   const [W, WO] = await Promise.all([rtxCalc('improve', P, baseOpt), rtxCalc('without', P, baseOpt)]);
   const allMax = await rtxCalc('monthly', P, W.A.opt);
   if (!ROOT.isConnected) return;

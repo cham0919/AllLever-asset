@@ -1076,8 +1076,12 @@ const NEWS = [
   { id: 'openIsa', acc: 'isa', work: true, title: 'ISA를 만들어 해마다 2,000만원까지 넣고 3년마다 연금계좌로 옮기기' },
   { id: 'giftToSpouse', couple: true, title: '해외주식 절반을 배우자 이름으로' }
 ];
-function improvements2(p0) {
-  const baseOpt = optimize(p0);
+// base: 지금 결과에 쓰는 방법(사용자가 이미 적용한 방법 포함). 이미 적용한 방법은 후보에서 빼고, 나머지는 base 위에 더했을 때로 잰다
+const MANUAL = ['fillPension', 'openIsa', 'giftToSpouse'];
+const manualOf = o => Object.fromEntries(MANUAL.filter(k => o && o[k]).map(k => [k, true]));
+function withBaseExtras(o, base) { if (base && base.divMix && !o.divMix) o.divMix = base.divMix; return o; }
+function improvements2(p0, base) {
+  const baseOpt = base || optimize(p0);
   const b = simulate(p0, null, baseOpt), plan = b.params.planAge;
   const working = p0.annualSaving > 0 && b.rows.some(x => x.phase === 'work');
   const couple = b.params.persons.length === 2;
@@ -1085,11 +1089,12 @@ function improvements2(p0) {
 
   const list = [];
   for (const m of NEWS) {
+    if (baseOpt[m.id]) continue;   // 이미 적용한 방법
     if (m.acc && hasAcc(p0, m.acc)) continue;
     if (m.work && !working) continue;
     if (m.couple && !couple) continue;
     if (m.id === 'giftToSpouse' && p0.retireAge - (b.params.baseYear - b.params.birthYear) < 1) continue;   // 1년 안에 팔면 이월과세
-    const opt = optimize(p0, { [m.id]: true });
+    const opt = withBaseExtras(optimize(p0, Object.assign(manualOf(baseOpt), { [m.id]: true })), baseOpt);
     const r = simulate(p0, null, opt);
     list.push({ id: m.id, title: m.title, opt, saving: netWealthAt(r, plan) - netWealthAt(b, plan), monthlyGain: planScore(p0, opt, baseM).m - baseM, lastAge: r.lastAge, baseLastAge: b.lastAge });
   }
@@ -1152,8 +1157,9 @@ function divMixAdvice(p0, baseOpt) {
 
 // 계획 개선하기 "함께 하면": 직접 해야 하는 방법들을 효과 큰 것부터 하나씩 더해 보고, 최대 월 생활비(같으면 잔여 자산)가
 // 좋아질 때만 넣는다. 배당 비중 조정은 그때까지 넣은 방법을 바탕으로 다시 찾는다. 반환: {opt, ids(넣은 것), skipped(뺀 것)}
-function improveAll(p0, ids) {
-  let opt = optimize(p0), best = planScore(p0, opt, 0);
+function improveAll(p0, ids, start) {
+  let opt = start || optimize(p0), best = planScore(p0, opt, 0);
+  const keep = manualOf(start);   // 이미 적용한 방법은 그대로 두고 그 위에 더한다
   const left = ids.slice(), used = [], skipped = [];
   for (;;) {
     let pick = null, pOpt = null, pv = best;
@@ -1170,8 +1176,8 @@ function improveAll(p0, ids) {
   }
   // 마지막에 한 번: 고른 방법을 바탕으로 계좌 안 방법을 다시 고르고, 배당 비중도 다시 찾는다(좋아질 때만)
   if (used.some(k => k !== 'divMix')) {
-    let o = optimize(p0, Object.fromEntries(used.filter(k => k !== 'divMix').map(k => [k, true])));
-    if (used.includes('divMix')) { const d = divMixAdvice(p0, o); if (d.best) o = d.best.opt; }
+    let o = optimize(p0, Object.assign({}, keep, Object.fromEntries(used.filter(k => k !== 'divMix').map(k => [k, true]))));
+    if (used.includes('divMix') || (start && start.divMix)) { const d = divMixAdvice(p0, withBaseExtras(o, start)); o = d.best ? d.best.opt : withBaseExtras(o, start); }
     const v = planScore(p0, o, best.m);
     if (better(v, best)) { opt = o; best = v; }
   }

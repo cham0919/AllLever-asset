@@ -27,7 +27,7 @@ rep('aria-label="고치기"', 'aria-label="수정"');
 // ── 11/29 점검 반영 ──
 // 8) 자산 탭 계좌 이름·직접 넣은 종목 이름은 화면에 넣을 때 이스케이프(공유받은 시트 이름 등)
 mid = mid.split('${a.n}').join('${esc(a.n)}').split('${r.n}').join('${esc(r.n)}').split('${x.a.n}').join('${esc(x.a.n)}')
-  .split("${h.nm || ''}").join("${esc(h.nm || '')}").split("${h.nm || '이름 없음'}").join("${h.nm ? esc(h.nm) : '이름 없음'}");
+  .split("${h.nm || ''}").join("${esc(h.nm || '')}").split("${h.nm || '종목 ' + (i + 1)}").join("${h.nm ? esc(h.nm) : '종목 ' + (i + 1)}");
 if (/\$\{(a\.n|r\.n|x\.a\.n)\}|\$\{h\.nm \|\|/.test(mid)) throw new Error('이스케이프 안 된 이름이 남았어요');
 // 4) 퇴직금 질문: 부부는 같은 해에 은퇴(내 출생연도 + 은퇴 나이)
 rep('const earners = () => people().filter(w => S.sal[w] > 0 && S.by[w] + S.ra > NOW);', 'const earners = () => people().filter(w => S.sal[w] > 0 && S.by.me + S.ra > NOW);   // 부부는 같은 해에 은퇴');
@@ -42,6 +42,11 @@ rep("${S.couple ? people().map(w => `<div class=\"flab\">${WHO[w]}</div>${st(w)}
 rep("10년보다 적으면 연금으로 받을 수 없어요.</p>`; },", "10년보다 적으면 연금으로 받을 수 없어요.${people().some(npsIncNeed) ? ` 평균 월급을 비워 두면 전체 가입자 평균(약 ${NPS_A}만원)으로 계산해요. 국민연금에는 월 41만~659만원까지만 반영돼요.` : ''}</p>`; },");
 rep("$('ny_' + w).textContent = S.npsY[w]; }); },\n      ok: () => true},\n    npsStart: {", "$('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },\n      ok: () => people().every(w => S.npsY[w] != null)},\n    npsStart: {");   // 나중에 '배우자와 함께'로 바꾸면 배우자 낸 기간을 꼭 물어봐요
 rep("${S.couple ? `·배우자 ${S.npsY.sp}년` : ''} 낸 것으로 대신 계산해요`", "${S.couple ? `·배우자 ${S.npsY.sp}년` : ''} 낸 것으로 대신 계산해요${people().filter(npsIncNeed).map(w => ` · ${S.couple ? WHO[w] + ' ' : ''}평균 월급 ${won(S.npsInc[w] || NPS_A)}`).join('')}`");
+// 24) 국민연금 받는 시기: 사람마다 따로(배우자는 S.npsStartSp). 화면 코드는 setup-npsstart.js
+{ const a = mid.indexOf('    npsStart: {'), b = mid.indexOf('      ok: () => true},', a); if (a < 0 || b < 0) throw new Error('국민연금 시기 화면을 못 찾음');
+  mid = mid.slice(0, a) + fs.readFileSync(path.join(__dirname, 'setup-npsstart.js'), 'utf8').replace(/\n$/, '') + mid.slice(b + '      ok: () => true},'.length); }
+rep("...(CA() > NOW - S.by.me ? ['npsStart'] : []), 'work',", "...(NSW().length ? ['npsStart'] : []), 'work',");
+rep("['npsStart', S.npsStart.m === 'normal' ? `국민연금은 <b>${CA()}세</b>부터` : `국민연금은 <b>${CA() + (S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.y)}세</b>부터 (${S.npsStart.m === 'early' ? '일찍' : '늦게'})`],", "['npsStart', NSTXT()],");
 const out = fs.readFileSync(path.join(__dirname, 'setup-head.js'), 'utf8') + mid + '\n' + fs.readFileSync(path.join(__dirname, 'setup-tail.js'), 'utf8');
 fs.writeFileSync(path.join(__dirname, '../../../js/rtx-setup.js'), out);
 console.log('js/rtx-setup.js', out.split('\n').length, '줄');

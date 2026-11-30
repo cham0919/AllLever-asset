@@ -42,7 +42,8 @@ function shortWon(n){
   const a = Math.abs(Math.round(n)), s = n<0 ? '-' : '';
   if (a >= 1e8){ let e = Math.floor(a/1e8), m = Math.round((a%1e8)/1e4); if (m>=10000){e++;m=0}
     return s + e.toLocaleString('ko-KR') + '억' + (m ? ' ' + m.toLocaleString('ko-KR') + '만' : '') + '원'; }
-  if (a >= 1e4) return s + Math.round(a/1e4).toLocaleString('ko-KR') + '만원';
+  if (a >= 1e5) return s + Math.round(a/1e4).toLocaleString('ko-KR') + '만원';
+  if (a >= 1e4) return s + (Math.round(a/1e3)/10) + '만원';   // 10만원 아래는 소수 한 자리(47,000원이 5만원으로 보이지 않게)
   return s + a.toLocaleString('ko-KR') + '원';
 }
 const money = n => S.unit === 'full' ? won(n) : shortWon(n);

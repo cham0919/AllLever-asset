@@ -499,7 +499,11 @@ function editRep(ri, direct){
     if ($('#rpList')) $('#rpList').onclick = openReps;
     const months = () => Array.from({length: 13 - m}, (_, i) => m + i);
     const save = rep => { const oid = old ? repId(old) : null, ops = [];
-      for (const mm of months()){ const L = (Y.reps[mm] || []).filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
+      // 새로 만든 반복이 이번 달에 이미 지난 날이면 다음 달부터 넣어요(지난 날짜에 거래가 바로 생기지 않게)
+      const now = new Date(), past = !old && rep && y === now.getFullYear() && m === now.getMonth() + 1 && rep.day < now.getDate();
+      if (past && m === 12){ toast('이번 달 날짜가 지나서 올해는 넣을 달이 없어요. 내년 가계부에서 추가해 주세요'); closeEd(); return; }
+      if (past) toast(`이번 달 ${rep.day}일은 지나서 다음 달부터 넣어요`);
+      for (const mm of months().filter(mm => !past || mm > m)){ const L = (Y.reps[mm] || []).filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
         ops.push({t: 'reps', y, m: mm, reps: rep ? [...L, rep] : L}); }
       closeEd(); commit(ops); applyReps(); };
     $('#edSave').onclick = () => { keep(); if (st.amt == null || Number.isNaN(st.amt) || st.amt <= 0) return toast('금액을 넣어 주세요'); if (!st.name) return toast('항목을 골라 주세요');

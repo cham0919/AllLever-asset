@@ -180,8 +180,8 @@ function editAssetMonth(m, bigSel){
   const net = () => { let t = 0; for (const a of list){ const v = V.get(a) ?? 0; t += a.big === '부채' ? -v : v; } return t; };
   const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length;
   openEd(`<h4>${m}월 말 잔액 <button class="ex" id="edX">닫기</button></h4>
-    ${big === '부채' ? '<div class="esub">남은 금액을 양수로 적어요</div>' : ''}
     <div class="eseg">${BIGS.map(b => `<button data-b="${b}"${b === big ? ' class="on"' : ''}>${b}</button>`).join('')}</div>
+    ${big === '부채' ? '<div class="esub">남은 금액을 양수로 적어요</div>' : ''}
     ${mids.map(md => `<div class="agrp"><button class="agh mtag" data-mid="${esc(md)}" aria-label="중분류 ${esc(md)} 관리"><b>${esc(md)}</b>${big !== '부채' ? (homeGroupOf({big, mid: md}) ? `<span class="hg">${HOME_KEYS[homeGroupOf({big, mid: md})]}</span>` : '<span class="hg none">없음</span>') : ''}<em class="num" data-sum="${esc(md)}"></em><i>›</i></button>
       <div class="agb">${its.filter(a => a.mid === md).map(rowH).join('')}</div></div>`).join('') || '<div class="ecard"><p class="note" style="margin:0">항목이 없어요</p></div>'}
     <button class="eadd agadd" id="adA">+ ${big} 항목 추가</button>

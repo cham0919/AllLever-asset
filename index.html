@@ -572,12 +572,23 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 .ymlabel{min-width:132px;text-align:center;font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
 #ntcBtn{position:relative}#ntcBtn.new::after{content:"";position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:#F04452;box-shadow:0 0 0 2px var(--card)}
 #svNotice.new{color:#F04452;font-weight:700}
-.ntc{background:var(--card);border-radius:16px;padding:16px 16px 14px;margin:0 0 10px}
-.ntc .d{font-size:12.5px;color:var(--sub)}
-.ntc b{display:block;margin-top:4px;font-size:16px;font-weight:800;color:var(--ink);line-height:1.4}
-.ntc.new b::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;vertical-align:middle;border-radius:50%;background:#F04452}
-.ntc p{margin:8px 0 0;font-size:14.5px;line-height:1.6;color:var(--sub);word-break:keep-all;overflow-wrap:break-word}
-.ntc-l{margin-top:10px;font-size:14px;font-weight:700;color:var(--accent);padding:4px 0}
+.npop{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);right:12px;width:min(320px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:var(--card);border-radius:18px;box-shadow:0 10px 36px rgba(0,0,0,.18);z-index:71;padding:6px 0}
+.ndim{position:fixed;inset:0;background:rgba(20,20,24,.18);z-index:70}
+.npop h6{margin:10px 16px 6px;font-size:13px;color:var(--sub);font-weight:700}
+.npop .ne{margin:8px 16px 14px;font-size:14px;color:var(--sub)}
+.nrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 16px;border-top:1px solid var(--line)}
+.nrow > div{flex:1;min-width:0}
+.nrow b{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;color:var(--ink);line-height:1.4}
+.nrow b i{width:6px;height:6px;border-radius:50%;background:#F04452;flex:none}
+.nrow span{display:block;margin-top:3px;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nrow em{display:block;margin-top:4px;font-style:normal;font-size:12px;color:var(--faint)}
+.npop .all{display:block;width:100%;padding:12px 16px;border-top:1px solid var(--line);font-size:14px;font-weight:700;color:var(--accent);text-align:center}
+.nlist{background:var(--card);border-radius:16px;overflow:hidden}.nlist .nrow{padding:14px 16px}.nlist .nrow:first-child{border-top:0}
+.nlist .nrow::after{content:"›";color:var(--faint);font-size:18px}
+.ndet{padding:4px 4px 24px}.ndet .d{font-size:13px;color:var(--sub)}
+.ndet h3{margin:6px 0 14px;font-size:21px;font-weight:800;line-height:1.4;color:var(--ink);word-break:keep-all}
+.ndet p{margin:0;font-size:15.5px;line-height:1.75;color:var(--ink);word-break:keep-all;overflow-wrap:break-word}
+.sbk2{justify-self:start;color:var(--accent);font-size:15px;font-weight:600;padding:6px 2px}
 .ymlabel .ymr{display:block;margin-top:1px;font-size:12.5px;font-weight:600;color:var(--sub);letter-spacing:0}
 .cal .d .cmk{font-size:9.5px;font-style:normal;font-weight:700;color:var(--accent);margin-right:2px;letter-spacing:-.03em}.cal .d.today .cmk{color:inherit}
 .wsh-bg{position:fixed;inset:0;z-index:85;display:flex;align-items:flex-end;background:rgba(20,20,24,.38);opacity:0;transition:opacity .2s}
@@ -664,8 +675,8 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     </div>
     <div style="display:flex;gap:8px;align-items:center;min-width:0">
       <div class="status" id="status"></div>
-      <button class="icon-btn" id="ntcBtn" aria-label="공지사항"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
       <button class="icon-btn" id="syncBtn" aria-label="동기화"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></button>
+      <button class="icon-btn" id="ntcBtn" aria-label="공지사항" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
       <button class="icon-btn" id="setBtn" aria-label="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
   </div>
@@ -842,6 +853,10 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 <div class="spage" data-page="notice">
   <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>공지사항</b><span></span></div>
   <div id="ntcList"></div>
+</div>
+<div class="spage" data-page="noticeView">
+  <div class="shead"><button class="sbk2" id="ntvBack">‹ 뒤로</button><b>공지사항</b><span></span></div>
+  <article class="ndet" id="ntvBody"></article>
 </div>
 <div class="spage" data-page="contact">
   <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>문의하기</b><span></span></div>

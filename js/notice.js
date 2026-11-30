@@ -1,17 +1,17 @@
-// 공지사항: 오른쪽 위 종 버튼 + 설정 › 공지사항
+// 공지사항: 오른쪽 위 종 버튼(한 줄 목록) → 글 상세 · 전체 보기(공지 목록) → 글 상세, 설정 › 정보 › 공지사항
 // 글은 GitHub 저장소의 'notices' 브랜치 notices.json 한 파일이에요 (앱 화면에서 쓰는 기능 없음, 앱 업데이트 없이 바뀜).
 //  - 받는 곳은 이 주소 하나뿐(CSP connect-src에도 이것만 열어요). 개인정보·기록은 보내지 않아요(그냥 파일 받기).
-//  - 글은 글자로만 보여줘요(HTML 안 씀). 링크는 alllever.app·앱스토어 주소만 열어요.
-//  - 읽은 글 표시는 이 기기에만 저장해요.
-// notices.json 모양: {"items":[{"id":"2026-12-01-period","date":"2026-12-01","title":"제목","body":"내용\n줄바꿈","link":"https://alllever.app/support.html"}]}
-const NOTICE_URL = 'https://raw.githubusercontent.com/cham0919/AllLever-asset/notices/notices.json';
-const NOTICE_LINK = /^https:\/\/(alllever\.app\/|apps\.apple\.com\/|play\.google\.com\/)/;
-const NT = {items: LS.get('notices', []) || [], at: LS.get('noticesAt', 0) || 0, busy: false};
+//  - 글은 글자로만 보여줘요(HTML 안 씀). 링크 기능은 없어요.
+//  - 읽은 글 표시는 이 기기에만 저장해요. 글 상세를 열어야 읽음이에요.
+// notices.json 모양: {"items":[{"id":"2026-12-01-period","date":"2026-12-01","title":"제목","body":"내용\n줄바꿈"}]}
+const NOTICE_URL = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/notices.json';
+const NT = {items: LS.get('notices', []) || [], at: LS.get('noticesAt', 0) || 0, busy: false, cur: null, from: null};
+const ntCtl = v => String(v || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
 const ntClean = j => (Array.isArray(j?.items) ? j.items : []).slice(0, 50).map(x => ({
-  id: String(x?.id || '').slice(0, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : '',
-  title: String(x?.title || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 80), body: String(x?.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 2000),
-  link: typeof x?.link === 'string' && NOTICE_LINK.test(x.link) ? x.link.slice(0, 300) : ''})).filter(x => x.id && x.title)
+  id: ntCtl(x?.id).slice(0, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : '',
+  title: ntCtl(x?.title).slice(0, 80), body: ntCtl(x?.body).slice(0, 2000)})).filter(x => x.id && x.title)
   .sort((a, z) => z.date.localeCompare(a.date));
+NT.items = ntClean({items: NT.items});
 const ntRead = () => new Set(LS.get('noticeRead', []) || []);
 const ntUnread = () => { const r = ntRead(); return NT.items.filter(x => !r.has(x.id)).length; };
 async function noticeFetch(force){
@@ -29,24 +29,55 @@ async function noticeFetch(force){
 }
 function noticePaint(){
   const n = ntUnread();
-  $('#ntcBtn').classList.toggle('new', n > 0); $('#ntcBtn').setAttribute('aria-label', n ? `공지사항 새 글 ${n}개` : '공지사항');
+  $('#ntcBtn').classList.toggle('new', n > 0); $('#ntcBtn').setAttribute('aria-label', n ? `공지사항 안 읽은 글 ${n}개` : '공지사항');
   $('#svNotice').textContent = n ? '새 글' : ''; $('#svNotice').classList.toggle('new', n > 0);
   if (S.tab === 'settings' && S.spage === 'notice') noticeList();
+  if ($('.npop')) noticePopFill();
 }
 const ntDate = d => d ? d.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$1. $2. $3.') : '';
+const ntFirst = x => x.body.split('\n').map(s => s.replace(/^[•·\-\s]+/, '').trim()).find(Boolean) || '';
+const ntRow = (x, r) => `<button class="nrow" data-n="${esc(x.id)}"><div><b>${r.has(x.id) ? '' : '<i aria-label="안 읽음"></i>'}${esc(x.title)}</b><span>${esc(ntFirst(x))}</span><em>${esc(ntDate(x.date))}</em></div></button>`;
+// 종: 최근 3개 한 줄 목록
+function noticePopFill(){
+  const el = $('.npop'), r = ntRead();
+  el.innerHTML = `<h6>공지사항</h6>${NT.items.slice(0, 3).map(x => ntRow(x, r)).join('') || '<p class="ne">공지사항이 없어요</p>'}${NT.items.length ? '<button class="all">전체 보기</button>' : ''}`;
+  el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { noticePopClose(); noticeView(b.dataset.n, false); });
+  el.querySelector('.all')?.addEventListener('click', () => { noticePopClose(); noticeAll(); });
+}
+function noticePopClose(){ $('.npop')?.remove(); $('.ndim')?.remove(); $('#ntcBtn').setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', ntKey, true); }
+const ntKey = e => { if (e.key === 'Escape'){ e.preventDefault(); noticePopClose(); $('#ntcBtn').focus(); } };
+function noticePop(){
+  if ($('.npop')) return noticePopClose();
+  const dim = document.createElement('div'); dim.className = 'ndim'; dim.onclick = noticePopClose;
+  const el = document.createElement('div'); el.className = 'npop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '공지사항');
+  document.body.append(dim, el); noticePopFill(); $('#ntcBtn').setAttribute('aria-expanded', 'true');
+  document.addEventListener('keydown', ntKey, true); el.querySelector('button')?.focus({preventScroll: true});
+  noticeFetch(true);
+}
+// 전체 보기: 공지 목록
 function noticeList(){
-  const el = $('#ntcList'), r = ntRead();
-  el.innerHTML = NT.items.length ? NT.items.map(x => `<article class="ntc${r.has(x.id) ? '' : ' new'}"><div class="d">${esc(ntDate(x.date))}</div><b>${esc(x.title)}</b>
-    <p>${esc(x.body).replace(/\n/g, '<br>')}</p>${x.link ? `<button class="ntc-l" data-l="${esc(x.link)}">자세히 보기 ›</button>` : ''}</article>`).join('')
-    : '<p class="note" style="text-align:center;margin-top:28px">공지사항이 없어요</p>';
-  el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (NOTICE_LINK.test(b.dataset.l)) openExternal(b.dataset.l); });
+  const r = ntRead();
+  $('#ntcList').innerHTML = NT.items.length ? `<div class="nlist">${NT.items.map(x => ntRow(x, r)).join('')}</div>` : '<p class="note" style="text-align:center;margin-top:28px">공지사항이 없어요</p>';
+  $('#ntcList').querySelectorAll('[data-n]').forEach(b => b.onclick = () => noticeView(b.dataset.n, true));
 }
-function noticeShow(){
-  noticeList();
-  LS.set('noticeRead', [...new Set([...ntRead(), ...NT.items.map(x => x.id)])].slice(-200));   // 본 글은 읽음
-  setTimeout(noticePaint, 0); noticeFetch(true);
+function noticeAll(){ openSheet('notice'); noticeList(); noticeFetch(true); }
+// 글 상세 (fromList: 목록에서 들어옴 → 뒤로 가면 목록, 아니면 원래 보던 화면)
+function noticeView(id, fromList){
+  const x = NT.items.find(v => v.id === id); if (!x) return;
+  NT.cur = id; NT.from = fromList ? 'list' : {tab: S.tab, spage: S.spage};
+  if (fromList){ syncSheet(); sPage('noticeView'); } else openSheet('noticeView');
+  $('#ntvBack').textContent = fromList ? '‹ 공지사항' : '‹ 뒤로';
+  $('#ntvBody').innerHTML = `<div class="d">${esc(ntDate(x.date))}</div><h3>${esc(x.title)}</h3><p>${esc(x.body).replace(/\n/g, '<br>')}</p>`;
+  LS.set('noticeRead', [...new Set([...ntRead(), id])].slice(-200)); noticePaint();
 }
-$('#ntcBtn').onclick = () => { openSheet('notice'); noticeShow(); };
-document.querySelector('[data-go="notice"]')?.addEventListener('click', () => setTimeout(noticeShow, 0));
+// 상세에서 뒤로 (버튼·밀기·안드로이드 뒤로 모두 여기로)
+function noticeBack(){
+  if (NT.from === 'list'){ sPage('notice', true); noticeList(); return; }
+  const f = NT.from || {tab: 'home'}; NT.from = null;
+  if (f.tab === 'settings'){ syncSheet(); sPage(f.spage && f.spage !== 'noticeView' ? f.spage : 'main', true); if (f.spage === 'notice') noticeList(); } else go(f.tab);
+}
+$('#ntcBtn').onclick = noticePop;
+$('#ntvBack').onclick = () => goBack();
+document.querySelector('[data-go="notice"]')?.addEventListener('click', () => setTimeout(() => { noticeList(); noticeFetch(true); }, 0));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') noticeFetch(); });
 noticePaint(); setTimeout(() => noticeFetch(), 1500);

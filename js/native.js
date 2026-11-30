@@ -195,10 +195,12 @@ function budgetCross(before, after){
 }
 function budgetSnap(ops){
   const out = {};
-  for (const o of ops) if (o.t === 'tx' && o.y && o.m){ const k = o.y + '-' + o.m; if (out[k]) continue;
-    const Y = S.years?.[o.y]; if (!Y) continue;
-    const bud = (Y.budget[o.m] || []).filter(i => EXP_KINDS.includes(i.kind)).reduce((a, i) => a + (i.bud || 0), 0);
-    out[k] = {bud, exp: (Y.budget[o.m] || []).filter(i => EXP_KINDS.includes(i.kind)).reduce((a, i) => a + toDate(o.y, o.m, i), 0)}; }   // 오늘까지 쓴 돈(미리 넣은 반복 거래 제외)
+  for (const o of ops) if (o.t === 'tx' && o.y && o.m){
+    // 한 달 기준을 쓰면 거래 날짜가 들어가는 기간으로 봐요 (지운 거래는 날짜를 시트 거래에서 찾아요)
+    const d = o.tx?.d || (S.years?.[o.y]?.tx?.[o.m] || []).find(t => t.id === o.tx?.id)?.d || 1, lb = perLabel(D0(o.y, o.m, d)), k = lb.y + '-' + lb.m; if (out[k]) continue;
+    if (!S.years?.[lb.y]) continue;
+    const L = perItems(lb.y, lb.m).filter(i => EXP_KINDS.includes(i.kind));
+    out[k] = {bud: L.reduce((a, i) => a + (i.bud || 0), 0), exp: L.reduce((a, i) => a + toDate(lb.y, lb.m, i), 0)}; }   // 오늘까지 쓴 돈(미리 넣은 반복 거래 제외)
   return out;
 }
 

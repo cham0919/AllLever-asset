@@ -67,13 +67,18 @@ const close = async p => { await p.evaluate(() => { if (document.querySelector('
 const S = (name, fn, opt = {}) => SCREENS.push({name, fn, ...opt});
 // 처음 화면
 S('처음-소개', async p => { await p.evaluate(() => { S.ob = {step: 'intro', path: null}; saveOb(); S.years = {}; S.model = null; render(); }); }, {fresh: true});
-S('처음-목표', async p => { await p.evaluate(() => { S.ob = {step: 'goal', path: 'google'}; render(); }); });
-S('처음-구글시트', async p => { await p.evaluate(() => { S.ob = {step: 'google', path: 'google'}; render(); }); });
+S('처음-누구와', async p => { await p.evaluate(() => { S.ob = {step: 'who', with: 'together', path: 'google'}; render(); }); });
+S('처음-어디에', async p => { await p.evaluate(() => { S.ob = {step: 'where', with: 'together', path: 'google'}; render(); }); });
+S('처음-목표', async p => { await p.evaluate(() => { S.ob = {step: 'goal', with: 'solo', path: 'google'}; render(); }); });
+S('처음-시트(함께)', async p => { await p.evaluate(() => { S.ob = {step: 'sheet', with: 'together', path: 'google', sheet: 'new'}; render(); }); });
+S('처음-초대링크안내', async p => { await p.evaluate(() => { S.ob = {step: 'join', with: 'together', path: 'google', sheet: 'join'}; render(); }); });
 // 가계부·자산 (예시 데이터를 이 기기 저장으로)
 const ledger = async p => { await p.evaluate(async () => { if (S.meta.source === 'local' && yearsList().length) return; const ys = {}; await xlsxReady(); for (const f of ['demo2025.xlsx', 'demo.xlsx']) { const r = await fetch(f); const md = parseWorkbook(await r.arrayBuffer()); ys[md.year] = md; } finishOb(); setYears(ys, {source: 'local'}); setYear(new Date().getFullYear()); }); };
 S('홈', async p => { await ledger(p); await p.evaluate(() => go('home')); });
 S('가계부-달력', async p => { await p.evaluate(() => { go('budget'); S.bview = 'cal'; render(); }); });
 S('가계부-예산', async p => { await p.evaluate(() => { S.bview = 'bud'; render(); }); });
+S('가계부-달력(25일 기준)', async p => { await p.evaluate(() => { setPeriod({day: 25, hol: true}); S.month.budget = 3; S.sel = null; S.bview = 'cal'; render(); }); });
+S('가계부-예산(25일 기준)', async p => { await p.evaluate(() => { S.bview = 'bud'; render(); setPeriod({day: 1, hol: false}); }); });
 S('레포트-월간', async p => { await p.evaluate(() => { S.bview = 'rep'; S.rview = 'm'; render(); }); });
 S('레포트-연간', async p => { await p.evaluate(() => { S.bview = 'rep'; S.rview = 'y'; render(); }); });
 S('거래-입력', async p => { await p.evaluate(() => { S.bview = 'cal'; render(); editTx(null); }); });
@@ -84,7 +89,7 @@ S('자산-입력', async p => { await p.evaluate(() => editAssetMonth(new Date()
 S('자산-입력(부채)', async p => { await p.evaluate(() => { const b = [...document.querySelectorAll('#ed .eseg button')].find(x => /부채/.test(x.textContent)); b && b.click(); }); });
 S('목표', async p => { await close(p); await close(p); await p.evaluate(() => { S.gview = 'goal'; go('analysis'); }); });
 S('설정', async p => { await p.evaluate(() => openSheet()); });
-for (const pg of ['google', 'share', 'view', 'use', 'lock', 'noti', 'goal', 'contact']) S('설정-' + pg, async p => { await p.evaluate(() => openSheet()); await p.waitForTimeout(300); await p.evaluate(pg => sPage(pg), pg); await p.waitForTimeout(300); });
+for (const pg of ['google', 'share', 'view', 'use', 'lock', 'noti', 'goal', 'contact', 'period']) S('설정-' + pg, async p => { await p.evaluate(() => openSheet()); await p.waitForTimeout(300); await p.evaluate(pg => sPage(pg), pg); await p.waitForTimeout(300); });
 // 은퇴 설계: 테스트 모드 예시 상황(부부)로 입력 단계를 끝까지 넘겨 보고 결과·개선·계산 내역·레포트
 const rtSample = async (p, base) => { await p.evaluate(() => { for (let i = 0; i < 8 && RTX.stack.length; i++) rtxPop(); closeSheet(); }); await p.waitForTimeout(350); await p.evaluate(base => { const x = rtxDevSample(base); rtClearAll(); RTX.save({done: true, st: x.st, dev: x.app}); S.gview = 'retire'; go('analysis'); }, base); };
 S('은퇴-첫화면', async p => { await rtSample(p, 'couple'); });

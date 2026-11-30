@@ -113,11 +113,16 @@ $('#shInvite').onclick = () => {
 $('#shPick').onclick = e => { const b = e.target.closest('button'); if (!b) return;
   if (shareSheets().filter(f => sh.pick[f.id] !== false).length <= 1) return toast('시트를 하나 이상 남겨 주세요');
   sh.pick[b.dataset.id] = false; haptic('light'); shPaint(); };
+// 초대할 메일 확인 (설정 › 공유, 처음 시작의 초대 화면 같이 써요) → 문제가 있으면 안내 문구
+function inviteCheck(email, files){
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '구글 계정 메일 주소를 확인해 주세요';
+  if (email === String(S.guser).toLowerCase()) return '내 계정은 초대할 수 없어요';
+  if (!files.length) return '공유할 시트를 골라 주세요';
+  return '';
+}
 $('#shNext').onclick = () => {
-  const email = $('#shEmail').value.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#shEmail').focus(); return toast('구글 계정 메일 주소를 확인해 주세요'); }
-  if (email === String(S.guser).toLowerCase()) return toast('내 계정은 초대할 수 없어요');
-  if (!shareSheets().some(f => sh.pick[f.id] !== false)) return toast('공유할 시트를 골라 주세요');
+  const email = $('#shEmail').value.trim().toLowerCase(), bad = inviteCheck(email, shareSheets().filter(f => sh.pick[f.id] !== false));
+  if (bad){ if (!/골라/.test(bad)) $('#shEmail').focus(); return toast(bad); }
   sh.email = email; sh.step = 'confirm'; shPaint();
 };
 $('#shBack').onclick = () => { sh.step = 'form'; shPaint(); };
@@ -143,16 +148,17 @@ async function sendInvite(link){
   try { if (Share){ await holdLock(() => Share.share({title: '머니머슬 공유', text})); return; } if (navigator.share){ await navigator.share({text}); return; } } catch(e){ if (/cancel/i.test(e?.message || '')) return; }
   try { await navigator.clipboard.writeText(link); toast('초대 링크를 복사했어요'); } catch(e){ toast('초대 링크: ' + link); }
 }
-$('#shGo').onclick = async () => {
-  if (sh.busy) return; sh.busy = true;
-  const files = shareSheets().filter(f => sh.pick[f.id] !== false), failed = [];
+// 시트를 상대 계정에 '수정' 권한으로 공유하고 일회용 초대 링크를 보내요. 성공하면 true
+async function shareInvite(email, files){
+  if (sh.busy) return false; sh.busy = true;
+  const failed = [];
   busy('공유하는 중이에요');
   try {
     const tok = await gToken(true); await shareInitTag();
-    const link = inviteLink(files, await newInviteCode(files, await tagOf(sh.email), tok));
+    const link = inviteLink(files, await newInviteCode(files, await tagOf(email), tok));
     for (const f of files){
       const q = new URLSearchParams({sendNotificationEmail: 'true', fields: 'id', emailMessage: `머니머슬 가계부를 공유했어요. 이 링크를 눌러 연결해 주세요: ${link}`});
-      try { await drive(`${encodeURIComponent(f.id)}/permissions?` + q, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({type: 'user', role: 'writer', emailAddress: sh.email})}, tok); }
+      try { await drive(`${encodeURIComponent(f.id)}/permissions?` + q, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({type: 'user', role: 'writer', emailAddress: email})}, tok); }
       catch(e){ failed.push(f.name); console.warn('share', f.id, e?.message); }
     }
     if (failed.length === files.length) throw new Error('공유하지 못했어요. 시트 주인 계정인지 확인해 주세요');
@@ -160,11 +166,13 @@ $('#shGo').onclick = async () => {
       await setProps(files, props, tok); LS.set('snames', {...shareNames(), [MY_TAG]: props['n.' + MY_TAG]}); }
     busy(); haptic('success');
     if (failed.length) toast(`공유하지 못한 시트: ${failed.join(', ')}`);
-    sh.email = ''; await shareOpen();
+    sh.email = ''; sh.busy = false; await shareOpen();
     await sendInvite(link);
-  } catch(e){ toast(e.message || '공유하지 못했어요'); }
+    return true;
+  } catch(e){ toast(e.message || '공유하지 못했어요'); return false; }
   finally { busy(); sh.busy = false; }
-};
+}
+$('#shGo').onclick = () => shareInvite(sh.email, shareSheets().filter(f => sh.pick[f.id] !== false));
 $('#shResend').onclick = async () => {   // 새 일회용 코드로 다시 보내기 (예전 링크는 만료)
   const m = sh.mates.find(x => x.own?.length); if (!m) return;
   const files = shareSheets().filter(f => m.own.includes(f.id));
@@ -268,24 +276,40 @@ function joinOpen(url){
   const ids = shareIds(url), code = joinCode(url); if (!ids.length) return toast('초대 링크를 확인해 주세요');
   if (!code || (LS.get('usedcodes', []) || []).includes(code)) return ask(EXPIRED, {ok: '확인', cancel: ''});   // 이 기기에서 이미 쓴 링크
   jn.ids = ids; jn.from = joinFrom(url); jn.code = code;
-  openSheet('join'); jPaint();
+  joinLayer();
 }
-function jPaint(){
-  $('#jFrom').textContent = jn.from || '알 수 없음';
-  $('#jCount').textContent = `${jn.ids.length}개`;
-  $('#jMe').textContent = S.guser || '로그인 전';
-  $('#jGo').textContent = S.guser ? '연결하기' : '구글로 로그인하고 연결하기';
+// 초대받은 가계부 연결 화면 (처음 시작과 같은 모양의 전체 화면)
+const joinTop = () => RTX.stack.at(-1)?.el?.querySelector('#jGo') ? RTX.stack.at(-1) : null;
+function joinLayer(){
+  const paint = ROOT => {
+    ROOT.innerHTML = obPage({bar: null, next: S.guser ? '연결하기' : '구글로 로그인하고 연결하기', nextId: 'jGo', skip: '취소', skipId: 'jCancel', html: `<h1 class="q">초대받은 가계부를<br>연결할까요?</h1>
+      <div class="opts" style="margin-top:20px"><div class="opt on" style="cursor:default"><span><b>보낸 사람</b><small id="jFrom">${esc(jn.from || '알 수 없음')}</small></span></div>
+      <div class="opt on" style="cursor:default"><span><b>가계부</b><small id="jCount">시트 ${jn.ids.length}개 · 조회 · 수정</small></span></div>
+      ${S.guser ? `<div class="opt" style="cursor:default"><span><b>내 계정</b><small id="jMe">${esc(S.guser)}</small></span></div>` : ''}</div>`});
+    ROOT.querySelector('#jCancel').onclick = () => { jn.ids = []; rtxBack(); };
+    ROOT.querySelector('#jGo').onclick = () => joinGo(() => paint(ROOT));
+  };
+  const top = joinTop(); if (top){ paint(top.el); return; }
+  rtxOpen('setup', ROOT => { paint(ROOT); });
 }
-$('#jGo').onclick = async () => {
+const jPaint = () => { const t = joinTop(); if (t) joinLayer(); };
+async function joinGo(repaint){
   if (!jn.ids.length) return;
   if (!(await leaveLocalOk())) return;
   if (!S.guser){
     if (!NATIVE){ LS.set('pjoin', jn); return gLogin('join'); }
     try { await nativeLogin(); } catch(e){ if (!e.canceled) toast(e.message); return; }
-    jPaint();
+    repaint?.();
   }
   await sharePick(jn.ids);
-};
+}
+// 연결을 마쳤을 때: 같은 가계부가 연결됐어요
+function joinDone(){
+  const build = ROOT => { ROOT.innerHTML = obPage({bar: null, next: '시작하기', nextId: 'jDone', html: `<h1 class="q">같은 가계부가<br>연결됐어요</h1>
+    <div class="intro"><div><em>✓</em><span>보낸 사람과 같은 시트를 함께 써요.</span></div><div><em>✓</em><span>한 사람이 입력하면 다른 사람 휴대폰에도 보여요.</span></div></div>`});
+    ROOT.querySelector('#jDone').onclick = () => { rtxBack(); go('home'); }; };
+  if (joinTop()) rtxReplace('setup', build); else rtxOpen('setup', build);
+}
 async function sharePick(ids){
   const nonce = b64url(crypto.getRandomValues(new Uint8Array(24)));
   const q = new URLSearchParams({file: ids.join(','), nonce, hint: S.guser});
@@ -321,15 +345,15 @@ async function shareFinish(ids, code){
     const used = () => code && LS.set('usedcodes', [...(LS.get('usedcodes', []) || []), code].slice(-50));   // 이 기기에서 쓴 링크 (다시 열면 바로 만료 안내)
     if (!found.length) return ask('이 계정으로는 열 수 없는 초대 링크예요.', {ok: '확인', cancel: ''});
     const docs = found.filter(d => d.ok).map(({ok, ...d}) => d);
-    if (!docs.length){ used(); if (S.spage === 'join') sPage('main'); return ask(EXPIRED, {ok: '확인', cancel: ''}); }
+    if (!docs.length){ used(); if (joinTop()) rtxBack(); return ask(EXPIRED, {ok: '확인', cancel: ''}); }
     const n = gAdd(docs); jn.ids = [];
-    if (S.spage === 'join') sPage('main');
     if (n) await syncGoogle(true, true); else toast('이미 연결된 시트예요');
     // 실제로 연결된 시트에만 '연결됨' 표시를 남겨요 (같은 연도 시트 변경을 취소했으면 남기지 않아요)
     const kept = docs.filter(d => S.gfiles.some(f => f.id === d.id));
     if (!kept.length) return;   // 같은 연도 시트 변경을 취소했으면 링크는 그대로 다시 쓸 수 있어요
     used();
     LS.set('sjoinedf', [...new Set([...(LS.get('sjoinedf', []) || []), ...kept.map(d => d.id)])]);   // 내가 공유받은 시트
+    joinDone();
     const props = {['j.' + MY_TAG]: '1', ['i.' + code]: null};   // 연결됨 표시 + 쓴 초대 코드 지우기 (일회용)
     if (!shareNames()[MY_TAG]) props['n.' + MY_TAG] = S.guser.split('@')[0];
     await setProps(kept, props, tok);

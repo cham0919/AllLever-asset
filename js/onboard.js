@@ -1,62 +1,80 @@
 // 처음 시작 · 앱만 사용하기 · 엑셀 내보내기
 // (app.js를 나눈 파일이에요. index.html의 순서대로 불러와 같은 전역 범위를 써요)
 /* ───────── 처음 시작 (온보딩) ─────────
-   앱 소개 → 시작 방법(구글로 시작 / 앱만 사용 / 예시로 둘러보기) → 목표 금액 → (구글) 새 시트 만들기 또는 기존 시트 고르기 */
+   한 화면에 질문 하나(은퇴 설계 입력과 같은 모양): 소개 → 누구와(혼자·함께) → 어디에(구글 시트·이 휴대폰) → 목표 순자산 → (구글) 시트 시작 방법
+   함께: 새로 만들거나 쓰던 시트를 고른 뒤 초대 화면(obInvite), 초대 링크를 받았으면 링크를 누르라는 안내
+   S.ob = {step, with: 'solo'|'together', path: 'google'|'local', sheet: 'new'|'mine'|'join'} (이 기기에 저장, 구글 로그인으로 화면을 떠났다 와도 이어서) */
 S.ob = LS.get('ob', {step: 'intro', path: null});
 const saveOb = () => LS.set('ob', S.ob);
+const obOpt = (v, on, t, d, dis) => `<button type="button" class="opt${on ? ' on' : ''}" data-v="${v}" aria-pressed="${on}"${dis ? ' aria-disabled="true" style="opacity:.45"' : ''}><span><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span><i></i></button>`;
+// 화면 한 장: 위(뒤로·진행 막대·n/N) + 본문 + 아래 버튼
+const obPage = o => `<div class="app"><div class="top">${o.back ? '<button type="button" class="back" id="obBack" aria-label="뒤로">‹</button>' : '<button type="button" class="back" hidden></button>'}<div class="prog"${o.bar == null ? ' style="visibility:hidden"' : ''}><i style="width:${o.bar || 0}%"></i></div><span class="cnt">${o.cnt || ''}</span></div>
+  <main class="body">${o.html}</main><div class="foot">${o.next ? `<button type="button" class="next" id="${o.nextId || 'obNext'}"${o.off ? ' disabled' : ''}>${o.next}</button>` : ''}${o.skip ? `<button type="button" class="skip" id="${o.skipId || 'obSkip'}">${o.skip}</button>` : ''}</div></div>`;
+const OB_BACK = {who: 'intro', where: 'who', goal: 'where', sheet: 'goal', join: 'sheet'};
+function obGo(step){ S.ob.step = step; saveOb(); render(); }
 function viewOnboard(){
-  document.body.classList.add('onboarding');
-  const st = S.ob.step, el = $('#view');
-  if (st === 'goal'){
-    const cur = 1e8, opts = [1e8, 5e8, 1e9, 2e9, 3e9];   // 처음 화면에서는 1억원을 기본으로 골라 둬요
-    el.innerHTML = `<section class="ob">
-      <div class="ob-step">2 / ${S.ob.path === 'google' ? 3 : 2}</div>
-      <h2>목표 순자산을 정해 주세요</h2>
-      <p class="ob-sub">목표 탭에서 달성 예상 시점과 계획 대비 진행을 보여줘요. 나중에 설정에서 바꿀 수 있어요.</p>
-      <div class="ob-chips">${opts.map(v => `<button data-v="${v}"${v === cur ? ' class="on"' : ''}>${money(v)}</button>`).join('')}</div>
-      <label class="field"><span>직접 입력 (억원)</span><input id="obGoal" type="number" inputmode="decimal" step="0.5" value="${cur / 1e8}"></label>
-      <button class="btn" id="obNext">${S.ob.path === 'google' ? '다음' : '시작하기'}</button>
-      <button class="btn ghost" id="obBack">뒤로</button></section>`;
-    el.querySelectorAll('.ob-chips button').forEach(b => b.onclick = () => { $('#obGoal').value = +b.dataset.v / 1e8;
-      el.querySelectorAll('.ob-chips button').forEach(x => x.classList.toggle('on', x === b)); });
-    $('#obBack').onclick = () => { S.ob = {step: 'intro', path: null}; saveOb(); render(); };
-    $('#obNext').onclick = () => {
-      const v = parseFloat($('#obGoal').value); if (!(v > 0)) return toast('목표 금액을 넣어 주세요');
-      S.goal = {...S.goal, target: Math.round(v * 1e8), planYear: new Date().getFullYear()}; LS.set('goal', S.goal);
-      if (S.ob.path === 'google'){ S.ob.step = 'google'; saveOb(); return render(); }
-      startLocal();
-    };
-    return;
-  }
-  if (st === 'google'){
-    el.innerHTML = `<section class="ob">
-      <div class="ob-step">3 / 3</div>
-      <h2>구글 시트를 연결해요</h2>
-      <p class="ob-sub">가계부와 자산은 <b>내 구글 드라이브의 시트</b>에 저장돼요. 앱은 내가 고르거나 앱에서 만든 시트만 볼 수 있어요.</p>
-      <button class="ob-card" id="obNew"><b>새 시트 만들기</b><span>처음이라면 추천해요. ${new Date().getFullYear()}년 빈 가계부·자산 시트를 드라이브에 만들어요.</span></button>
-      <button class="ob-card" id="obPick"><b>이미 쓰던 시트 고르기</b><span>이 앱 양식으로 만든 시트가 있다면 골라 주세요.</span></button>
-      <button class="btn ghost" id="obBack">뒤로</button></section>`;
-    $('#obNew').onclick = () => gCreate(new Date().getFullYear());
-    $('#obPick').onclick = () => gPick();
-    $('#obBack').onclick = () => { S.ob.step = 'goal'; saveOb(); render(); };
-    return;
-  }
-  el.innerHTML = `<section class="ob">
-    <div class="ob-hero"><img class="ob-logo" src="icon-180.png" alt=""><h2>머니머슬</h2>
-      <p class="ob-sub">가계부와 자산을 한곳에서 보고, 목표까지 얼마나 왔는지 확인해요.</p></div>
-    <ul class="ob-list">
-      <li><b>가계부</b><span>수입·지출·저축을 달마다 정리하고 예산과 비교해요.</span></li>
-      <li><b>자산</b><span>계좌별 잔액으로 순자산과 변화를 그래프로 보여줘요.</span></li>
-      <li><b>목표</b><span>지금 속도라면 목표에 언제 닿는지, 계획보다 빠른지 알려줘요.</span></li>
-    </ul>
-    <button class="btn" id="obGoogle"><span class="gmark" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>구글로 시작하기</button>
-    <button class="btn alt" id="obLocal">앱만 사용하기</button>
-    <button class="btn alt" id="obDemo">예시로 둘러보기</button></section>`;
-  $('#obGoogle').onclick = () => { if (!gReady()) return toast('구글 연결 설정이 아직 없어요'); S.ob = {step: 'goal', path: 'google'}; saveOb(); render(); };
-  $('#obLocal').onclick = () => { S.ob = {step: 'goal', path: 'local'}; saveOb(); render(); };
-  $('#obDemo').onclick = () => loadDemo();
+  document.body.classList.add('onboarding'); rtxStyle('setup');
+  const O = S.ob, st = OB_BACK[O.step] || O.step === 'intro' ? O.step : 'intro', N = O.path === 'local' ? 3 : 4, y = new Date().getFullYear(), tog = O.with === 'together';
+  let pg;
+  if (st === 'who') pg = {back: 1, bar: 100 / N, cnt: `1/${N}`, next: '다음', off: !O.with, html: `<h1 class="q">가계부를 누구와<br>쓸 건가요?</h1>
+    <div class="opts">${obOpt('solo', O.with === 'solo', '혼자 쓸게요', '나 혼자 기록해요')}${obOpt('together', tog, '배우자·가족과 함께', '같은 가계부를 둘이 함께 쓰고 고쳐요')}</div>`};
+  else if (st === 'where') pg = {back: 1, bar: 200 / N, cnt: `2/${N}`, next: '다음', off: !O.path, html: `<h1 class="q">기록을 어디에<br>저장할까요?</h1>
+    <div class="opts">${obOpt('google', O.path === 'google', '내 구글 시트', '내 구글 드라이브에 저장돼요. PC에서도 볼 수 있어요')}${obOpt('local', O.path === 'local', '이 휴대폰에만', tog ? '함께 쓰려면 구글 시트가 필요해요' : '이 휴대폰 안에만 저장돼요', tog)}</div>`};
+  else if (st === 'goal'){ const g = +O.goal > 0 && +O.goal < 1e4 ? +O.goal : 1;   // 저장된 값은 숫자만
+    pg = {back: 1, bar: 300 / N, cnt: `3/${N}`, next: O.path === 'local' ? '시작하기' : '다음', html: `<h1 class="q">목표 순자산은<br>얼마인가요?</h1><p class="qs">목표까지 몇 %인지, 언제 닿을지 알려줘요. 나중에 바꿀 수 있어요.</p>
+    <div class="field"><label class="big"><input id="obGoal" type="number" inputmode="decimal" step="0.5" min="0" value="${g}" aria-label="목표 순자산(억원)"><em>억원</em></label></div>
+    <div class="chips">${[1, 5, 10, 20, 30].map(v => `<button type="button" data-g="${v}"${v === g ? ' class="on"' : ''}>${v}억</button>`).join('')}</div>`}; }
+  else if (st === 'sheet') pg = {back: 1, bar: 100, cnt: '4/4', next: O.sheet === 'join' ? '다음' : '구글 계정으로 계속', off: !O.sheet,
+    html: tog ? `<h1 class="q">함께 쓸 가계부를<br>어떻게 시작할까요?</h1><div class="opts">${obOpt('new', O.sheet === 'new', '내가 새로 만들고 초대할게요', '빈 가계부를 만들고 다음 화면에서 초대해요')}${obOpt('mine', O.sheet === 'mine', '쓰던 시트로 초대할게요', '머니머슬로 만든 시트를 골라 초대해요')}${obOpt('join', O.sheet === 'join', '초대 링크를 받았어요', '받은 링크를 누르면 같은 가계부가 연결돼요')}</div>`
+      : `<h1 class="q">가계부 시트를<br>어떻게 시작할까요?</h1><div class="opts">${obOpt('new', O.sheet === 'new', '새 시트 만들기', `${y}년 빈 가계부를 내 구글 드라이브에 만들어요`)}${obOpt('mine', O.sheet === 'mine', '이미 쓰던 시트 고르기', '머니머슬로 만든 시트를 골라요')}</div>`};
+  else if (st === 'join') pg = {back: 1, bar: null, skip: '혼자 먼저 시작할게요', html: `<h1 class="q">받은 초대 링크를<br>눌러 주세요</h1>
+    <div class="intro"><div><em>1</em><span>카카오톡·문자에서 받은 초대 링크를 눌러요.</span></div><div><em>2</em><span>앱이 열리면 구글 계정으로 시트 사용을 허락해요.</span></div><div><em>3</em><span>보낸 사람과 같은 가계부가 바로 연결돼요.</span></div></div>`};
+  else pg = {bar: null, next: '시작하기', skip: '예시로 둘러보기', html: `<h1 class="q">돈 근육을 키우는 가계부,<br>머니머슬이에요</h1>
+    <div class="intro"><div><em>1</em><span>가계부: 날짜별로 적고 이번 달 예산과 비교해요.</span></div><div><em>2</em><span>공유: 배우자·가족과 같은 가계부를 함께 써요.</span></div><div><em>3</em><span>자산·목표·은퇴 설계: 순자산이 언제 목표에 닿을지, 은퇴 후 매달 얼마 쓸지 알려줘요.</span></div></div>`};
+  $('#view').innerHTML = `<div class="rtx" data-p="setup" id="obL">${obPage(pg)}</div>`;
+  const L = $('#obL'); L.scrollTop = 0;
+  $('#obBack')?.addEventListener('click', () => obGo(OB_BACK[st]));
+  L.querySelectorAll('.opt[data-v]').forEach(b => b.onclick = () => {
+    const v = b.dataset.v;
+    if (b.getAttribute('aria-disabled') === 'true') return toast('함께 쓰려면 구글 시트가 필요해요.');
+    if (st === 'who'){ O.with = v; if (v === 'together') O.path = 'google'; O.sheet = null; }
+    else if (st === 'where') O.path = v; else if (st === 'sheet') O.sheet = v;
+    haptic('light'); saveOb(); render();
+  });
+  if (st === 'goal'){ L.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { $('#obGoal').value = b.dataset.g; L.querySelectorAll('[data-g]').forEach(x => x.classList.toggle('on', x === b)); });
+    $('#obGoal').oninput = e => L.querySelectorAll('[data-g]').forEach(x => x.classList.toggle('on', x.dataset.g === e.target.value)); }
+  $('#obSkip')?.addEventListener('click', () => st === 'intro' ? loadDemo() : (O.with = 'solo', O.path = 'local', saveOb(), startLocal()));
+  $('#obNext')?.addEventListener('click', () => {
+    if (st === 'intro') return obGo('who');
+    if (st === 'who') return O.with && obGo('where');
+    if (st === 'where'){ if (!O.path) return; if (O.path === 'google' && !gReady()) return toast('구글 연결 설정이 아직 없어요'); return obGo('goal'); }
+    if (st === 'goal'){ const v = parseFloat($('#obGoal').value); if (!(v > 0)) return toast('목표 금액을 넣어 주세요');
+      O.goal = v; S.goal = {...S.goal, target: Math.round(v * 1e8), planYear: y}; LS.set('goal', S.goal); saveOb();
+      return O.path === 'local' ? startLocal() : obGo('sheet'); }
+    if (st === 'sheet'){ if (O.sheet === 'join') return obGo('join'); if (O.sheet === 'new') return gCreate(y); if (O.sheet === 'mine') return gPick(); }
+  });
 }
-function finishOb(){ S.ob = {step: 'done', path: S.ob.path}; saveOb(); document.body.classList.remove('onboarding'); }
+// 끝: 함께 쓰기로 시트를 새로 만들었거나 골랐으면 바로 초대 화면을 띄워요(한 번만)
+function finishOb(){
+  const inv = S.ob.step !== 'done' && S.ob.with === 'together' && ['new', 'mine'].includes(S.ob.sheet);
+  S.ob = {step: 'done', path: S.ob.path, with: S.ob.with}; saveOb(); document.body.classList.remove('onboarding');
+  if (inv) setTimeout(() => obInvite(), 600);
+}
+function obInvite(){
+  const files = typeof shareSheets === 'function' ? shareSheets().filter(f => !isJoinedFile(f.id)) : [];
+  if (!files.length || !S.guser) return;
+  rtxOpen('setup', ROOT => {
+    ROOT.innerHTML = obPage({bar: null, next: '초대 링크 보내기', nextId: 'oiGo', skip: '나중에 할게요', skipId: 'oiLater', html: `<h1 class="q">함께 쓸 사람을<br>초대해 주세요</h1><p class="qs">구글 계정 메일을 넣으면 초대 링크를 만들어요. 카카오톡·문자로 보내면 돼요.</p>
+      <div class="field"><label class="big"><input id="oiMail" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="이메일 주소" style="font-size:24px" aria-label="함께 쓸 사람 구글 계정 메일"></label></div>
+      <div class="intro" style="margin-top:22px">${files.map(f => `<div><em>✓</em><span>'${esc(f.name)}' 시트를 연결했어요.</span></div>`).join('')}</div>`});
+    ROOT.querySelector('#oiLater').onclick = rtxBack;
+    ROOT.querySelector('#oiGo').onclick = async () => {
+      const email = ROOT.querySelector('#oiMail').value.trim().toLowerCase(), bad = inviteCheck(email, files);
+      if (bad){ ROOT.querySelector('#oiMail').focus(); return toast(bad); }
+      if (await shareInvite(email, files)) rtxBack();
+    };
+  });
+}
 async function restartOb(){
   if (S.queue?.length) return toast('아직 시트에 저장하지 못한 기록이 있어요. 저장된 뒤 다시 시도해 주세요');
   // 무엇이 지워지는지 그대로 말해요: 이 기기 저장 데이터·은퇴 설계 입력(구글 시트·백업 파일은 그대로)

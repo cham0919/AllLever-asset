@@ -102,61 +102,62 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-rv]'
 const bsegHtml = () => S.model?.txMode ? `<div class="bseg">${[['cal', '달력'], ['bud', '예산'], ['rep', '레포트']].map(([v, l]) => `<button data-bv="${v}"${effView() === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>` : '';
 document.addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; S.bview = b.dataset.bv; LS.set('bview', S.bview); render(); });
 
-function selDay(y, m){
-  const s = S.sel; if (s && s.y === y && s.m === m) return s.d;
-  const now = new Date(); if (now.getFullYear() === y && now.getMonth() + 1 === m) return now.getDate();
-  const T = txOf(m, y) || []; return T.length ? Math.max(...T.map(t => t.d)) : 1;
+// 이름이 y년 m월인 기간(한 달 기준)에서 고른 날짜: 고른 날 → 오늘 → 마지막 거래 날 → 첫날 (실제 날짜)
+function selDate(y, m){
+  const R = perRange(y, m), s = S.sel;
+  if (s){ const dt = D0(s.y, s.m, s.d); if (inRange(R, dt)) return dt; }
+  const t0 = today0(); if (inRange(R, t0)) return t0;
+  const T = perTx(y, m); return T.length ? new Date(Math.max(...T.map(t => +t._dt))) : R.s;
 }
+// 거래 줄의 실제 달 (data-ty·data-tm)
+const txAt = el => el?.dataset?.ty ? {y: +el.dataset.ty, m: +el.dataset.tm} : null;
+const txAttr = t => t._y ? ` data-ty="${t._y}" data-tm="${t._m}"` : '';
 function txRowHtml(t, ed){
   const inc = t.kind === '수입', sav = t.kind === '저축';
-  return `<div class="row${ed ? ' tap' : ''}" ${ed ? `data-tx="${esc(t.id)}" role="button" tabindex="0"` : ''}><div class="tico ${inc ? 'inc' : sav ? 'sav' : ''}">${esc((t.sub || t.name).slice(0, 1))}</div>
+  return `<div class="row${ed ? ' tap' : ''}" ${ed ? `data-tx="${esc(t.id)}"${txAttr(t)} role="button" tabindex="0"` : ''}><div class="tico ${inc ? 'inc' : sav ? 'sav' : ''}">${esc((t.sub || t.name).slice(0, 1))}</div>
     <div class="n">${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}${t.id.startsWith('R') ? '<span class="rep">반복</span>' : ''}<small>${esc(t.name)}${t.sub ? ' › ' + esc(t.sub) : ''}${t.pay ? ' · ' + esc(t.pay) : ''}</small></div>
     <div class="a num ${inc ? 'inc' : sav ? 'sav' : 'exp'}">${inc ? '+' : sav ? '' : '-'}${fmtWon(t.amt)}</div></div>`;
 }
 function viewCal(){
-  const y = S.year, m = S.month.budget, Y = S.model, T = (Y.tx[m] || []).filter(t => !t.skip), b = bMonth(m), ed = canEdit();
-  const n = daysIn(y, m), first = new Date(y, m - 1, 1).getDay(), d0 = selDay(y, m), now = new Date();
-  const isToday = d => now.getFullYear() === y && now.getMonth() + 1 === m && now.getDate() === d;
-  const fut = d => new Date(y, m - 1, d) > now;
-  const per = {}; for (const t of T){ const p = per[t.d] = per[t.d] || {i: 0, e: 0, v: 0}; if (t.kind === '수입') p.i += t.amt; else if (t.kind === '저축') p.s = (p.s || 0) + t.amt; else { p.e += t.amt; if (t.kind === '변동비') p.v += t.amt; } }
+  const y = S.year, m = S.month.budget, Y = S.model, R = perRange(y, m), T = perTx(y, m), b = pMonth(m), ed = canEdit();
+  const sel = selDate(y, m), t0 = today0(), key = dt => `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()}`;
+  const per = {}; for (const t of T){ const p = per[key(t._dt)] = per[key(t._dt)] || {i: 0, e: 0, v: 0}; if (t.kind === '수입') p.i += t.amt; else if (t.kind === '저축') p.s = (p.s || 0) + t.amt; else { p.e += t.amt; if (t.kind === '변동비') p.v += t.amt; } }
   const bs = budState(y, m);
-  let cells = WD.map((w, i) => `<div class="w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</div>`).join('') + '<div></div>'.repeat(first);
-  for (let d = 1; d <= n; d++){ const p = per[d];
-    cells += `<button class="d${d === d0 ? ' sel' : ''}${isToday(d) ? ' today' : ''}${fut(d) ? ' fut' : ''}" data-day="${d}"><span>${d}</span>${p && p.i ? `<small class="inc">+${shortAmt(p.i)}</small>` : ''}${p && p.e ? `<small class="exp">-${shortAmt(p.e)}</small>` : ''}${p && p.s ? `<small class="sav">${shortAmt(p.s)}</small>` : ''}</button>`; }
-  const dayT = T.filter(t => t.d === d0).sort((a, z) => (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
+  let cells = WD.map((w, i) => `<div class="w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</div>`).join('') + '<div></div>'.repeat(R.s.getDay());
+  for (let dt = R.s; dt <= R.e; dt = addD(dt, 1)){ const d = dt.getDate(), k = key(dt), p = per[k];
+    cells += `<button class="d${+dt === +sel ? ' sel' : ''}${+dt === +t0 ? ' today' : ''}${dt > t0 ? ' fut' : ''}" data-day="${k}"><span>${!R.cal && d === 1 ? `<em class="cmk">${dt.getMonth() + 1}월</em>` : ''}${d}</span>${p && p.i ? `<small class="inc">+${shortAmt(p.i)}</small>` : ''}${p && p.e ? `<small class="exp">-${shortAmt(p.e)}</small>` : ''}${p && p.s ? `<small class="sav">${shortAmt(p.s)}</small>` : ''}</button>`; }
+  const dayT = T.filter(t => +t._dt === +sel).sort((a, z) => (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
   const dSum = dayT.reduce((a, t) => a + (t.kind === '수입' ? t.amt : t.kind === '저축' ? 0 : -t.amt), 0);
-  const reps = (Y.reps[m] || []).length;
   $('#view').innerHTML = bsegHtml() + `
   <section class="card"><div class="sum3 num"><div>수입<b class="inc">${money(b.income)}</b></div><div>지출<b class="exp">${money(b.expense)}</b></div><div>저축<b class="sav">${money(b.save)}</b></div></div>${bs.total ? budStrip(bs) : ''}</section>
   <section class="card calcard"><div class="cal num">${cells}</div></section>
   <section class="card">
-    <div class="dayhead"><b>${m}월 ${d0}일 ${WD[new Date(y, m - 1, d0).getDay()]}요일</b><span class="num">${dayT.length ? (dSum > 0 ? '+' : '') + fmtWon(dSum) + '원' : ''}</span></div>
-    ${dayT.map(t => txRowHtml(t, ed)).join('') || '<p class="note" style="margin:6px 0">거래 없음</p>'}
+    <div class="dayhead"><b>${sel.getMonth() + 1}월 ${sel.getDate()}일 ${WD[sel.getDay()]}요일</b><span class="num">${dayT.length ? (dSum > 0 ? '+' : '') + fmtWon(dSum) + '원' : ''}</span></div>
+    ${dayT.map(t => txRowHtml(t, canEdit(t._y))).join('') || '<p class="note" style="margin:6px 0">거래 없음</p>'}
   </section>
   ${ed ? `<div class="ltools"><button data-act="addRep">+ 반복 거래 추가</button><button data-act="cats">분류 관리</button></div>
   <button class="fab" data-act="addTx" aria-label="거래 추가">+</button><div style="height:64px"></div>` : `<p class="note" style="text-align:center">${esc(editNote(y))}</p>`}`;
-  $('#view').querySelectorAll('[data-day]').forEach(el => el.onclick = () => { S.sel = {y, m, d: +el.dataset.day}; render(); });
+  $('#view').querySelectorAll('[data-day]').forEach(el => el.onclick = () => { const [sy, sm, sd] = el.dataset.day.split('-').map(Number); S.sel = {y: sy, m: sm, d: sd}; render(); });
 }
 
 /* ───────── 예산 ─────────
    예산 = 그 달 지출 항목(고정비·변동비)의 '월 예산' 합계. 오늘까지 적정선: 변동비는 날짜 비율, 고정비는 이미 낸 만큼. */
 function withNote(base){ const f = S.saveNote; S.saveNote = null; const n = f ? f() : ''; return n ? `${base} · ${n}` : base; }
-function budNote(y, m, kind, name){
-  const it = findBudget(S.years[y], m, kind, name, 0); if (!it || !(it.bud > 0)) return '';
+function budNote(y, m, kind, name){   // y, m = 기간 이름
+  const it = perItems(y, m).find(i => i.kind === kind && i.name === name); if (!it || !(it.bud > 0)) return '';
   const r = it.amt / it.bud;
   return r > 1 ? `${it.name} 예산을 ${money(it.amt - it.bud)} 넘었어요` : `${it.name} 예산 ${Math.round(r * 100)}% 썼어요 (남은 ${money(it.bud - it.amt)})`;
 }
-// 오늘까지 쓴 돈: 이번 달·앞으로 올 달은 오늘 날짜까지의 거래만 (미리 넣은 반복 거래가 '쓴 돈'에 먼저 잡히지 않게)
+// 오늘까지 쓴 돈: 이번 기간·앞으로 올 기간은 오늘 날짜까지의 거래만 (미리 넣은 반복 거래가 '쓴 돈'에 먼저 잡히지 않게)
 function toDate(y, m, i){
-  const Y = S.years[y], now = new Date(), cur = now.getFullYear() === y && now.getMonth() + 1 === m, ended = new Date(y, m, 1) <= now;
-  if (!Y?.txMode || (ended && !cur)) return i.amt;
-  const lim = cur ? now.getDate() : 0;
-  return (Y.tx?.[m] || []).filter(t => !t.skip && t.kind === i.kind && t.name === i.name && t.d <= lim).reduce((a, t) => a + t.amt, 0);
+  const R = perRange(y, m), t0 = today0();
+  if (!S.years[y]?.txMode || R.e < t0) return i.amt;
+  return perTx(y, m).filter(t => t.kind === i.kind && t.name === i.name && t._dt <= t0).reduce((a, t) => a + t.amt, 0);
 }
 function budState(y, m){
-  const items = (S.years[y]?.budget?.[m] || []).filter(i => EXP_KINDS.includes(i.kind));
-  const nd = daysIn(y, m), now = new Date(), cur = now.getFullYear() === y && now.getMonth() + 1 === m, ended = new Date(y, m, 1) <= now;
-  const day = cur ? now.getDate() : ended ? nd : 0, frac = day / nd, canProj = cur && day >= 3;
+  const R = perRange(y, m), items = perItems(y, m).filter(i => EXP_KINDS.includes(i.kind));
+  const nd = R.n, t0 = today0(), cur = inRange(R, t0), ended = R.e < t0;
+  const day = cur ? Math.round((t0 - R.s) / 864e5) + 1 : ended ? nd : 0, frac = day / nd, canProj = cur && day >= 3;
   const rows = items.filter(i => i.bud > 0).map(i => {
     const a = toDate(y, m, i), fixed = i.kind === '고정비', exp = fixed ? Math.min(a, i.bud) : i.bud * frac;
     const proj = fixed ? Math.max(a, i.bud) : canProj ? a / frac : ended ? a : Math.max(a, i.bud);
@@ -170,7 +171,7 @@ function budState(y, m){
   const fixedLeft = rows.filter(r => r.fixed).reduce((a, r) => a + Math.max(0, r.it.bud - r.amt), 0);
   const left = cur ? nd - day + 1 : 0, daily = left ? Math.max(0, total - spent - fixedLeft) / left : 0;
   const varBud = rows.filter(r => !r.fixed).reduce((a, r) => a + r.it.bud, 0);
-  return {y, m, nd, day, frac, cur, ended, canProj, rows, unb, unbAmt, total, spent, okLine, proj, left, daily, dayBase: varBud / nd};
+  return {y, m, R, nd, day, frac, cur, ended, canProj, rows, unb, unbAmt, total, spent, okLine, proj, left, daily, dayBase: varBud / nd};
 }
 const bClass = r => r > 1 ? 'bf-over' : r >= .85 ? 'bf-warn' : '';   // 막대 색 (전역 .warn 과 겹치지 않게 bf- 접두어)
 function budStrip(bs){
@@ -189,7 +190,7 @@ function viewBud(){
   const tops = bs.rows.filter(x => !x.fixed && x.amt > x.exp).sort((a, z) => (z.amt - z.exp) - (a.amt - a.exp)).slice(0, 2).map(x => x.it.name);
   // 월말에 넘을 것 같을 때만 경고
   const alert = bs.canProj && bs.proj > bs.total ? `<div class="balert bad">이 속도면 월말에 <b>${money(bs.proj - bs.total)} 초과</b>해요.${tops.length ? ` ${tops.map(esc).join('·')}${josa(tops.at(-1), '을', '를')} 줄이면 맞출 수 있어요.` : ''}</div>` : '';
-  html += `<section class="card bhero"><div class="lab">${bs.cur ? '이번 달' : `${m}월`} 예산 ${money(bs.total)} 중</div>
+  html += `<section class="card bhero"><div class="lab">${bs.cur ? '이번 달' : `${m}월`}${bs.R.cal ? '' : `(${perShort(bs.R)})`} 예산 ${money(bs.total)} 중</div>
     <div class="big num">${rem >= 0 ? `${money(rem)} 남았어요` : `<span class="up">${money(-rem)} 넘었어요</span>`}</div>
     <div class="btrack"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${Math.min(bs.okLine / bs.total, 1) * 100}%" data-l="적정선"></b>` : ''}</div>
     ${bs.cur ? `<div class="bmeta2"><span>오늘까지 적정 <b>${money(bs.okLine)}</b> · 쓴 돈 <b class="${bs.spent > bs.okLine + 1e4 ? 'up' : ''}">${money(bs.spent)}</b></span><span>${bs.left}일 남음</span></div>` : ''}${alert}</section>`;
@@ -197,12 +198,12 @@ function viewBud(){
   const L = S.model.budget[m] || [], ORD = {over: 0, warn: 1, fit: 2, ok: 3};
   const left = (i, a) => a > i.bud ? `<span class="up">${money(a - i.bud)} 넘음</span>` : `${money(i.bud - a)} 남음`;
   const varRow = x => { const i = x.it, a = x.amt, rr = a / i.bud;
-    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit" data-bi="${L.indexOf(i)}">
+    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit" data-bi="${L.indexOf(srcOf(i))}">
       <div class="r1"><span class="nm">${esc(i.name)}</span><span class="lf num">${left(i, a)}</span></div>
       <div class="btrack sm"><i class="${bClass(rr)}" style="width:${Math.min(rr, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${bs.frac * 100}%"></b>` : ''}</div>
       <div class="bsub num"><span>${money(a)} 씀</span><span>예산 ${money(i.bud)}</span></div></button></div>`; };
   const fixRow = x => { const i = x.it, a = x.amt, paid = a >= i.bud;
-    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit bfx${paid ? ' paid' : ''}" data-bi="${L.indexOf(i)}">
+    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit bfx${paid ? ' paid' : ''}" data-bi="${L.indexOf(srcOf(i))}">
       <span class="ck" data-ck="1" role="checkbox" aria-checked="${paid}" aria-label="${esc(i.name)} ${paid ? '냈어요' : '아직 안 냈어요'}">${paid ? '✓' : ''}</span><span class="nm">${esc(i.name)}${paid ? '' : `<small>${a ? `${money(a)} 냈어요` : '아직 안 냈어요'}</small>`}</span>
       <span class="am num">${a > i.bud ? `<span class="up">${money(a - i.bud)} 넘음</span>` : money(i.bud)}</span></button></div>`; };
   const V = bs.rows.filter(x => x.it.kind === '변동비').sort((a, z) => ORD[a.st] - ORD[z.st] || z.amt / z.it.bud - a.amt / a.it.bud);
@@ -213,36 +214,44 @@ function viewBud(){
   ${F.length ? `<section class="card"><h3>고정비 <small>${F.length}개 중 ${nPaid}개 냈어요</small></h3>${F.map(fixRow).join('')}</section>` : ''}`;
   $('#view').innerHTML = html;
   $('#view').querySelectorAll('.swrap').forEach(w => { const el = w.querySelector('[data-bi]'), it = (S.model.budget[m] || [])[+el.dataset.bi];
-    el.onclick = e => { if (e.target.closest('[data-ck]')) return fixCheck(y, m, it, bs.rows.find(x => x.it === it));   // 고정비 동그라미: 냈어요 체크
+    el.onclick = e => { if (e.target.closest('[data-ck]')) return fixCheck(y, m, it, bs.rows.find(x => srcOf(x.it) === it));   // 고정비 동그라미: 냈어요 체크
       ed ? openBudItem(m, +el.dataset.bi) : openItemTx(m, +el.dataset.bi); };
     if (ed) swipeDel(w, () => budDrop(y, m, it)); else w.querySelector('.sdel').remove(); });
 }
-// 고정비 '냈어요' 체크: 동그라미를 누르면
-//  - 안 냈을 때: 이 달에 미리 넣어 둔 앞날짜 거래(반복)가 있으면 오늘 날짜로 당기고, 없으면 남은 금액을 오늘(지난 달은 말일) 거래로 넣어요
+// 고정비 '냈어요' 체크: 동그라미를 누르면 (y, m = 기간 이름)
+//  - 안 냈을 때: 이 기간에 미리 넣어 둔 앞날짜 거래(반복)가 있으면 오늘 날짜로 당기고, 없으면 남은 금액을 오늘(지난 기간은 마지막 날) 거래로 넣어요
 //  - 냈을 때: 체크로 넣은 거래가 있으면 지울지 묻고, 아니면 그 항목의 거래 목록을 열어요
+const txBare = t => { const {_y, _m, _dt, row, ...r} = t; return r; };
 async function fixCheck(y, m, it, row){
   if (!canEdit(y)) return toast(editNote(y));
-  const Y = S.years[y], T = Y.tx?.[m] || [], now = new Date(), cur = now.getFullYear() === y && now.getMonth() + 1 === m;
-  if (new Date(y, m - 1, 1) > now) return toast('아직 오지 않은 달이에요');
-  const day = cur ? now.getDate() : new Date(y, m - 1, 1) > now ? 1 : daysIn(y, m), paid = row ? row.amt >= it.bud : it.amt >= it.bud;
-  const mine = T.filter(t => !t.skip && t.kind === it.kind && t.name === it.name);
+  const R = perRange(y, m), t0 = today0();
+  if (R.s > t0) return toast('아직 오지 않은 달이에요');
+  const at = R.e < t0 ? R.e : t0, ay = at.getFullYear(), am = at.getMonth() + 1, day = at.getDate();
+  if (!canEdit(ay)) return toast(editNote(ay));
+  const paid = row ? row.amt >= it.bud : it.amt >= it.bud;
+  const mine = perTx(y, m).filter(t => t.kind === it.kind && t.name === it.name);
   if (paid){
     const chk = mine.filter(t => t.memo === CHECK_MEMO);
-    if (!chk.length) return openItemTx(m, (Y.budget[m] || []).indexOf(it));
+    if (!chk.length) return openItemTx(m, (S.years[y].budget[m] || []).indexOf(it));
     if (!(await ask(`체크할 때 넣은 거래 ${chk.length}건이 지워져요.`, {title: `${it.name} 체크를 풀까요?`, ok: '풀기', danger: true}))) return;
-    haptic('light'); return commit(chk.map(t => ({t: 'tx', y, m, act: 'del', tx: {id: t.id}})));
+    haptic('light'); return commit(chk.map(t => ({t: 'tx', y: t._y, m: t._m, act: 'del', tx: {id: t.id}})));
   }
-  const later = mine.filter(t => t.d > day).sort((a, z) => a.d - z.d);
+  const later = mine.filter(t => t._dt > at).sort((a, z) => a._dt - z._dt);
   haptic('success');
-  if (later.length){ const t = later[0]; S.sel = {y, m, d: day}; commit([{t: 'tx', y, m, act: 'set', tx: {...t, d: day}}]); return toast(`${it.name} ${t.d}일 거래를 오늘로 당겼어요`); }
+  if (later.length){ const t = later[0]; S.sel = {y: ay, m: am, d: day};
+    // 같은 달이면 날짜만 바꾸고, 다른 달(기간이 두 달에 걸칠 때)이면 원래 달은 건너뜀으로 두고 오늘 달에 새로 넣어요(반복 거래가 원래 달에 다시 들어가지 않게)
+    commit(t._y === ay && t._m === am ? [{t: 'tx', y: ay, m: am, act: 'set', tx: {...txBare(t), d: day}}]
+      : [t.id.startsWith('R') ? {t: 'tx', y: t._y, m: t._m, act: 'set', tx: {...txBare(t), amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y: t._y, m: t._m, act: 'del', tx: {id: t.id}},
+         {t: 'tx', y: ay, m: am, act: 'set', tx: {...txBare(t), id: newTxId(), d: day, memo: t.memo === '반복' ? '' : t.memo}}]);
+    return toast(`${it.name} ${R.cal ? '' : t._m + '월 '}${t.d}일 거래를 오늘로 당겼어요`); }
   const need = Math.max(0, it.bud - (row ? row.amt : it.amt)); if (!need) return;
-  commit([{t: 'tx', y, m, act: 'set', tx: {id: newTxId(), d: day, kind: it.kind, name: it.name, sub: '', amt: need, pay: '', memo: CHECK_MEMO, skip: false}}]);
+  commit([{t: 'tx', y: ay, m: am, act: 'set', tx: {id: newTxId(), d: day, kind: it.kind, name: it.name, sub: '', amt: need, pay: '', memo: CHECK_MEMO, skip: false}}]);
   toast(`${it.name} ${money(need)} 냈어요`);
 }
 const CHECK_MEMO = '냈어요 체크';
 // 예산 참고값: 지난달 지출 · 최근 3개월 평균 · 지난달 예산 · 반복 거래
 function budRef(y, m, i){
-  const prevIt = k => { const [pm, py] = wrapYM(m - k, y), P = S.years[py]; if (!P?.txMode) return null; const f = findBudget(P, pm, i.kind, i.name, 0); return f && bMonth(pm, py).has ? f : null; };
+  const prevIt = k => { const [pm, py] = wrapYM(m - k, y), P = S.years[py]; if (!P?.txMode) return null; const f = perItems(py, pm).find(x => x.kind === i.kind && x.name === i.name); return f && pMonth(pm, py).has ? f : null; };   // 한 달 기준(기간)으로
   const lm = prevIt(1), av = [1, 2, 3].map(prevIt).filter(Boolean);
   const reps = (S.years[y]?.reps?.[m] || []).filter(r => r.kind === i.kind && r.name === i.name && r.amt > 0), repAmt = reps.reduce((a, r) => a + r.amt, 0);
   return {last: lm ? lm.amt : null, avg: av.length ? av.reduce((a, f) => a + f.amt, 0) / av.length : null, avgN: av.length, pbud: lm?.bud ?? null, repAmt, repDays: reps.map(r => r.day)};
@@ -338,7 +347,7 @@ function openBudEdit(){
   const items = (Y.budget[m] || []).filter(i => EXP_KINDS.includes(i.kind));
   const ref = items.map(i => budRef(y, m, i));
   const ed = items.map((i, x) => { const rep = !(i.bud > 0) && i.kind === '고정비' && !!ref[x].repAmt, v = i.bud > 0 ? i.bud : rep ? ref[x].repAmt : null; return {v, rep, on: v > 0}; });
-  const prevSpent = (() => { const [pm, py] = wrapYM(m - 1, y); return S.years[py]?.txMode && bMonth(pm, py).has ? bMonth(pm, py).expense : null; })();
+  const prevSpent = (() => { const [pm, py] = wrapYM(m - 1, y); return S.years[py]?.txMode && pMonth(pm, py).has ? pMonth(pm, py).expense : null; })();
   const fill = how => { items.forEach((i, x) => { const R = ref[x];
       if (i.kind === '고정비' && R.repAmt && how !== 'pbud'){ ed[x] = {v: R.repAmt, rep: true, on: true}; return; }
       const v = how === 'last' ? budUp(R.last) : how === 'avg' ? budUp(R.avg) : R.pbud;
@@ -377,9 +386,11 @@ function openBudEdit(){
 
 /* 통계 */
 function statInto(host){
-  const y = S.year, m = S.month.budget, Y = S.model, T = (Y.tx[m] || []).filter(t => !t.skip), now = new Date();
-  const cur = now.getFullYear() === y && now.getMonth() + 1 === m, cutDay = cur ? now.getDate() : 31;
-  const E = T.filter(t => EXP_KINDS.includes(t.kind)), PT = txOf(m - 1), PE = PT && PT.some(t => EXP_KINDS.includes(t.kind)) ? PT.filter(t => EXP_KINDS.includes(t.kind)) : null;
+  // 기간(한 달 기준)의 몇 번째 날인지로 비교해요: 달력 달이면 날짜와 같아요
+  const y = S.year, m = S.month.budget, R = perRange(y, m), T = perTx(y, m), t0 = today0();
+  const [pm, py] = wrapYM(m - 1, y), PR = perRange(py, pm), ix = (Q, t) => Math.round((t._dt - Q.s) / 864e5) + 1;
+  const cur = inRange(R, t0), cutDay = cur ? ix(R, {_dt: t0}) : 99;
+  const E = T.filter(t => EXP_KINDS.includes(t.kind)), PT = S.years[py]?.txMode ? perTx(py, pm) : null, PE = PT && PT.some(t => EXP_KINDS.includes(t.kind)) ? PT.filter(t => EXP_KINDS.includes(t.kind)) : null;
   let html = '';
   if (!E.length || !host) return;
   const tot = E.reduce((a, t) => a + t.amt, 0), by = {};
@@ -387,7 +398,7 @@ function statInto(host){
   const G = Object.values(by).sort((a, z) => z.a - a.a), top = G.slice(0, 7), rest = G.slice(7).reduce((a, g) => a + g.a, 0);
   if (rest) top.push({n: '그 외', a: rest});
   // 지난달 같은 날까지와 비교
-  const pIn = PE ? PE.filter(t => t.d <= cutDay) : null, pTot = pIn ? pIn.reduce((a, t) => a + t.amt, 0) : null;
+  const pIn = PE ? PE.filter(t => ix(PR, t) <= cutDay) : null, pTot = pIn ? pIn.reduce((a, t) => a + t.amt, 0) : null;
   const diff = pTot != null ? tot - pTot : null;
   html += `<section class="card"><h3>어디에 썼나 <small>지출 ${money(tot)} · ${E.length}건</small></h3>
     <div class="donut"><canvas id="cSub"></canvas><div class="center"><div><b class="num" style="font-size:18px">${money(tot)}</b><span>${m}월 지출</span></div></div></div>
@@ -395,22 +406,22 @@ function statInto(host){
   html += `<section class="card"><h3>누적 지출 ${diff != null ? `<small>지난달 ${cur ? '같은 날보다' : '보다'} <b class="${dir(diff)}">${signed(diff)}</b></small>` : ''}</h3><div class="chart" style="height:180px"><canvas id="cCum"></canvas></div></section>`;
   // 달라진 점
   const ins = [];
-  if (diff != null && pTot > 0) ins.push(`${cur ? `오늘(${cutDay}일)까지` : '이번 달'} 지출이 지난달${cur ? ' 같은 날' : ''}보다 <b>${money(Math.abs(diff))} ${diff > 0 ? '많아요' : '적어요'}</b> (${pct(diff / pTot, 0)}).`);
+  if (diff != null && pTot > 0) ins.push(`${cur ? `오늘(${t0.getDate()}일)까지` : '이번 달'} 지출이 지난달${cur ? ' 같은 날' : ''}보다 <b>${money(Math.abs(diff))} ${diff > 0 ? '많아요' : '적어요'}</b> (${pct(diff / pTot, 0)}).`);
   if (pIn && pIn.length){ const pb = {}; for (const t of pIn) pb[groupKey(t)] = (pb[groupKey(t)] || 0) + t.amt;
     const ch = [...new Set([...Object.keys(by), ...Object.keys(pb)])].map(k => ({k, d: (by[k]?.a || 0) - (pb[k] || 0), p: pb[k] || 0})).sort((a, z) => z.d - a.d);
     const up = ch[0], dn = ch.at(-1);
     if (up && up.d > 0) ins.push(`<b>${esc(up.k)}</b> 지출이 ${money(up.d)} 늘었어요${up.p ? ` (${pct(up.d / up.p, 0)})` : ' (지난달엔 없었어요)'}.`);
     if (dn && dn.d < 0) ins.push(`<b>${esc(dn.k)}</b>${josa(dn.k, '은', '는')} ${money(-dn.d)} 줄었어요.`); }
-  const wd = Array(7).fill(0); for (const t of E) wd[new Date(y, m - 1, t.d).getDay()] += t.amt;
+  const wd = Array(7).fill(0); for (const t of E) wd[t._dt.getDay()] += t.amt;
   const wmax = wd.indexOf(Math.max(...wd)); ins.push(`가장 많이 쓴 요일은 <b>${WD[wmax]}요일</b>이에요 (${money(wd[wmax])}).`);
-  const big = [...E].sort((a, z) => z.amt - a.amt)[0]; ins.push(`가장 큰 지출은 ${big.d}일 <b>${esc(big.memo && big.memo !== '반복' ? big.memo : groupKey(big))}</b> ${money(big.amt)}이에요.`);
+  const big = [...E].sort((a, z) => z.amt - a.amt)[0]; ins.push(`가장 큰 지출은 ${R.cal ? '' : big._m + '월 '}${big.d}일 <b>${esc(big.memo && big.memo !== '반복' ? big.memo : groupKey(big))}</b> ${money(big.amt)}이에요.`);
   html += `<section class="card"><h3>달라진 점</h3><ul class="ins">${ins.map(s => `<li>${s}</li>`).join('')}</ul></section>`;
   host.innerHTML = html;
   donut('cSub', top.map(g => g.n), top.map(g => g.a), top.map((_, k) => PALETTE[k % PALETTE.length]));
-  const n = daysIn(y, m), cum = arr => { const o = Array(32).fill(0); for (const t of arr) o[t.d] += t.amt; let s = 0; return Array.from({length: n}, (_, i) => (s += o[i + 1])); };
-  const a = cum(E).map((v, i) => i + 1 <= cutDay ? v : null), ds = [{label: `${m}월`, data: a, borderColor: css('--up'), backgroundColor: css('--up'), borderWidth: 2.5, pointRadius: 0, tension: .25, spanGaps: false}];
-  if (PE) ds.push({label: `${wrapYM(m - 1, y)[0]}월`, data: cum(PE), borderColor: css('--faint'), borderDash: [4, 3], borderWidth: 2, pointRadius: 0, tension: .25});
-  mk('cCum', {type: 'line', data: {labels: Array.from({length: n}, (_, i) => i + 1), datasets: ds},
+  const n = R.n, cum = (arr, Q) => { const o = Array(40).fill(0); for (const t of arr){ const k = ix(Q, t); if (k >= 1 && k < 40) o[k] += t.amt; } let s = 0; return Array.from({length: Math.min(Q.n, 39)}, (_, i) => (s += o[i + 1])); };
+  const a = cum(E, R).map((v, i) => i + 1 <= cutDay ? v : null), ds = [{label: `${m}월`, data: a, borderColor: css('--up'), backgroundColor: css('--up'), borderWidth: 2.5, pointRadius: 0, tension: .25, spanGaps: false}];
+  if (PE) ds.push({label: `${wrapYM(m - 1, y)[0]}월`, data: cum(PE, PR), borderColor: css('--faint'), borderDash: [4, 3], borderWidth: 2, pointRadius: 0, tension: .25});
+  mk('cCum', {type: 'line', data: {labels: Array.from({length: n}, (_, i) => addD(R.s, i).getDate()), datasets: ds},
     options: {interaction: {mode: 'index', intersect: false}, plugins: {legend: {display: !!PE, position: 'bottom', labels: {boxWidth: 12, boxHeight: 2}}, tooltip: {...baseTip, ...tipWon, callbacks: {title: c => c[0].label + '일', label: tipWon.callbacks.label}}},
       scales: {x: {grid: {display: false}, border: {display: false}, ticks: {maxTicksLimit: 7, maxRotation: 0}}, y: scaleWon()}}});
 }
@@ -421,13 +432,15 @@ const kindMode = k => k === '수입' ? 1 : k === '저축' ? 2 : 0;
 function itemsFor(y, m, mode){ return (S.years[y]?.budget?.[m] || []).filter(i => mode === 1 || mode === true ? i.kind === '수입' : mode === 2 ? i.kind === '저축' : EXP_KINDS.includes(i.kind)); }
 const modeSeg = (id, mode) => `<div class="eseg" id="${id}">${['지출', '수입', '저축'].map((l, v) => `<button data-v="${v}"${mode === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`;
 function usage(y){ const c = {}; for (const L of Object.values(S.years[y]?.tx || {})) for (const t of L) if (!t.skip){ c[t.kind + '|' + t.name] = (c[t.kind + '|' + t.name] || 0) + 1; c['s|' + t.name + '|' + t.sub] = (c['s|' + t.name + '|' + t.sub] || 0) + 1; c['p|' + t.pay] = (c['p|' + t.pay] || 0) + 1; } return c; }
-function editTx(id, presetDay){
-  const y = S.year; if (!canEdit(y)) return toast(editNote(y));
-  const m0 = S.month.budget, Y = S.years[y], old = id ? (Y.tx[m0] || []).find(t => t.id === id) : null;
+// at = 거래가 있는 실제 달 {y, m} (없으면 지금 보는 기간에서 고른 날짜의 달)
+function editTx(id, presetDay, at){
+  const sd = at ? null : selDate(S.year, S.month.budget);
+  const y = at ? at.y : sd.getFullYear(); if (!canEdit(y)) return toast(editNote(y));
+  const m0 = at ? at.m : sd.getMonth() + 1, Y = S.years[y], old = id ? (Y.tx[m0] || []).find(t => t.id === id) : null;
   if (id && !old) return;
   const U = usage(y);
   const st = old ? {mode: kindMode(old.kind), amt: old.amt, kind: old.kind, name: old.name, sub: old.sub, m: m0, d: old.d, pay: old.pay, memo: old.memo === '반복' ? '' : old.memo}
-    : {mode: 0, amt: null, kind: null, name: null, sub: '', m: m0, d: presetDay || selDay(y, m0), pay: '', memo: '', rep: false};
+    : {mode: 0, amt: null, kind: null, name: null, sub: '', m: m0, d: presetDay || (sd ? sd.getDate() : 1), pay: '', memo: '', rep: false};
   const favPay = PAY_OPTS.filter(p => !S.payOff.includes(p)).sort((a, z) => (U['p|' + z] || 0) - (U['p|' + a] || 0)).find(p => U['p|' + p]) || '';
   if (!old) st.pay = favPay;
   const pad = n => String(n).padStart(2, '0');
@@ -481,8 +494,9 @@ function editTx(id, presetDay){
       for (let mm = st.m; mm <= 12; mm++){ const L = (Y.reps[mm] || []).filter(r => repId(r) !== tx.id); ops.push({t: 'reps', y, m: mm, reps: [...L, rep]}); } }
     if (old && st.m !== m0) ops.push({t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}});
     ops.push({t: 'tx', y, m: st.m, act: 'set', tx});
-    closeEd(); S.sel = {y, m: st.m, d: st.d}; if (st.m !== m0) S.month.budget = st.m;
-    if (!st.mode) S.saveNote = () => budNote(y, st.m, st.kind, st.name);
+    const lb = perLabel(D0(y, st.m, st.d));   // 저장한 날짜가 들어가는 기간으로 가요
+    closeEd(); if (lb.y !== S.year) setYear(lb.y); S.month.budget = lb.m; S.sel = {y, m: st.m, d: st.d};
+    if (!st.mode) S.saveNote = () => budNote(lb.y, lb.m, st.kind, st.name);
     commit(ops); if (st.rep) applyReps();   // 매달 반복: 다음 달부터의 거래도 미리 넣어요
   };
   draw();
@@ -616,15 +630,15 @@ function itemMenu(it){
 /* 항목 하나: 이 달 거래 목록 */
 function openItemTx(m, idx){
   const y = S.year, Y = S.years[y], it = (Y.budget[m] || [])[idx]; if (!it) return;
-  const T = (Y.tx[m] || []).filter(t => !t.skip && t.kind === it.kind && t.name === it.name).sort((a, z) => a.d - z.d), ed = canEdit(y);
+  const R = perRange(y, m), T = perTx(y, m).filter(t => t.kind === it.kind && t.name === it.name).sort((a, z) => a._dt - z._dt), ed = canEdit(y), tot = T.reduce((a, t) => a + t.amt, 0);
   const by = {}; for (const t of T) by[t.sub || '(세부분류 없음)'] = (by[t.sub || '(세부분류 없음)'] || 0) + t.amt;
   openEd(`<h4>${esc(it.name)} <button class="ex" id="edX">닫기</button></h4>
-    <div class="esub">${y}년 ${m}월 · ${it.kind} · ${T.length}건 · ${money(it.amt)}${it.bud ? ` · 예산 ${money(it.bud)}` : ''}</div>
+    <div class="esub">${y}년 ${m}월${R.cal ? '' : `(${perShort(R)})`} · ${it.kind} · ${T.length}건 · ${money(tot)}${it.bud ? ` · 예산 ${money(it.bud)}` : ''}</div>
     ${Object.keys(by).length > 1 ? `<div class="ecard">${Object.entries(by).sort((a, z) => z[1] - a[1]).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b class="num">${money(v)}</b></div>`).join('')}</div>` : ''}
-    <div class="ecard">${T.map(t => `<div class="row${ed ? ' tap' : ''}" data-tx="${esc(t.id)}"><div class="n">${t.d}일 · ${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}<small>${esc(t.sub || '')}${t.pay ? ' · ' + esc(t.pay) : ''}</small></div><div class="a num">${fmtWon(t.amt)}</div></div>`).join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</div>
+    <div class="ecard">${T.map(t => `<div class="row${ed ? ' tap' : ''}" data-tx="${esc(t.id)}"${txAttr(t)}><div class="n">${R.cal ? '' : t._m + '.'}${t.d}일 · ${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}<small>${esc(t.sub || '')}${t.pay ? ' · ' + esc(t.pay) : ''}</small></div><div class="a num">${fmtWon(t.amt)}</div></div>`).join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</div>
     ${ed ? `<input id="itMemo" class="ememo" maxlength="80" placeholder="이 달 메모 (선택)" value="${esc(it.memo)}"><button class="btn" id="itSave">메모 저장</button><button class="btn ghost" id="itCat">세부분류 관리</button>` : ''}`, {tall: T.length > 6});
   $('#edX').onclick = closeEd;
-  $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => editTx(el.dataset.tx));   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
+  $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, a); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
   if (ed){ $('#itCat').onclick = () => openCats(it.kind);
     $('#itSave').onclick = () => { const v = $('#itMemo').value.trim(); closeEd(); if (v !== str(it.memo)) commit([{t: 'b', y, m, kind: it.kind, name: it.name, idx: occ(Y.budget[m], it, bKey), f: 'memo', v, o: str(it.memo)}]); }; }
 }
@@ -635,7 +649,7 @@ const SICO = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m
 function openSearch(){
   const st = {q: '', kind: ''};
   const all = []; for (const y of yearsList()){ const Y = S.years[y]; if (!Y.txMode) continue;
-    for (let m = 1; m <= 12; m++) for (const t of Y.tx?.[m] || []) if (!t.skip) all.push({t, y, m}); }
+    for (let m = 1; m <= 12; m++) for (const t of Y.tx?.[m] || []) if (!t.skip){ const lb = perActive() ? perLabel(D0(y, m, t.d)) : {y, m}; all.push({t, y, m, ly: lb.y, lm: lb.m}); } }
   const label = t => t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name);
   const sign = t => t.kind === '수입' ? t.amt : -t.amt;
   const isKind = (t, k) => !k || (k === '지출' ? EXP_KINDS.includes(t.kind) : t.kind === k);
@@ -652,18 +666,18 @@ function openSearch(){
     }
     const num = /^\d[\d,]*$/.test(q) ? q.replace(/,/g, '') : null;
     const hit = all.filter(({t}) => isKind(t, st.kind) && ([t.memo, t.name, t.sub, t.pay].some(v => String(v || '').toLowerCase().includes(q)) || (num && String(t.amt).includes(num))))
-      .sort((a, b) => b.y - a.y || b.m - a.m || b.t.d - a.t.d);
+      .sort((a, b) => b.y - a.y || b.m - a.m || b.t.d - a.t.d);   // 묶음은 기간(한 달 기준) 이름으로
     const sum = hit.reduce((a, x) => a + sign(x.t), 0), groups = [];
-    for (const x of hit.slice(0, 300)){ const g = groups.at(-1); if (g && g.y === x.y && g.m === x.m) g.L.push(x); else groups.push({y: x.y, m: x.m, L: [x]}); }
+    for (const x of hit.slice(0, 300)){ const g = groups.at(-1); if (g && g.y === x.ly && g.m === x.lm) g.L.push(x); else groups.push({y: x.ly, m: x.lm, L: [x]}); }
     el.innerHTML = `<div class="sfil">${['', '지출', '수입', '저축'].map(k => `<button data-k="${k}"${st.kind === k ? ' class="on"' : ''}>${k || '전체'}</button>`).join('')}</div>
       <div class="ssum"><span>${hit.length ? `${hit.length}건` : '찾은 거래가 없어요'}</span>${hit.length ? `<b class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</b>` : ''}</div>
       ${groups.map(g => `<section class="card"><div class="dayhead"><b>${multiYear ? g.y + '년 ' : ''}${g.m}월</b><span class="num">${fmtWon(g.L.reduce((a, x) => a + sign(x.t), 0))}원</span></div>
         ${g.L.map(x => `<div data-sy="${x.y}" data-sm="${x.m}" data-sid="${esc(x.t.id)}" data-sd="${x.t.d}">${txRowHtml(x.t, false).replace('<small>', `<small><span class="dd">${x.m}.${x.t.d}</span> · `)}</div>`).join('')}</section>`).join('')}`;
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; draw(); });
     el.querySelectorAll('[data-sid]').forEach(r => r.onclick = () => {   // 그 날짜의 달력으로 가서, 고칠 수 있으면 거래 수정 화면
-      const y = +r.dataset.sy, m = +r.dataset.sm, d = +r.dataset.sd;
-      setYear(y); S.month.budget = m; S.sel = {y, m, d}; S.bview = 'cal'; LS.set('bview', 'cal'); render();
-      if (canEdit(y)) editTx(r.dataset.sid); else closeEd();   // 검색 화면에서 바로 수정 화면으로 (뒤로 가기 기록이 꼬이지 않게 닫지 않고 바꿔요)
+      const y = +r.dataset.sy, m = +r.dataset.sm, d = +r.dataset.sd, lb = perLabel(D0(y, m, d));
+      setYear(lb.y); S.month.budget = lb.m; S.sel = {y, m, d}; S.bview = 'cal'; LS.set('bview', 'cal'); render();
+      if (canEdit(y)) editTx(r.dataset.sid, null, {y, m}); else closeEd();   // 검색 화면에서 바로 수정 화면으로 (뒤로 가기 기록이 꼬이지 않게 닫지 않고 바꿔요)
     });
   };
   let t0; $('#sq').oninput = e => { clearTimeout(t0); t0 = setTimeout(() => { st.q = e.target.value; draw(); }, 120); };

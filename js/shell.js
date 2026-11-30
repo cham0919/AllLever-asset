@@ -24,11 +24,13 @@ function renderHead(){
   if (S.model){
     const fn = key==='asset' ? aMonth : bMonth;
     const now = new Date();
-    if (S.month[key]==null) S.month[key] = S.year === now.getFullYear() && canEdit() && (key === 'asset' || S.model.txMode) ? now.getMonth() + 1 : lastWith(fn);   // 올해는 이번 달부터
+    if (S.month[key]==null){ const pc = key === 'budget' ? perCur() : {y: now.getFullYear(), m: now.getMonth() + 1};   // 가계부는 한 달 기준(기간)으로 오늘이 들어간 달
+      S.month[key] = S.year === now.getFullYear() && canEdit() && (key === 'asset' || S.model.txMode) ? (pc.y === S.year ? pc.m : pc.y > S.year ? 12 : 1) : lastWith(fn); }   // 올해는 이번 달부터
     const trend = isYearView();
     $('#prevM').disabled = !canShift(-1); $('#nextM').disabled = !canShift(1);
     $('#searchBtn').hidden = !(S.tab === 'budget' && Object.values(S.years || {}).some(Y => Y.txMode));   // 거래 검색: 가계부 탭에서만
-    $('#ymLabel').textContent = trend ? `${S.year}년` : `${S.year}년 ${S.month[key]}월`;
+    const pr = key === 'budget' && !trend && perOn(S.year) ? perRange(S.year, S.month.budget) : null;   // 한 달 기준을 쓰면 기간을 아래에
+    $('#ymLabel').innerHTML = (trend ? `${S.year}년` : `${S.year}년 ${S.month[key]}월`) + (pr ? `<small class="ymr">${perText(pr)}</small>` : '');
     $('#prevM').setAttribute('aria-label', trend ? '이전 연도' : '이전 달'); $('#nextM').setAttribute('aria-label', trend ? '다음 연도' : '다음 달');
   }
   updateStatus();
@@ -199,7 +201,7 @@ function syncSheet(){
   $('#svGoogle').textContent = S.guser || (S.gfiles.length ? '로그인 필요' : '연결 안 됨');
   $('#svView').textContent = `${{system: '시스템', light: '라이트', dark: '다크'}[S.theme] || '시스템'} · ${S.unit === 'full' ? '원 단위' : '억·만원'}`;
   appVersion().then(v => { $('#sVer').textContent = v; $('#sVerRow').hidden = !v || v === '-'; });
-  syncNativeSheet();
+  syncNativeSheet(); syncPeriod();
 }
 // 앱 버전 = sw.js의 SHELL 이름 끝 (예: alv-shell-v40 → v40). 버전은 sw.js 한 곳에서만 올려요
 const appVersion = () => window.ALV_APP_VERSION ? Promise.resolve(window.ALV_APP_VERSION) : (window.caches ? caches.keys() : Promise.resolve([])).then(ks => (ks.find(k => /^alv-shell-v\d+$/.test(k)) || '').replace('alv-shell-', '') || '-').catch(() => '-');

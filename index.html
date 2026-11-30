@@ -570,6 +570,22 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 .zt{display:block;width:100%;padding:12px 0 2px;font-size:13px;font-weight:600;color:var(--sub);text-align:center}
 .gmark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#fff;margin-right:4px;flex:none}.gmark svg{width:18px;height:18px}
 .ymlabel{min-width:132px;text-align:center;font-size:18px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
+.ymlabel .ymr{display:block;margin-top:1px;font-size:12.5px;font-weight:600;color:var(--sub);letter-spacing:0}
+.cal .d .cmk{font-size:9.5px;font-style:normal;font-weight:700;color:var(--accent);margin-right:2px;letter-spacing:-.03em}.cal .d.today .cmk{color:inherit}
+.wsh-bg{position:fixed;inset:0;z-index:85;display:flex;align-items:flex-end;background:rgba(20,20,24,.38);opacity:0;transition:opacity .2s}
+.wsh-bg.on{opacity:1}.wsh-bg.out{opacity:0}
+.wsh{width:100%;max-width:560px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px));transform:translateY(24px);transition:transform .2s}
+.wsh-bg.on .wsh{transform:none}
+.wsh-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.wsh-h b{font-size:17px;font-weight:800;color:var(--ink)}
+.wsh-ok{font-size:16px;font-weight:700;color:var(--accent);padding:6px 2px}
+.whl-w{position:relative}
+.whl-w::before{content:"";position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--chip);pointer-events:none}
+.whl{position:relative;height:220px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;outline:none;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.whl::-webkit-scrollbar{display:none}
+.whl-pad{height:88px}
+.whl-i{height:44px;line-height:44px;text-align:center;font-size:19px;color:var(--sub);scroll-snap-align:center;cursor:pointer;font-variant-numeric:tabular-nums}
+.whl-i.on{color:var(--ink);font-weight:800;font-size:22px}
 .stepper button{width:44px;height:40px}
 .status .pend{font-size:12px;font-weight:700;color:var(--fixed);padding:4px 0}.status .pend.bad{color:var(--expense)!important}
 .pq-drop{flex:none;color:var(--expense);font-weight:700;font-size:13px;padding:6px 4px}
@@ -666,6 +682,7 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
   <div class="slist">
     <button class="srow" data-go="view"><span>테마 · 금액 단위</span><em id="svView"></em><i>›</i></button>
     <button class="srow" data-go="use"><span>사용할 기능</span><em id="svUse"></em><i>›</i></button>
+    <button class="srow" data-go="period"><span>한 달 기준</span><em id="svPeriod"></em><i>›</i></button>
   </div>
   <div class="native-only">
   <h5 class="shd">보안 · 알림</h5>
@@ -812,17 +829,6 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     <button class="btn ghost" id="shBack">수정하기</button>
   </div>
 </div>
-<div class="spage" data-page="join">
-  <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>공유받기</b><span></span></div>
-  <div class="tform shform">
-    <div class="trow mid"><div class="tlbl">보낸 사람</div><div class="shv" id="jFrom"></div></div>
-    <div class="tline"></div>
-    <div class="trow mid"><div class="tlbl">시트</div><div class="shv" id="jCount"></div></div>
-    <div class="tline"></div>
-    <div class="trow mid"><div class="tlbl">내 계정</div><div class="shv" id="jMe"></div></div>
-  </div>
-  <button class="btn" id="jGo">연결하기</button>
-</div>
 <div class="spage" data-page="contact">
   <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>문의하기</b><span></span></div>
   <div id="ctForm">
@@ -841,6 +847,14 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     <div class="ctdone"><b>문의를 보냈어요</b><p id="ctDoneMsg"></p></div>
     <button class="btn ghost" data-go="main">설정으로</button>
   </div>
+</div>
+<div class="spage" data-page="period">
+  <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>한 달 기준</b><span></span></div>
+  <div class="slist pl">
+    <button class="srow" id="pdDay"><span>한 달 시작일</span><em id="pdDayV"></em><i>›</i></button>
+    <button class="srow" id="pdHol" role="switch" aria-checked="false"><span>휴일이면 직전 평일부터</span><b class="tg"></b></button>
+  </div>
+  <div class="slist pl" id="pdNowW" style="margin-top:14px" hidden><div class="srow srow-info"><span id="pdNowL"></span><em id="pdNow" class="num"></em></div></div>
 </div>
 <div class="spage" data-page="view">
   <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>화면</b><span></span></div>
@@ -869,6 +883,7 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 
 <script src="vendor/chart.umd.min.js"></script>
 <script src="js/core.js"></script>
+<script src="js/period.js"></script>
 <script src="js/views.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/google.js"></script>

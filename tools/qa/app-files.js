@@ -38,18 +38,32 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-files-'));
   await ev(() => { localStorage.clear(); }); await p.reload(); await wait(900);
   // ── 3) 처음 화면 ──
   const intro = await ev(() => ({ob: document.body.classList.contains('onboarding'), btns: [...document.querySelectorAll('#view button')].map(b => b.textContent.trim())}));
-  if (!intro.ob || !intro.btns.includes('앱만 사용하기')) P('처음 화면이 안 나옴: ' + JSON.stringify(intro)); else OK('처음 화면(소개)');
-  // 구글로 시작: 목표(2/3) → 다음 → 시트 연결(3/3) → 뒤로 → 뒤로 (구글 로그인 직전까지만)
-  await click('#obGoogle'); { const r1 = await ev(() => [S.ob.step, document.querySelector('.ob-step')?.textContent]); await click('#obNext');
-    const r2 = await ev(() => [S.ob.step, document.querySelector('.ob-step')?.textContent, !!document.querySelector('#obNew'), !!document.querySelector('#obPick')]);
-    await click('#obBack'); const r3 = await ev(() => S.ob.step); await click('#obBack'); const r4 = await ev(() => S.ob.step);
-    if (r1.join() !== 'goal,2 / 3' || r2.join() !== 'google,3 / 3,true,true' || r3 !== 'goal' || r4 !== 'intro') P('구글로 시작 단계: ' + JSON.stringify([r1, r2, r3, r4])); else OK('구글로 시작: 목표 2/3 → 시트 3/3 → 뒤로 → 뒤로'); }
-  await click('#obLocal'); if ((await ev(() => S.ob.step)) !== 'goal') P('앱만 사용하기 → 목표 단계 아님');
-  await click('#obBack'); if ((await ev(() => S.ob.step)) !== 'intro') P('목표 → 뒤로가 소개로 안 감'); else OK('목표 → 뒤로');
-  await click('#obLocal');
+  if (!intro.ob || !intro.btns.includes('시작하기') || !intro.btns.includes('예시로 둘러보기')) P('처음 화면이 안 나옴: ' + JSON.stringify(intro)); else OK('처음 화면(소개)');
+  const obS = () => ev(() => ({st: S.ob.step, cnt: document.querySelector('#obL .cnt')?.textContent, off: document.querySelector('#obNext')?.disabled, opts: [...document.querySelectorAll('#obL .opt')].map(o => o.querySelector('b').textContent + (o.classList.contains('on') ? '*' : '') + (o.getAttribute('aria-disabled') ? '!' : ''))}));
+  const opt = t => ev(t => [...document.querySelectorAll('#obL .opt')].find(o => o.querySelector('b').textContent === t).click(), t);
+  // 함께: 누구와 → 어디에(이 휴대폰 막힘) → 목표 4단계 중 3 → 시트 시작 방법 3가지 → 초대 링크 받았어요 안내 (구글 로그인 직전까지만)
+  await click('#obNext'); let r = await obS();
+  if (r.st !== 'who' || r.cnt !== '1/4' || !r.off) P('누구와 단계: ' + JSON.stringify(r)); else OK('누구와(1/4): 고르기 전 다음 막힘');
+  await opt('배우자·가족과 함께'); await click('#obNext'); r = await obS();
+  if (r.st !== 'where' || r.opts.join() !== '내 구글 시트*,이 휴대폰에만!') P('함께 → 어디에: ' + JSON.stringify(r)); else OK('함께 → 저장 위치는 구글 시트(이 휴대폰 막힘)');
+  await opt('이 휴대폰에만'); await wait(100); r = await obS(); const tt = await toast();
+  if (r.opts[1].includes('*') || !/구글 시트가 필요/.test(tt || '')) P('이 휴대폰 눌림: ' + JSON.stringify(r) + tt); else OK('이 휴대폰 누르면 안내: ' + tt);
+  await click('#obNext'); r = await obS(); if (r.st !== 'goal' || r.cnt !== '3/4') P('목표 단계: ' + JSON.stringify(r));
+  await click('#obNext'); r = await obS();
+  if (r.st !== 'sheet' || r.opts.length !== 3 || !r.off) P('시트 시작 방법: ' + JSON.stringify(r)); else OK('함께 쓸 가계부 시작 방법 3가지(4/4)');
+  await opt('초대 링크를 받았어요'); const nx = await ev(() => document.querySelector('#obNext').textContent); await click('#obNext'); r = await obS();
+  const jb = await ev(() => [document.querySelector('#obL .q').textContent, document.querySelector('#obSkip')?.textContent, !!document.querySelector('#obNext')]);
+  if (nx !== '다음' || r.st !== 'join' || jb[1] !== '혼자 먼저 시작할게요' || jb[2]) P('초대 링크 받았어요: ' + JSON.stringify([nx, r, jb])); else OK('초대 링크 받았어요 → 링크를 눌러 주세요 안내');
+  for (const want of ['sheet', 'goal', 'where', 'who']){ await click('#obBack'); if ((await ev(() => S.ob.step)) !== want) P('뒤로 → ' + want + ' 아님'); }
+  OK('뒤로: 안내 → 시트 → 목표 → 어디에 → 누구와');
+  // 혼자 + 이 휴대폰: 3단계
+  await opt('혼자 쓸게요'); await click('#obNext'); r = await obS();
+  if (r.opts.join() !== '내 구글 시트*,이 휴대폰에만') P('혼자 → 어디에: ' + JSON.stringify(r));
+  await opt('이 휴대폰에만'); await click('#obNext'); r = await obS();
+  if (r.st !== 'goal' || r.cnt !== '3/3' || (await ev(() => document.querySelector('#obNext').textContent)) !== '시작하기') P('혼자·이 휴대폰 목표: ' + JSON.stringify(r)); else OK('혼자·이 휴대폰: 목표(3/3) 시작하기');
   await ev(() => { document.querySelector('#obGoal').value = ''; }); await click('#obNext');
   if ((await ev(() => S.ob.step)) !== 'goal') P('목표를 비웠는데 시작됨'); else OK('목표 빈칸 막기: ' + await toast());
-  await ev(() => { [...document.querySelectorAll('.ob-chips button')].find(b => /5억/.test(b.textContent)).click(); }); await wait(100);
+  await ev(() => { [...document.querySelectorAll('#obL .chips button')].find(b => /5억/.test(b.textContent)).click(); }); await wait(100);
   if ((await ev(() => document.querySelector('#obGoal').value)) !== '5') P('5억 칩을 눌렀는데 입력칸이 5가 아님');
   await click('#obNext'); await wait(800);
   { const r = await ev(() => ({tab: S.tab, src: S.meta.source, goal: S.goal.target, ob: document.body.classList.contains('onboarding'), y: yearsList(), edit: canEdit(), items: (S.years[S.year].budget[1] || []).length}));
@@ -162,7 +176,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-files-'));
   await openSet(); { const v = await visible('#btnRestart'); if (!v) P('예시 데이터에서 처음 화면으로 버튼이 안 보임'); else { await click('#btnRestart'); const d = await dlg(); OK('예시 데이터 → 처음 화면으로 확인: ' + d); if (!d || /구글 시트/.test(d) || !/은퇴 설계/.test(d)) P(`예시 데이터(은퇴 설계 있음) → 처음 화면으로 확인 창: «${d}»`); if (d) await dlgPress(true); await wait(600); } }
   { const r = await ev(() => ({ob: document.body.classList.contains('onboarding'), ys: yearsList().length, rt: !!(RTX.load() || {}).done})); if (!r.ob || r.ys || r.rt) P('처음 화면으로 결과: ' + JSON.stringify(r)); else OK('처음 화면으로: 데이터·은퇴 설계 지움'); }
   // 이 기기 저장에서 처음 화면으로: 확인 창 문구
-  await click('#obDemo'); await wait(1200); await ev(() => { setYears({...S.years}, {source: 'local'}); finishOb(); render(); const x = rtxDevSample('couple'); RTX.save({done: true, st: x.st, dev: x.app}); }); await wait(300);
+  await click('#obSkip'); await wait(1200); await ev(() => { setYears({...S.years}, {source: 'local'}); finishOb(); render(); const x = rtxDevSample('couple'); RTX.save({done: true, st: x.st, dev: x.app}); }); await wait(300);
   await openSet(); await click('#btnRestart'); { const d = await dlg(); OK('이 기기 저장 → 처음 화면으로 확인: ' + d); if (d && !/은퇴/.test(d)) P(`처음 화면으로 확인 창이 은퇴 설계 입력도 지워진다는 말을 안 함: «${d}»`); await dlgPress(false); await wait(300); }
   if (await ev(() => document.body.classList.contains('onboarding'))) P('취소했는데 처음 화면으로 감');
 

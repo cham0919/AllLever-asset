@@ -60,7 +60,8 @@ async function connectOwn(p, ids) {   // 내 시트 연결 + 불러오기
   await ev(p, () => syncGoogle(true, true)); await p.waitForTimeout(800);
 }
 const sync = async p => { const pr = ev(p, () => syncGoogle(true)); await p.waitForTimeout(600); return pr; };
-async function openShare(p) { await ev(p, () => { openSheet('share'); }); await ev(p, () => shareOpen()); await p.waitForTimeout(300);
+async function openShare(p) { if (await ev(p, () => { const d = document.querySelector('#jDone'); if (d) d.click(); return !!d; })) await p.waitForTimeout(300); await ev(p, () => { openSheet('share'); });   // 연결 완료 화면은 '시작하기'로 닫고
+ await ev(p, () => shareOpen()); await p.waitForTimeout(300);
   return ev(p, () => ({ mates: $('#shMates').textContent.trim(), sheets: $('#shSheets').textContent.trim(), invite: !$('#shInvite').hidden, resend: !$('#shResend').hidden, stop: !$('#shStop').hidden })); }
 async function invite(p, email, removeIds = []) {
   await openShare(p); await p.click('#shInvite'); await p.fill('#shEmail', email);
@@ -99,7 +100,7 @@ const results = []; const check = (name, ok, info = '') => { results.push({ name
     await connectOwn(B, ['B2026xxxxxxxx']);
     await ev(B, l => { joinOpen(l); }, link); await B.waitForTimeout(200);
     const jv = await ev(B, () => [$('#jFrom').textContent, $('#jCount').textContent, $('#jMe').textContent]);
-    check('S3a 공유받기 화면', jv.join('|') === 'a|1개|b@x.com', jv.join('|'));
+    check('S3a 공유받기 화면', jv.join('|') === 'a|시트 1개 · 조회 · 수정|b@x.com', jv.join('|'));
     await B.click('#jGo'); await B.waitForTimeout(1200);
     check('S3b B에 A 2025 연결', (await ev(B, () => S.gfiles.map(f => f.id).sort().join())) === 'A2025xxxxxxxx,B2026xxxxxxxx' && (await ev(B, () => Object.keys(S.years).join())) === '2025,2026');
     check('S3c 연결 표시 j.<B> 저장', Object.keys(files['A2025xxxxxxxx'].appProps).some(k => k.startsWith('j.')));

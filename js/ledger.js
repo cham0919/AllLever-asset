@@ -114,9 +114,9 @@ const txAt = el => el?.dataset?.ty ? {y: +el.dataset.ty, m: +el.dataset.tm} : nu
 const txAttr = t => t._y ? ` data-ty="${t._y}" data-tm="${t._m}"` : '';
 function txRowHtml(t, ed){
   const inc = t.kind === '수입', sav = t.kind === '저축';
-  return `<div class="row${ed ? ' tap' : ''}" ${ed ? `data-tx="${esc(t.id)}"${txAttr(t)} role="button" tabindex="0"` : ''}><div class="tico ${inc ? 'inc' : sav ? 'sav' : ''}">${esc((t.sub || t.name).slice(0, 1))}</div>
+  return `<div class="row${ed ? ' tap' : ''}" ${ed ? `data-tx="${esc(t.id)}"${txAttr(t)} role="button" tabindex="0"` : ''}><i class="kdot" style="background:${KIND_DOT[t.kind] || 'var(--faint)'}"></i>
     <div class="n">${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}${t.id.startsWith('R') ? '<span class="rep">반복</span>' : ''}<small>${esc(t.name)}${t.sub ? ' › ' + esc(t.sub) : ''}${t.pay ? ' · ' + esc(t.pay) : ''}</small></div>
-    <div class="a num ${inc ? 'inc' : sav ? 'sav' : 'exp'}">${inc ? '+' : sav ? '' : '-'}${fmtWon(t.amt)}</div></div>`;
+    <div class="a num${inc ? ' inc' : sav ? ' sav' : ''}">${inc ? '+' : ''}${fmtWon(t.amt)}</div></div>`;
 }
 function viewCal(){
   const y = S.year, m = S.month.budget, Y = S.model, R = perRange(y, m), T = perTx(y, m), b = pMonth(m), ed = canEdit();
@@ -132,7 +132,7 @@ function viewCal(){
   <section class="card"><div class="sum3 num"><div>수입<b class="inc">${money(b.income)}</b></div><div>지출<b class="exp">${money(b.expense)}</b></div><div>저축<b class="sav">${money(b.save)}</b></div></div>${bs.total ? budStrip(bs) : ''}</section>
   <section class="card calcard"><div class="cal num">${cells}</div></section>
   <section class="card">
-    <div class="dayhead"><b>${sel.getMonth() + 1}월 ${sel.getDate()}일 ${WD[sel.getDay()]}요일</b><span class="num">${dayT.length ? (dSum > 0 ? '+' : '') + fmtWon(dSum) + '원' : ''}</span></div>
+    <div class="dayhead dh2"><b>${sel.getMonth() + 1}월 ${sel.getDate()}일 ${WD[sel.getDay()]}요일</b><span class="num">${dayT.length ? (dSum > 0 ? '+' : '') + fmtWon(dSum) + '원' : ''}</span></div>
     ${dayT.map(t => txRowHtml(t, canEdit(t._y))).join('') || '<p class="note" style="margin:6px 0">거래 없음</p>'}
   </section>
   ${ed ? `<div class="ltools"><button data-act="addRep">+ 반복 거래 추가</button><button data-act="cats">분류 관리</button></div>
@@ -301,37 +301,56 @@ function swipeDel(wrap, onDel){
   wrap.querySelector('.sdel').onclick = () => { haptic('medium'); wrap.classList.add('gone'); set(-wrap.clientWidth, true); setTimeout(onDel, 200); };
 }
 
-// 예산 항목 하나 추가 (예산 탭 '+ 예산 항목 추가')
-function openBudAdd(){
-  const y = S.year, m = S.month.budget; if (!canEdit(y)) return toast(editNote(y));
-  const L = budAddable(y, m); if (!L.length) return toast('모든 지출 항목에 예산이 있어요');
-  let sel = null;
+// 예산 참고 줄: 'OO 쓴 돈' (지난달 · 최근 N개월 평균 · 이번 달 지금까지)
+function budRefRows(y, m, it, R, link){
+  const now = toDate(y, m, it);
+  return `<div class="fgrp"><span>${esc(it.name)} 쓴 돈</span></div><div class="frm">
+    ${link ? `<button type="button" class="fr tap" id="biTx"><span class="fl">${m}월 지금까지</span><span class="fv num">${money(now)}</span><i class="fc">›</i></button>` : frowInfo(`${m}월 지금까지`, `<span class="num">${money(now)}</span>`)}
+    ${frowInfo('지난달', R.last != null ? `<span class="num">${money(R.last)}</span>` : '<span class="ph">없음</span>')}
+    ${R.avgN >= 2 ? frowInfo(`최근 ${R.avgN}개월 평균`, `<span class="num">${money(R.avg)}</span>`) : ''}
+    ${R.repAmt && it.kind === '고정비' ? frowInfo('반복 거래', `<span class="num">매달 ${R.repDays.map(d => d >= 31 ? '말일' : d + '일').join('·')} ${money(R.repAmt)}</span>`) : ''}</div>`;
+}
+// 예산 항목 고르기 (두 칸): 왼쪽 고정비·변동비, 오른쪽 예산이 없는 항목 · 오른쪽 맨 위 '+ 항목'(위치는 왼쪽에서 고른 구분)
+function budItemPicker(y, m, cur, onPick){
+  let k = cur?.kind || '변동비';
+  const P = pickSheet({title: '항목'});
   const draw = () => {
-    const R = sel ? budRef(y, m, sel) : null, sug = sel ? budSuggest(sel, R) : null;
-    openEd(`<h4>예산 항목 추가 <button class="ex" id="edX">취소</button></h4><div style="height:6px"></div>
-      ${['고정비', '변동비'].map(k => { const I = L.filter(i => i.kind === k); return I.length ? `<div class="elbl">${k}</div><div class="echips">${I.map(i => `<button data-n="${esc(i.name)}" data-k="${k}"${i === sel ? ' class="on"' : ''}>${esc(i.name)}</button>`).join('')}</div>` : ''; }).join('')}
-      ${sel ? `<div class="elbl">${esc(sel.name)} 한 달 예산</div><div class="ewon"><input id="baAmt" inputmode="numeric" autocomplete="off" placeholder="금액" value="${sug ? fmtWon(sug) : ''}" autofocus><span>원</span></div>
-        <div class="ehint">${esc(budHint(sel, R))}</div><button class="btn" id="edSave">추가</button>` : ''}`);
-    $('#edX').onclick = closeEd;
-    $('#ed').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { sel = L.find(i => i.kind === b.dataset.k && i.name === b.dataset.n); draw(); });
-    if (sel){ bindWon($('#baAmt'));
-      $('#edSave').onclick = () => { const v = parseWon($('#baAmt').value); if (!(v > 0)) return toast('금액을 넣어 주세요');
-        closeEd(); commit(budOps(y, m, sel, v), true); toast(`${sel.name} 예산 ${money(v)}을 추가했어요`); }; }
+    const L = budAddable(y, m).filter(i => !isHidB(y, i.kind, i.name)), n = kk => L.filter(i => i.kind === kk).length;
+    P.set(`<div class="pk2"><div class="pk2-l">${['고정비', '변동비'].map(kk => `<button type="button" data-k="${kk}"${kk === k ? ' class="on"' : ''}>${kk}<small>${n(kk)}개</small></button>`).join('')}</div>
+      <div class="pk2-r"><button type="button" class="add" data-add="1">+ 항목</button>${L.filter(i => i.kind === k).map(i => `<button type="button" data-n="${esc(i.name)}"${cur && cur.kind === i.kind && cur.name === i.name ? ' class="on"' : ''}><span>${esc(i.name)}</span>${cur && cur.kind === i.kind && cur.name === i.name ? '<i>✓</i>' : ''}</button>`).join('')}</div></div>`);
+    P.body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { k = b.dataset.k; draw(); });
+    P.body.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { P.close(); onPick(L.find(i => i.kind === k && i.name === b.dataset.n)); });
+    P.body.querySelector('[data-add]').onclick = async () => { const r = await newItemPop(y, [k], k); if (!r) return; const it = (S.years[y].budget[m] || []).find(i => i.kind === r.kind && i.name === r.name); P.close(); if (it) onPick(it); };
   };
   draw();
 }
-
-// 예산 항목 하나 고치기: 금액 바꾸기(이번 달~12월), 예산 빼기. 이번 달 거래는 아래 링크로
+// 예산 항목 하나 추가 (예산 탭 '+ 예산 항목 추가')
+function openBudAdd(){
+  const y = S.year, m = S.month.budget; if (!canEdit(y)) return toast(editNote(y));
+  if (!budAddable(y, m).filter(i => !isHidB(y, i.kind, i.name)).length) return toast('모든 지출 항목에 예산이 있어요');
+  let sel = null, amtTxt = null;
+  const draw = () => {
+    const R = sel ? budRef(y, m, sel) : null, sug = sel ? budSuggest(sel, R) : null;
+    openEd(`<h4>예산 추가 <button class="ex" id="edX">취소</button></h4><div style="height:6px"></div>
+      <div class="frm">${frowAmt('baAmt', '한 달 예산', amtTxt ?? (sug ? fmtWon(sug) : ''))}${frowTap('baItem', '항목', sel ? `${sel.kind} <em>· ${esc(sel.name)}</em>` : '<span class="ph">고르기</span>')}</div>
+      ${sel ? budRefRows(y, m, sel, R) : ''}<button class="btn" id="edSave">추가</button>`);
+    bindWon($('#baAmt'), () => { amtTxt = $('#baAmt').value; });
+    $('#edX').onclick = closeEd;
+    $('#baItem').onclick = () => budItemPicker(y, m, sel, it => { sel = it; amtTxt = null; draw(); });
+    $('#edSave').onclick = () => { if (!sel) return toast('항목을 골라 주세요'); const v = parseWon($('#baAmt').value); if (!(v > 0)) return toast('금액을 넣어 주세요');
+      closeEd(); commit(budOps(y, m, sel, v), true); toast(`${sel.name} 예산 ${money(v)}을 추가했어요`); };
+  };
+  draw();
+  if (!sel) setTimeout(() => $('#baItem')?.click(), 360);
+}
+// 예산 항목 하나 고치기: 금액 바꾸기(이번 달~12월), 예산 빼기. 이번 달 거래는 참고 줄에서
 function openBudItem(m, idx){
   const y = S.year, it = (S.years[y].budget[m] || [])[idx]; if (!it) return;
-  const R = budRef(y, m, it), hint = budHint(it, R);
-  openEd(`<h4>${esc(it.name)} 예산 <button class="ex" id="edX">닫기</button></h4>
-    <div class="esub">${it.kind} · ${m < 12 ? `${m}~12월` : '12월'}에 적용돼요</div>
-    <div class="elbl">한 달 예산</div><div class="ewon"><input id="biAmt" inputmode="numeric" autocomplete="off" placeholder="금액" value="${it.bud ? fmtWon(it.bud) : ''}"><span>원</span></div>
-    <div class="ehint">${m}월 쓴 돈 ${money(it.amt || 0)}${hint ? ' · ' + esc(hint) : ''}</div>
-    <button class="btn" id="edSave">저장</button>
-    <button class="btn ghost danger" id="biDrop" style="margin-top:8px">예산 빼기</button>
-    <button class="elink" id="biTx" style="margin-top:14px">${m}월 ${esc(it.name)} 거래 보기 ›</button>`);
+  const R = budRef(y, m, it);
+  openEd(`<h4>${esc(it.name)} 예산 <button class="ex" id="edX">닫기</button></h4><div style="height:6px"></div>
+    <div class="frm">${frowAmt('biAmt', '한 달 예산', it.bud ? fmtWon(it.bud) : '')}${frowInfo('항목', `${it.kind} <em>· ${esc(it.name)}</em>`)}</div>
+    ${budRefRows(y, m, it, R, true)}
+    <button class="dtxt" id="biDrop">예산 빼기</button><button class="btn" id="edSave">저장</button>`);
   bindWon($('#biAmt'));
   $('#edX').onclick = closeEd;
   $('#edSave').onclick = () => { const v = parseWon($('#biAmt').value); if (!(v > 0)) return toast('금액을 넣어 주세요');
@@ -340,38 +359,49 @@ function openBudItem(m, idx){
   $('#biDrop').onclick = () => { closeEd(); budDrop(y, m, it); };
   $('#biTx').onclick = () => openItemTx(m, idx);
 }
-
-// 예산 편집: 예산이 있는 항목만 보여주고, 밀어서 빼고, 아래에서 다시 추가
+// 예산 편집: 위 카드(합계 · 지난달 실제 지출 · 빠르게 채우기), 고정비·변동비 줄(이름 + 작은 지난달·평균, 오른쪽 금액), 밀어서 빼기, '+ 예산 추가'
 function openBudEdit(){
   const y = S.year, m = S.month.budget, Y = S.years[y]; if (!canEdit(y)) return toast(editNote(y));
-  const items = (Y.budget[m] || []).filter(i => EXP_KINDS.includes(i.kind));
+  const items = (Y.budget[m] || []).filter(i => EXP_KINDS.includes(i.kind) && (i.bud > 0 || !isHidB(y, i.kind, i.name)));
   const ref = items.map(i => budRef(y, m, i));
   const ed = items.map((i, x) => { const rep = !(i.bud > 0) && i.kind === '고정비' && !!ref[x].repAmt, v = i.bud > 0 ? i.bud : rep ? ref[x].repAmt : null; return {v, rep, on: v > 0}; });
   const prevSpent = (() => { const [pm, py] = wrapYM(m - 1, y); return S.years[py]?.txMode && pMonth(pm, py).has ? pMonth(pm, py).expense : null; })();
-  const fill = how => { items.forEach((i, x) => { const R = ref[x];
-      if (i.kind === '고정비' && R.repAmt && how !== 'pbud'){ ed[x] = {v: R.repAmt, rep: true, on: true}; return; }
-      const v = how === 'last' ? budUp(R.last) : how === 'avg' ? budUp(R.avg) : R.pbud;
-      if (v > 0) ed[x] = {v, rep: false, on: true}; else if (how === 'pbud') ed[x] = {v: null, rep: false, on: false}; }); draw(); };
+  const fillV = (how, i, R) => i.kind === '고정비' && R.repAmt && how !== 'pbud' ? R.repAmt : how === 'last' ? budUp(R.last) : how === 'avg' ? budUp(R.avg) : R.pbud;
+  const fill = how => { items.forEach((i, x) => { const R = ref[x], v = fillV(how, i, R);
+      if (v > 0) ed[x] = {v, rep: i.kind === '고정비' && R.repAmt && how !== 'pbud', on: true}; else if (how === 'pbud') ed[x] = {v: null, rep: false, on: false}; }); draw(); };
+  const fillSum = how => items.reduce((a, i, x) => a + (fillV(how, i, ref[x]) || 0), 0);
   const total = () => ed.reduce((a, e) => a + (e.on && e.v > 0 ? e.v : 0), 0);
   let focusX = null;
+  const quick = () => {
+    const O = [['last', '지난달 지출로', ref.some(R => R.last != null)], ['avg', '3개월 평균으로', ref.some(R => R.avgN >= 2)], ['pbud', '지난달 예산대로', ref.some(R => R.pbud != null)]].filter(o => o[2]);
+    if (!O.length) return toast('지난 기록이 없어 채울 값이 없어요');
+    let pick = O[0][0];
+    const P = pickSheet({title: '빠르게 채우기'});
+    const d2 = () => { P.set(O.map(([k, l]) => `<button type="button" class="pli${k === pick ? ' on' : ''}" data-f="${k}"><span>${l}<small class="num">합계 ${money(fillSum(k))}</small></span><i>✓</i></button>`).join('') + '<button type="button" class="btn" id="qfGo">채우기</button>');
+      P.body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { pick = b.dataset.f; d2(); });
+      P.body.querySelector('#qfGo').onclick = () => { P.close(); fill(pick); }; };
+    d2();
+  };
   const draw = () => {
     const sc = $('#ed').scrollTop, tot = total(), off = items.filter((_, x) => !ed[x].on);
-    const has = k => ref.some(R => (k === 'pbud' ? R.pbud : R[k]) != null);
     openEd(`<h4>${m}월 예산 <button class="ex" id="edX">닫기</button></h4>
-      <div class="btot"><div class="lab">지출 예산 합계</div><div class="v num" id="bdTot">${tot ? money(tot) : '0원'}</div>${prevSpent != null ? `<small>지난달 실제 지출 ${money(prevSpent)}</small>` : ''}</div>
-      ${has('last') || has('pbud') ? `<div class="bqf"><span>빠르게 채우기</span>${has('last') ? '<button data-f="last">지난달 지출</button>' : ''}${ref.some(R => R.avgN >= 2) ? '<button data-f="avg">최근 3개월 평균</button>' : ''}${has('pbud') ? '<button data-f="pbud">지난달 예산 그대로</button>' : ''}</div>` : ''}
-      ${['고정비', '변동비'].map(k => { const L = items.filter(i => i.kind === k && ed[items.indexOf(i)].on); return L.length ? `<div class="etitle" style="margin:12px 2px 6px">${k}</div>` + L.map(i => { const x = items.indexOf(i), e = ed[x];
-        return `<div class="swrap ber-w"><button class="sdel" aria-label="${esc(i.name)} 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><div class="ber"><div class="n"><b>${esc(i.name)}</b><small>${esc(budHint(i, ref[x]))}</small></div><input class="bin${e.rep ? ' rep' : ''}" data-x="${x}" inputmode="numeric" placeholder="금액" value="${e.v ? fmtWon(e.v) : ''}"></div></div>`; }).join('') : ''; }).join('')
-        || ''}
-      ${off.length ? `<div class="elbl" style="margin-top:14px">+ 예산 항목 추가</div><div class="echips">${off.map(i => `<button class="badd-c" data-x="${items.indexOf(i)}">+ ${esc(i.name)}</button>`).join('')}</div>` : ''}
+      <section class="card btop2"><div class="r"><div><div class="lab">지출 예산 합계</div><div class="v num" id="bdTot">${tot ? money(tot) : '0원'}</div></div>${prevSpent != null ? `<div class="p"><span>지난달 실제 지출</span><b class="num">${money(prevSpent)}</b></div>` : ''}</div>
+        <button type="button" class="qf" id="bdQuick">빠르게 채우기</button></section>
+      ${['고정비', '변동비'].map(k => { const L = items.filter(i => i.kind === k && ed[items.indexOf(i)].on); if (!L.length) return '';
+        const sum = L.reduce((a, i) => { const e = ed[items.indexOf(i)]; return a + (e.v > 0 ? e.v : 0); }, 0);
+        return `<div class="fgrp"><span>${k}</span><span class="num">${money(sum)}</span></div><div class="frm">` + L.map(i => { const x = items.indexOf(i), e = ed[x], R = ref[x], h = [R.last != null ? `지난달 ${shortAmt(R.last)}` : '', R.avgN >= 2 ? `평균 ${shortAmt(R.avg)}` : ''].filter(Boolean).join(' · ');
+          return `<div class="swrap ber-w fwrap"><button class="sdel" aria-label="${esc(i.name)} 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><label class="fr famt bre"><span class="fl"><b>${esc(i.name)}</b>${h ? `<span class="fsub">${esc(h)}</span>` : ''}</span><input class="bin${e.rep ? ' rep' : ''}" data-x="${x}" inputmode="numeric" placeholder="금액" value="${e.v ? fmtWon(e.v) : ''}"></label></div>`; }).join('') + '</div>'; }).join('')}
+      ${off.length ? '<button type="button" class="addrow2" id="bdAdd">+ 예산 추가</button>' : ''}
       <div class="ebar"><div class="t"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true});
     $('#ed').scrollTop = sc;
     const upd = () => { const t = total(); $('#bdTot').textContent = t ? money(t) : '0원'; };
     $('#ed').querySelectorAll('.bin').forEach(inp => bindWon(inp, v => { const x = +inp.dataset.x; ed[x] = {v: Number.isNaN(v) ? NaN : v, rep: false, on: true}; inp.classList.remove('rep'); upd(); }));
     $('#ed').querySelectorAll('.ber-w').forEach(w => { const x = +w.querySelector('.bin').dataset.x; swipeDel(w, () => { ed[x] = {v: null, rep: false, on: false}; draw(); }); });
-    $('#ed').querySelectorAll('.badd-c').forEach(b => b.onclick = () => { const x = +b.dataset.x; ed[x] = {v: budSuggest(items[x], ref[x]), rep: false, on: true}; focusX = x; draw(); });
+    if ($('#bdAdd')) $('#bdAdd').onclick = () => {
+      const P = pickSheet({title: '예산 추가', html: ['고정비', '변동비'].map(k => { const L = off.filter(i => i.kind === k); return L.length ? `<div class="fgrp" style="margin:12px 20px 4px">${k}</div>` + L.map(i => `<button type="button" class="pli" data-x="${items.indexOf(i)}"><span>${esc(i.name)}</span><i>+</i></button>`).join('') : ''; }).join('')});
+      P.body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const x = +b.dataset.x; P.close(); ed[x] = {v: budSuggest(items[x], ref[x]), rep: false, on: true}; focusX = x; draw(); }); };
     if (focusX != null){ const f = $('#ed').querySelector(`.bin[data-x="${focusX}"]`); focusX = null; if (f){ f.scrollIntoView({block: 'center'}); f.focus(); } }
-    $('#ed').querySelectorAll('[data-f]').forEach(b => b.onclick = () => fill(b.dataset.f));
+    $('#bdQuick').onclick = quick;
     $('#edX').onclick = closeEd;
     $('#edSave').onclick = () => {
       if (ed.some(e => e.on && Number.isNaN(e.v))) return toast('예산은 숫자로 넣어 주세요');
@@ -429,9 +459,64 @@ function statInto(host){
 /* 거래 입력 / 고치기 */
 // 입력 구분(mode): 0 지출(고정비·변동비) · 1 수입 · 2 저축
 const kindMode = k => k === '수입' ? 1 : k === '저축' ? 2 : 0;
-function itemsFor(y, m, mode){ return (S.years[y]?.budget?.[m] || []).filter(i => mode === 1 || mode === true ? i.kind === '수입' : mode === 2 ? i.kind === '저축' : EXP_KINDS.includes(i.kind)); }
-const modeSeg = (id, mode) => `<div class="eseg" id="${id}">${['지출', '수입', '저축'].map((l, v) => `<button data-v="${v}"${mode === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`;
+// 고르기 목록에 보이는 항목 (지운 항목은 숨겨요)
+function itemsFor(y, m, mode){ return (S.years[y]?.budget?.[m] || []).filter(i => (mode === 1 || mode === true ? i.kind === '수입' : mode === 2 ? i.kind === '저축' : EXP_KINDS.includes(i.kind)) && !isHidB(y, i.kind, i.name)); }
+const modeSeg = (id, mode) => segH(id, [[0, '지출'], [1, '수입'], [2, '저축']], mode);
 function usage(y){ const c = {}; for (const L of Object.values(S.years[y]?.tx || {})) for (const t of L) if (!t.skip){ c[t.kind + '|' + t.name] = (c[t.kind + '|' + t.name] || 0) + 1; c['s|' + t.name + '|' + t.sub] = (c['s|' + t.name + '|' + t.sub] || 0) + 1; c['p|' + t.pay] = (c['p|' + t.pay] || 0) + 1; } return c; }
+const itemLabel = (name, sub) => name ? `${esc(name)}${sub ? ` <em>· ${esc(sub)}</em>` : ''}` : '<span class="ph">고르기</span>';
+const subClean = s => String(s || '').trim().replace(/[,|]/g, ' ').slice(0, 30);
+const nameClean = s => String(s || '').trim().replace(/\|/g, ' ').slice(0, 30);
+// 새 항목 (가운데 팝업): kinds = 고를 수 있는 위치(하나면 고정). → {kind, name} 또는 null
+async function newItemPop(y, kinds, kind0){
+  const fixed = kinds.length === 1;
+  const r = await popForm({title: '새 항목', ok: '추가',
+    body: (kinds.length && !(fixed && ['수입', '저축'].includes(kinds[0])) ? pfLab('위치') + (fixed ? fixBox(kinds[0]) : segH('niKind', kinds.map(k => [k, k]), kind0 || kinds[0])) : '') + pfLab('분류명') + pfName('niName', '', '예: 반려동물'),
+    onOk: el => { const name = nameClean(el.querySelector('#niName').value), kind = fixed ? kinds[0] : segVal(el, 'niKind');
+      if (!name) return toast('분류명을 넣어 주세요');
+      const ex = Object.values(S.years[y].budget || {}).some(L => (L || []).some(i => i.kind === kind && i.name === name));
+      if (ex && !isHidB(y, kind, name)) return toast('같은 이름의 항목이 이미 있어요');
+      return {kind, name, ex}; }});
+  if (!r) return null;
+  hideB(y, r.kind, r.name, false);   // 지웠던 항목이면 다시 보여요
+  // 없는 달에 줄을 넣어요 (지웠던 항목은 거래가 없던 달에서 빠져 있어요). 이미 있는 달은 그대로
+  const miss = Array.from({length: 12}, (_, i) => i + 1).filter(mm => !(S.years[y].budget[mm] || []).some(i => i.kind === r.kind && i.name === r.name));
+  if (miss.length) commit([{t: 'addB', y, kind: r.kind, name: r.name, months: miss}]);
+  return r;
+}
+// 새 세부분류 (가운데 팝업) → 이름 또는 null
+async function newSubPop(kind, name, subs){
+  return popForm({title: '새 세부분류', ok: '추가', body: pfLab('위치') + fixBox(`${kind} › ${name}`) + pfLab('분류명') + pfName('nsName', '', '예: 점심'),
+    onOk: el => { const s = subClean(el.querySelector('#nsName').value); if (!s) return toast('분류명을 넣어 주세요'); if ((subs || []).includes(s)) return toast('이미 있는 세부분류예요'); return s; }});
+}
+// 항목 고르기 (두 칸): 왼쪽 항목(자주 쓴 순서 · 작은 구분), 오른쪽 세부분류. onPick({kind, name, sub, newSub})
+function itemPicker({y, m, mode, cur, U, onPick, kinds}){
+  let act = {kind: cur.kind, name: cur.name}, picked = false;
+  const P = pickSheet({title: '항목', cls: 'pk2s'});
+  const draw = () => {
+    const its = itemsFor(y, m, mode).slice().sort((a, z) => (U[z.kind + '|' + z.name] || 0) - (U[a.kind + '|' + a.name] || 0));
+    if (!its.some(i => i.kind === act.kind && i.name === act.name)){ const f = its[0]; act = f ? {kind: f.kind, name: f.name} : {kind: null, name: null}; }
+    const it = its.find(i => i.kind === act.kind && i.name === act.name);
+    const subs = (it?.subs || []).slice().sort((a, z) => (U['s|' + act.name + '|' + z] || 0) - (U['s|' + act.name + '|' + a] || 0));
+    if (cur.sub && act.name === cur.name && act.kind === cur.kind && !subs.includes(cur.sub)) subs.unshift(cur.sub);
+    const curSub = act.name === cur.name && act.kind === cur.kind ? cur.sub : '';
+    P.set(`<div class="pk2"><div class="pk2-l"><button type="button" class="add" data-add="1">+ 항목</button>${its.map(i => `<button type="button" data-k="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${esc(i.name)}<small>${i.kind}</small></button>`).join('')}</div>
+      <div class="pk2-r">${it ? subs.map(s => `<button type="button" data-s="${esc(s)}"${s === curSub ? ' class="on"' : ''}><span>${esc(s)}</span>${s === curSub ? '<i>✓</i>' : ''}</button>`).join('') + `<button type="button" class="add" data-sadd="1">+ 세부분류</button>` : '<div class="em">항목이 없어요</div>'}</div></div>`);
+    P.body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const [k, ...n] = b.dataset.k.split('|'); act = {kind: k, name: n.join('|')};
+      const i2 = its.find(i => i.kind === act.kind && i.name === act.name); if (!(i2?.subs || []).length){ pick(act.kind, act.name, ''); return; } draw(); });
+    P.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => pick(act.kind, act.name, b.dataset.s === curSub ? '' : b.dataset.s));
+    P.body.querySelector('[data-add]').onclick = async () => { const r = await newItemPop(y, kinds || (mode === 1 ? ['수입'] : mode === 2 ? ['저축'] : ['고정비', '변동비']), act.kind); if (!r) return; act = {kind: r.kind, name: r.name}; cur = {...cur, ...act, sub: ''}; onPick({...act, sub: '', keep: true}); draw(); };
+    const sa = P.body.querySelector('[data-sadd]'); if (sa) sa.onclick = async () => { const s = await newSubPop(act.kind, act.name, subs); if (s) pick(act.kind, act.name, s, true); };
+  };
+  const pick = (kind, name, sub, isNew) => { picked = true; P.close(); onPick({kind, name, sub, newSub: isNew ? sub : null}); };
+  draw();
+  return P;
+}
+// 결제수단 고르기
+function payPicker(cur, onPick){
+  const opts = [...PAY_OPTS, ...(cur && !PAY_OPTS.includes(cur) ? [cur] : [])];
+  const P = pickSheet({title: '결제수단', html: opts.map(p => `<button type="button" class="pli${p === cur ? ' on' : ''}" data-p="${esc(p)}"><span>${esc(p)}</span><i>✓</i></button>`).join('')});
+  P.body.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { P.close(); onPick(b.dataset.p === cur ? '' : b.dataset.p); });
+}
 // at = 거래가 있는 실제 달 {y, m} (없으면 지금 보는 기간에서 고른 날짜의 달)
 function editTx(id, presetDay, at){
   const sd = at ? null : selDate(S.year, S.month.budget);
@@ -444,42 +529,34 @@ function editTx(id, presetDay, at){
   const favPay = PAY_OPTS.filter(p => !S.payOff.includes(p)).sort((a, z) => (U['p|' + z] || 0) - (U['p|' + a] || 0)).find(p => U['p|' + p]) || '';
   if (!old) st.pay = favPay;
   const pad = n => String(n).padStart(2, '0');
+  const defItem = () => { const its = itemsFor(y, st.m, st.mode).slice().sort((a, z) => (U[z.kind + '|' + z.name] || 0) - (U[a.kind + '|' + a.name] || 0));
+    if (!st.name || !(S.years[y].budget[st.m] || []).some(i => i.kind === st.kind && i.name === st.name) || kindMode(st.kind) !== st.mode){ const f = its[0]; st.kind = f?.kind; st.name = f?.name; st.sub = ''; } };
   const draw = () => {
-    const its = itemsFor(y, st.m, st.mode).slice().sort((a, z) => (U[z.kind + '|' + z.name] || 0) - (U[a.kind + '|' + a.name] || 0));
-    if (!st.name || !its.some(i => i.kind === st.kind && i.name === st.name)){ const f = its[0]; st.kind = f?.kind; st.name = f?.name; st.sub = ''; }
-    const it = its.find(i => i.kind === st.kind && i.name === st.name), subs = (it?.subs || []).slice().sort((a, z) => (U['s|' + st.name + '|' + z] || 0) - (U['s|' + st.name + '|' + a] || 0));
-    if (st.sub && !subs.includes(st.sub)) subs.unshift(st.sub);
+    defItem();
     const amtV = st.amtTxt ?? (st.amt ? fmtWon(st.amt) : '');
-    openEd(`<h4>${old ? '거래 고치기' : '거래 추가'} <button class="ex" id="edX">취소</button></h4><div style="height:10px"></div>
+    openEd(`<h4>${old ? '거래 고치기' : '거래 추가'} <button class="ex" id="edX">취소</button></h4><div style="height:6px"></div>
       ${modeSeg('txKind', st.mode)}
-      <label class="tamt"><span>금액</span><input id="txAmt" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(amtV)}"${old || st.drawn ? '' : ' autofocus'}><b>원</b></label>
-      <div class="ehint" id="txHint"></div>
-      <div class="tform">
-        <div class="trow"><div class="tlbl">항목</div><div class="tchips" id="txItem">${its.map(i => `<button data-k="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${esc(i.name)}</button>`).join('') || '<span class="note">항목이 없어요</span>'}</div></div>
-        ${it && it.kind !== '수입' || subs.length ? `<div class="trow tsub"><div class="tlbl">세부분류</div><div class="tchips" id="txSub">${subs.map(s => `<button data-s="${esc(s)}"${s === st.sub ? ' class="on"' : ''}>${esc(s)}</button>`).join('')}<button data-s="+" class="add">+ 추가</button></div></div>` : ''}
-        ${st.mode ? '' : payChips('txPayC', st.pay)}
-        <div class="tline"></div>
-        <label class="trow mid"><span class="tlbl">날짜</span><input type="date" id="txDate" class="tin" min="${y}-01-01" max="${y}-12-31" value="${y}-${pad(st.m)}-${pad(st.d)}"></label>
-        <div class="tline"></div>
-        <label class="trow mid"><span class="tlbl">메모</span><input id="txMemo" class="tin" maxlength="60" placeholder="예: 회사 근처 국밥" value="${esc(st.memo)}"></label>
-      </div>
-      ${old ? '' : `<label class="echeck"><input type="checkbox" id="txRep"${st.rep ? ' checked' : ''}> 매달 반복 <span class="muted" id="txRepNote">(매달 ${st.d}일, ${st.m < 12 ? `${st.m}~12월` : '12월'})</span></label>`}
-      <button class="btn" id="edSave">저장</button>${old ? '<button class="btn ghost danger" id="txDel">삭제</button>' : ''}`);
-    st.drawn = true;   // 항목·세부분류를 눌러 다시 그릴 때는 금액 칸에 다시 포커스(키보드)를 주지 않아요
-    const inp = $('#txAmt'), hint = v => $('#txHint').textContent = v == null ? '예: 12000 또는 1.2만' : isNaN(v) ? '숫자만 넣어 주세요 (예: 1.2만)' : fmtWon(v) === inp.value.replace(/\s/g, '') ? '' : '= ' + fmtWon(v) + '원';
+      <div class="frm">${frowAmt('txAmt', '금액', amtV)}
+        ${frowTap('txItemB', '항목', itemLabel(st.name, st.sub))}
+        ${st.mode ? '' : frowTap('txPayB', '결제수단', st.pay ? esc(st.pay) : '<span class="ph">선택 안 함</span>')}
+        <label class="fr"><span class="fl">날짜</span><input type="date" id="txDate" class="fin" min="${y}-01-01" max="${y}-12-31" value="${y}-${pad(st.m)}-${pad(st.d)}"></label>
+        ${frowIn('txMemo', '메모', st.memo)}
+        ${old ? '' : `<label class="fr"><span class="fl">매달 반복<span class="fsub" id="txRepNote">매달 ${st.d}일, ${st.m < 12 ? `${st.m}~12월` : '12월'}</span></span><input type="checkbox" class="tgl" id="txRep"${st.rep ? ' checked' : ''}></label>`}</div>
+      <div class="fhint" id="txHint"></div>
+      ${old ? '<button class="dtxt" id="txDel">거래 삭제</button>' : ''}<button class="btn" id="edSave">저장</button>`);
+    const inp = $('#txAmt'), hint = v => $('#txHint').textContent = v == null ? '' : isNaN(v) ? '숫자만 넣어 주세요 (예: 1.2만)' : fmtWon(v) === inp.value.replace(/\s/g, '') ? '' : '= ' + fmtWon(v) + '원';
     bindWon(inp, hint); hint(parseWon(inp.value));
+    if (!old && !st.drawn) setTimeout(() => inp.focus({preventScroll: true}), 340);
+    st.drawn = true;
     const keep = () => { st.amtTxt = inp.value; st.amt = parseWon(inp.value); st.memo = $('#txMemo').value.trim(); if ($('#txRep')) st.rep = $('#txRep').checked;
       const dv = $('#txDate').value.split('-'); if (dv.length === 3 && +dv[0] === y){ st.m = +dv[1]; st.d = +dv[2]; } };
-    bindPay('txPayC', st);
-    $('#txKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); st.mode = +b.dataset.v; st.name = null; st.pay = st.mode ? '' : (st.pay || favPay); draw(); });
-    $('#txItem').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); const [k, ...n] = b.dataset.k.split('|'); st.kind = k; st.name = n.join('|'); st.sub = ''; draw(); });
-    $('#txSub')?.querySelectorAll('button').forEach(b => b.onclick = async () => { keep();
-      if (b.dataset.s === '+'){ const s = ((await askText(`${st.name}의 세부분류 이름`, {placeholder: '예: 점심', ok: '추가'})) || '').trim().replace(/,/g, ' '); if (!s) return; st.sub = s; st.newSub = s; }
-      else st.sub = st.sub === b.dataset.s ? '' : b.dataset.s; draw(); });
-    $('#txDate').onchange = () => { const pm = st.m; keep(); if (st.m !== pm) draw(); else if ($('#txRepNote')) $('#txRepNote').textContent = `(매달 ${st.d}일, ${st.m < 12 ? `${st.m}~12월` : '12월'})`; };
+    $('#txKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); if (st.mode === +b.dataset.v) return; st.mode = +b.dataset.v; st.name = null; st.pay = st.mode ? '' : (st.pay || favPay); draw(); });
+    $('#txItemB').onclick = () => { keep(); itemPicker({y, m: st.m, mode: st.mode, cur: {kind: st.kind, name: st.name, sub: st.sub}, U, onPick: r => { st.kind = r.kind; st.name = r.name; st.sub = r.sub; if (r.newSub) st.newSub = r.newSub; if (!r.keep) draw(); else $('#txItemB .fv').innerHTML = itemLabel(st.name, st.sub); }}); };
+    if ($('#txPayB')) $('#txPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
+    $('#txDate').onchange = () => { const pm = st.m; keep(); if (st.m !== pm) draw(); else if ($('#txRepNote')) $('#txRepNote').textContent = `매달 ${st.d}일, ${st.m < 12 ? `${st.m}~12월` : '12월'}`; };
     $('#edX').onclick = closeEd;
     $('#edSave').onclick = () => { keep(); saveTx(); };
-    if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 지울까요?', ok: '지우기', danger: true}))) return; closeEd();
+    if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 지울까요?', ok: '지우기'}))) return; closeEd();
       commit([old.id.startsWith('R') ? {t: 'tx', y, m: m0, act: 'set', tx: {...old, amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}]); };
   };
   const saveTx = () => {
@@ -507,48 +584,51 @@ function openReps(){
   const y = S.year, m = S.month.budget, Y = S.years[y]; if (!canEdit(y)) return toast(editNote(y));
   const L = Y.reps[m] || [];
   openEd(`<h4>반복 거래 <button class="ex" id="edX">닫기</button></h4>
-    ${KINDS.map(k => { const R = L.filter(r => r.kind === k); return R.length ? `<div class="ecard"><div class="etitle">${k}</div>${R.map(r => `<div class="row tap" data-ri="${L.indexOf(r)}"><div class="n">${esc(r.memo || r.sub || r.name)}<small>${esc(r.name)}${r.sub ? ' › ' + esc(r.sub) : ''} · 매달 ${r.day}일${r.pay ? ' · ' + esc(r.pay) : ''}</small></div><div class="a num">${r.amt == null ? '금액 없음' : fmtWon(r.amt)}</div></div>`).join('')}</div>` : ''; }).join('') || ''}
+    ${KINDS.map(k => { const R = L.filter(r => r.kind === k); return R.length ? `<div class="ecard"><div class="etitle">${k}</div>${R.map(r => `<div class="row tap" data-ri="${L.indexOf(r)}"><div class="n">${esc(r.memo || r.sub || r.name)}<small>${esc(r.name)}${r.sub ? ' › ' + esc(r.sub) : ''} · ${repDayTxt(r.day)}${r.pay ? ' · ' + esc(r.pay) : ''}</small></div><div class="a num">${r.amt == null ? '금액 없음' : fmtWon(r.amt)}</div></div>`).join('')}</div>` : ''; }).join('') || ''}
     <button class="btn" id="rpAdd">+ 반복 거래 추가</button>`, {tall: L.length > 4});
   $('#edX').onclick = closeEd; $('#rpAdd').onclick = () => editRep(null);
   $('#ed').querySelectorAll('[data-ri]').forEach(el => el.onclick = () => editRep(+el.dataset.ri));
 }
+// 반복 날짜: 1~28일 + 말일(31로 저장 · 그 달 마지막 날에 들어가요). 예전에 고른 29·30일은 그대로 써요
+const repDayTxt = d => d >= 31 ? '매달 말일' : `매달 ${d}일`;
+function repDayPicker(cur, onPick){
+  const P = pickSheet({title: '반복 날짜', html: `<div class="dgrid num">${Array.from({length: 28}, (_, i) => `<button type="button" data-d="${i + 1}"${i + 1 === cur ? ' class="on"' : ''}>${i + 1}</button>`).join('')}${cur === 29 || cur === 30 ? `<button type="button" data-d="${cur}" class="on">${cur}</button>` : ''}<button type="button" class="last${cur >= 31 ? ' on' : ''}" data-d="31">말일</button></div>`});
+  P.body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { P.close(); onPick(+b.dataset.d); });
+}
 function editRep(ri, direct){
   const y = S.year, m = S.month.budget, Y = S.years[y], old = ri != null ? (Y.reps[m] || [])[ri] : null;
   const st = old ? {...old, mode: kindMode(old.kind)} : {mode: 0, day: 1, kind: null, name: null, sub: '', amt: null, pay: '', memo: ''};
+  const U = usage(y);
   const draw = () => {
     const its = itemsFor(y, m, st.mode);
-    if (!its.some(i => i.kind === st.kind && i.name === st.name)){ st.kind = its[0]?.kind; st.name = its[0]?.name; st.sub = ''; }
-    const it = its.find(i => i.kind === st.kind && i.name === st.name), subs = [...(it?.subs || [])]; if (st.sub && !subs.includes(st.sub)) subs.unshift(st.sub);
+    if (!(S.years[y].budget[m] || []).some(i => i.kind === st.kind && i.name === st.name) || kindMode(st.kind) !== st.mode){ st.kind = its[0]?.kind; st.name = its[0]?.name; st.sub = ''; }
     const amtV = st.amtTxt ?? (st.amt != null ? fmtWon(st.amt) : '');
     const nRep = (Y.reps[m] || []).length;
     openEd(`<h4>${old ? '반복 거래 고치기' : '반복 거래 추가'} <button class="ex" id="edX">취소</button></h4>
-      ${!old && nRep ? `<button class="elink" id="rpList">등록된 반복 거래 ${nRep}개 보기 ›</button>` : '<div style="height:10px"></div>'}
+      ${!old && nRep ? `<button class="elink" id="rpList">등록된 반복 거래 ${nRep}개 보기 ›</button>` : '<div style="height:6px"></div>'}
       ${modeSeg('rpKind', st.mode)}
-      <label class="tamt"><span>금액</span><input id="rpAmt" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(amtV)}"><b>원</b></label><div class="ehint"></div>
-      <div class="tform">
-        <div class="trow"><div class="tlbl">항목</div><div class="tchips" id="rpItem">${its.map(i => `<button data-k="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${esc(i.name)}</button>`).join('')}</div></div>
-        ${subs.length ? `<div class="trow tsub"><div class="tlbl">세부분류</div><div class="tchips" id="rpSub">${subs.map(s => `<button data-s="${esc(s)}"${s === st.sub ? ' class="on"' : ''}>${esc(s)}</button>`).join('')}</div></div>` : ''}
-        ${st.mode ? '' : payChips('rpPayC', st.pay || '')}
-        <div class="tline"></div>
-        <label class="trow mid"><span class="tlbl">매달</span><span class="tday"><input id="rpDay" class="tin" type="number" inputmode="numeric" min="1" max="31" value="${st.day}">일</span></label>
-        <div class="tline"></div>
-        <label class="trow mid"><span class="tlbl">이름</span><input id="rpMemo" class="tin" maxlength="60" placeholder="예: 넷플릭스, 적금" value="${esc(st.memo || '')}"></label>
-      </div>
-      <button class="btn" id="edSave">저장</button>${old ? '<button class="btn ghost danger" id="rpDel">반복 그만하기</button>' : ''}`);
+      <div class="frm">${frowAmt('rpAmt', '금액', amtV)}
+        ${frowTap('rpItemB', '항목', itemLabel(st.name, st.sub))}
+        ${st.mode ? '' : frowTap('rpPayB', '결제수단', st.pay ? esc(st.pay) : '<span class="ph">선택 안 함</span>')}
+        ${frowTap('rpDayB', '날짜', repDayTxt(st.day))}<input type="hidden" id="rpDay" value="${st.day}">
+        ${frowIn('rpMemo', '이름', st.memo || '', '예: 넷플릭스, 적금')}</div>
+      ${old ? '<button class="dtxt" id="rpDel">반복 그만하기</button>' : ''}<button class="btn" id="edSave">저장</button>`);
     bindWon($('#rpAmt'));
     const keep = () => { st.amtTxt = $('#rpAmt').value; st.amt = parseWon($('#rpAmt').value); st.day = Math.min(Math.max(+$('#rpDay').value || 1, 1), 31); st.memo = $('#rpMemo').value.trim(); };
-    bindPay('rpPayC', st);
-    $('#rpKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); st.mode = +b.dataset.v; st.name = null; if (st.mode) st.pay = ''; draw(); });
-    $('#rpItem').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); const [k, ...n] = b.dataset.k.split('|'); st.kind = k; st.name = n.join('|'); st.sub = ''; draw(); });
-    $('#rpSub')?.querySelectorAll('button').forEach(b => b.onclick = () => { keep(); st.sub = st.sub === b.dataset.s ? '' : b.dataset.s; draw(); });
+    $('#rpKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); if (st.mode === +b.dataset.v) return; st.mode = +b.dataset.v; st.name = null; if (st.mode) st.pay = ''; draw(); });
+    $('#rpItemB').onclick = () => { keep(); itemPicker({y, m, mode: st.mode, cur: {kind: st.kind, name: st.name, sub: st.sub}, U, onPick: r => { st.kind = r.kind; st.name = r.name; st.sub = r.sub; if (r.newSub) st.newSub = r.newSub; if (!r.keep) draw(); else $('#rpItemB .fv').innerHTML = itemLabel(st.name, st.sub); }}); };
+    if ($('#rpPayB')) $('#rpPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
+    $('#rpDayB').onclick = () => { keep(); repDayPicker(st.day, d => { st.day = d; $('#rpDay').value = d; $('#rpDayB .fv').textContent = repDayTxt(d); }); };
     $('#edX').onclick = direct ? closeEd : openReps;
     if ($('#rpList')) $('#rpList').onclick = openReps;
     const months = () => Array.from({length: 13 - m}, (_, i) => m + i);
     const save = rep => { const oid = old ? repId(old) : null, ops = [];
       // 새로 만든 반복이 이번 달에 이미 지난 날이면 다음 달부터 넣어요(지난 날짜에 거래가 바로 생기지 않게)
-      const now = new Date(), past = !old && rep && y === now.getFullYear() && m === now.getMonth() + 1 && rep.day < now.getDate();
+      const now = new Date(), past = !old && rep && y === now.getFullYear() && m === now.getMonth() + 1 && Math.min(rep.day, daysIn(y, m)) < now.getDate();
       if (past && m === 12){ toast('이번 달 날짜가 지나서 올해는 넣을 달이 없어요. 내년 가계부에서 추가해 주세요'); closeEd(); return; }
-      if (past) toast(`이번 달 ${rep.day}일은 지나서 다음 달부터 넣어요`);
+      if (past) toast(`이번 달 ${rep.day >= 31 ? '말일' : rep.day + '일'}은 지나서 다음 달부터 넣어요`);
+      if (rep && st.newSub && rep.sub === st.newSub) for (const mm of months()){ const it = findBudget(Y, mm, rep.kind, rep.name, 0);
+        if (it && !(it.subs || []).includes(rep.sub)) ops.push({t: 'cat', y, m: mm, kind: rep.kind, name: rep.name, subs: [...(it.subs || []), rep.sub], bud: it.bud ?? null}); }
       for (const mm of months().filter(mm => !past || mm > m)){ const L = (Y.reps[mm] || []).filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
         ops.push({t: 'reps', y, m: mm, reps: rep ? [...L, rep] : L}); }
       // 고치거나 그만두면: 미리 넣어 둔 앞날짜 거래(오늘 이후)는 지우고, 고친 내용으로 다시 넣어요. 지난 거래·건너뛴 달은 그대로
@@ -557,90 +637,109 @@ function editRep(ri, direct){
       closeEd(); commit(ops); applyReps(); };
     $('#edSave').onclick = () => { keep(); if (st.amt == null || Number.isNaN(st.amt) || st.amt <= 0) return toast('금액을 넣어 주세요'); if (!st.name) return toast('항목을 골라 주세요');
       save({day: st.day, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : (st.pay || ''), memo: st.memo}); };
-    if (old) $('#rpDel').onclick = async () => { if (await ask('지난 거래는 그대로 있고, 앞으로 들어갈 거래는 지워져요.', {title: '이 반복 거래를 그만할까요?', ok: '그만하기', danger: true})) save(null); };
+    if (old) $('#rpDel').onclick = async () => { if (await ask('지난 거래는 그대로 있고, 앞으로 들어갈 거래는 지워져요.', {title: '이 반복 거래를 그만할까요?', ok: '그만하기'})) save(null); };
   };
   draw();
 }
 
-/* 분류 관리: 구분 탭(수입·고정비·변동비·저축) → 항목 목록 → 항목 하나(세부분류·이름·삭제)
-   세부분류·이름은 그해 모든 달 시트에 같이 적용돼요. */
+/* 분류 관리: 거래 입력의 항목 고르기와 같은 두 칸 모양
+   왼쪽: 맨 위 '+ 항목', 항목(수입→고정비→변동비→저축 순서, 아래 작은 구분 글씨) · 오른쪽: 고른 항목의 세부분류와 이번 달 금액
+   세부분류·이름은 그해 모든 달 시트에 같이 적용돼요. 이름을 바꾸면 지난 거래·반복 거래의 이름도 같이 바꿔요.
+   항목·세부분류를 지우면 지난 거래는 그대로 두고 목록에서만 숨겨요. */
 const KIND_COL = {'수입': 'var(--income)', '고정비': 'var(--fixed)', '변동비': 'var(--expense)', '저축': 'var(--saving)'};
-let catTab = '변동비';
+let catSel = null;   // 분류 관리에서 고른 항목 {kind, name}
+const catMonths = () => Array.from({length: 12}, (_, i) => i + 1);
+const catTxCount = (Y, it, sub) => Object.values(Y.tx || {}).reduce((n, L) => n + (L || []).filter(t => !t.skip && t.kind === it.kind && t.name === it.name && (sub == null || t.sub === sub)).length, 0);
 function openCats(kind){
-  if (KINDS.includes(kind)) catTab = kind;
   const y = S.year, m = S.month.budget, Y = S.years[y]; if (!canEdit(y)) return toast(editNote(y));
-  const items = Y.budget[m] || [];
-  openEd(`<h4>분류 관리 <button class="ex" id="edX">닫기</button></h4>
-    <div class="ctabs">${KINDS.map(x => `<button data-ck="${x}" style="--k:${KIND_COL[x]}">${x}<small>${items.filter(i => i.kind === x).length}</small></button>`).join('')}</div>
-    <div class="clist" id="clist"></div><button class="cadd2" id="ciAdd"></button>`, {tall: true});
-  const list = () => {   // 탭을 바꾸면 목록만 다시 그려요 (화면 전환 없이)
-    const k = catTab, its = items.filter(i => i.kind === k);
-    $('#ed').querySelectorAll('[data-ck]').forEach(b => b.classList.toggle('on', b.dataset.ck === k));
-    const el = $('#clist'); el.style.setProperty('--k', KIND_COL[k]);
-    el.innerHTML = its.map(i => `<button class="citem" data-ci="${items.indexOf(i)}"><span class="n"><i></i>${esc(i.name)}</span>
-      <span class="s${i.subs?.length ? '' : ' none'}">${i.subs?.length ? i.subs.map(esc).join(' · ') : '세부분류 없음'}</span><span class="chev">›</span></button>`).join('')
-      || '<p class="note" style="margin:14px 0">항목이 없어요</p>';
-    el.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => itemMenu(items[+b.dataset.ci]));
-    $('#ciAdd').textContent = `+ ${k} 항목 추가`; $('#ciAdd').onclick = () => addBudgetItem(m, k, true);
-  };
-  $('#edX').onclick = closeEd;
-  $('#ed').querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { if (catTab === b.dataset.ck) return; catTab = b.dataset.ck; haptic(); list(); });
-  list();
-}
-// 항목 하나: 세부분류 추가·삭제(바로 저장), 이름 바꾸기, 삭제 (거래가 있는 달은 지우지 않아요)
-function itemMenu(it){
-  const y = S.year, Y = S.years[y], months = Array.from({length: 12}, (_, i) => i + 1);
-  const hasTx = mm => (Y.tx?.[mm] || []).some(t => !t.skip && t.kind === it.kind && t.name === it.name);
-  const txMonths = months.filter(hasTx);
-  const subsNow = () => [...(findBudget(Y, S.month.budget, it.kind, it.name, 0)?.subs || it.subs || [])];
-  const saveSubs = subs => {
-    const ops = []; for (const mm of months){ const f = findBudget(Y, mm, it.kind, it.name, 0); if (f) ops.push({t: 'cat', y, m: mm, kind: it.kind, name: it.name, subs: [...subs], bud: f.bud ?? null}); }
-    if (ops.length) commit(ops); draw(); };
-  const back = () => { edDir = 'back'; openCats(); };
+  const items = () => KINDS.flatMap(k => (Y.budget[m] || []).filter(i => i.kind === k && !isHidB(y, i.kind, i.name)));
+  if (KINDS.includes(kind)){ const f = items().find(i => i.kind === kind); if (f) catSel = {kind: f.kind, name: f.name}; }
+  const amtOf = (it, s) => perTx(y, m).filter(t => t.kind === it.kind && t.name === it.name && t.sub === s).reduce((a, t) => a + t.amt, 0);
   const draw = () => {
-    const subs = subsNow();
-    openEd(`<h4>${esc(it.name)} <button class="ex" id="edX">뒤로</button></h4>
-      <div class="cdet" style="--k:${KIND_COL[it.kind]}"><div class="ct"><i></i>${esc(it.name)}</div>
-      <div class="esub">${it.kind} · ${y}년 모든 달에 적용돼요${txMonths.length ? ` · 거래 있는 달: ${txMonths.join(', ')}월` : ''}</div>
-      <div class="etitle">세부분류</div>
-      <div class="ccard">${subs.map((s, j) => `<button class="csub2" data-j="${j}" aria-label="${esc(s)} 삭제">${esc(s)}<b>×</b></button>`).join('')}<button class="csub2 plus" id="csAdd">+ 추가</button></div>
-      <div class="etitle">이름</div>
-      <input id="imName" class="ememo" maxlength="30" value="${esc(it.name)}" placeholder="항목 이름">
-      <button class="btn" id="imRen">이름 바꾸기</button>
-      <button class="btn ghost danger" id="imDel" style="margin-top:8px">항목 삭제</button></div>`);
-    $('#edX').onclick = back;
-    $('#ed').querySelectorAll('.csub2[data-j]').forEach(b => b.onclick = () => { const s = subsNow(); s.splice(+b.dataset.j, 1); saveSubs(s); });
-    $('#csAdd').onclick = async () => {
-      const v = ((await askText(`${it.name}에 추가할 세부분류`, {placeholder: '예: 점심', ok: '추가'})) || '').trim().replace(/,/g, ' ');
-      if (!v) return; const s = subsNow(); if (s.includes(v)) return toast('이미 있는 세부분류예요'); saveSubs([...s, v]); };
-    $('#imRen').onclick = () => { const to = $('#imName').value.trim().replace(/\|/g, ' ');
-      if (!to || to === it.name) return toast('새 이름을 넣어 주세요');
-      if (Object.values(Y.budget).some(L => L.some(i => i.kind === it.kind && i.name === to))) return toast(`'${to}' 항목이 이미 있어요`);
+    const L = items(); let it = L.find(i => catSel && i.kind === catSel.kind && i.name === catSel.name) || L[0]; catSel = it ? {kind: it.kind, name: it.name} : null;
+    const subs = it ? [...(findBudget(Y, m, it.kind, it.name, 0)?.subs || it.subs || [])] : [];
+    openEd(`<h4>분류 관리 <button class="ex" id="edX">닫기</button></h4>
+      <div class="frm cat2"><div class="pk2"><div class="pk2-l"><button type="button" class="add" id="ciAdd">+ 항목</button>${L.map(i => `<button type="button" data-ci="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${esc(i.name)}<small>${i.kind}</small></button>`).join('')}</div>
+        <div class="pk2-r">${it ? `<div class="pr-h"><b>${esc(it.name)}</b><button type="button" id="ciRen">이름 바꾸기</button></div>
+          ${subs.map((s, j) => { const a = amtOf(it, s); return `<button type="button" data-sj="${j}"><span>${esc(s)}</span><span class="num">${a ? shortWon(a) : '-'}</span></button>`; }).join('')}
+          <button type="button" class="add" id="csAdd">+ 세부분류</button><button type="button" class="dl" id="ciDel">항목 삭제</button>` : '<div class="em">항목이 없어요</div>'}</div></div></div>`, {tall: true});
+    $('#edX').onclick = closeEd;
+    $('#ed').querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { const [k, ...n] = b.dataset.ci.split('|'); catSel = {kind: k, name: n.join('|')}; haptic(); draw(); });
+    $('#ciAdd').onclick = async () => { const r = await newItemPop(y, KINDS, it?.kind || '변동비'); if (r){ catSel = {kind: r.kind, name: r.name}; draw(); } };
+    if (!it) return;
+    const months = catMonths();
+    const saveSubs = (subs2, extra = []) => { const ops = [];
+      for (const mm of months){ const f = findBudget(Y, mm, it.kind, it.name, 0); if (f) ops.push({t: 'cat', y, m: mm, kind: it.kind, name: it.name, subs: [...subs2], bud: f.bud ?? null}); }
+      ops.push(...extra); if (ops.length) commit(ops); draw(); };
+    $('#csAdd').onclick = async () => { const s = await newSubPop(it.kind, it.name, subs); if (s) saveSubs([...subs, s]); };
+    // 세부분류 누르기: 이름 바꾸기(지난 거래도 함께) · 삭제(목록에서만 빼요, 지난 거래는 그대로)
+    $('#ed').querySelectorAll('[data-sj]').forEach(b => b.onclick = async () => {
+      const s = subs[+b.dataset.sj], n = catTxCount(Y, it, s);
+      const r = await popForm({title: '세부분류', ok: '저장', extra: '세부분류 삭제',
+        body: pfLab('위치') + fixBox(`${it.kind} › ${it.name}`) + pfLab('분류명') + pfName('sbName', s) + (n ? pfNote(`${s}${josa(s, '으로', '로')} 적은 거래 ${n}건도 함께 바뀌어요.`) : ''),
+        onOk: el => { const to = subClean(el.querySelector('#sbName').value); if (!to) return toast('분류명을 넣어 주세요'); if (to !== s && subs.includes(to)) return toast('이미 있는 세부분류예요'); return to; }});
+      if (r === 'extra'){
+        if (!(await ask(n ? `${s}${josa(s, '으로', '로')} 적은 거래 ${n}건은 지우지 않고 그대로 남아요.` : '', {title: `${s}${josa(s, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+        return saveSubs(subs.filter(x => x !== s));
+      }
+      if (!r || r === s) return;
+      // 지난 거래·반복 거래의 세부분류 이름도 바꿔요 (그해 모든 달)
+      const extra = [];
+      for (const mm of months){
+        for (const t of Y.tx?.[mm] || []) if (t.kind === it.kind && t.name === it.name && t.sub === s) extra.push({t: 'tx', y, m: mm, act: 'set', tx: {...txBare(t), sub: r}});
+        const R = Y.reps?.[mm] || []; if (R.some(p => p.kind === it.kind && p.name === it.name && p.sub === s)) extra.push({t: 'reps', y, m: mm, reps: R.map(p => p.kind === it.kind && p.name === it.name && p.sub === s ? {...p, sub: r} : {...p})});
+      }
+      saveSubs(subs.map(x => x === s ? r : x), extra);
+      toast(n ? `세부분류 이름과 거래 ${n}건을 바꿨어요` : '세부분류 이름을 바꿨어요');
+    });
+    $('#ciRen').onclick = async () => {
+      const n = catTxCount(Y, it);
+      const to = await popForm({title: '이름 바꾸기', ok: '저장', body: pfLab('위치') + fixBox(it.kind) + pfLab('분류명') + pfName('irName', it.name) + (n ? pfNote(`${it.name}${josa(it.name, '으로', '로')} 적은 거래 ${n}건도 함께 바뀌어요.`) : ''),
+        onOk: el => { const v = nameClean(el.querySelector('#irName').value); if (!v) return toast('분류명을 넣어 주세요');
+          if (v !== it.name && Object.values(Y.budget).some(L2 => L2.some(i => i.kind === it.kind && i.name === v))) return toast(`'${v}' 항목이 이미 있어요`); return v; }});
+      if (!to || to === it.name) return;
       const ms = months.filter(mm => findBudget(Y, mm, it.kind, it.name, 0));
-      commit([{t: 'renB', y, kind: it.kind, name: it.name, to, months: ms}]); back(); };
-    $('#imDel').onclick = async () => {
-      const ms = months.filter(mm => findBudget(Y, mm, it.kind, it.name, 0) && !hasTx(mm));
-      if (!ms.length) return toast('모든 달에 거래가 있어 지울 수 없어요. 거래를 다른 항목으로 옮겨 주세요');
-      if (!(await ask(txMonths.length ? `거래가 있는 ${txMonths.join(', ')}월은 남겨 둬요.` : '', {title: `'${it.name}' 항목을 지울까요?`, ok: '지우기', danger: true}))) return;
-      commit([{t: 'delB', y, kind: it.kind, name: it.name, months: ms}]); back(); };
+      const hid = isHidB(y, it.kind, it.name); if (hid){ hideB(y, it.kind, it.name, false); hideB(y, it.kind, to, true); }
+      commit([{t: 'renB', y, kind: it.kind, name: it.name, to, months: ms}]); catSel = {kind: it.kind, name: to}; draw();
+    };
+    $('#ciDel').onclick = async () => {
+      const n = catTxCount(Y, it);
+      if (!(await ask(n ? `${it.name}${josa(it.name, '으로', '로')} 적은 거래 ${n}건은 지우지 않고 그대로 남아요.` : '', {title: `${it.name}${josa(it.name, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+      const hasTx = mm => (Y.tx?.[mm] || []).some(t => !t.skip && t.kind === it.kind && t.name === it.name);
+      const ops = [], del = months.filter(mm => findBudget(Y, mm, it.kind, it.name, 0) && !hasTx(mm));
+      if (del.length) ops.push({t: 'delB', y, kind: it.kind, name: it.name, months: del});
+      // 거래가 있는 달은 줄을 남기고(지난 거래 합계), 예산·반복 거래만 빼요
+      for (const mm of months.filter(mm => !del.includes(mm))){ const f = findBudget(Y, mm, it.kind, it.name, 0); if (!f) continue;
+        if (f.bud > 0) ops.push({t: 'cat', y, m: mm, kind: it.kind, name: it.name, subs: [...(f.subs || [])], bud: null});
+        const R = Y.reps?.[mm] || []; if (R.some(p => p.kind === it.kind && p.name === it.name)) ops.push({t: 'reps', y, m: mm, reps: R.filter(p => !(p.kind === it.kind && p.name === it.name))}); }
+      if (months.some(mm => !del.includes(mm) && findBudget(Y, mm, it.kind, it.name, 0))) hideB(y, it.kind, it.name, true);
+      catSel = null; commit(ops); draw();
+    };
   };
   draw();
 }
+// 예전 화면에서 부르던 이름 (항목 하나 고치기) → 분류 관리에서 그 항목을 골라 열어요
+function itemMenu(it){ catSel = {kind: it.kind, name: it.name}; openCats(); }
 
-/* 항목 하나: 이 달 거래 목록 */
+/* 항목 하나: 이 달 거래 목록 (요약 카드 + 날짜 칸 있는 거래 카드) */
 function openItemTx(m, idx){
   const y = S.year, Y = S.years[y], it = (Y.budget[m] || [])[idx]; if (!it) return;
-  const R = perRange(y, m), T = perTx(y, m).filter(t => t.kind === it.kind && t.name === it.name).sort((a, z) => a._dt - z._dt), ed = canEdit(y), tot = T.reduce((a, t) => a + t.amt, 0);
+  const R = perRange(y, m), T = perTx(y, m).filter(t => t.kind === it.kind && t.name === it.name).sort((a, z) => z._dt - a._dt), ed = canEdit(y), tot = T.reduce((a, t) => a + t.amt, 0);
   const by = {}; for (const t of T) by[t.sub || '(세부분류 없음)'] = (by[t.sub || '(세부분류 없음)'] || 0) + t.amt;
+  const so = Object.entries(by).sort((a, z) => z[1] - a[1]), mx = so.length ? so[0][1] : 1;
+  const r = it.bud ? tot / it.bud : 0;
   openEd(`<h4>${esc(it.name)} <button class="ex" id="edX">닫기</button></h4>
-    <div class="esub">${y}년 ${m}월${R.cal ? '' : `(${perShort(R)})`} · ${it.kind} · ${T.length}건 · ${money(tot)}${it.bud ? ` · 예산 ${money(it.bud)}` : ''}</div>
-    ${Object.keys(by).length > 1 ? `<div class="ecard">${Object.entries(by).sort((a, z) => z[1] - a[1]).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b class="num">${money(v)}</b></div>`).join('')}</div>` : ''}
-    <div class="ecard">${T.map(t => `<div class="row${ed ? ' tap' : ''}" data-tx="${esc(t.id)}"${txAttr(t)}><div class="n">${R.cal ? '' : t._m + '.'}${t.d}일 · ${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}<small>${esc(t.sub || '')}${t.pay ? ' · ' + esc(t.pay) : ''}</small></div><div class="a num">${fmtWon(t.amt)}</div></div>`).join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</div>
-    ${ed ? `<input id="itMemo" class="ememo" maxlength="80" placeholder="이 달 메모 (선택)" value="${esc(it.memo)}"><button class="btn" id="itSave">메모 저장</button><button class="btn ghost" id="itCat">세부분류 관리</button>` : ''}`, {tall: T.length > 6});
+    <section class="card"><div class="lab">${m}월${R.cal ? '' : `(${perShort(R)})`} · ${it.kind} · ${T.length}건</div>
+      <div class="big2 num" style="margin-top:2px">${money(tot)}${it.bud ? `<small style="font-size:15px;color:var(--sub);font-weight:600"> / 예산 ${money(it.bud)}</small>` : ''}</div>
+      ${it.bud ? `<div class="btrack" style="margin:10px 0 4px"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i></div>` : ''}
+      ${so.length > 1 ? `<div class="sbar2 num">${so.map(([k, v], i) => `<div><span>${esc(k)}</span><i style="width:${v / mx * 100}%${i ? ';opacity:.45' : ''}"></i><b>${money(v)}</b></div>`).join('')}</div>` : ''}</section>
+    <section class="card" style="padding-top:12px"><div class="mhead"><b>${m}월 거래</b><span class="num">${T.length}건 · ${money(tot)}</span></div>
+      ${T.map(t => txRow2(t, t._y, t._m, `data-tx="${esc(t.id)}"${txAttr(t)}`)).join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</section>
+    ${ed ? `<div class="frm">${frowIn('itMemo', '이 달 메모', it.memo || '', '입력', 80)}${frowTap('itCat', '세부분류 관리', '')}</div>` : ''}`, {tall: T.length > 6});
   $('#edX').onclick = closeEd;
   $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, a); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
-  if (ed){ $('#itCat').onclick = () => openCats(it.kind);
-    $('#itSave').onclick = () => { const v = $('#itMemo').value.trim(); closeEd(); if (v !== str(it.memo)) commit([{t: 'b', y, m, kind: it.kind, name: it.name, idx: occ(Y.budget[m], it, bKey), f: 'memo', v, o: str(it.memo)}]); }; }
+  if (ed){ $('#itCat').onclick = () => { catSel = {kind: it.kind, name: it.name}; openCats(); };
+    $('#itMemo').onchange = () => { const v = $('#itMemo').value.trim(); if (v !== str(it.memo)){ commit([{t: 'b', y, m, kind: it.kind, name: it.name, idx: occ(Y.budget[m], it, bKey), f: 'memo', v, o: str(it.memo)}]); toast('메모를 저장했어요'); } }; }
 }
 
 /* ───────── 거래 검색 (가계부 탭 · 월 이동 줄 오른쪽 돋보기) ─────────
@@ -654,13 +753,13 @@ function openSearch(){
   const sign = t => t.kind === '수입' ? t.amt : -t.amt;
   const isKind = (t, k) => !k || (k === '지출' ? EXP_KINDS.includes(t.kind) : t.kind === k);
   const multiYear = new Set(all.map(x => x.y)).size > 1;
-  openEd(`<h4>거래 검색</h4><div class="sfield">${SICO}<input id="sq" type="search" enterkeyhint="search" placeholder="메모, 항목, 세부분류" autocomplete="off" autofocus><button id="sx" aria-label="지우기" hidden>✕</button></div><div id="sres" class="sres"></div>`);
+  openEd(`<h4>거래 검색</h4><div class="sfield card">${SICO}<input id="sq" type="search" enterkeyhint="search" placeholder="메모, 항목, 세부분류" autocomplete="off" autofocus><button id="sx" aria-label="지우기" hidden>✕</button></div><div id="sres" class="sres"></div>`);
   const draw = () => {
     const q = st.q.trim().toLowerCase(), el = $('#sres'); $('#sx').hidden = !q;
     if (!q){   // 검색어 전: 자주 쓴 기록
       const cnt = {}; all.forEach(({t}) => { const k = label(t); if (k) cnt[k] = (cnt[k] || 0) + 1; });
       const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]);
-      el.innerHTML = top.length ? `<div class="shd2">자주 쓴 기록</div><div class="srec">${top.map(x => `<button data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '';
+      el.innerHTML = top.length ? `<section class="card"><div class="lab" style="margin-bottom:10px">자주 쓴 기록</div><div class="srec">${top.map(x => `<button data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div></section>` : '';
       el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { st.q = b.dataset.q; $('#sq').value = st.q; draw(); });
       return;
     }
@@ -669,10 +768,10 @@ function openSearch(){
       .sort((a, b) => b.y - a.y || b.m - a.m || b.t.d - a.t.d);   // 묶음은 기간(한 달 기준) 이름으로
     const sum = hit.reduce((a, x) => a + sign(x.t), 0), groups = [];
     for (const x of hit.slice(0, 300)){ const g = groups.at(-1); if (g && g.y === x.ly && g.m === x.lm) g.L.push(x); else groups.push({y: x.ly, m: x.lm, L: [x]}); }
-    el.innerHTML = `<div class="sfil">${['', '지출', '수입', '저축'].map(k => `<button data-k="${k}"${st.kind === k ? ' class="on"' : ''}>${k || '전체'}</button>`).join('')}</div>
-      <div class="ssum"><span>${hit.length ? `${hit.length}건` : '찾은 거래가 없어요'}</span>${hit.length ? `<b class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</b>` : ''}</div>
-      ${groups.map(g => `<section class="card"><div class="dayhead"><b>${multiYear ? g.y + '년 ' : ''}${g.m}월</b><span class="num">${fmtWon(g.L.reduce((a, x) => a + sign(x.t), 0))}원</span></div>
-        ${g.L.map(x => `<div data-sy="${x.y}" data-sm="${x.m}" data-sid="${esc(x.t.id)}" data-sd="${x.t.d}">${txRowHtml(x.t, false).replace('<small>', `<small><span class="dd">${x.m}.${x.t.d}</span> · `)}</div>`).join('')}</section>`).join('')}`;
+    el.innerHTML = segH('sfil', [['', '전체'], ['지출', '지출'], ['수입', '수입'], ['저축', '저축']], st.kind, 'k')
+      + `<div class="ssum"><span>${hit.length ? `${hit.length}건` : '찾은 거래가 없어요'}</span>${hit.length ? `<b class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</b>` : ''}</div>
+      ${groups.map(g => `<section class="card" style="padding-top:12px"><div class="mhead"><b>${multiYear ? g.y + '년 ' : ''}${g.m}월</b><span class="num">${g.L.length}건 · ${fmtWon(g.L.reduce((a, x) => a + sign(x.t), 0))}원</span></div>
+        ${g.L.map(x => txRow2(x.t, x.y, x.m, `data-sy="${x.y}" data-sm="${x.m}" data-sid="${esc(x.t.id)}" data-sd="${x.t.d}"`)).join('')}</section>`).join('')}`;
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; draw(); });
     el.querySelectorAll('[data-sid]').forEach(r => r.onclick = () => {   // 그 날짜의 달력으로 가서, 고칠 수 있으면 거래 수정 화면
       const y = +r.dataset.sy, m = +r.dataset.sm, d = +r.dataset.sd, lb = perLabel(D0(y, m, d));

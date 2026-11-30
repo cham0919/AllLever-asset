@@ -337,8 +337,9 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           ['house', S.house ? `집 <b>${S.houses.length}채</b> · 공시가격 합계 ${won(S.houses.reduce((t, h) => t + (h.pub || 0), 0))}${S.houses.some(h => h.use === 'rent') ? ` · 월세 <b>${won(S.houses.reduce((t, h) => t + (h.use === 'rent' ? h.rent || 0 : 0), 0))}</b>` : ''}` : '집 없음'],
           ['region', `사는 곳 <b>${S.region}</b>`],
           ['dependent', S.dependent === 'yes' ? '조건이 맞으면 <b>가족의 피부양자</b>로 계산해요' : '건강보험은 <b>지역가입자</b>로 계산해요']];
-        return `<h1 class="q">이대로 계산할까요?</h1><p class="qs">고칠 것이 있으면 눌러서 바꿀 수 있어요.</p>
-        <div class="sum">${L.filter(([k]) => flow().includes(k)).map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span>${t}</span><i>수정</i></button>`).join('')}</div>
+        const LAB = {who: '함께 계획', retire: '은퇴 나이', mode: '은퇴할 때 자산', spend: '은퇴 후 생활비', salary: '버는 돈', severance: '퇴직금', nps: '국민연금', npsStart: '받는 나이', work: '은퇴 후 버는 돈', saving: '매년 모으는 돈', acc: '자산', owner: '계좌 명의', pensionSrc: '연금 계좌', basis: '넣은 원금', invest: '수익률·배당률', saveTo: '저축 넣는 곳', house: '집', region: '사는 곳', dependent: '건강보험'};
+        return `<h1 class="q">이대로 계산할까요?</h1>
+        <div class="sum sum2">${L.filter(([k]) => flow().includes(k)).map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span class="sl">${LAB[k] || ''}</span><span class="sv">${t}</span><i aria-hidden="true">›</i></button>`).join('')}</div>
         ${asmHtml()}`; },
       bind: () => { asmBind(); ROOT.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { back2review = true; S.ptab = 'me'; cur = flow().indexOf(b.dataset.go); render(); ROOT.scrollTo(0, 0); }); },
       ok: () => true, next: '계산하기'}
@@ -474,6 +475,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   function render(){
     const F = flow(), key = curKey(), sc = SCREENS[key];
     const m = $('main'); m.innerHTML = `<div class="screen">${sc.html()}</div>`;
+    rtxTidy(m);   // 12/1 개편: 제목 한 줄, 긴 설명은 접기, 고르는 칩은 좌우 선택 버튼
     $('bar').style.width = (cur / (F.length - 1) * 100) + '%';
     $('cnt').textContent = cur && key !== 'review' ? `${cur}/${F.length - 2}` : '';
     $('back').hidden = false;

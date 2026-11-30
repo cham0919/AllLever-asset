@@ -163,11 +163,13 @@ function goalFields(){   // 설정 › 목표: 목록 → 항목별 화면 (바�
   $('#gvBase').textContent = g.planBase == null ? '자동' : money(g.planBase); $('#gvDiv').textContent = `${f(div * 100)}%`;
   setv('#gTarget', f(g.target / 1e8)); setv('#gRate', f(g.planRate * 100)); setv('#gSave', f(g.planSave / 1e4, 0)); setv('#gDiv', f(div * 100));
   setv('#gBase', g.planBase == null ? (first ? Math.round(first.net / 1e4) : '') : f(g.planBase / 1e4, 0));
-  $('#gnTarget').textContent = cur ? `지금 순자산 ${money(cur.net)} · ${pctPlain(Math.max(0, cur.net / g.target), 0)}` : '';
   const inp = pts.length >= 2 ? analysisInputs(pts) : null;
-  $('#gnRate').textContent = '저축을 뺀 1년 수익률이에요.' + (inp?.rateMonths ? ` 내 실제 수익률은 ${pct(inp.rate, 1).replace('+', '')}예요 (${inp.rateMonths}개월)` : '');
-  $('#gnSave').textContent = '1년 동안 모을 금액이에요';
-  $('#gnDiv').textContent = '배당소득세 15.4%를 뗀 금액으로 계산해요';
+  // 목표 값 아래 '참고' 줄 카드
+  const refRows = L => L.length ? `<div class="fgrp" style="margin:18px 4px 6px"><span>참고</span></div><div class="slist pl">${L.map(([k, v]) => `<div class="srow srow-info"><span>${k}</span><em style="color:var(--ink);font-weight:650">${v}</em></div>`).join('')}</div>` : '';
+  $('#gnTarget').innerHTML = cur ? refRows([['지금 순자산', esc(money(cur.net))], ['진행', pctPlain(Math.max(0, cur.net / g.target), 0)]]) : '';
+  $('#gnRate').innerHTML = inp?.rateMonths ? refRows([[`내 실제 수익률 <small>저축 제외 · ${inp.rateMonths}개월</small>`, pct(inp.rate, 1).replace('+', '')]]) : '';
+  $('#gnSave').innerHTML = '';
+  $('#gnDiv').innerHTML = '';
   const ys = [...new Set([...yearsList(), new Date().getFullYear(), g.planYear])].sort((a, b) => a - b);
   $('#gYearList').innerHTML = ys.map(y => `<button class="srow${y === g.planYear ? ' on' : ''}" data-y="${y}"><span>${y}년</span><b class="chk">✓</b></button>`).join('');
   $('#gYearList').querySelectorAll('[data-y]').forEach(b => b.onclick = () => goalSet('planYear', +b.dataset.y));

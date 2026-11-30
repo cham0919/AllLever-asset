@@ -1,0 +1,80 @@
+/* ───────── 숨긴 항목 · 중분류 홈 분류 (함께 쓰는 사람과 같이 보여요) ─────────
+   - 가계부 항목·자산 항목을 지우면 시트의 기록은 그대로 두고 앱 목록에서만 숨겨요.
+   - 구글 시트: 그 해 시트 파일의 앱 전용 속성(appProperties)에 짧은 표시로 저장해요. 같은 시트를 쓰는 사람의 앱도 같은 표시를 읽어요.
+       hb0~hb3: 숨긴 가계부 항목, ha0~ha3: 숨긴 자산 항목, mh0~mh1: 중분류의 홈 분류(금융투자·현금·부동산·없음)
+     값은 이름의 짧은 해시(영문·숫자 6자)라 시트 속성에 이름이 드러나지 않아요. 속성 하나는 124바이트까지라 여러 칸에 나눠 담아요.
+   - 이 기기 저장·예시 데이터: 이 기기(LS 'ymeta')에만 저장해요.
+   - 앱 전용 속성은 함께 쓰는 사람도 바꿀 수 있어서, 읽을 때 모양을 검사하고 맞지 않는 값은 버려요. 화면에는 쓰지 않아요(해시만 비교). */
+const META_KEYS = {hb: 4, ha: 4, mh: 2}, META_HASH = /^[0-9a-z]{6}$/, META_G = {i: 'invest', c: 'cash', e: 'estate', n: 'none'};
+let META = LS.get('ymeta', {}) || {};
+const mHash = s => ('000000' + hash36(String(s))).slice(-6);
+const metaOf = y => { const v = META[y] = META[y] || {}; v.hb = Array.isArray(v.hb) ? v.hb : []; v.ha = Array.isArray(v.ha) ? v.ha : []; v.mh = v.mh && typeof v.mh === 'object' ? v.mh : {}; return v; };
+const bHide = (kind, name) => mHash('b|' + kind + '|' + name), aHide = a => mHash('a|' + a.big + '|' + a.mid + '|' + a.small), mhKey = (big, mid) => mHash('m|' + big + '|' + mid);
+const isHidB = (y, kind, name) => !!META[y] && metaOf(y).hb.includes(bHide(kind, name));
+const isHidA = (y, a) => !!META[y] && metaOf(y).ha.includes(aHide(a));
+function setHid(y, type, h, on){
+  const M = metaOf(y), L = M[type], has = L.includes(h);
+  if (on === has) return false;
+  M[type] = on ? [...L, h] : L.filter(x => x !== h);
+  metaSave(y); return true;
+}
+const hideB = (y, kind, name, on = true) => setHid(y, 'hb', bHide(kind, name), on);
+const hideA = (y, a, on = true) => setHid(y, 'ha', aHide(a), on);
+// 시트 속성 값으로 묶기·풀기
+function metaPack(M){
+  const out = {};
+  for (const [k, n] of Object.entries(META_KEYS)){
+    const items = k === 'mh' ? Object.entries(M.mh || {}).map(([h, g]) => h + ':' + (Object.keys(META_G).find(c => META_G[c] === g) || 'n')) : (M[k] || []);
+    const per = Math.floor(120 / (k === 'mh' ? 9 : 7));
+    for (let i = 0; i < n; i++){ const part = items.slice(i * per, (i + 1) * per); out[k + i] = part.length ? part.join(',') : null; }
+  }
+  return out;
+}
+function metaUnpack(p){
+  const M = {hb: [], ha: [], mh: {}};
+  for (const [k, n] of Object.entries(META_KEYS)) for (let i = 0; i < n; i++){
+    const v = p?.[k + i]; if (typeof v !== 'string' || v.length > 124) continue;
+    for (const x of v.split(',')){
+      if (k === 'mh'){ const [h, c] = x.split(':'); if (META_HASH.test(h) && META_G[c]) M.mh[h] = META_G[c]; }
+      else if (META_HASH.test(x) && !M[k].includes(x)) M[k].push(x);
+    }
+  }
+  return M;
+}
+// 저장: 이 기기 + (구글 시트면) 그 해 시트 속성. 고칠 수 있는 시트만 써요
+const metaDirty = new Set(); let metaT = null;
+function metaSave(y){
+  LS.set('ymeta', META);
+  if (S.meta?.source !== 'google' || !gfileOf(y) || !canEdit(y)) return;
+  metaDirty.add(y); clearTimeout(metaT); metaT = setTimeout(metaFlush, 600);
+}
+async function metaFlush(){
+  const ys = [...metaDirty]; metaDirty.clear(); if (!ys.length) return;
+  try { const tok = await gToken(false); if (!tok) return;
+    for (const y of ys){ const f = gfileOf(y); if (f && canEdit(y)) await setProps([f], metaPack(metaOf(y)), tok); } }
+  catch(e){ console.warn('meta save', e?.message); }
+}
+// 동기화 뒤 뒤에서: 연결된 시트들의 표시를 읽어요 (바뀌었으면 다시 그려요)
+let metaLoading = false;
+async function metaLoad(){
+  if (metaLoading || S.meta?.source !== 'google' || !navigator.onLine) return;
+  metaLoading = true;
+  try {
+    const tok = await gToken(false); if (!tok) return;
+    const before = JSON.stringify(META) + JSON.stringify(MID_HOME);
+    for (const f of S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone)){
+      if (metaDirty.has(f.year)) continue;   // 아직 저장 전인 내 변경이 있으면 덮지 않아요
+      try { const j = await (await drive(`${encodeURIComponent(f.id)}?fields=appProperties`, {cache: 'no-store'}, tok)).json();
+        const M = metaUnpack(j.appProperties || {}); META[f.year] = M;
+        for (const a of S.years[f.year]?.assets || []){ const g = M.mh[mhKey(a.big, a.mid)]; if (g && MID_HOME[a.big + '|' + a.mid] !== g) MID_HOME[a.big + '|' + a.mid] = g; } }
+      catch(e){}
+    }
+    LS.set('ymeta', META); LS.set('midHome', MID_HOME);
+    if (JSON.stringify(META) + JSON.stringify(MID_HOME) !== before) render();
+  } catch(e){} finally { metaLoading = false; }
+}
+// 중분류 홈 분류를 고치면 그 중분류가 있는 해의 시트에도 적어요
+function metaMidHome(big, mid, g){
+  for (const y of yearsList()) if ((S.years[y]?.assets || []).some(a => a.big === big && a.mid === mid)){
+    const M = metaOf(y), k = mhKey(big, mid); if (g) M.mh[k] = g; else delete M.mh[k]; metaSave(y); }
+}

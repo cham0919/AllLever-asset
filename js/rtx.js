@@ -233,15 +233,15 @@ function viewRetire(){
   const P = d.plan || {}, ra = P.ra ?? d.st.ra, spend = P.spend != null ? P.spend : d.st.spend * 1e4;
   $('#view').innerHTML = head + `<div class="big2" id="rtxLine" style="margin:6px 0 4px">계산 중…</div>
     <p class="rt-p num">${rtxRetiredNow(d) ? `지금 ${rtNowYear() - d.st.by.me}세` : `${ra}세 은퇴`} · 매달 ${money(spend)}</p>
-    <div class="rtx-max" id="rtxMax">\u00a0</div>
-    <button class="btn" id="rtxGo">결과 보기</button><button class="btn ghost" id="rtxEdit">처음 설정 다시 보기</button></section>
+    <div class="kv rtx-max2"><span id="rtxMaxL">\u00a0</span><b class="num" id="rtxMax"></b></div>
+    <button class="btn" id="rtxGo">결과 보기</button><button class="dtxt" id="rtxEdit">처음 설정 다시 보기</button></section>
     <p class="note" style="margin:2px 6px 0">${Retire.BASE_YEAR}년 세법 기준 추정이에요. 세무·투자 상담이 아니에요.</p>` + tail;
   goalSegBind(); rtxDevBind();
   $('#rtxGo').onclick = () => rtxResultOpen(); $('#rtxEdit').onclick = () => rtxSetupOpen('review');
   rtxPlanNow().then(N => { const el = $('#rtxLine'); if (!el || !N) return; const a = N.r.lastAge;
     const plan = N.p.planAge || 95;
     el.textContent = a > 100 ? '100세 넘어서까지 쓸 수 있어요' : a >= plan ? `${a}세까지 쓸 수 있어요` : `${a + 1}세에 생활비가 모자라요`;
-    $('#rtxMax').textContent = `${N.p.planAge || 95}세까지 최대 한 달 ${N.max >= 4.99e7 ? '5,000만원 이상' : S.unit === 'full' ? money(N.max) : money(Math.round(N.max / 1e4) * 1e4)}`;   /* 결과 화면과 같게 만원 단위로 */ })
+    $('#rtxMaxL').textContent = `${N.p.planAge || 95}세까지 최대 한 달`; $('#rtxMax').textContent = N.max >= 4.99e7 ? '5,000만원 이상' : S.unit === 'full' ? money(N.max) : money(Math.round(N.max / 1e4) * 1e4);   /* 결과 화면과 같게 만원 단위로 */ })
     .catch(() => { const el = $('#rtxLine'); if (el) el.textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
 }
 
@@ -310,4 +310,18 @@ function rtxDevSample(k){
   app.acc = st.acc.map(a => ({key: a.key, n: a.n, sub: a.n, k: a.k, v: a.v}));
   app.ledger = {spend: st.spend, saving: st.saving};
   return {st, app};
+}
+
+/* 은퇴 설계 처음 설정 화면 정리 (12/1 디자인 개편)
+   - 질문 제목은 한 줄로, 긴 세금 설명은 '자세히 보기 ›'로 접어요(누르면 펼쳐요). 숫자·계좌가 들어간 안내는 그대로 보여요.
+   - 고르는 칩(받아요·안 받아요, 나·배우자·공동명의 등)은 좌우 선택 버튼 모양으로. 금액 빠른 칩(숫자 값)은 그대로 */
+const RTX_SHORT = {'이미 퇴직연금에 쌓여요': '퇴직연금'};
+function rtxTidy(m){
+  m.querySelectorAll('.q').forEach(q => { q.innerHTML = q.innerHTML.replace(/<br\s*\/?>/g, ' '); });
+  const fold = el => { const b = document.createElement('button'); b.type = 'button'; b.className = 'whyb'; b.innerHTML = '<span>자세히 보기</span><i aria-hidden="true">›</i>';
+    el.hidden = true; el.before(b); b.onclick = () => { el.hidden = !el.hidden; b.classList.toggle('on', !el.hidden); }; };
+  m.querySelectorAll('p.qs').forEach(p => { if (!p.id && !p.querySelector('b,[id]') && p.textContent.trim().length > 45) fold(p); });
+  m.querySelectorAll('p.hint').forEach(p => { if (!p.id && !p.classList.contains('bad') && !p.querySelector('b,[id]') && p.textContent.trim().length > 70) fold(p); });
+  m.querySelectorAll('.chips').forEach(c => { const B = [...c.querySelectorAll('button')];
+    if (B.length >= 2 && B.length <= 4 && B.every(b => b.dataset.v == null || isNaN(+b.dataset.v))) { c.classList.add('sg'); B.forEach(b => { const t = b.textContent.trim(); if (RTX_SHORT[t]) b.textContent = RTX_SHORT[t]; }); } });
 }

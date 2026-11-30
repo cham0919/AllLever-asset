@@ -64,11 +64,12 @@ function rtxDetailBody(N, atAge){
   const view = s => {
     const ins = SRC.filter(([k]) => s.inc[k] >= 1e4), txs = TAX.filter(([k]) => s.tax[k] >= 5e3);
     const tot = s.inSum || 1, gap = Math.max(0, s.need - s.net - s.debt);
-    const go = [[s.net, 'var(--accent)'], [s.taxSum, 'var(--bad)'], [s.debt, 'var(--faint)'], [s.extra, 'var(--c-pen)']].filter(([v]) => v >= 1e4);
+    // 막대: 아래 목록과 같은 색으로 들어오는 곳별, 세금·건보료는 회색 (12/1)
+    const go = [...ins.map(([k, , c]) => [s.inc[k], c]), [s.taxSum, 'var(--faint)']].filter(([v]) => v >= 1e4);
     return `<div class="ldg">
-      <div class="where" role="img" aria-label="들어오는 돈 ${won(s.inSum)} 중 손에 남는 돈 ${won(s.net)}, 세금·건보료 ${won(s.taxSum)}">${go.map(([v, c]) => `<i style="flex:${v / tot};background:${c}"></i>`).join('')}</div>
+      <div class="where" role="img" aria-label="들어오는 돈 ${won(s.inSum)}, 세금·건보료 ${won(s.taxSum)}, 손에 남는 돈 ${won(s.net)}">${go.map(([v, c]) => `<i style="flex:${v / tot};background:${c}"></i>`).join('')}</div>
       <div class="blk">${line('들어오는 돈', '', s.inSum, {cls: 'hd'})}${ins.map(([k, n, c, sub]) => line(n, sub(s), s.inc[k], {dot: c})).join('')}</div>
-      <div class="blk">${line('세금·건보료', '', s.taxSum, {cls: 'hd tx', minus: true})}${txs.map(([k, n, sub]) => line(n, sub(s), s.tax[k])).join('')}</div>
+      <div class="blk">${line('세금·건보료', '', s.taxSum, {cls: 'hd tx', minus: true, dot: 'var(--faint)'})}${txs.map(([k, n, sub]) => line(n, sub(s), s.tax[k])).join('')}</div>
       ${s.debt >= 1e4 ? `<div class="blk">${line('남은 빚 갚기', '', s.debt, {cls: 'hd', minus: true})}</div>` : ''}
       ${s.extra >= 1e4 ? `<div class="blk">${line('다시 투자', '쓰고 남은 돈', s.extra, {cls: 'hd', minus: true})}</div>` : ''}
       <div class="total"><span>손에 남는 돈<small>생활비 ${won(Math.max(0, s.need - s.debt))}</small></span><b class="num">${won(s.net)}</b></div>

@@ -83,16 +83,17 @@ async function shareOpen(){
 function shPaint(){
   const files = shareSheets(), names = shareNames(), joined = LS.get('sjoined', {}) || {}, myName = names[MY_TAG] || (S.guser || '').split('@')[0];
   for (const k of ['list', 'form', 'confirm']) $('#sh-' + k).hidden = sh.step !== k;
+  { const t = document.querySelector('#sheet .spage[data-page="share"] .shead b'); if (t) t.textContent = sh.step === 'list' ? '공유' : '초대하기'; }
   $('#svShare').textContent = sh.mates.length ? (names[sh.mates[0].tag] || sh.mates[0].email.split('@')[0]) : '';
   if (sh.step === 'list'){
     $('#shMe').innerHTML = S.guser ? `${esc(myName)} <small>${esc(S.guser)}</small>` : '<small>구글 계정 연결 안 됨</small>';
-    $('#shMates').innerHTML = sh.mates.length ? sh.mates.map(m => `<div>${esc(names[m.tag] || m.email.split('@')[0])} <small>${esc(m.email)}</small><small class="st">${!m.own?.length || joined[m.tag] ? '연결됨' : '초대함'}</small></div>`).join('') : '<small>없음</small>';
+    $('#shMates').innerHTML = sh.mates.length ? sh.mates.map(m => `<div>${esc(names[m.tag] || m.email.split('@')[0])} <small>${esc(m.email)}</small><small class="st" style="display:block">${!m.own?.length || joined[m.tag] ? '연결됨' : '초대함'}</small></div>`).join('') : '<small>없음</small>';
     $('#shSheets').textContent = files.length ? files.map(f => f.name).join(' · ') : '없음';
     const joinedSide = files.some(f => isJoinedFile(f.id));
     $('#shInvite').hidden = !!sh.mates.length; $('#shStop').hidden = !sh.mates.length; $('#shResend').hidden = !sh.mates.length || joinedSide;
   }
   if (sh.step === 'form'){
-    $('#shPick').innerHTML = files.filter(f => sh.pick[f.id] !== false).map(f => `<div class="shs"><span>${esc(f.name)}</span><button data-id="${esc(f.id)}" aria-label="${esc(f.name)} 빼기">×</button></div>`).join('');
+    $('#shPick').innerHTML = files.map(f => { const on = sh.pick[f.id] !== false; return `<button type="button" class="pli${on ? ' on' : ''}" data-id="${esc(f.id)}" aria-pressed="${on}" aria-label="${esc(f.name)} ${on ? '빼기' : '넣기'}"><span>${esc(f.name)}</span><i>✓</i></button>`; }).join('');
   }
   if (sh.step === 'confirm'){
     $('#shCEmail').textContent = sh.email;
@@ -112,6 +113,7 @@ $('#shInvite').onclick = () => {
   sh.step = 'form'; sh.pick = {}; $('#shEmail').value = sh.email; shPaint();
 };
 $('#shPick').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (sh.pick[b.dataset.id] === false){ delete sh.pick[b.dataset.id]; haptic('light'); return shPaint(); }   // 다시 넣기
   if (shareSheets().filter(f => sh.pick[f.id] !== false).length <= 1) return toast('시트를 하나 이상 남겨 주세요');
   sh.pick[b.dataset.id] = false; haptic('light'); shPaint(); };
 // 초대할 메일 확인 (설정 › 공유, 처음 시작의 초대 화면 같이 써요) → 문제가 있으면 안내 문구
@@ -283,9 +285,9 @@ function joinOpen(url){
 const joinTop = () => RTX.stack.at(-1)?.el?.querySelector('#jGo') ? RTX.stack.at(-1) : null;
 function joinLayer(){
   const paint = ROOT => {
-    ROOT.innerHTML = obPage({bar: null, next: S.guser ? '연결하기' : '구글로 로그인하고 연결하기', nextId: 'jGo', skip: '취소', skipId: 'jCancel', html: `<h1 class="q">초대받은 가계부를<br>연결할까요?</h1>
-      <div class="opts" style="margin-top:20px"><div class="opt on" style="cursor:default"><span><b>보낸 사람</b><small id="jFrom">${esc(jn.from || '알 수 없음')}</small></span></div>
-      <div class="opt on" style="cursor:default"><span><b>가계부</b><small id="jCount">시트 ${jn.ids.length}개 · 조회 · 수정</small></span></div>
+    ROOT.innerHTML = obPage({bar: null, next: S.guser ? '연결하기' : '구글로 로그인하고 연결하기', nextId: 'jGo', skip: '취소', skipId: 'jCancel', html: `<h1 class="q" style="font-size:23px">초대받은 가계부를 연결할까요?</h1>
+      <div class="opts" style="margin-top:20px"><div class="opt" style="cursor:default"><span><b>보낸 사람</b><small id="jFrom">${esc(jn.from || '알 수 없음')}</small></span></div>
+      <div class="opt" style="cursor:default"><span><b>가계부</b><small id="jCount">시트 ${jn.ids.length}개 · 조회 · 수정</small></span></div>
       ${S.guser ? `<div class="opt" style="cursor:default"><span><b>내 계정</b><small id="jMe">${esc(S.guser)}</small></span></div>` : ''}</div>`});
     ROOT.querySelector('#jCancel').onclick = () => { jn.ids = []; rtxBack(); };
     ROOT.querySelector('#jGo').onclick = () => joinGo(() => paint(ROOT));

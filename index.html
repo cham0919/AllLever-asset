@@ -490,8 +490,8 @@ nav.tabs button.on{color:var(--ink)}
 .hl-tday{font-size:13px;font-weight:600;color:var(--sub)}
 .hl3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .hl3 span{display:block;font-size:12.5px;color:var(--sub);font-weight:600}.hl3 b{display:block;font-size:15px;font-weight:800;letter-spacing:-.02em;margin-top:1px}
-.hl3 .i{color:var(--income)}.hl3 .e{color:var(--expense)}.hl3 .s{color:var(--saving)}
-.hg-row{display:flex;align-items:baseline;gap:10px;margin:4px 0 8px}.hg-row b{font-size:22px;font-weight:800;color:var(--accent)}.hg-row span{font-size:12.5px;color:var(--sub)}
+.hl3 .i{color:var(--income)}.hl3 .e{color:var(--ink)}.hl3 .s{color:var(--saving)}
+.hg-row{display:flex;align-items:baseline;gap:10px;margin:4px 0 8px}.hg-row b{font-size:22px;font-weight:800;color:var(--ink)}.hg-row span{font-size:12.5px;color:var(--sub)}
 .setpage{display:none;padding:0 0 calc(110px + env(safe-area-inset-bottom))}
 body.tab-settings .setpage{display:block}body.tab-settings #view{display:none}
 body:not(.onboarding) #setBtn{display:none}
@@ -665,6 +665,188 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 .rtx-dev{margin-top:12px}.rtx-dev-b{display:grid;gap:8px;margin-top:8px}.rtx-dev-b .btn{margin:0;word-break:keep-all}
 
 .card .good{color:var(--saving)!important}.card .bad{color:var(--expense)!important}
+/* ───── 12/1 디자인 개편: 공통 부품 ───── */
+/* 좌우 선택 버튼: 고른 칸은 진한 색 (지출/수입/저축과 같은 모양) */
+.eseg{gap:3px;padding:4px;border-radius:13px}
+.eseg button{padding:9px 0;border-radius:10px;font-size:14px;font-weight:600;color:var(--sub)}
+.eseg button.on{background:var(--ink);color:var(--bg);box-shadow:none;font-weight:750}
+/* 줄 카드 */
+.frm{background:var(--card);border-radius:18px;box-shadow:var(--shadow);margin:0 0 12px;overflow:hidden}
+.fr{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 16px;font-size:15px;text-align:left;color:var(--ink);background:none;position:relative}
+.fr + .fr:before,.fr + .fwrap:before,.fwrap + .fr:before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--line)}
+.fl{flex:none;color:var(--sub);font-weight:500}
+.fv{flex:1;min-width:0;text-align:right;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv em{font-style:normal;color:var(--sub);font-weight:500}.fv small{color:var(--faint);font-weight:500;font-size:12.5px}
+.fv.ph{color:var(--faint);font-weight:500}
+.fc{font-style:normal;color:var(--faint);font-size:18px;line-height:1;margin-left:-4px}
+.fr.tap:active{background:var(--chip)}
+.fin{flex:1;min-width:0;border:0;background:none;text-align:right;font:inherit;font-weight:600;color:var(--ink);padding:6px 0;outline:none}
+.fin::placeholder{color:var(--faint);font-weight:500}
+.fr input[type=date].fin{-webkit-appearance:none;appearance:none;min-height:30px;display:flex;justify-content:flex-end}
+.fr input[type=date].fin::-webkit-date-and-time-value{text-align:right}
+.famt input{flex:1;min-width:0;border:0;background:none;text-align:right;font:inherit;font-size:20px;font-weight:800;letter-spacing:-.01em;color:var(--ink);padding:6px 0;outline:none;font-variant-numeric:tabular-nums}
+.famt input::placeholder{color:var(--faint)}
+.famt b{font-size:16px;font-weight:700}
+.fr.famt:focus-within,.fr.fon{box-shadow:inset 0 0 0 2px var(--accent);border-radius:18px}
+.fr.famt:focus-within:before,.fr.fon:before{display:none}
+.fhint{font-size:12px;color:var(--sub);text-align:right;margin:-6px 6px 10px;min-height:0}
+.fhint:empty{display:none}
+.fsub{display:block;font-size:12px;color:var(--faint);font-weight:500;margin-top:1px}
+.fl b{display:block;color:var(--ink);font-weight:600}
+.fgrp{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);font-weight:650;margin:16px 6px 6px}
+.fgrp:first-child{margin-top:2px}
+/* 스위치 */
+.tgl{-webkit-appearance:none;appearance:none;width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:none;margin-left:auto;cursor:pointer;transition:background .15s}
+.tgl:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .15s}
+.tgl:checked{background:var(--accent)}.tgl:checked:after{transform:translateX(20px)}
+/* 회색 삭제 글씨 */
+.dtxt{display:block;width:100%;text-align:center;color:var(--sub);font-weight:600;font-size:15px;padding:12px 0;margin:4px 0}
+.btn.ghost.danger,.btn.danger{background:none;color:var(--sub);font-weight:600;height:40px}
+.dlg-o.danger{background:var(--accent)!important;color:#fff!important}
+/* 가운데 팝업 입력창 */
+.dlg.pf{max-width:340px;padding:20px 0 14px}
+.dlg.pf .dlg-t{padding:0 18px 4px}
+.dlg.pf .dlg-b{padding:0 18px;margin-top:16px}
+.pf-b{padding:0 18px}
+.pf-l{font-size:13px;color:var(--sub);font-weight:600;margin:12px 0 6px}
+.pf-fix{padding:11px 14px;border-radius:13px;background:var(--chip);font-weight:650;color:var(--sub);font-size:15px}
+.pf-in{display:block;width:100%;border:0;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 2px var(--accent);padding:12px 14px;font-size:17px;font-weight:650;outline:none;color:var(--ink)}
+.pf-n{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.45}
+.pf .eseg{margin:0}
+.pf-x{display:block;margin:12px auto 0;color:var(--sub);font-weight:600;font-size:14.5px;padding:4px 10px}
+/* 아래에서 올라오는 고르기 창 */
+.psh-bg{position:fixed;inset:0;z-index:80;background:rgba(20,20,24,.38);opacity:0;transition:opacity .2s}
+.psh-bg.on{opacity:1}.psh-bg.out{opacity:0}
+.psh{position:absolute;left:0;right:0;bottom:0;max-height:82vh;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;padding:10px 0 calc(env(safe-area-inset-bottom) + 18px);transform:translateY(100%);transition:transform .22s ease-out}
+.psh-bg.on .psh{transform:none}.psh-bg.out .psh{transform:translateY(100%)}
+.psh-g{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 8px;flex:none}
+.psh-t{display:block;font-size:17px;font-weight:750;padding:6px 20px 10px}
+.psh-b{overflow:auto;flex:1;min-height:0}
+.pli{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 20px;font-size:15.5px;text-align:left;border-top:1px solid var(--line)}
+.pli small{display:block;font-size:13px;color:var(--sub);font-weight:500;margin-top:2px}
+.pli i{font-style:normal;color:var(--line);font-weight:800;font-size:17px}
+.pli.on{color:var(--accent);font-weight:700}.pli.on i{color:var(--accent)}
+.pli.add{color:var(--accent);font-weight:650}
+.psh .btn{margin:14px 20px 0;width:calc(100% - 40px)}
+/* 두 칸 고르기 (항목 고르기·분류 관리) */
+.pk2{display:grid;grid-template-columns:120px 1fr;border-top:1px solid var(--line);min-height:300px;height:56vh}
+.pk2-l{background:var(--bg);overflow:auto}.pk2-r{overflow:auto}
+.pk2-l button{display:block;width:100%;text-align:left;padding:13px 14px;font-size:15px;font-weight:550;color:var(--sub)}
+.pk2-l button small{display:block;font-size:11.5px;color:var(--faint);font-weight:500;margin-top:1px}
+.pk2-l button.on{background:var(--card);color:var(--ink);font-weight:750}
+.pk2-l .add,.pk2-r .add{color:var(--accent);font-weight:650}
+.pk2-r button,.pk2-r .pr{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line)}
+.pk2-r button.on{color:var(--accent);font-weight:700}
+.pk2-r button i{font-style:normal;color:var(--accent);font-weight:800}
+.pk2-r .pr-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.pk2-r .pr-h b{font-size:16px;font-weight:750}.pk2-r .pr-h button{display:inline;width:auto;padding:0;border:0;color:var(--accent);font-weight:650;font-size:14px}
+.pk2-r .num{color:var(--sub);font-size:13.5px;font-weight:500}
+.pk2-r .dl{color:var(--sub);font-weight:600;border-bottom:0}
+.pk2-r .em{padding:18px;color:var(--faint);font-size:14px}
+/* 반복 날짜 */
+.dgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:4px 16px 0}
+.dgrid button{height:42px;border-radius:12px;font-size:15px;font-weight:600}
+.dgrid button.on{background:var(--ink);color:var(--bg)}
+.dgrid .last{grid-column:span 7;background:var(--chip);color:var(--ink)}
+.dgrid .last.on{background:var(--ink);color:var(--bg)}
+/* 날짜 칸 있는 거래 줄 */
+.tr2{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.tr2 .td{width:30px;text-align:center;flex:none}.tr2 .td b{display:block;font-size:15px;font-weight:750}.tr2 .td small{color:var(--faint);font-size:11px}
+.tr2 .tn{flex:1;min-width:0}.tr2 .tn b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr2 .tn small{display:block;color:var(--sub);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr2 .ta{font-weight:700;flex:none}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0 8px}.mhead b{font-size:15px;font-weight:750}.mhead span{font-size:13px;color:var(--sub)}
+/* 달력 아래 일별 카드: 글자 아바타 대신 구분 색 점, 금액은 기본 글자색(수입 +파랑, 저축 초록), 그날 합계 크게 */
+.kdot{width:8px;height:8px;border-radius:50%;flex:none;margin:0 4px 0 2px}
+.dh2{margin-bottom:6px}.dh2 span{font-size:18px;font-weight:800;color:var(--ink)}
+.row .a.inc{color:var(--income)}.row .a.sav{color:var(--saving)}
+/* 예산 편집·잔액 입력 위 카드 */
+.btop2{margin-bottom:12px}.btop2 .r{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.btop2 .v{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.btop2 .p{text-align:right;font-size:13px;color:var(--sub)}.btop2 .p b{display:block;color:var(--ink);font-size:15px;margin-top:2px}
+.qf{display:block;width:100%;height:46px;margin-top:14px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:15px}
+.addrow2{display:block;color:var(--accent);font-weight:650;font-size:15px;padding:6px 6px 14px}
+.frm .fwrap{position:relative;border-top:0;overflow:hidden}
+.frm .fwrap + .fwrap:before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--line);z-index:2}
+.frm .fwrap .fr{background:var(--card)}
+.fr.bre input{font-size:17px;font-weight:700;max-width:46%}
+.fr.bre .fl{min-width:0;flex:1}
+.fr.bre .fl b{font-weight:600;font-size:15px}
+.fr.bre.edited input{color:var(--accent)}
+.fr .an{display:block;text-align:left;font-weight:600;font-size:15px;color:var(--ink);padding:0}.fr .an i{font-style:normal;color:var(--faint)}
+button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;font:inherit;font-size:13.5px;color:var(--ink);font-weight:700}
+.fgrp small{color:var(--faint);font-weight:600;font-size:12.5px}.fgrp i{font-style:normal;color:var(--faint)}.fgrp em{font-style:normal;color:var(--sub)}
+.adds{display:flex;gap:22px;padding:2px 6px 10px}.adds button{color:var(--accent);font-weight:650;font-size:15px;padding:8px 0}
+/* 항목 상세·중분류 상세 */
+.sbar2{margin-top:12px}.sbar2 div{display:grid;grid-template-columns:72px 1fr 64px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.sbar2 i{display:block;height:8px;border-radius:4px;background:var(--accent)}.sbar2 b{text-align:right;font-weight:700}
+.sbar2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msub{font-size:14px;color:var(--sub);margin-top:2px}
+.svgc{display:block;width:100%;height:auto;margin-top:12px}
+.lgd2{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:8px;font-size:12.5px;color:var(--sub)}.lgd2 span{display:flex;align-items:center;gap:5px}.lgd2 i{width:8px;height:8px;border-radius:50%}
+.arow2{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.arow2 .n{flex:1;min-width:0;font-weight:600}.arow2 .n small{display:block;color:var(--faint);font-size:12.5px;font-weight:500}
+.arow2 .v{text-align:right}.arow2 .v b{display:block;font-weight:700}.arow2 .v small{font-size:12.5px;font-weight:600}
+.fr.bre input.bin{width:auto;flex:none;max-width:46%;height:auto;border:0;background:none;border-radius:0;padding:6px 0;font-size:17px}
+.fr.bre input.bin.rep{color:var(--sub);background:none}
+.hgoal .prog{height:8px}.hgoal .prog i{background:var(--accent)}
+.msin{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+/* 설정 첫 화면: 묶음별 카드 */
+.setpage .spage[data-page="main"] .slist{margin:0 16px;border-radius:16px;border:0;box-shadow:var(--shadow)}
+.setpage .spage[data-page="main"] .srow{padding:0 16px}.setpage .spage[data-page="main"] .srow + .srow:before{left:16px}
+.setpage .spage[data-page="main"] .shd{margin:20px 22px 8px}
+.srestart{display:block;margin:26px auto 4px;padding:10px 16px;color:var(--sub);font-weight:600;font-size:15px}
+.setpage .seg button.on,.ctform .tchips button.on{background:var(--ink);color:var(--bg);box-shadow:none}
+.setpage .seg{padding:4px;border-radius:13px}.setpage .seg button{height:38px;border-radius:10px}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}
+.setpage .sinrow:focus-within{box-shadow:inset 0 0 0 2px var(--accent);border-radius:16px}
+.setpage .sinrow:focus-within:before{display:none}
+#svNotice{color:var(--accent)!important}
+#ctKind{display:flex;flex-wrap:nowrap;background:var(--chip);border-radius:13px;padding:4px;gap:3px}
+#ctKind button{flex:1;height:36px;border:0;border-radius:10px;background:none;color:var(--sub);font-weight:600}
+#ctKind button.on{background:var(--ink);color:var(--bg);font-weight:750}
+#shPick{display:block}#shPick .pli{padding:9px 0;font-size:15px}#shPick .pli:first-child{border-top:0}
+.shform .trow{grid-template-columns:100px minmax(0,1fr)}.shform .tlbl{font-size:14.5px;font-weight:650;color:var(--sub)}
+/* 은퇴 설계 결과: 한 단어 강조 없음, 네모 칸 → 줄 목록, 계산 기준 접기 */
+.rtx.rtx.rtx[data-p="result"] .hero .big em{color:inherit}
+.rtx.rtx.rtx[data-p="result"] .hero .big em.bad{color:inherit}
+.rtx.rtx.rtx[data-p="result"] .tiles{display:block;margin-top:4px}
+.rtx.rtx.rtx[data-p="result"] .tiles div{display:flex;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:0 8px;background:none;border-radius:0;padding:11px 0;border-top:1px solid var(--line)}
+.rtx.rtx.rtx[data-p="result"] .tiles div small{flex:1;font-size:14.5px;color:var(--sub)}
+.rtx.rtx.rtx[data-p="result"] .tiles div b{margin:0;font-size:16px;color:var(--ink)}
+.rtx.rtx.rtx[data-p="result"] .tiles .hl{background:none}.rtx.rtx.rtx[data-p="result"] .tiles .hl b{color:var(--ink)}
+.rtx.rtx.rtx[data-p="result"] .tiles .dl{width:100%;text-align:right;min-height:0;margin:0}
+.rtx.rtx.rtx[data-p="result"] .basis{border-top:1px solid var(--line)}
+.rtx.rtx.rtx[data-p="result"] .basis summary{display:flex;align-items:center;gap:8px;padding:11px 0;cursor:pointer;list-style:none;font-size:14.5px;color:var(--sub)}
+.rtx.rtx.rtx[data-p="result"] .basis summary::-webkit-details-marker{display:none}
+.rtx.rtx.rtx[data-p="result"] .basis summary em{flex:1;text-align:right;font-style:normal;color:var(--sub);font-weight:600}
+.rtx.rtx.rtx[data-p="result"] .basis summary i{font-style:normal;color:var(--faint);transition:transform .15s}
+.rtx.rtx.rtx[data-p="result"] .basis[open] summary i{transform:rotate(90deg)}
+.rtx.rtx.rtx[data-p="result"] .basis .aply{margin-top:0}.rtx.rtx.rtx[data-p="result"] .basis .fine{margin:6px 0 4px}
+.rtx-max2{margin:6px 0 14px;padding:12px 0 0;border-top:1px solid var(--line)}.rtx-max2 b{color:var(--ink)}
+/* 은퇴 설계 처음 설정: 제목 한 줄, 고르는 칩 → 좌우 선택 버튼, 접은 설명 */
+.rtx.rtx.rtx[data-p="setup"] .q{font-size:22px;line-height:1.4}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg{flex-wrap:nowrap;gap:3px;padding:4px;border-radius:13px;background:var(--chip)}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg button{flex:1;min-width:0;height:40px;padding:0 6px;border:0;border-radius:10px;background:none;color:var(--sub);font-size:15px;font-weight:600;white-space:nowrap}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg button.on{background:var(--ink);color:var(--bg);font-weight:750}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg button.on::before{content:none}
+.rtx.rtx.rtx[data-p="setup"] .whyb{display:flex;justify-content:space-between;align-items:center;width:100%;margin:12px 0 0;padding:12px 16px;border:0;border-radius:14px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;text-align:left}
+.rtx.rtx.rtx[data-p="setup"] .whyb i{font-style:normal;transition:transform .15s}.rtx.rtx.rtx[data-p="setup"] .whyb.on i{transform:rotate(90deg)}
+.rtx.rtx.rtx[data-p="setup"] .whyb + .qs,.rtx.rtx.rtx[data-p="setup"] .whyb + .hint{margin-top:10px}
+.rtx.rtx.rtx[data-p="setup"] .sum2{background:var(--card);border-radius:18px;overflow:hidden;margin-top:16px}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sline{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:13px 16px;border:0;border-radius:0;border-top:1px solid var(--line);background:none;text-align:left;font:inherit;font-size:14.5px;color:var(--ink);box-shadow:none;cursor:pointer}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sline:first-child{border-top:0}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sl{flex:none;width:104px;color:var(--sub)}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sv{flex:1;min-width:0;text-align:right;font-weight:600;line-height:1.45}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sv b{color:inherit;font-weight:700}
+.rtx.rtx.rtx[data-p="setup"] .sum2 i{font-style:normal;color:var(--faint);font-size:17px}
+/* 은퇴 계산 내역·계획 개선: 빨강·큰 파랑 금액 → 기본 글자색 */
+.rtx.rtx.rtx[data-p="detail"] .ln.hd.tx b,.rtx.rtx.rtx[data-p="detail"] .total b,.rtx.rtx.rtx[data-p="detail"] .big{color:var(--ink)}
+.rtx.rtx.rtx[data-p="improve"] .big{color:var(--ink)}
+/* 분류 관리 두 칸 */
+.frm.cat2 .pk2{border-top:0;height:calc(92vh - 150px)}
+/* 검색 */
+.sfield.card{padding:0 6px 0 14px}
+#sres .eseg{margin:4px 0 10px}
 </style>
 </head>
 <body>
@@ -730,8 +912,8 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     <button class="srow" id="btnDemo"><span>예시 데이터로 보기</span><i>›</i></button>
     <a class="srow" href="privacy.html" target="_blank" rel="noopener"><span>개인정보 처리방침</span><i>›</i></a>
     <div class="srow srow-info" id="sVerRow"><span>버전</span><em id="sVer"></em></div>
-    <button class="srow danger" id="btnRestart"><span>처음 화면으로</span></button>
   </div>
+  <button class="srestart" id="btnRestart">처음 화면으로</button>
 </div>
 <div class="spage" data-page="lock">
   <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>앱 잠금</b><span></span></div>
@@ -762,7 +944,7 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     <div id="gList" style="margin:6px 0 12px"></div>
     <div id="gChooser" class="chooser" hidden></div>
     <button class="btn" id="gPick">내 구글 드라이브에서 시트 선택</button>
-    <button class="btn ghost" id="gCreate">템플릿으로 새 시트 만들기</button>
+    <button class="btn soft" id="gCreate">템플릿으로 새 시트 만들기</button>
     <button class="btn ghost" id="gOut" hidden>계정 삭제 (구글 연결 해제)</button>
     <ul class="slines"><li>앱은 고르거나 앱에서 만든 시트만 볼 수 있어요.</li></ul>
     <p class="note" id="gCfg" hidden>개발자 설정(구글 클라이언트 ID)이 아직 없어 이 기능을 쓸 수 없어요.</p>
@@ -773,30 +955,28 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
   <div class="slist pl"><button class="srow" data-go="gTarget"><span>목표 순자산</span><em id="gvTarget"></em><i>›</i></button></div>
   <h5 class="shd">계획</h5>
   <div class="slist pl"><button class="srow" data-go="gRate"><span>연 수익률</span><em id="gvRate"></em><i>›</i></button><button class="srow" data-go="gSave"><span>매년 저축</span><em id="gvSave"></em><i>›</i></button><button class="srow" data-go="gYear"><span>시작 연도</span><em id="gvYear"></em><i>›</i></button><button class="srow" data-go="gBase"><span>시작 순자산</span><em id="gvBase"></em><i>›</i></button></div>
-  <p class="note snote">매년 말 순자산 = 전년 말 × (1 + 수익률) + 저축</p>
   <h5 class="shd">FIRE</h5>
   <div class="slist pl"><button class="srow" data-go="gDiv"><span>배당률</span><em id="gvDiv"></em><i>›</i></button></div>
-  <p class="note snote">배당소득세 15.4%를 뗀 금액으로 계산해요</p>
 </div>
 <div class="spage" data-page="gTarget">
   <div class="shead"><button class="sback" data-go="goal" aria-label="목표로">‹ 목표</button><b>목표 순자산</b><span></span></div>
   <div class="slist pl"><label class="srow sinrow"><span>목표 순자산</span><input class="sin" id="gTarget" type="number" inputmode="decimal"><b class="unit">억</b></label></div>
-  <p class="note snote" id="gnTarget"></p>
+  <div id="gnTarget"></div>
 </div>
 <div class="spage" data-page="gRate">
   <div class="shead"><button class="sback" data-go="goal" aria-label="목표로">‹ 목표</button><b>연 수익률</b><span></span></div>
   <div class="slist pl"><label class="srow sinrow"><span>연 수익률</span><input class="sin" id="gRate" type="number" inputmode="decimal"><b class="unit">%</b></label></div>
-  <p class="note snote" id="gnRate"></p>
+  <div id="gnRate"></div>
 </div>
 <div class="spage" data-page="gSave">
   <div class="shead"><button class="sback" data-go="goal" aria-label="목표로">‹ 목표</button><b>매년 저축</b><span></span></div>
   <div class="slist pl"><label class="srow sinrow"><span>매년 저축</span><input class="sin" id="gSave" type="number" inputmode="numeric"><b class="unit">만원</b></label></div>
-  <p class="note snote" id="gnSave"></p>
+  <div id="gnSave"></div>
 </div>
 <div class="spage" data-page="gDiv">
   <div class="shead"><button class="sback" data-go="goal" aria-label="목표로">‹ 목표</button><b>배당률</b><span></span></div>
   <div class="slist pl"><label class="srow sinrow"><span>배당률</span><input class="sin" id="gDiv" type="number" inputmode="decimal"><b class="unit">%</b></label></div>
-  <p class="note snote" id="gnDiv"></p>
+  <div id="gnDiv"></div>
 </div>
 <div class="spage" data-page="gYear">
   <div class="shead"><button class="sback" data-go="goal" aria-label="목표로">‹ 목표</button><b>시작 연도</b><span></span></div>
@@ -816,20 +996,19 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     <button class="srow" id="use-ledger" role="switch" aria-checked="true"><span>가계부<small>가계부 탭 · 홈 가계부 카드</small></span><b class="tg"></b></button>
     <button class="srow" id="use-asset" role="switch" aria-checked="true"><span>자산<small>자산 · 목표 탭 · 홈 순자산 카드</small></span><b class="tg"></b></button>
   </div>
-  <p class="note">꺼도 기록은 지워지지 않아요.</p>
 </div><div class="spage" data-page="share">
   <div class="shead"><button class="sback" data-go="main" aria-label="설정으로">‹ 설정</button><b>공유</b><span></span></div>
   <div id="sh-list">
     <div class="tform shform">
       <button class="trow mid shrow" id="shMeRow"><span class="tlbl">나</span><span class="shv" id="shMe"></span></button>
       <div class="tline"></div>
-      <div class="trow mid"><div class="tlbl">공유</div><div class="shv" id="shMates"></div></div>
+      <div class="trow mid"><div class="tlbl">함께 쓰는 사람</div><div class="shv" id="shMates"></div></div>
       <div class="tline"></div>
       <div class="trow mid"><div class="tlbl">시트</div><div class="shv" id="shSheets"></div></div>
     </div>
     <button class="btn" id="shInvite">초대하기</button>
     <button class="btn" id="shResend" hidden>초대 링크 다시 보내기</button>
-    <button class="btn ghost" id="shStop" hidden>공유 그만두기</button>
+    <button class="dtxt" id="shStop" hidden>공유 그만두기</button>
   </div>
   <div id="sh-form" hidden>
     <div class="tform shform">
@@ -843,12 +1022,12 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
     <div class="tform shform">
       <div class="trow mid"><div class="tlbl">시트</div><div class="shv" id="shCSheets"></div></div>
       <div class="tline"></div>
-      <div class="trow mid"><div class="tlbl">이메일</div><div class="shv" id="shCEmail"></div></div>
+      <div class="trow mid"><div class="tlbl">구글 계정</div><div class="shv" id="shCEmail"></div></div>
       <div class="tline"></div>
       <div class="trow mid"><div class="tlbl">권한</div><div class="shv">조회 · 수정</div></div>
     </div>
     <button class="btn" id="shGo">공유하고 초대 링크 보내기</button>
-    <button class="btn ghost" id="shBack">수정하기</button>
+    <button class="dtxt" id="shBack">수정하기</button>
   </div>
 </div>
 <div class="spage" data-page="notice">
@@ -919,11 +1098,13 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 <script src="js/google.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/ui2.js"></script>
 <script src="js/ledger.js"></script>
 <script src="js/onboard.js"></script>
 <script src="js/native.js"></script>
 <script src="js/notice.js"></script>
 <script src="js/share.js"></script>
+<script src="js/meta.js"></script>
 <script src="js/nextyear.js"></script>
 <script src="js/widget.js"></script>
 <script src="js/rules.js"></script>

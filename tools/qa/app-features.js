@@ -38,9 +38,11 @@ const W = +(process.argv.includes('--w') ? process.argv[process.argv.indexOf('--
   const focused1 = await ev(() => document.activeElement && document.activeElement.id);
   await p.fill('#txAmt', '42000'); await wait(100);
   // 생활비 → 세부분류 누르기: 금액 칸에 다시 포커스가 가지 않아야 해요(키보드가 다시 올라오는 문제)
-  const item = await ev(() => { const b = [...document.querySelectorAll('#txItem button')].find(x => /생활비/.test(x.textContent)) || document.querySelector('#txItem button'); b.click(); return b.textContent; }); await wait(200);
+  // 항목 줄 → 아래 고르기 창(두 칸) → 생활비 → 세부분류
+  await ev(() => document.querySelector('#txItemB').click()); await wait(350);
+  const item = await ev(() => { const b = [...document.querySelectorAll('.psh .pk2-l [data-k]')].find(x => /생활비/.test(x.textContent)) || document.querySelector('.psh .pk2-l [data-k]'); b.click(); return b.textContent.replace(/(고정비|변동비)$/, ''); }); await wait(250);
   await ev(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
-  const sub = await ev(() => { const b = [...document.querySelectorAll('#txSub button')].find(x => x.dataset.s !== '+'); if (b) b.click(); return b ? b.textContent : null; }); await wait(200);
+  const sub = await ev(() => { const b = document.querySelector('.psh .pk2-r [data-s]'); if (b) b.click(); return b ? b.textContent : null; }); await wait(300);
   const focused2 = await ev(() => document.activeElement && document.activeElement.id);
   if (sub && focused2 === 'txAmt') P('세부분류를 누르면 금액 칸에 다시 포커스(키보드가 올라와요)');
   await scan('거래 추가');
@@ -84,7 +86,7 @@ const W = +(process.argv.includes('--w') ? process.argv[process.argv.indexOf('--
     await ev(() => [...document.querySelectorAll('.eseg button')].find(x => x.dataset.b === '부채').click()); await wait(300);
     const y1 = await ev(() => document.querySelector('.eseg').getBoundingClientRect().top); if (Math.abs(y1 - y0) > 2) P(`부채 탭으로 바꾸면 탭 막대가 ${Math.round(y1 - y0)}px 움직임`); else OK('자산 탭 막대 위치 고정');
     await scan('자산 입력(부채)');
-    const saved = await ev(async () => { const i = document.querySelector('.frow input'); if (!i) return 'no-input'; i.value = '12,345,000'; i.dispatchEvent(new Event('input', {bubbles: true})); await new Promise(r => setTimeout(r, 100)); document.querySelector('#edSave').click(); await new Promise(r => setTimeout(r, 500)); return 'ok'; });
+    const saved = await ev(async () => { const i = document.querySelector('.fr[data-k] input'); if (!i) return 'no-input'; i.value = '12,345,000'; i.dispatchEvent(new Event('input', {bubbles: true})); await new Promise(r => setTimeout(r, 100)); document.querySelector('#edSave').click(); await new Promise(r => setTimeout(r, 500)); return 'ok'; });
     if (saved !== 'ok') P('자산 저장: ' + saved); else OK('자산 잔액 저장'); }
   // 9) 홈 '오늘 ›' → 오늘 날짜로
   await ev(() => { S.sel = {y: new Date().getFullYear(), m: new Date().getMonth() + 1, d: 3}; go('home'); }); await wait(400);
@@ -104,9 +106,9 @@ const W = +(process.argv.includes('--w') ? process.argv[process.argv.indexOf('--
   await ev(() => { go('budget'); S.bview = 'cal'; render(); }); await wait(300);
   const catOk = await ev(async () => { const Y0 = S.years[S.year], m = S.month.budget, items = Y0.budget[m] || [], it = items.find(i => i.kind === '변동비'); if (!it) return 'no-item';
     const before = (it.subs || []).length; openCats('변동비'); await new Promise(r => setTimeout(r, 300));
-    const row = document.querySelector(`#ed [data-ci="${items.indexOf(it)}"]`); if (!row) return 'no-row'; row.click(); await new Promise(r => setTimeout(r, 300));
-    const add = [...document.querySelectorAll('button')].find(b => /\+ ?추가/.test(b.textContent) && b.offsetParent); if (!add) return 'no-add'; add.click(); await new Promise(r => setTimeout(r, 300));
-    const i = document.querySelector('.dlg-i'); if (!i) return 'no-dialog'; i.value = '점검'; document.querySelector('.dlg-o').click(); await new Promise(r => setTimeout(r, 400));
+    const row = document.querySelector(`#ed [data-ci="${it.kind + '|' + it.name}"]`); if (!row) return 'no-row'; row.click(); await new Promise(r => setTimeout(r, 300));
+    const add = document.querySelector('#csAdd'); if (!add) return 'no-add'; add.click(); await new Promise(r => setTimeout(r, 300));
+    const i = document.querySelector('.dlg-bg #nsName'); if (!i) return 'no-dialog'; i.value = '점검'; document.querySelector('.dlg-bg .dlg-o').click(); await new Promise(r => setTimeout(r, 400));
     const mid = (findBudget(Y0, m, it.kind, it.name, 0).subs || []).length; return {before, mid}; });
   if (typeof catOk === 'string') P('분류 관리 세부분류 추가: ' + catOk); else if (catOk.mid !== catOk.before + 1) P(`세부분류 추가가 안 됨 ${JSON.stringify(catOk)}`); else OK('세부분류 추가');
   await ev(() => { try { closeEd(); } catch (e) {} }); await wait(200);

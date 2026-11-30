@@ -31,7 +31,7 @@ function homeLedger(){
   const now = new Date(), today = P.cur ? (S.years[now.getFullYear()]?.tx?.[now.getMonth() + 1] || []).filter(t => !t.skip && t.d === now.getDate() && EXP_KINDS.includes(t.kind)).reduce((a, t) => a + t.amt, 0) : 0;
   const bs = TX ? budState(P.y, P.m) : null, rem = bs ? bs.total - bs.spent : 0, r = bs?.total ? bs.spent / bs.total : 0;
   if (TX && bs && !bs.total) setTimeout(() => budCarry(P.y, P.m), 0);
-  const three = `<div class="hl3 num"><div><span>수입</span><b class="i">${money(b.income)}</b></div><div><span>지출</span><b class="e">${money(b.expense)}</b></div><div><span>저축</span><b class="s">${money(b.save)}</b></div></div>`;
+  const three = `<div class="hl3 num"><div><span>수입</span><b class="i">${b.income ? '+' : ''}${money(b.income)}</b></div><div><span>지출</span><b class="e">${money(b.expense)}</b></div><div><span>저축</span><b class="s">${money(b.save)}</b></div></div>`;
   return `<section class="card hledger" data-act="homeLedger" role="button" tabindex="0">
     <div class="hl-top"><span class="label">${P.cur ? '' : `${P.y}년 `}${P.m}월 가계부${R.cal ? '' : ` · ${perShort(R)}`}</span>${P.cur && TX ? `<span class="hl-tday num">오늘 ${money(today)} ›</span>` : '<span class="go">›</span>'}</div>
     ${bs?.total ? `<div class="big num">${rem >= 0 ? `${money(rem)} <em>남았어요</em>` : `${money(-rem)} <em class="up">넘었어요</em>`}</div>
@@ -47,7 +47,7 @@ function homeGoal(pts){
   const g = S.goal, cur = pts.at(-1), T = g.target, done = Math.min(1, Math.max(0, cur.net / T));
   const inp = analysisInputs(pts), proj = project(cur.net, inp.rate, inp.save, T), hit = proj.months != null ? ymIdx(cur.y, cur.m) + proj.months : null;
   return `<section class="card hgoal" data-act="homeGoal" role="button" tabindex="0"><div class="hl-top"><span class="label">목표 ${T / 1e8}억까지</span><span class="go">›</span></div>
-    <div class="hg-row"><b class="num">${pctPlain(done, 1)}</b><span>${hit != null ? `지금 속도면 ${ymText(hit)} 달성` : '지금 속도로는 60년 이상'}</span></div>
+    <div class="hg-row"><b class="num">${pctPlain(done, 0)}</b><span>${hit != null ? `지금 속도면 ${ymText(hit)} 달성` : '지금 속도로는 60년 이상'}</span></div>
     <div class="prog"><i style="width:${done * 100}%"></i></div></section>`;
 }
 function viewHome(){
@@ -78,7 +78,7 @@ function viewHome(){
   </section>${homeGoal(pts)}
   ${span ? `<section class="card hrate"><div class="hl-top"><span class="label">연평균 증가</span><span class="num">${span.n}개월 기준</span></div>
     <div class="hr3">${rate('순자산', rNet)}${rate('총자산', rTotal)}${rate('금융투자', rInv)}</div>
-    ${span.n < 12 ? '<p class="note">1년 미만 기록이라 실제보다 크게 보일 수 있어요</p>' : ''}</section>` : ''}
+    </section>` : ''}
   ${fab}${fab ? '<div style="height:64px"></div>' : ''}`;
 }
 
@@ -181,9 +181,8 @@ function viewAnalysis(){
     <div class="lgd"><span><i style="border-color:var(--accent)"></i>실제</span><span><i style="border-color:var(--accent);border-top-style:dashed"></i>예상</span>
       <span><i style="border-color:#A0A7B1"></i>계획</span><span id="lgSim" style="display:none"><i style="border-color:var(--repay);border-top-style:dashed"></i>시뮬레이션</span>
       <span><i style="border-color:var(--expense);border-top-style:dotted"></i>목표 ${T / 1e8}억</span></div>
+    <div class="msin">${MS.map(msRow).join('')}</div>
   </section>
-
-  <section class="card"><h3>중간 목표</h3>${MS.map(msRow).join('')}</section>
 
   <section class="card"><h3>목표 시뮬레이터 <button id="simReset" style="font-size:13px;color:var(--accent);font-weight:600">초기화</button></h3>
     <div class="rng"><div class="lab"><span>월 저축액</span><b class="num" id="simSaveV"></b></div><input type="range" id="simSave" min="0" max="20000000" step="100000"></div>
@@ -217,9 +216,13 @@ function viewAnalysis(){
     line('시뮬레이션', lab.map(() => null), css('--repay'), {borderDash: [4, 4], hidden: true}),
     line(`목표 ${T / 1e8}억`, lab.map(() => T), css('--expense'), {borderDash: [2, 4], borderWidth: 1.4}),
   ];
+  // 아직 닿지 않은 중간 목표: 예상선 위에 점 (흰 원 + 파란 테두리)
+  const msPts = lab.map(() => null);
+  for (const v of MS){ if (pts.some(x => x.net >= v)) continue; const k = proj.vals.findIndex(x => x >= v); if (k >= 0 && curI + k - startI < N) msPts[curI + k - startI] = v; }
+  ds.push(line('중간 목표', msPts, css('--accent'), {showLine: false, pointRadius: 5, pointHoverRadius: 6, pointBackgroundColor: css('--card'), pointBorderColor: css('--accent'), pointBorderWidth: 2.2}));
   mk('cPath', {type: 'line', data: {labels: lab.map(i => ymText(i)), datasets: ds},
     options: {interaction: {mode: 'index', intersect: false},
-      plugins: {legend: {display: false}, tooltip: {...baseTip, filter: c => c.raw != null && c.datasetIndex !== 4, callbacks: {label: c => ` ${c.dataset.label}: ${money(c.raw)}`}}},
+      plugins: {legend: {display: false}, tooltip: {...baseTip, filter: c => c.raw != null && c.datasetIndex !== 4 && c.datasetIndex !== 5, callbacks: {label: c => ` ${c.dataset.label}: ${money(c.raw)}`}}},
       scales: {x: {grid: {display: false}, border: {display: false}, ticks: {autoSkip: false, maxRotation: 0, callback: (v, k) => { const [y, m] = idxYM(lab[k]); return m === 1 && y % step === 0 ? `'${String(y).slice(2)}` : ''; }}},
                y: scaleWon()}}});
   anaChart = charts.at(-1);
@@ -358,7 +361,6 @@ function viewTrend(){
 }
 
 /* ───────── 화면: 자산 ───────── */
-const assetOpen = new Set();   // 항목별 자산에서 펼친 중분류 (앱을 다시 열면 접혀요)
 function viewAsset(){
   const m = S.month.asset, A = analysis(m), c = A.c, p = A.p;
   if (!c.has) return emptyMonth(m, '자산');
@@ -379,10 +381,9 @@ function viewAsset(){
       ytd.push([g.label, sum(j), sum(cur), g.note]);
     }
   }
-  const opt = [['__net','순자산'],['__total','총자산'],['__debt','부채'],
-    ...BIGS.flatMap(b => midsOf(b).map(md => ['mid:'+b+'|'+md, `${md} (${b})`])),
-    ...list.map((a,i)=>['item:'+i, `${a.small} · ${a.mid}`])];
-  if (!opt.some(o=>o[0]===S.assetPick)) S.assetPick = '__net';
+  // 매달 늘어난 순자산: 저축(가계부 저축) + 투자·시세(나머지)
+  const grow = ms.map((x, i) => { if (i === 0 && !x.has) return null; const r = analysis(i + 1); return r.prevOk ? {sv: r.saving || 0, ot: r.other} : null; });
+  const gl = grow.filter(Boolean), growAvg = gl.length ? gl.reduce((t, g) => t + g.sv + g.ot, 0) / gl.length : 0;
 
   let html = `${edA ? `<div class="ebtnrow"><button class="btn" data-act="editAsset">✎ ${m}월 말 잔액 입력</button></div>` : ''}
   <section class="card hero"><div class="label">${m}월 말 순자산</div>
@@ -395,6 +396,7 @@ function viewAsset(){
     <div class="flow">${pos.map(x => `<i style="width:${x[1] / tp * 100}%;background:var(${x[2]})"></i>`).join('')}</div>
     <div class="hmix">${parts.map(x => `<div><i class="dot" style="background:var(${x[2]})"></i><span>${x[0]}</span><b class="num ${x[1] < 0 ? 'down' : ''}">${x[1] < 0 ? signed(x[1]) : money(x[1])}</b><em></em></div>`).join('')}</div>
     ${ytd ? `<div class="heq num">1월부터 순자산 <b class="${dir(ytd[1][2] - ytd[1][1])}">${signed(ytd[1][2] - ytd[1][1])}</b>${ytd[1][1] ? ` (${pct((ytd[1][2] - ytd[1][1]) / Math.abs(ytd[1][1]), 1)})` : ''}</div>` : ''}</section>`; })() : ''}
+  ${grow.some(g => g) ? `<section class="card"><h3>매달 늘어난 순자산 <small>월평균 ${money(growAvg)}</small></h3><div class="chart"><canvas id="cGrow"></canvas></div></section>` : ''}
   <section class="card alist"><h3>항목별 자산 <small>${A.prevOk?'전월 대비':''}</small></h3>
     ${BIGS.map(big=>{
       const its = list.filter(a=>a.big===big); if (!its.length) return '';
@@ -405,22 +407,20 @@ function viewAsset(){
       return `<div class="agp"><div class="agh2"><span>${big}</span><b class="num">${money(tot)}</b></div>
       ${mids.map(([md,k])=>{
         const sub = its.filter(a=>a.mid===md), st = sub.reduce((s,a)=>s+c.val(a),0), sp = sub.reduce((s,a)=>s+(p.val?p.val(a):0),0);
-        const shown = sub.filter(a=>c.val(a)), multi = shown.length > 1, key = big+'|'+md, open = multi && assetOpen.has(key);
-        return `<button class="amid"${multi?` aria-expanded="${open}" data-k="${esc(key)}"`:''}><i class="dot" style="background:${big==='부채'?'var(--expense)':PALETTE[k%PALETTE.length]}"></i><span class="n">${esc(md)}</span>
-          <span class="v num">${money(st)}${A.prevOk&&st!==sp?`<span class="d ${dir(st-sp)}">${signed(st-sp)}</span>`:''}</span><span class="chev">${multi?'›':''}</span></button>
-          ${multi?`<div class="aits">${shown.map(a=>`<div class="ait"><span>${esc(a.small)}</span><span class="num">${money(c.val(a))}</span></div>`).join('')}</div>`:''}`;
+        return `<button class="amid" data-big="${esc(big)}" data-mid="${esc(md)}"><i class="dot" style="background:${big==='부채'?'var(--expense)':PALETTE[k%PALETTE.length]}"></i><span class="n">${esc(md)}</span>
+          <span class="v num">${money(st)}${A.prevOk&&st!==sp?`<span class="d ${dir(st-sp)}">${signed(st-sp)}</span>`:''}</span><span class="chev">›</span></button>`;
       }).join('')}</div>`;
     }).join('')}
   </section>
   <section class="card"><h3>순자산 · 총자산 · 부채 추이</h3><div class="chart"><canvas id="cNet"></canvas></div></section>
   <section class="card"><h3>자산 구성 변화 <small>중분류</small></h3><div class="chart tall"><canvas id="cMix"></canvas></div></section>
-  <section class="card"><h3>항목별 추이 <select class="pick" id="pick">${opt.map(o=>`<option value="${esc(o[0])}"${o[0]===S.assetPick?' selected':''}>${esc(o[1])}</option>`).join('')}</select></h3>
-    <div class="chart"><canvas id="cPick"></canvas></div><div id="pickInfo" class="note"></div></section>`;
+`;
   $('#view').innerHTML = html;
-  $('#view').querySelectorAll('.amid[data-k]').forEach(b => b.onclick = () => {   // 중분류를 누르면 항목 펼치기·접기
-    const k = b.dataset.k, on = b.getAttribute('aria-expanded') !== 'true';
-    b.setAttribute('aria-expanded', on); on ? assetOpen.add(k) : assetOpen.delete(k);
-  });
+  $('#view').querySelectorAll('.amid[data-mid]').forEach(b => b.onclick = () => openMidDetail(b.dataset.big, b.dataset.mid));   // 중분류를 누르면 상세 화면
+  if (gl.length) mk('cGrow', {type:'bar', data:{labels:monthLabels(), datasets:[
+      {label:'저축', data: grow.map(g => g ? g.sv : null), backgroundColor: css('--saving'), maxBarThickness:22, borderRadius:2, stack:'g'},
+      {label:'투자·시세', data: grow.map(g => g ? g.ot : null), backgroundColor: css('--accent'), maxBarThickness:22, borderRadius:2, stack:'g'}]},
+    options:{interaction:{mode:'index', intersect:false}, plugins:{legend:{position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}}, tooltip:{...baseTip, ...tipWon}}, scales:{x:{...scaleX, stacked:true}, y:scaleWon({stacked:true})}}});
 
   const leg = {position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}};
   const line = (label, data, color, fill) => ({label, data, borderColor:color, backgroundColor:fill||color, tension:.35, pointRadius:3, pointHoverRadius:5, spanGaps:true, fill:!!fill, borderWidth:2.2});
@@ -434,25 +434,6 @@ function viewAsset(){
   mk('cMix', {type:'bar', data:{labels:monthLabels(), datasets: mids.map(([b,md],k)=>({label:md, backgroundColor:PALETTE[k%PALETTE.length], maxBarThickness:24, borderRadius:2,
       data: ms.map(x=> x.has ? list.filter(a=>a.big===b&&a.mid===md).reduce((s,a)=>s+x.val(a),0) : null)}))},
     options:{interaction:{mode:'index', intersect:false}, plugins:{legend:leg, tooltip:{...baseTip, ...tipWon}}, scales:{x:{...scaleX, stacked:true}, y:scaleWon({stacked:true})}}});
-  const drawPick = () => {
-    const k = S.assetPick; let data, color = css('--accent');
-    if (k==='__net') data = ms.map(x=>g(x,'net'));
-    else if (k==='__total') { data = ms.map(x=>g(x,'total')); color = css('--saving'); }
-    else if (k==='__debt') { data = ms.map(x=>g(x,'debt')); color = css('--expense'); }
-    else if (k.startsWith('mid:')) { const [b,md] = k.slice(4).split('|'); if (b==='부채') color = css('--expense');
-      data = ms.map(x=> x.has ? list.filter(a=>a.big===b&&a.mid===md).reduce((s,a)=>s+x.val(a),0) : null); }
-    else { const a = list[+k.slice(5)]; if (a.big==='부채') color = css('--expense'); data = a.v.map(v=>v); }
-    const label = opt.find(o=>o[0]===k)[1];
-    const ch = charts.find(c=>c.canvas.id==='cPick' && $('#view').contains(c.canvas)); if (ch){ ch.destroy(); charts.splice(charts.indexOf(ch),1); }
-    mk('cPick', {type:'line', data:{labels:monthLabels(), datasets:[line(label, data, color, color+'22')]},
-      options:{plugins:{legend:{display:false}, tooltip:{...baseTip, ...tipWon}}, scales:{x:scaleX, y:scaleWon()}}});
-    const pts = data.map((v,i)=>[i+1,v]).filter(x=>x[1]!=null);
-    $('#pickInfo').innerHTML = pts.length>=2 ? `${pts[0][0]}월 → ${pts.at(-1)[0]}월: <b class="${dir(pts.at(-1)[1]-pts[0][1])}">${signed(pts.at(-1)[1]-pts[0][1])}</b>${pts[0][1]?` (${pct((pts.at(-1)[1]-pts[0][1])/Math.abs(pts[0][1]))})`:''}` : '';
-  };
-  drawPick();
-  // 고르는 창이 열린 동안 화면이 다시 그려지면(저장 대기 표시·동기화) 이 select는 화면에서 빠진 옛 요소예요.
-  // 그때도 고른 값이 남도록, 옛 요소에서 바뀌었으면 화면을 다시 그려요.
-  $('#pick').onchange = e => { S.assetPick = e.target.value; LS.set('assetPick', S.assetPick); if (e.target.isConnected) drawPick(); else render(); };
 }
 
 function emptyMonth(m, what){
@@ -465,3 +446,56 @@ function emptyMonth(m, what){
 }
 // 자산: 이번 달 데이터가 없을 때만 — 전월 불러오기 · 신규 입력하기
 const assetBtns = m => `<div class="ebtnrow abtns"><button class="btn ghost" data-act="prevAsset">전월 불러오기</button><button class="btn" data-act="editAsset">신규 입력하기</button></div>`;
+
+/* ───────── 자산: 중분류 상세 (항목별 자산에서 중분류를 누르면) ─────────
+   그래프는 화면이 다시 그려져도(동기화) 사라지지 않게 그림(SVG)으로 그려요. */
+const svgW = 318;
+function svgFrame(min, max, h, n = 12){
+  if (min === max){ max = max + 1; min = min - 1; }
+  const step = (r => { const p = Math.pow(10, Math.floor(Math.log10(r))); for (const k of [1, 2, 2.5, 5, 10]) if (r / (k * p) <= 4) return k * p; return 10 * p; })(max - min);
+  min = Math.floor(min / step) * step; max = Math.ceil(max / step) * step;
+  const LX = 44, X = i => LX + 8 + i * (svgW - LX - 16) / (n - 1), Y = v => 8 + (h - 30) * (1 - (v - min) / (max - min));
+  let g = ''; for (let v = min; v <= max + step / 2; v += step) g += `<line x1="${LX}" x2="${svgW}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${LX - 4}" y="${Y(v) + 4}" text-anchor="end" font-size="10.5" fill="var(--faint)">${axisWon(v)}</text>`;
+  g += Array.from({length: n}, (_, i) => `<text x="${X(i)}" y="${h - 6}" text-anchor="middle" font-size="11" fill="var(--faint)">${i + 1}</text>`).join('');
+  return {X, Y, g, min, max};
+}
+function svgLine(d, color, h = 160){
+  const pts = d.map((v, i) => v == null ? null : [i, v]).filter(Boolean); if (!pts.length) return '';
+  const vs = pts.map(p => p[1]), f = svgFrame(Math.min(0, ...vs), Math.max(...vs), h), P = pts.map(([i, v]) => [f.X(i), f.Y(v)]);
+  return `<svg class="svgc" viewBox="0 0 ${svgW} ${h}" role="img">${f.g}<path d="M${P[0][0]},${f.Y(f.min)} L${P.map(p => p.join(',')).join(' L')} L${P.at(-1)[0]},${f.Y(f.min)} Z" fill="${color}" opacity=".12"/><polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round"/>${P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color}"/>`).join('')}</svg>`;
+}
+function svgBars(d, h = 140){
+  const vs = d.filter(v => v != null); if (!vs.length) return '';
+  const f = svgFrame(Math.min(0, ...vs), Math.max(0, ...vs), h), bw = 14;
+  return `<svg class="svgc" viewBox="0 0 ${svgW} ${h}" role="img">${f.g}<line x1="44" x2="${svgW}" y1="${f.Y(0)}" y2="${f.Y(0)}" stroke="var(--sub)"/>${d.map((v, i) => v ? `<rect x="${f.X(i) - bw / 2}" y="${f.Y(Math.max(0, v))}" width="${bw}" height="${Math.max(1, Math.abs(f.Y(v) - f.Y(0)))}" rx="2" fill="${v > 0 ? 'var(--up)' : 'var(--down)'}"/>` : '').join('')}</svg>`;
+}
+function svgStack(layers, h = 170){
+  const n = 12, has = i => layers.some(l => l.d[i] != null), idx = Array.from({length: n}, (_, i) => i).filter(has); if (!idx.length) return '';
+  const tops = idx.map(i => layers.reduce((t, l) => t + (l.d[i] || 0), 0)), f = svgFrame(0, Math.max(...tops), h);
+  let base = idx.map(() => 0), out = '';
+  for (const l of layers){ const up = idx.map((i, k) => base[k] + (l.d[i] || 0));
+    out += idx.length > 1 ? `<path d="M${idx.map((i, k) => f.X(i) + ',' + f.Y(up[k])).join(' L')} L${[...idx].reverse().map((i, k) => f.X(i) + ',' + f.Y(base[idx.length - 1 - k])).join(' L')} Z" fill="${l.c}" opacity=".85"/>`
+      : `<rect x="${f.X(idx[0]) - 7}" y="${f.Y(up[0])}" width="14" height="${f.Y(base[0]) - f.Y(up[0])}" fill="${l.c}"/>`;
+    base = up; }
+  return `<svg class="svgc" viewBox="0 0 ${svgW} ${h}" role="img">${f.g}${out}</svg>`;
+}
+const lgd2 = L => `<div class="lgd2">${L.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>`;
+function openMidDetail(big, mid){
+  const m = S.month.asset, Y = S.model, its = Y.assets.filter(a => a.big === big && a.mid === mid);
+  const ms = Array.from({length: 12}, (_, i) => aMonth(i + 1));
+  const d = ms.map(x => x.has ? its.reduce((t, a) => t + x.val(a), 0) : null);
+  const cur = d[m - 1] ?? 0, pv = m > 1 ? d[m - 2] : null, first = d.find(v => v != null);
+  const ch = d.map((v, i) => i && v != null && d[i - 1] != null ? v - d[i - 1] : null);
+  const shown = its.filter(a => (a.v[m - 1] || 0) || !isHidA(S.year, a)), IC = PALETTE;
+  const sg = v => `<b class="num ${dir(v)}">${signed(v)}</b>`;
+  openEd(`<h4>${esc(mid)} <button class="ex" id="edX">닫기</button></h4>
+    <section class="card"><div class="lab">${m}월 말 · ${big}</div><div class="big2 num" style="margin-top:2px">${money(cur)}</div>
+      <div class="msub">${pv != null ? `${m - 1}월보다 ${sg(cur - pv)}` : ''}${first != null && m > 1 ? `${pv != null ? ' · ' : ''}1월부터 ${sg(cur - first)}` : ''}</div>
+      ${svgLine(d, big === '부채' ? 'var(--expense)' : 'var(--accent)')}</section>
+    ${ch.some(v => v) ? `<section class="card"><h3>매달 바뀐 금액</h3>${svgBars(ch)}</section>` : ''}
+    ${shown.length > 1 ? `<section class="card"><h3>항목별 흐름</h3>${svgStack(shown.map((a, k) => ({c: IC[k % IC.length], d: ms.map(x => x.has ? x.val(a) : null)})))}${lgd2(shown.map((a, k) => [a.small, IC[k % IC.length]]))}</section>` : ''}
+    <section class="card"><div class="mhead"><b>항목</b><span class="num">${shown.length}개</span></div>
+      ${shown.map(a => { const v = a.v[m - 1] || 0, p = m > 1 ? (a.v[m - 2] || 0) : null;
+        return `<div class="arow2"><span class="n">${esc(a.small)}${p != null ? `<small class="num">${m - 1}월 ${money(p)}</small>` : ''}</span><span class="v num"><b>${money(v)}</b>${p != null && v !== p ? `<small class="${dir(v - p)}">${signed(v - p)}</small>` : ''}</span></div>`; }).join('')}</section>`, {tall: true});
+  $('#edX').onclick = closeEd;
+}

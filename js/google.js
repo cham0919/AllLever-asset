@@ -411,7 +411,7 @@ function renderG(){
   const list = S.gfiles.slice().sort((a, b) => (a.year || 9999) - (b.year || 9999));
   $('#gList').innerHTML = list.length ? list.map(f => `<div class="src"><span class="y">${f.year ? f.year + '년' : '확인 전'}${f.gone ? ' · <b class="up">찾을 수 없음</b>' : f.newer ? ' · <b class="up">앱 업데이트 필요</b>' : f.ro ? ' · 보기 전용' : ''}</span>
       <span class="u">${esc(f.name)}${f.path ? `<small>${esc(f.path)}</small>` : ''}</span><a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f.id)}/edit" target="_blank" rel="noopener">열기</a><button data-i="${S.gfiles.indexOf(f)}">해제</button></div>`).join('')
-    : '<p class="note" style="margin:0">연결된 시트가 없어요</p>';
+    : '';
   $('#gList').querySelectorAll('button').forEach(b => b.onclick = () => gRemove(+b.dataset.i));
   if (S.tab === 'settings' && S.spage === 'google') gFillPaths(S.gfiles, () => { gSave(); renderG(); });
 }
@@ -463,7 +463,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       toast(`${y}년 시트는 이미 연결돼 있어서 '${d.name}'${dup.length > 1 ? ` 외 ${dup.length - 1}개` : ''}는 연결하지 않았어요`); }
     else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${fail[0].e.message}`);
     else if (interactive) toast('최신 데이터로 업데이트했어요');
-  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); }   // 다음 연도 시트 준비 (뒤에서)
+  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
 }
 // 새 양식 시트를 처음 봤을 때 한 번 알려요 (시트마다 한 번)
 const STORE_URL = () => window.Capacitor?.getPlatform?.() === 'android' ? 'https://play.google.com/store/apps/details?id=com.alllever.asset' : 'https://apps.apple.com/app/id6829369619';

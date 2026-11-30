@@ -99,7 +99,7 @@ const { chromium } = require('playwright');
   else if (fx.err || fx.pre || !fx.paid || fx.n !== 1 || !fx.origSkip || fx.live[0] !== `${T.m}/${T.d}:333000`) P('냈어요 체크 ' + JSON.stringify(fx)); else OK('냈어요 체크: 다음 달 반복 거래를 오늘로 당김, 원래 달은 건너뜀(다시 안 들어감)');
   // 7) 검색 묶음 = 기간 이름
   await ev(() => { closeEd(); openSearch(); }); await wait(300); await p.fill('#sq', '기간점검'); await wait(400);
-  const sr = await ev(() => document.querySelector('#sres .dayhead b')?.textContent); const cm = await ev(() => perCur().m + '월');
+  const sr = await ev(() => document.querySelector('#sres .mhead b')?.textContent); const cm = await ev(() => perCur().m + '월');
   if (!sr || !sr.includes(cm)) P('검색 묶음 ' + sr + ' / ' + cm); else OK('검색: 기간 이름(' + sr + ')으로 묶음');
   await ev(() => closeEd());
   // 8) 1일로 되돌리면 달력 달

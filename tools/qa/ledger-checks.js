@@ -43,9 +43,11 @@ const { chromium } = require('playwright');
   // 4) 자산 요약: 입력 안 한 중분류 숨기기
   const hid = await ev(() => { for (const a of S.years[2026].assets) if (a.mid === '청약') a.v = a.v.map(() => null); S.month.asset = 3; go('asset'); return [...document.querySelectorAll('.alist .amid .n')].map(e => e.textContent); });
   if (hid.includes('청약')) P('입력 안 한 청약이 자산 요약에 보임'); else OK('입력 안 한 중분류 숨김');
-  // 5) 항목별 추이: 고르는 동안 다시 그려져도 고른 값 유지
-  const pk = await ev(async () => { const old = document.querySelector('#pick'); render(); await new Promise(r => setTimeout(r, 100)); old.value = old.options[4].value; old.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 200)); return [document.querySelector('#pick').value, old.options[4].value]; });
-  if (pk[0] !== pk[1]) P('항목별 추이 선택이 돌아감 ' + pk); else OK('항목별 추이 선택 유지');
+  // 5) 중분류 상세: 화면이 다시 그려져도(동기화) 상세 화면 그래프가 남아요 (그림으로 그려서)
+  const pk = await ev(async () => { const b = document.querySelector('.amid[data-mid]'); if (!b) return 'no-mid'; b.click(); await new Promise(r => setTimeout(r, 200)); render(); await new Promise(r => setTimeout(r, 200));
+    return {open: $('#ed').classList.contains('on'), svg: document.querySelectorAll('#ed svg.svgc').length}; });
+  if (typeof pk === 'string' || !pk.open || !pk.svg) P('중분류 상세 ' + JSON.stringify(pk)); else OK(`중분류 상세: 다시 그려져도 그래프 ${pk.svg}개 유지`);
+  await ev(() => closeEd());
   console.log('── 확인됨 ──\n' + OKS.map(x => ' ✓ ' + x).join('\n') + '\n── 문제 ──\n' + (PR.length ? PR.map(x => ' ✗ ' + x).join('\n') : ' 없음') + '\n── 오류 ──\n' + (errs.join('\n') || ' 없음'));
   await b.close(); process.exit(PR.length || errs.length ? 1 : 0);
 })();

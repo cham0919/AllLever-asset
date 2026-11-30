@@ -41,13 +41,13 @@ function rtxResultOpen(replace){
     const spMax = Math.max(1.5e7, Math.ceil(SAVED.spend * 2 / 1e5) * 1e5);
     ROOT.innerHTML = `<div class="wrap">
 <div class="bar"><button type="button" class="rbk" id="rBack" aria-label="뒤로">‹ 뒤로</button><b>은퇴 설계</b><button type="button" class="rbk r" id="rSet">설정</button></div>
-${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 계산 레포트</b></span><i>›</i></button>' : ''}
 <section class="card hero">
   <small class="k" id="hK"></small>
   <p class="big" id="hBig">계산 중…</p>
   <div class="tiles"><div><small>${RETIRED ? '지금 자산' : '은퇴할 때'}</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>${BASE.planAge || 95}세까지 최대 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
+  <details class="basis"><summary><span>계산 기준</span><em>현재 물가 · 집 제외</em><i aria-hidden="true">›</i></summary>
   <button type="button" class="aply" id="aply" hidden><span id="aplyT"></span><i aria-hidden="true">›</i></button>
-  <p class="fine">현재 물가 기준 · 집 제외${B.guesses.length ? ` · 추정 포함(${B.guesses.join(', ')})` : ''}</p>
+  <p class="fine">현재 물가 기준 · 집 제외${B.guesses.length ? ` · 추정 포함(${B.guesses.join(', ')})` : ''}</p></details>
 </section>
 <section class="card">
   <div class="h2"><h2>나이별 자산</h2><small>집 제외</small></div>
@@ -67,6 +67,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
   <div id="mGap"></div>
 </section>
 <section class="card links">
+  ${RTX.report ? '<button type="button" id="rRep"><span>은퇴 계산 레포트</span><i>›</i></button>' : ''}
   <button type="button" id="openPlan2" aria-controls="plan"><span>계획 조절하기</span><i>›</i></button>
   <button type="button" id="rImp"><span>계획 개선하기</span><i>›</i></button>
   <button type="button" id="xlsx"><span>엑셀 다운로드</span><i aria-hidden="true">›</i></button>

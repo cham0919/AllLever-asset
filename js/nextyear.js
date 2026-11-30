@@ -58,7 +58,7 @@ async function nextYearAuto(){
 function nyCarry(y){
   const A = S.years[y - 1], B = S.years[y];
   const lastM = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].find(m => (A.budget[m] || []).length) || 12;
-  const src = A.budget[lastM] || [], tgt = B.budget[1] || [], months = Array.from({length: 12}, (_, i) => i + 1);
+  const src = (A.budget[lastM] || []).filter(i => !(typeof isHidB === 'function' && isHidB(y - 1, i.kind, i.name))), tgt = B.budget[1] || [], months = Array.from({length: 12}, (_, i) => i + 1);
   const has = (L, i) => L.some(x => x.kind === i.kind && x.name === i.name);
   const ops = [];
   if (src.length){
@@ -67,9 +67,9 @@ function nyCarry(y){
     if (B.txMode) for (const i of src) if ((i.subs || []).length || i.bud != null)
       for (const m of months) ops.push({t: 'cat', y, m, kind: i.kind, name: i.name, subs: [...(i.subs || [])], bud: i.bud ?? null});
   }
-  const reps = (A.reps?.[lastM] || []).filter(r => r.amt != null);
+  const reps = (A.reps?.[lastM] || []).filter(r => r.amt != null && src.some(i => i.kind === r.kind && i.name === r.name));
   if (B.txMode && reps.length) for (const m of months) ops.push({t: 'reps', y, m, reps: reps.map(r => ({...r}))});
-  const aKey2 = a => a.big + '|' + a.mid + '|' + a.small, srcA = A.assets || [], tgtA = B.assets || [];
+  const aKey2 = a => a.big + '|' + a.mid + '|' + a.small, srcA = (A.assets || []).filter(a => !(typeof isHidA === 'function' && isHidA(y - 1, a))), tgtA = B.assets || [];
   if (srcA.length){
     for (const a of tgtA) if (!srcA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'delA', y, big: a.big, mid: a.mid, small: a.small, idx: 0});
     for (const a of srcA) if (!tgtA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'addA', y, big: a.big, mid: a.mid, small: a.small});

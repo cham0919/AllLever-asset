@@ -190,7 +190,7 @@ async function gDownload(f, tok){
   const url = f.mime === MIME_SHEET || !f.mime ? `${base}/export?mimeType=${encodeURIComponent(MIME_XLSX)}` : `${base}?alt=media`;
   const buf = await (await gFetch(url, {cache: 'no-store'}, tok)).arrayBuffer(), h = new Uint8Array(buf.slice(0, 2));
   if (h[0] !== 0x50 || h[1] !== 0x4B) throw new Error('스프레드시트 파일이 아니에요');
-  await xlsxReady(); const M = parseWorkbook(buf); f.mod = f.modNext; delete f.modNext; return M;
+  await xlsxReady(); const M = parseWorkbook(buf); f.mod = f.modNext; delete f.modNext; f.newer = (M.fmt || 1) > SHEET_FMT; return M;
 }
 function gSave(){ LS.set('gfiles', S.gfiles); }
 function gAdd(list){
@@ -404,7 +404,7 @@ function renderG(){
   $('#gUser').textContent = S.guser || (S.gfiles.length ? '로그인 필요' : '연결 안 됨');
   $('#gOut').hidden = !(S.guser || S.gfiles.length);
   const list = S.gfiles.slice().sort((a, b) => (a.year || 9999) - (b.year || 9999));
-  $('#gList').innerHTML = list.length ? list.map(f => `<div class="src"><span class="y">${f.year ? f.year + '년' : '확인 전'}${f.gone ? ' · <b class="up">찾을 수 없음</b>' : f.ro ? ' · 보기 전용' : ''}</span>
+  $('#gList').innerHTML = list.length ? list.map(f => `<div class="src"><span class="y">${f.year ? f.year + '년' : '확인 전'}${f.gone ? ' · <b class="up">찾을 수 없음</b>' : f.newer ? ' · <b class="up">앱 업데이트 필요</b>' : f.ro ? ' · 보기 전용' : ''}</span>
       <span class="u">${esc(f.name)}${f.path ? `<small>${esc(f.path)}</small>` : ''}</span><a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f.id)}/edit" target="_blank" rel="noopener">열기</a><button data-i="${S.gfiles.indexOf(f)}">해제</button></div>`).join('')
     : '<p class="note" style="margin:0">연결된 시트가 없어요</p>';
   $('#gList').querySelectorAll('button').forEach(b => b.onclick = () => gRemove(+b.dataset.i));
@@ -441,7 +441,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     }
     if (dup.length) S.gfiles = S.gfiles.filter(f => !dup.includes(f));
     for (const r of fail){ const y = r.f.year; if (y && old[y] && !next[y]) next[y] = old[y]; }   // 실패한 연도는 이전 데이터 유지
-    gSave(); renderG();
+    gSave(); renderG(); newerNotice();
     const dropped = typeof shareGone === 'function' ? shareGone(res) : [];   // 공유받은 시트를 주인이 끊었으면 알리고 목록에서 빼요
     for (const f of dropped) if (f.year && !S.gfiles.some(g => g.year === f.year)) delete next[f.year];
     if (dropped.length){ if (!res.some(r => r.m)) return; }
@@ -459,6 +459,14 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${fail[0].e.message}`);
     else if (interactive) toast('최신 데이터로 업데이트했어요');
   } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); }
+}
+// 새 양식 시트를 처음 봤을 때 한 번 알려요 (시트마다 한 번)
+const STORE_URL = () => window.Capacitor?.getPlatform?.() === 'android' ? 'https://play.google.com/store/apps/details?id=com.alllever.asset' : 'https://apps.apple.com/app/id6829369619';
+async function newerNotice(){
+  const seen = LS.get('newerSeen', []) || [], f = S.gfiles.find(g => g.newer && !seen.includes(g.id)); if (!f) return;
+  LS.set('newerSeen', [...seen, f.id].slice(-50));
+  if (!NATIVE) return toast('새 양식 시트라 앱을 업데이트해야 입력할 수 있어요');
+  if (await ask('새 양식 시트라 앱을 업데이트해야 입력할 수 있어요', {ok: '업데이트', cancel: '닫기'})) openExternal(STORE_URL());
 }
 function syncNow(interactive){ if (S.gfiles.length) return syncGoogle(interactive); if (interactive){ toast('설정에서 구글 시트를 연결하세요'); openSheet('google'); } }
 $('#gPick').onclick = gPick; $('#gCreate').onclick = () => gCreate(); $('#gOut').onclick = gSignOut;

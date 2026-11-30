@@ -67,9 +67,18 @@ const PALETTE = ['#4A5FC1','#2A9D74','#F59E0B','#8B5CF6','#F04452','#06B6D4','#E
 
 /* ───────── 엑셀 파싱 (값은 앱에서 직접 계산) ───────── */
 const KINDS = ['수입','고정비','변동비','저축'], BIGS = ['유동자산','비유동자산','부채'];
+// 시트 양식 버전: 이 앱이 고칠 수 있는 양식은 SHEET_FMT까지예요. 더 새 양식이면 읽기만 하고 시트는 고치지 않아요(앱 업데이트 안내).
+//  - 새 양식은 '설정' 시트에 '양식 버전' 칸이 있어요. 그 칸을 지웠어도 '자산관리' A열에 '투자 원금' 표가 있으면 새 양식(2)으로 봐요.
+const SHEET_FMT = 1;
 const toNum = v => { if (v==null || v==='') return null; if (typeof v === 'number') return isFinite(v) ? v : null;
   const t = String(v).replace(/[,원\s]/g,''); if (t==='' || t==='-') return null; const n = Number(t); return isFinite(n) ? n : null; };
 const str = v => v==null ? '' : String(v).trim();
+function sheetFmt(st, A){   // st: '설정' 행들, A: '자산관리' 행들 (값 배열)
+  let v = 1; const lab = c => str(c).replace(/\s/g, '');
+  for (const r of st || []){ const i = (r || []).findIndex(c => lab(c) === '양식버전'); if (i >= 0){ const n = toNum(r[i + 1]); if (n > v) v = n; } }
+  if ((A || []).some(r => lab((r || [])[0]) === '투자원금')) v = Math.max(v, 2);
+  return v;
+}
 
 // 엑셀 라이브러리(약 950KB)는 앱을 켤 때 말고, 엑셀을 읽거나 만들 때 한 번만 불러와요
 let xlsxP = null;
@@ -123,7 +132,7 @@ function parseWorkbook(buf){
     const v = []; for (let m=1; m<=12; m++) v.push(monthCol[m]!=null ? toNum(r[monthCol[m]]) : null);
     assets.push({big:b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', v});
   }
-  const Y = {year, budget, assets};
+  const Y = {year, budget, assets, fmt: sheetFmt(st, A)};
   if (txMode){ Object.assign(Y, {txMode, tx, reps}); for (let m = 1; m <= 12; m++) recalcMonth(Y, m); }
   return Y;
 }

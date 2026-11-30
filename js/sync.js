@@ -8,11 +8,13 @@
    - 합계·저축·그래프 수식은 건드리지 않아요. 금액·메모·잔액 칸과 새 항목 행만 써요. */
 S.queue = LS.get('queue', []);
 const saveQueue = () => LS.set('queue', S.queue);
+const NEWER_ERR = '새 양식 시트라 앱을 업데이트해야 저장할 수 있어요';
 const gfileOf = y => S.gfiles.find(f => f.year === y);
 const canEdit = (y = S.year) => S.meta.source === 'local' ? !!S.years?.[y]
-  : S.meta.source === 'google' && !!gfileOf(y) && (gfileOf(y).mime || MIME_SHEET) === MIME_SHEET && !gfileOf(y).ro && !gfileOf(y).gone;
+  : S.meta.source === 'google' && !!gfileOf(y) && (gfileOf(y).mime || MIME_SHEET) === MIME_SHEET && !gfileOf(y).ro && !gfileOf(y).gone && !gfileOf(y).newer;
 const editNote = y => S.meta.source === 'demo' ? '예시 데이터는 고칠 수 없어요' : S.meta.source !== 'google' ? '구글 시트를 연결하거나 "앱만 사용하기"로 시작하면 입력할 수 있어요'
   : !gfileOf(y) ? `${y}년 시트가 연결돼 있지 않아요` : gfileOf(y).gone ? `${y}년 시트를 찾을 수 없어요. 설정 › 구글 계정 · 시트에서 연결을 확인해 주세요`
+  : gfileOf(y).newer ? `${y}년 시트는 새 양식이라 앱을 업데이트해야 입력할 수 있어요`
   : gfileOf(y).ro ? `${y}년 시트는 보기 전용이에요. 시트 주인에게 편집 권한을 받아야 입력할 수 있어요` : '엑셀(.xlsx) 파일은 구글 시트로 변환해야 앱에서 입력할 수 있어요';
 const colL = i => { let s = ''; i++; while (i){ const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
 const qs = s => `'${String(s).replace(/'/g, "''")}'`;   // 시트 이름 따옴표
@@ -137,7 +139,16 @@ async function flushQueue(interactive){
       delete o.err; const f = S.gfiles.find(g => g.id === o.fileId);
       if (!o.fileId || !f) o.err = `${o.y}년 시트가 연결돼 있지 않아요`;
       else if (f.gone) o.err = '시트를 찾을 수 없어요';
+      else if (f.newer) o.err = NEWER_ERR;
       else if (f.ro) o.err = '보기 전용 시트라 저장할 수 없어요';
+    }
+    // 쓰기 직전에 시트 양식을 다시 확인해요 (그새 다른 기기·공유한 사람이 새 양식으로 바꿨을 수 있어요)
+    for (const id of [...new Set(S.queue.filter(o => !o.err).map(o => o.fileId))]){
+      let V; try { V = await readRanges(id, [`'설정'!A1:H20`, `'자산관리'!A1:A400`], tok); } catch(e){ continue; }   // 못 읽으면 아래 저장 단계의 기존 확인에 맡겨요
+      if (sheetFmt(V[0], V[1]) <= SHEET_FMT) continue;
+      const f = S.gfiles.find(g => g.id === id); if (f){ f.newer = true; gSave(); renderG(); }
+      for (const o of S.queue) if (o.fileId === id) o.err = NEWER_ERR;
+      newerNotice();
     }
     // 1) 새 항목 행부터 (행이 밀리니 하나씩)
     for (const op of S.queue.filter(o => !o.err && ['addB', 'addA', 'renB', 'delB', 'renA', 'delA'].includes(o.t))){ curFile = op.fileId;

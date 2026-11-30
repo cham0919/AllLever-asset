@@ -182,7 +182,6 @@ const stageHtml = D.st.map((s, i) => {
       <div class="rw"><span>꺼내 쓰는 돈</span><b class="num">−${fmt(Tk)}</b></div>
       ${C - (G - Tk) >= 1e4 ? `<div class="rw"><span>쓰고 남아 다시 넣는 돈</span><b class="num">+${fmt(C - (G - Tk))}</b></div>` : ''}
       <div class="rw tot"><span>자산 변화</span><b class="num ${C < 0 ? 'neg' : ''}">${C >= 0 ? '+' : '−'}${fmt(Math.abs(C))}</b></div>
-      ${f.nps >= 1e4 ? `<div class="rw ext"><span>따로 들어오는 돈(${f.outName})</span><b class="num">+${fmt(f.nps)}</b></div>` : ''}
       <p>${C >= 0 && G < Tk ? `꺼내 쓰는 돈이 불어나는 돈보다 많지만, 쓰고 남은 ${f.outName}을 다시 넣어서 자산이 늘어요.` : C >= 0 ? `불어나는 돈 안에서 꺼내 쓰니까 자산이 줄지 않아요.` : G < 1e5 ? `이 시기 돈은 거의 불어나지 않아서 꺼내는 만큼 줄어요.` : `불어나는 돈보다 ${fmt(-C)} 더 꺼내 써서, 그만큼 모아 둔 돈이 줄어요.`}</p>
       ${assetBox(s)}
     </div>`}

@@ -183,7 +183,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       $('lgdSaved').hidden = !Object.keys(C).some(k => C[k] !== SAVED[k]);
       const prev = Y.find(q => q.age === p.age - 1);
       $('sAge').textContent = p.age + '세'; $('sTot').textContent = fmt(tot(p));
-      $('sPhase').textContent = p.age < C.ra ? '은퇴 전 · 모으는 시기' : '은퇴 후';
+      $('sPhase').textContent = p.age < C.ra ? '은퇴 전 · 모으는 시기' : '은퇴 후 (연말 기준)';   // 그해가 끝났을 때 자산(위 '은퇴할 때'는 은퇴하는 순간)
       $('sRows').innerHTML = [0, 1, 2].filter(k => p.g[k] > 5e3).map(k => `<div class="rw"><span><i class="dot" style="background:${GC[k]}"></i>${GN[k]}</span><b class="num">${fmt(p.g[k])}</b></div>`).join('') +
         (prev ? `<div class="rw" style="border-top:1px solid var(--line);margin-top:4px"><span>1년 전보다</span><b class="num ${tot(p) < tot(prev) ? 'neg' : ''}">${sgn(tot(p) - tot(prev))}</b></div>` : '');
       $('age').min = NOW; $('age').value = p.age;

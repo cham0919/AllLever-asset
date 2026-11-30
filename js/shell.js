@@ -6,7 +6,7 @@ const TAB_USE = {budget: 'ledger', asset: 'asset', analysis: 'asset'};
 const tabOn = t => !TAB_USE[t] || S.use[TAB_USE[t]];
 const isYearView = () => S.tab === 'budget' && effView() === 'rep' && S.rview === 'y';   // 가계부 › 리포트 › 올해 (예전 월별추이)
 function render(){
-  ghostClear(); killCharts();
+  ghostClear(); killCharts(); if (typeof widgetPush === 'function') widgetPush();   // 홈 화면 위젯 숫자
   renderHead();
   if (S.tab === 'settings'){ syncSheet(); sPage(S.spage || 'main'); return; }
   if (!S.model) return emptyMonth(null, '');

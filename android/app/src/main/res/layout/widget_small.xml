@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wg_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/wg_bg" android:padding="16dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@mipmap/ic_launcher_round" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/wg_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+            android:textColor="@color/wg_sub" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/wg_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="10dp">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
+            <TextView android:id="@+id/wg_big" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/wg_ink" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" />
+            <TextView android:id="@+id/wg_word" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="3dp"
+                android:layout_marginBottom="3dp" android:textColor="@color/wg_sub" android:textSize="13sp" />
+        </LinearLayout>
+        <ProgressBar android:id="@+id/wg_bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp"
+            android:layout_marginTop="12dp" android:max="1000" android:progressDrawable="@drawable/wg_bar" />
+        <TextView android:id="@+id/wg_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:textColor="@color/wg_sub" android:textSize="12sp" android:maxLines="2" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/wg_msg" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+        android:gravity="center" android:visibility="gone">
+        <ImageView android:id="@+id/wg_lock_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/wg_lock" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/wg_msg_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:textColor="@color/wg_sub" android:textSize="12sp" android:gravity="center" />
+    </LinearLayout>
+</LinearLayout>

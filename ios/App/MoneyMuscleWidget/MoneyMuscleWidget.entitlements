@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 앱이 넣어 둔 위젯용 글자를 읽기 위한 앱 그룹 (앱과 위젯만 함께 써요) -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.alllever.asset</string>
+	</array>
+</dict>
+</plist>

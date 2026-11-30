@@ -3,6 +3,7 @@ import Capacitor
 import AuthenticationServices
 import LocalAuthentication
 import Security
+import WidgetKit
 
 // 앱 첫 화면: Capacitor 기본 화면에 우리 플러그인(WebAuth)을 등록해요. (Main.storyboard가 이 클래스를 써요)
 class MainViewController: CAPBridgeViewController {
@@ -13,6 +14,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(BiometricPlugin())
         bridge?.registerPluginInstance(SecureStorePlugin())
         bridge?.registerPluginInstance(AppSettingsPlugin())
+        bridge?.registerPluginInstance(WidgetPlugin())
         // Xcode 27(iOS 26 이후 SDK)로 빌드하면 iOS가 웹 화면 위·아래 끝에 '스크롤 가장자리 효과'를 그려서
         // 상태바 뒤가 하얀 띠로 보여요. 화면(CSS)이 안전 영역을 직접 칠하므로 이 효과는 꺼요.
         if #available(iOS 26.0, *), let scroll = webView?.scrollView {
@@ -196,5 +198,23 @@ public class WebAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPres
 
     public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         return bridge?.viewController?.view.window ?? ASPresentationAnchor()
+    }
+}
+
+// 홈 화면 위젯: 앱이 만든 글자(이번 달·남은 돈·예산·오늘 쓴 돈)를 앱 그룹 저장소에 넣고 위젯을 다시 그려요.
+// 앱 그룹(group.com.alllever.asset)은 이 앱과 위젯만 읽을 수 있어요. 앱 잠금을 켜면 금액 없이 '잠금 중'만 와요.
+public class WidgetPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "WidgetPlugin"
+    public let jsName = "Widget"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func set(_ call: CAPPluginCall) {
+        let s = call.getString("data") ?? ""
+        guard s.count <= 4000, let ud = UserDefaults(suiteName: "group.com.alllever.asset") else { call.reject("위젯 저장소를 열 수 없어요"); return }
+        ud.set(s, forKey: "widget")
+        if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+        call.resolve()
     }
 }

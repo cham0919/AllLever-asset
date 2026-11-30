@@ -36,6 +36,17 @@
             </intent-filter>
         </activity>
 
+        <!-- 홈 화면 위젯 (작은·중간). 런처가 위젯을 그리려면 exported여야 해요. 받는 건 시스템의 위젯 갱신 신호뿐이고,
+             위젯 내용은 앱 전용 저장소에서만 읽어요 -->
+        <receiver android:name=".MoneyWidget$Small" android:label="이번 달 예산" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small_info" />
+        </receiver>
+        <receiver android:name=".MoneyWidget$Medium" android:label="가계부" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_medium_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

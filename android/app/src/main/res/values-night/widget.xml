@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wg_bg">#1A1D22</color>
+    <color name="wg_ink">#ECEEF1</color>
+    <color name="wg_sub">#9AA2AD</color>
+    <color name="wg_track">#2A2E35</color>
+    <color name="wg_accent">#7D8EE8</color>
+    <color name="wg_over">#FF6B6F</color>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wg_bg">#F9F9F6</color>
+    <color name="wg_ink">#1E2027</color>
+    <color name="wg_sub">#6E7178</color>
+    <color name="wg_track">#E4E4DF</color>
+    <color name="wg_accent">#4A5FC1</color>
+    <color name="wg_over">#E5484D</color>
+    <string name="wg_small_desc">이번 달 예산에서 남은 돈</string>
+    <string name="wg_medium_desc">이번 달 가계부와 오늘 쓴 돈, 거래 추가</string>
+</resources>

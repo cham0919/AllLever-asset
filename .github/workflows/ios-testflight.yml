@@ -57,8 +57,12 @@ jobs:
         # 업로드 단계의 배포 서명이 이 권한을 이어받아요 (applinks:alllever.app).
         run: |
           APP=build/App.xcarchive/Products/Applications/App.app
+          # 홈 화면 위젯(앱 안의 확장)을 먼저: 앱 그룹 권한 (안쪽부터 서명해야 앱 서명이 위젯을 포함해요)
+          WGT="$APP/PlugIns/MoneyMuscleWidget.appex"
+          [ -d "$WGT" ] && codesign --force --sign - --entitlements ios/App/MoneyMuscleWidget/MoneyMuscleWidget.entitlements --generate-entitlement-der "$WGT"
           codesign --force --sign - --entitlements ios/App/App/App.entitlements --generate-entitlement-der "$APP"
           codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "applinks:alllever.app" && echo "entitlements: applinks added" >> rel/result.txt
+          [ -d "$WGT" ] && codesign -d --entitlements - --xml "$WGT" 2>/dev/null | grep -q "group.com.alllever.asset" && echo "entitlements: widget app group added" >> rel/result.txt || true
       - name: Upload to App Store Connect
         run: |
           set -o pipefail

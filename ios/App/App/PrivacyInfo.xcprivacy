@@ -32,6 +32,8 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+				<!-- 홈 화면 위젯에 보일 글자를 앱 그룹 저장소에 넣어요 (이 앱과 위젯만 읽어요) -->
+				<string>1C8F.1</string>
 			</array>
 		</dict>
 		<!-- 백업 파일·데이터 파일을 앱 저장 공간에 쓰고 읽을 때 파일 날짜 확인 (파일 저장 플러그인) -->

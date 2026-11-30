@@ -7,5 +7,10 @@
 	<array>
 		<string>applinks:alllever.app</string>
 	</array>
+	<!-- 홈 화면 위젯과 이번 달 숫자를 나눠 쓰는 앱 그룹 (이 앱과 위젯만) -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.alllever.asset</string>
+	</array>
 </dict>
 </plist>

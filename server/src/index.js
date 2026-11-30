@@ -144,18 +144,20 @@ const pickReturnOk = (env, u) => u === PICK_RETURN || (!isApp(env, u) && returnO
 async function pickStart(req, env, url){
   const ret = url.searchParams.get('return') || '', nonce = url.searchParams.get('nonce') || '';
   const files = String(url.searchParams.get('file') || '').split(',').filter(Boolean);
+  const choose = url.searchParams.get('mode') === 'choose';   // 설정 › 구글 계정 · 시트: 내 드라이브에서 직접 고르기(파일을 정해 두지 않음)
   if (!pickReturnOk(env, ret)) return page('허용되지 않은 앱 주소예요.');
   if (!/^[\w-]{16,64}$/.test(nonce)) return page('앱을 최신 버전으로 업데이트한 뒤 다시 시도해 주세요.');
-  if (!files.length || files.length > 10 || !files.every(f => FILE_ID_RE.test(f))) return page('초대 링크가 올바르지 않아요.');
+  if (!choose && (!files.length || files.length > 10 || !files.every(f => FILE_ID_RE.test(f)))) return page('초대 링크가 올바르지 않아요.');
   const state = rand(24), now = Date.now();
   await env.DB.prepare("INSERT INTO auth_state (state, return_url, created, nonce, cc, kind) VALUES (?1, ?2, ?3, ?4, NULL, 'pick')").bind(state, ret, now, nonce).run();
   await env.DB.prepare('DELETE FROM auth_state WHERE created < ?1').bind(now - STATE_TTL).run();
   const q = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID, redirect_uri: url.origin + '/auth/pick-callback', response_type: 'code',
     scope: 'https://www.googleapis.com/auth/drive.file', prompt: 'consent', trigger_onepick: 'true',
-    file_ids: files.join(','), allow_multiple: files.length > 1 ? 'true' : 'false',
-    mimetypes: 'application/vnd.google-apps.spreadsheet', state,
+    allow_multiple: choose || files.length > 1 ? 'true' : 'false',
+    mimetypes: choose ? 'application/vnd.google-apps.spreadsheet,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/vnd.google-apps.spreadsheet', state,
   });
+  if (!choose) q.set('file_ids', files.join(','));
   const hint = url.searchParams.get('hint'); if (hint && hint.length <= 254) q.set('login_hint', hint);
   return Response.redirect(urls(env).auth + '?' + q, 302);
 }

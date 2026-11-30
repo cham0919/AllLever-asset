@@ -220,9 +220,8 @@ async function gPick(){
 }
 function gChooser(files){
   const el = $('#gChooser'), sa = isStandalone() && !NATIVE;
-  // 아이폰 앱: 사파리의 '크로스 사이트 추적 방지'(기본 켜짐) 때문에 구글 선택 창이 열리지 않아요 → 버튼을 숨기고,
-  // 갖고 있던 시트는 PC 웹에서 한 번 고르면 같은 계정의 이 목록에 나타나요 (고객 지원 페이지 안내)
-  const noPicker = NATIVE && window.Capacitor?.getPlatform?.() === 'ios';
+  // 앱(아이폰·안드로이드)도 로그인 서버의 구글 선택 창으로 고를 수 있어요(nativePicker)
+  const noPicker = false;
   const day = t => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} 수정`; };
   el.innerHTML = `<h5>연결할 시트 고르기</h5>
     ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}"><span>${esc(f.name)}<small>${day(f.modifiedTime)}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
@@ -263,16 +262,21 @@ async function gPicker(){
     picker.setVisible(true);
   } catch(e){ toast(e.message); }
 }
-// 앱: 구글 선택 창을 시스템 브라우저 창에서 열고(picker.html), 고른 시트의 id·이름만 돌려받아요.
+// 앱: 공유 초대를 받을 때와 같은 방식으로, 로그인 서버의 구글 선택 창(시스템 로그인 창)을 열어 내 드라이브에서 시트를 고르고
+// 고른 파일 id만 돌려받아요. 아이폰의 사파리 추적 방지에 막히지 않아요. 이름·종류는 앱이 드라이브에서 다시 확인해요.
 async function nativePicker(){
   try {
     const tok = await gToken(true, 'pick');
-    const back = await nativeAuthSession(GOOGLE.pickerPage + '#t=' + encodeURIComponent(tok), 'picked');
+    const nonce = b64url(crypto.getRandomValues(new Uint8Array(24)));
+    const q = new URLSearchParams({mode: 'choose', nonce, return: `${APP_SCHEME}://picked`}); if (S.guser) q.set('hint', S.guser);
+    const back = await nativeAuthSession(gServer() + '/auth/pick-start?' + q, 'picked');
     const h = new URLSearchParams(String(back).split('#')[1] || '');
-    if (!h.has('docs')) return;
-    let docs = []; try { docs = JSON.parse(h.get('docs')); } catch(e){}
-    docs = (Array.isArray(docs) ? docs : []).filter(d => d && /^[\w-]{10,200}$/.test(d.id) && [MIME_SHEET, MIME_XLSX].includes(d.mime))
-      .map(d => ({id: d.id, name: String(d.name || '').slice(0, 200), mime: d.mime}));
+    if (h.get('alv_nonce') !== nonce) throw new Error('이 기기에서 시작한 요청이 아니에요. 다시 시도해 주세요');
+    if (h.has('alv_err')) { if (['access_denied', 'denied', 'none'].includes(h.get('alv_err'))) return; throw new Error('시트를 연결하지 못했어요 (' + h.get('alv_err') + ')'); }
+    const ids = String(h.get('alv_picked') || '').split(',').filter(id => /^[\w-]{10,200}$/.test(id)).slice(0, 10);
+    const docs = [];
+    for (const id of ids){ try { const j = await (await gFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,name,mimeType,trashed`, {cache: 'no-store'}, tok)).json();
+      if (j.id && !j.trashed && [MIME_SHEET, MIME_XLSX].includes(j.mimeType)) docs.push({id: j.id, name: String(j.name || '').slice(0, 200), mime: j.mimeType}); } catch(e){} }
     if (!docs.length) return toast('구글 시트를 골라 주세요');
     $('#gChooser').hidden = true;
     const n = gAdd(docs); if (n) syncGoogle(true, true); else toast('이미 연결된 시트예요');

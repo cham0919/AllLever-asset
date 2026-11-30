@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
     setPeriod({day: 25, hol: true}); o.h25 = [rg(2026, 2), rg(2026, 10), rg(2026, 11)];
     setPeriod({day: 0, hol: false}); o.last = [rg(2026, 3), rg(2026, 2)];
     setPeriod({day: 28, hol: false}); o.d28 = rg(2026, 3);
-    o.hol = ['2026-05-01', '2026-06-03', '2026-07-17', '2027-02-09', '2027-12-27', '2026-05-02'].map(s => isHoliday(new Date(s + 'T00:00')));
+    o.hol = ['2026-05-01', '2026-06-03', '2026-07-17', '2027-02-09', '2027-12-27', '2028-01-27', '2028-10-05', '2028-04-12', '2026-05-02', '2028-01-29'].map(s => isHoliday(new Date(s + 'T00:00')));
     return o;`));
   const eq = (a, b, m) => JSON.stringify(a) === JSON.stringify(b) ? OK(m) : P(`${m}: ${JSON.stringify(a)} (기대 ${JSON.stringify(b)})`);
   eq(calc.off, '3/1~3/31', '1일 = 달력 달');
@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
   eq(calc.h25, ['1/23~2/24', '9/23~10/22', '10/23~11/24'], '휴일이면 직전 평일: 주말·추석 연휴 건너뛰기');
   eq(calc.last, ['2/28~3/30', '1/31~2/27'], '말일 시작');
   eq(calc.d28, '2/28~3/27', '28일 시작');
-  eq(calc.hol, [true, true, true, true, true, false], '공휴일 표(노동절·지방선거·제헌절·2027 대체공휴일)');
+  eq(calc.hol, [true, true, true, true, true, true, true, true, false, false], '공휴일 표(노동절·지방선거·제헌절·2027 대체공휴일·2028 설·추석 대체·총선)');
   // 2) 거래는 기간 하나에만
   for (const [day, hol] of [[25, true], [0, false], [10, true]]){
     const part = await ev(({day, hol}) => { setPeriod({day, hol}); const all = new Map(); let n = 0;

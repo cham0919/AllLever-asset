@@ -247,8 +247,9 @@ function viewRetire(){
 
 /* ───────── 테스트 모드(설정 › 버전 7번 누르기) ─────────
    화면 확인용이에요. 이 기기의 은퇴 계산 저장값(retire2)만 바꾸고, 가계부·자산 탭·구글 시트·서버는 건드리지 않아요.
-   스토어 출시 버전에서는 꺼 둬요(앱스토어 가이드라인 2.5.19: 숨긴 기능 금지). 다시 쓰려면 RTX_DEV_ENABLED를 true로. */
-const RTX_DEV_ENABLED = false;
+   스토어 출시 버전에서는 꺼져 있어요(앱스토어 가이드라인 2.5.19: 숨긴 기능 금지).
+   켜지는 곳: 테스트 빌드(App build 워크플로의 디버그 APK·시뮬레이터, window.ALV_DEV) · 이 컴퓨터에서 연 웹(localhost) */
+const RTX_DEV_ENABLED = !!window.ALV_DEV || (!NATIVE && ['localhost', '127.0.0.1'].includes(location.hostname));
 const rtxDevOn = () => RTX_DEV_ENABLED && !!LS.get('rtxDev', false);
 { let n = 0, t = 0;
   document.addEventListener('click', e => { if (!RTX_DEV_ENABLED || !e.target.closest || !e.target.closest('#sVerRow')) return;

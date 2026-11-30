@@ -200,7 +200,7 @@ function syncSheet(){
   renderG();
   $('#svGoogle').textContent = S.guser || (S.gfiles.length ? '로그인 필요' : '연결 안 됨');
   $('#svView').textContent = `${{system: '시스템', light: '라이트', dark: '다크'}[S.theme] || '시스템'} · ${S.unit === 'full' ? '원 단위' : '억·만원'}`;
-  appVersion().then(v => { $('#sVer').textContent = v; $('#sVerRow').hidden = !v || v === '-'; });
+  appVersion().then(v => { $('#sVer').textContent = v + (window.ALV_DEV ? ' · 테스트 빌드' : ''); $('#sVerRow').hidden = !v || v === '-'; });
   syncNativeSheet(); syncPeriod();
 }
 // 앱 버전 = sw.js의 SHELL 이름 끝 (예: alv-shell-v40 → v40). 버전은 sw.js 한 곳에서만 올려요

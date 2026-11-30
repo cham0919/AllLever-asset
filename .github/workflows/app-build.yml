@@ -41,6 +41,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - run: npm run sync
+        env: { ALV_DEV: '1' }   # 테스트 빌드: 숨긴 테스트 모드 켜기 (출시용 워크플로에는 없음)
       - name: Build debug APK
         working-directory: android
         run: |
@@ -71,6 +72,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run sync
+        env: { ALV_DEV: '1' }   # 테스트 빌드: 숨긴 테스트 모드 켜기 (출시용 워크플로에는 없음)
       - name: Build for simulator (no signing)
         run: |
           set -o pipefail

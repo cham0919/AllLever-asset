@@ -8,7 +8,7 @@
 :root{--bg:#F1F1EE;--card:#F9F9F6;--ink:#1E2027;--sub:#6E7178;--line:#E4E4DF;--accent:#4A5FC1}
 @media (prefers-color-scheme: dark){:root{--bg:#0E1013;--card:#1A1D22;--ink:#ECEEF1;--sub:#9AA2AD;--line:#262A31;--accent:#7D8EE8}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 main{max-width:720px;margin:0 auto;padding:32px 16px 64px}
 header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
 header img{width:56px;height:56px;border-radius:13px}
@@ -68,6 +68,36 @@ footer a{color:var(--sub)}
   <p><b>앱만 사용하기</b>를 쓰셨다면 설정 › <b>백업 파일 만들기</b>로 엑셀 파일을 저장한 뒤, 새 휴대폰에서 설정 › <b>엑셀 파일 가져오기</b>로 불러와 주세요.</p>
 </details>
 
+<details><summary>배우자와 같은 가계부를 함께 쓰고 싶어요</summary>
+  <p>설정 › <b>공유</b> › <b>초대하기</b>에서 상대방의 구글 계정 메일을 넣으면 초대 링크가 만들어져요. 상대방이 머니머슬이 설치된 휴대폰에서 링크를 누르면 앱이 열리고 같은 시트가 연결돼요.</p>
+  <ul>
+    <li>두 사람 모두 <b>구글로 시작하기</b>로 쓰고 있어야 해요. 앱만 사용하기에서는 공유할 수 없어요.</li>
+    <li>한 사람이 입력한 거래는 같은 구글 시트에 저장돼서 다른 사람 앱에도 보여요.</li>
+    <li>입력한 상대방 메일은 시트 공유를 위해 구글에만 보내고, 머니머슬 서버로는 보내지 않아요.</li>
+  </ul>
+</details>
+
+<details><summary>공유를 그만두면 어떻게 되나요?</summary>
+  <p>설정 › 공유 › <b>공유 그만두기</b>를 누르면 돼요.</p>
+  <ul>
+    <li><b>시트를 공유한 사람</b>이 그만두면 상대방의 시트 편집 권한이 지워져요. 시트와 기록은 내 드라이브에 그대로 남아요.</li>
+    <li><b>공유받은 사람</b>이 그만두면 그 시트에서 나가요. 시트는 공유해 준 사람의 드라이브에 그대로 남아요.</li>
+  </ul>
+</details>
+
+<details><summary>은퇴 설계는 무엇을 계산하나요?</summary>
+  <p>목표 › <b>은퇴 설계</b>에서 질문에 답하면, 은퇴 후 매달 쓸 수 있는 돈과 자산이 몇 살까지 유지되는지 계산해요. 국민연금·기초연금·퇴직금, 연금저축·IRP·ISA·주식 계좌, 연금 계좌 세금, 건강보험료, 재산세를 반영해요. 부부라면 두 사람을 각자 기준으로 함께 계산해요.</p>
+  <p>은퇴 설계는 지금 <b>베타</b>예요. 계산이 이상해 보이면 설정 › 문의하기로 알려 주세요.</p>
+</details>
+
+<details><summary>은퇴 설계에 입력한 값은 어디에 저장되나요?</summary>
+  <p>사용하는 휴대폰 안에만 저장되고, 서버나 구글 시트로 보내지 않아요.</p>
+  <ul>
+    <li>백업 파일(엑셀)에는 들어가지 않아요. 휴대폰을 바꾸면 새 휴대폰에서 다시 입력해 주세요.</li>
+    <li>설정 › <b>처음 화면으로</b>를 누르거나 앱을 지우면 함께 지워져요.</li>
+  </ul>
+</details>
+
 <details><summary>내 드라이브의 다른 파일도 볼 수 있나요?</summary>
   <p>아니요. 앱은 사용자가 직접 고르거나 앱에서 만든 시트만 볼 수 있어요(구글 drive.file 권한).</p>
 </details>
@@ -77,7 +107,7 @@ footer a{color:var(--sub)}
   <p>이미 갖고 있던 시트를 쓰려면 <b>PC</b>에서 머니머슬 웹 버전에 같은 구글 계정으로 로그인한 뒤, 설정 › 구글 계정 · 시트 › <b>내 구글 드라이브에서 시트 선택</b> › <b>목록에 없는 시트 찾기</b>로 시트를 한 번 골라 주세요. 그다음부터는 아이폰 앱 목록에도 나와요.</p>
 </details>
 
-<details><summary>앱 잠금(Face ID)을 켜고 싶어요</summary>
+<details><summary>앱 잠금(Face ID·지문)을 켜고 싶어요</summary>
   <p>설정 › <b>앱 잠금</b>에서 켤 수 있어요. 얼굴·지문 정보는 앱이 받지 않고, 확인 결과(성공/실패)만 받아요.</p>
 </details>
 
@@ -85,8 +115,8 @@ footer a{color:var(--sub)}
   <p>설정 › <b>알림</b>에서 원하는 알림을 켜고, 휴대폰 설정의 알림에서 머니머슬 알림이 허용돼 있는지 확인해 주세요. (아이폰: 설정 › 알림 › 머니머슬, 갤럭시: 설정 › 알림 › 앱 알림 › 머니머슬) 알림은 휴대폰 안에서 예약돼요.</p>
 </details>
 
-<details><summary>예측이나 목표 계산은 투자 권유인가요?</summary>
-  <p>아니요. 목표 달성 예상과 배당 계산은 입력한 기록을 바탕으로 한 단순 계산이고, 실제 결과를 보장하지 않으며 투자 권유가 아니에요.</p>
+<details><summary>목표 계산이나 은퇴 설계는 투자 권유인가요?</summary>
+  <p>아니요. 목표 달성 예상과 배당 계산은 입력한 기록을 바탕으로 한 단순 계산이에요. 은퇴 설계는 입력한 값과 현행 세법을 바탕으로 한 추정이에요. 어느 것도 실제 결과를 보장하지 않고, 세무·투자 상담이나 투자 권유가 아니에요.</p>
 </details>
 
 <footer><a href="privacy.html">개인정보처리방침</a></footer>

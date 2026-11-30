@@ -199,11 +199,13 @@ const stageHtml = D.st.map((s, i) => {
   </section>`;
 }).join('');
 
+// 그래프 아래 나이 눈금: 이웃한 눈금끼리 겹치지 않게 gap칸 이상 띄워요(폭이 좁거나 글자를 크게 해도 '65세70세'처럼 붙지 않게)
+function axisLabels(ages, want, gap){ let last = -99; return ages.map((g, i) => { if (!want(g, i) || i - last < gap) return ''; last = i; return g + '세'; }); }
 // 모으기 그래프(5년마다 눈금, 처음·끝 금액)
 const gmax = Math.max(...D.grow.map(g => g.bal));
 const growHtml = `<div class="gch"><div class="gtop"><span class="num">${sh(D.grow[0].bal)}</span><span class="num" id="gEnd" data-v="${D.grow.at(-1).bal}" data-v0="${D.grow[0].bal}">${sh(D.grow.at(-1).bal)}</span></div>
   <div class="gbars">${D.grow.map(g => { const put = Math.min(g.put, g.bal); const g0 = D.grow[0]; return `<div title="${g.age}세"><i class="gr" data-h="${(g.bal - put) / gmax * 150}" data-h0="${(g0.bal - Math.min(g0.put, g0.bal)) / gmax * 150}" style="height:${(g.bal - put) / gmax * 150}px"></i><i class="pt" data-h="${put / gmax * 150}" data-h0="${Math.min(g0.put, g0.bal) / gmax * 150}" style="height:${put / gmax * 150}px"></i></div>`; }).join('')}</div>
-  <div class="gax">${D.grow.map(g => `<span>${g.age === D.nowAge || g.age % 5 === 0 ? g.age + '세' : ''}</span>`).join('')}</div>
+  <div class="gax">${axisLabels(D.grow.map(g => g.age), (g, i) => i === 0 || g % 5 === 0, 3).map(t => `<span>${t}</span>`).join('')}</div>
   <div class="lgd"><span><i style="background:var(--c-put)"></i>넣은 돈</span><span><i style="background:var(--c-grow)"></i>불어난 몫</span></div></div>`;
 const grew = D.preDebt - D.start - D.savedReal - D.refundReal;
 // 은퇴 후 자산 흐름(해마다, 주식·연금계좌·ISA·현금 쌓기) — 왼쪽부터 한 해씩 채워지는 애니메이션
@@ -212,7 +214,7 @@ const amax = Math.max(...AF.map(a => a.g.reduce((x, y) => x + y, 0))), atot = a 
 // 막대는 바닥에서부터 한 해씩 올라와요(예전처럼 모두 은퇴할 때 모습으로 서 있다가 줄어들면, 일찍 바닥나는 계획에서 잠깐 꽉 찬 막대가 보여 헷갈렸어요)
 const afterHtml = `<div class="ach"><div class="gtop"><span class="num">${D.R}세 ${sh(atot(AF[0]))}</span><span class="num" id="aEnd" data-v="${atot(AF.at(-1))}" data-v0="${atot(AF[0])}">100세 끝 ${sh(atot(AF.at(-1)))}</span></div>
   <div class="abars" id="abars">${AF.map(a => `<div title="${a.age}세">${[2, 1, 0].map(k => `<i data-h="${a.g[k] / amax * 150}" data-h0="0" style="height:${a.g[k] / amax * 150}px;background:${GC[k]}"></i>`).join('')}</div>`).join('')}</div>
-  <div class="gax">${AF.map(a => `<span>${a.age === AF.at(-1).age && a.age > 100 ? '' : a.age + '세'}</span>`).join('')}</div>
+  <div class="gax">${axisLabels(AF.map(a => a.age), (g, i) => i === 0 || (g % 10 === 0 && g <= 100), 2).map(t => `<span>${t}</span>`).join('')}</div>
   <div class="lgd">${[0, 1, 2].map(k => `<span><i style="background:${GC[k]}"></i>${GN[k]}</span>`).join('')}</div></div>`;
 const afterSay = (() => { const a = atot(AF[0]), b = atot(AF.at(-1)); const peak = AF.reduce((m, x) => atot(x) > atot(m) ? x : m, AF[0]);
   if (D.lastAge <= 100) return `매달 ${fmt(D.spend)}씩 쓰면 ${D.lastAge + 1}세에 자산이 바닥나요`;
@@ -237,8 +239,8 @@ const page = `<title>은퇴 계산 레포트</title>
 .mode button{flex:1;height:36px;border:0;border-radius:8px;background:transparent;color:var(--sub);font-size:14px;font-weight:700}
 .mode button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .tl{display:flex;flex-direction:column}
-.jump{position:relative;display:grid;grid-template-columns:16px 50px 1fr 16px;gap:10px;align-items:start;width:100%;padding:14px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
-.jump:first-child{border-top:0}.jump > b{font-size:17px;color:var(--accent)}.jump strong{display:block;font-size:16px}.jump small{display:block;font-size:14px;line-height:1.55;color:var(--sub);margin-top:3px}.jump i{font-style:normal;color:var(--faint);font-size:20px;align-self:center}
+.jump{position:relative;display:grid;grid-template-columns:16px minmax(50px,auto) 1fr 16px;gap:10px;align-items:start;width:100%;padding:14px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.jump:first-child{border-top:0}.jump > b{font-size:17px;color:var(--accent);white-space:nowrap}.jump strong{display:block;font-size:16px}.jump small{display:block;font-size:14px;line-height:1.55;color:var(--sub);margin-top:3px}.jump i{font-style:normal;color:var(--faint);font-size:20px;align-self:center}
 .jump::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--accent-soft)}.jump:first-child::before{top:25px}.jump:last-child::before{bottom:calc(100% - 25px)}
 .dt{position:relative;z-index:1;width:16px;height:16px;margin-top:4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--card)}.jump:first-child .dt,.jump:last-child .dt{background:var(--card);border:3px solid var(--accent);box-sizing:border-box}
 .jump{border-top:0}.jump.nolink{cursor:default}.jump.nolink i{visibility:hidden}
@@ -262,7 +264,7 @@ const page = `<title>은퇴 계산 레포트</title>
 .rw.ext{font-size:14px;color:var(--sub);min-height:30px}.rw.ext span{min-width:0}.rw.ext b{font-weight:700}
 .box p{margin:8px 0 0;font-size:15px;line-height:1.65;color:var(--sub)}
 .cmp{display:flex;flex-direction:column;gap:7px;margin:8px 0 8px}.cmp div{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}.cmp span{width:76px;flex:none;white-space:nowrap}.cmp i{display:block;height:12px;border-radius:3px;max-width:calc(100% - 84px)}
-.sbs{display:flex;flex-direction:column;gap:8px;margin:8px 0 10px}.sbr{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px;font-size:14px;color:var(--sub)}
+.sbs{display:flex;flex-direction:column;gap:8px;margin:8px 0 10px}.sbr{display:grid;grid-template-columns:minmax(64px,auto) 1fr;white-space:nowrap;align-items:center;gap:8px;font-size:14px;color:var(--sub)}
 .sb{display:flex;align-items:center;gap:8px;min-width:0}.sb b{font-size:14px;color:var(--ink);white-space:nowrap}.sbt{flex:1;display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--line);min-width:0}.sbt i{display:block;height:100%}
 .ars{border-top:1px solid var(--line);padding-top:4px}.ar{display:grid;grid-template-columns:minmax(0,1fr) auto 70px;gap:8px;align-items:center;min-height:38px;font-size:15px}.ar > span{white-space:nowrap}.ar > span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.ar b{text-align:right;font-size:15px}.ar .pos{color:var(--ink)}
 .ar.sub{min-height:30px;font-size:14px;color:var(--sub);padding-left:18px}.ar.sub b{font-size:14px;font-weight:600}

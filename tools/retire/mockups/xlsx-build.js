@@ -3,7 +3,7 @@
 (function (root) {
   const MAN = 1e4;
   const C = {ink: 'FF1E2027', sub: 'FF62656C', line: 'FFE3E3DD', head: 'FF4A5FC1', headSoft: 'FFE6E9F7', zebra: 'FFF7F7F4',
-    stock: 'FFF08A3C', pen: 'FF2A9D74', cash: 'FF8E9196', nps: 'FF7C5CFC', rent: 'FF2F8FD8', work: 'FFC2779B', bad: 'FFD9363E', retire: 'FFFFF4D6'};
+    stock: 'FFF08A3C', pen: 'FF2A9D74', cash: 'FF8E9196', nps: 'FF7C5CFC', basic: 'FFA48CF5', rent: 'FF2F8FD8', work: 'FFC2779B', bad: 'FFD9363E', retire: 'FFFFF4D6'};
   const soft = argb => 'FF' + argb.slice(2).match(/../g).map(h => Math.round(255 - (255 - parseInt(h, 16)) * 0.18).toString(16).padStart(2, '0')).join('').toUpperCase();
   const fill = argb => ({type: 'pattern', pattern: 'solid', fgColor: {argb}});
   const thin = {style: 'thin', color: {argb: C.line}};
@@ -73,7 +73,7 @@
         r++; };
       sec('결과');
       kv('버티는 나이', M.sum.lastAge > 100 ? '100세 넘어서' : M.sum.lastAge + '세', '', true);
-      kv('은퇴할 때 자산', m(M.sum.atL), '집 제외');
+      kv(M.sum.retired ? '지금 자산' : '은퇴할 때 자산', m(M.sum.atL), '집 제외');
       kv('100세에 남는 돈', m(M.sum.left100), '세금 내기 전');
       kv('최대로 쓰면 한 달', m(M.sum.maxMonthly), '계획 나이까지 바닥나지 않는 가장 큰 금액', true);
       r++; sec('조건');
@@ -101,13 +101,17 @@
     // 3) 꺼내 쓰는 돈 (은퇴 후 해마다, 한 달 평균)
     {
       const ws = wb.addWorksheet('꺼내 쓰는 돈', {properties: {tabColor: {argb: C.stock}}});
-      title(ws, '은퇴 후 생활비는 어디서 오나요', '한 달 기준(만원, 현재 물가). 꺼낸 돈에서 세금·건보료를 빼면 손에 남는 돈이에요.', 13);
-      const S = [['nps', '국민연금', C.nps], ['rent', '월세', C.rent], ['work', '은퇴 후 번 돈', C.work], ['pen', '연금저축·IRP', C.pen], ['div', '주식 배당', C.stock], ['sell', '주식 판 돈', C.stock], ['cash', 'ISA·현금', C.cash]];
+      title(ws, '은퇴 후 생활비는 어디서 오나요', '한 달 기준(만원, 현재 물가). 꺼낸 돈에서 세금·건보료(그리고 남은 빚 갚기·다시 투자)를 빼면 손에 남는 돈이에요.', 15);
+      const S = [['nps', '국민연금', C.nps], ['basic', '기초연금', C.basic], ['rent', '월세', C.rent], ['work', '은퇴 후 번 돈', C.work], ['pen', '연금저축·IRP', C.pen], ['div', '주식 배당', C.stock], ['sell', '주식 판 돈', C.stock], ['cash', 'ISA·현금', C.cash]];
       const used = S.filter(([k]) => M.years.some(y => y.src && y.src[k] >= MAN));
-      const cols = [{h: '나이', w: 7}, ...used.map(([, h, c]) => ({h, w: 11, color: c})), {h: '꺼낸 돈', w: 11, bold: true}, {h: '세금·건보료', w: 11, neg: true}, {h: '손에 남는 돈', w: 12, bold: true}];
-      const rows = M.years.filter(y => y.phase === 'retire').map(y => { const g = used.reduce((t, [k]) => t + y.src[k], 0), tx = Object.values(y.tax).reduce((a, b) => a + b, 0);
-        return {v: [y.age, ...used.map(([k]) => m(y.src[k])), m(g), -m(tx), m(y.net)]}; });
-      const end = table(ws, 4, cols, rows, {groups: [['', 1], ['생활비가 들어오는 곳', used.length, C.head], ['', 3]]});
+      // 결과 화면 '한 달 생활비'와 같은 등식: 꺼낸 돈 − 세금·건보료 − 남은 빚 갚기 − 다시 투자 = 손에 남는 돈
+      const RT = M.years.filter(y => y.phase === 'retire').map(y => { const g = used.reduce((t, [k]) => t + (y.src[k] || 0), 0), tx = Object.values(y.tax).reduce((a, b) => a + b, 0),
+        paid = Math.min(y.debt || 0, Math.max(0, g - tx)), net = Math.min(y.net, Math.max(0, g - tx - paid)), extra = Math.max(0, g - tx - paid - net); return {y, g, tx, paid, extra, net}; });
+      const hasPaid = RT.some(r => r.paid >= MAN), hasExtra = RT.some(r => r.extra >= MAN);
+      const cols = [{h: '나이', w: 7}, ...used.map(([, h, c]) => ({h, w: 11, color: c})), {h: '꺼낸 돈', w: 11, bold: true}, {h: '세금·건보료', w: 11, neg: true},
+        ...(hasPaid ? [{h: '남은 빚 갚기', w: 11, neg: true}] : []), ...(hasExtra ? [{h: '다시 투자', w: 11, neg: true}] : []), {h: '손에 남는 돈', w: 12, bold: true}];
+      const rows = RT.map(({y, g, tx, paid, extra, net}) => ({v: [y.age, ...used.map(([k]) => m(y.src[k])), m(g), -m(tx), ...(hasPaid ? [-m(paid)] : []), ...(hasExtra ? [-m(extra)] : []), m(net)]}));
+      const end = table(ws, 4, cols, rows, {groups: [['', 1], ['생활비가 들어오는 곳', used.length, C.head], ['', cols.length - 1 - used.length]]});
       ws.addConditionalFormatting({ref: `${String.fromCharCode(65 + cols.length - 1)}6:${String.fromCharCode(65 + cols.length - 1)}${end}`, rules: [{type: 'dataBar', cfvo: [{type: 'num', value: 0}, {type: 'max'}], color: {argb: 'FF8FA0E6'}, gradient: false}]});
     }
 

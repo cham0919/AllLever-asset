@@ -263,10 +263,10 @@ $('#ctSend').onclick = async () => {
 function closeSheet(){ if (S.tab === 'settings') go('home'); }
 $('#setBtn').onclick = () => openSheet();
 $('#btnSync').onclick = () => syncNow(true);
-$('#btnDemo').onclick = async () => { if (S.meta.source === 'local' && !(await ask('이 기기에 저장된 데이터가 화면에서 사라져요.\n먼저 엑셀로 내보내기를 권해요.', {title: '예시 데이터로 바꿀까요?', ok: '바꾸기'}))) return; closeSheet(); loadDemo(); };
+$('#btnDemo').onclick = async () => { if (S.meta.source === 'local' && !(await ask('이 기기에만 저장된 가계부·자산 데이터가 지워지고 예시 데이터로 바뀌어요.\n먼저 백업 파일 만들기를 권해요.', {title: '예시 데이터로 바꿀까요?', ok: '지우고 바꾸기', danger: true}))) return; closeSheet(); loadDemo(); };
 $('#btnExport').onclick = () => exportAll();
 $('#btnAddYear').onclick = () => addLocalYear();
-$('#btnRestart').onclick = async () => { if (S.meta.source !== 'local' && !(await ask('연결한 구글 시트는 그대로 남아요.', {title: '처음 화면으로 돌아갈까요?', ok: '처음으로'}))) return; restartOb(); };
+$('#btnRestart').onclick = () => restartOb();   // 확인 창은 restartOb가 띄워요(지워지는 것에 맞춰)
 $('#btnFile').onclick = () => $('#fileInput').click();
 $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) return; closeSheet();
   try { await xlsxReady(); const md = parseWorkbook(await f.arrayBuffer());
@@ -274,7 +274,7 @@ $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) ret
     if (S.meta.source === 'local' && S.years[md.year] && !(await ask('', {title: `이 기기의 ${md.year}년 데이터를 이 파일 내용으로 바꿀까요?`, ok: '바꾸기', danger: true}))) { e.target.value=''; return; }
     const ys = S.meta.source === 'local' ? {...S.years} : {}; ys[md.year] = md;   // 이 기기 저장 데이터에 연도별로 합침
     finishOb(); setYears(ys, {source:'local', name:f.name}); setYear(md.year); render(); toast(`${md.year}년 파일을 불러왔어요. 이제 앱에서 입력할 수 있어요`); }
-  catch(err){ toast('파일을 읽지 못했어요: ' + err.message); } e.target.value=''; };
+  catch(err){ toast(/[가-힣]/.test(err.message) ? '파일을 읽지 못했어요: ' + err.message : '엑셀 파일(.xlsx)이 아니라서 읽지 못했어요'); } e.target.value=''; };   // 라이브러리 오류(영어)는 쉬운 말로
 $('#syncBtn').onclick = () => S.gfiles.length ? syncNow(true) : openSheet('google');
 
 /* ───────── 데이터 반영 ───────── */

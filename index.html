@@ -38,7 +38,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* 바탕: 페이지 내용은 body(--bg). html(가장 바깥 바탕)은 하단 바 색 — 아이폰 홈 화면 앱에서 화면 아래 틈이 생겨도 하단 바와 같은 색으로 보여요 */
 html{margin:0;background:var(--navfill);color:var(--ink)}
-body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh}
+body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh;word-break:keep-all;overflow-wrap:break-word}   /* 한글은 낱말 단위로 줄바꿈(한 글자만 다음 줄로 넘어가지 않게), 긴 낱말은 칸 안에서 끊어요 */
 body{font-family:"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;font-feature-settings:"tnum";
   font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -265,6 +265,10 @@ main{padding:4px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;m
 .up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--sub)}
 
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+/* 연간 레포트 타일: 글자를 크게 하면(안드로이드 글자 크기) 금액이 '2,41…'로 잘리지 않게 두 줄로 */
+.ytiles{grid-template-columns:repeat(auto-fit,minmax(6.9em,1fr))}
+/* 표가 화면보다 넓어지면(큰 글자) 표만 옆으로 밀어서 봐요 */
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .tile{background:var(--card);border-radius:16px;padding:14px 12px;box-shadow:var(--shadow);min-width:0}
 .tile .t{font-size:12px;color:var(--sub);font-weight:600;display:flex;align-items:center;gap:6px}
 .tile .v{font-size:17px;font-weight:750;margin-top:4px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

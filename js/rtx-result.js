@@ -106,8 +106,8 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       const atRow = r.atRetire || {bal: r.rows[0] ? r.rows[0].bal : {cash: 0, isa: 0, foreign: 0, domestic: 0, kretf: 0, pension: 0}, infl: 1};
       const atL = liq(atRow.bal) / atRow.infl, row100 = r.rows.find(x => x.age === 100);
       const left100 = row100 ? liq(row100.bal) / endDefl(row100) : 0;
-      return {c, p, opt: o, years, stages, sum: {lastAge: r.lastAge, atL, left100, maxMonthly: h.max, stale: !!stale, retireAge: R},
-        cond: [['은퇴 나이', c.ra + '세'], ['한 달 생활비(현재 물가)', Math.round(c.spend / 1e4)], ...(DIRECT ? [] : [['은퇴 전 1년 저축', Math.round(c.saving / 1e4)]]),
+      return {c, p, opt: o, years, stages, sum: {lastAge: r.lastAge, atL, left100, maxMonthly: h.max, stale: !!stale, retireAge: R, retired: RETIRED},
+        cond: [RETIRED ? ['지금 나이', NOW + '세(이미 은퇴)'] : ['은퇴 나이', c.ra + '세'], ['한 달 생활비(현재 물가)', Math.round(c.spend / 1e4)], ...(DIRECT || RETIRED ? [] : [['은퇴 전 1년 저축', Math.round(c.saving / 1e4)]]),
           ['투자 계좌 1년 수익률(배당 포함, 평균)', c.rate + '%'], ['물가', Math.round(p.inflation * 1000) / 10 + '%']]};
     }
     const full = c => rtxCalc('plan', B.params(c), B.d.opt || null).then(h => model(c, h));   // 개선 방법을 적용했으면 그 방법으로
@@ -222,7 +222,7 @@ ${RTX.report ? '<button type="button" class="repbtn" id="rRep"><span><b>은퇴 �
       if (!saved) return;
       const b = $('xlsx'); b.disabled = true; b.querySelector('span').textContent = '엑셀 만드는 중…';
       try { await loadExcel(); const wb = await RetireXlsx.build(window.ExcelJS, saved), buf = await wb.xlsx.writeBuffer();
-        await saveFiles([{name: `은퇴설계_${SAVED.ra}세은퇴.xlsx`, buf}]); }
+        await saveFiles([{name: RETIRED ? `은퇴설계_지금${NOW}세.xlsx` : `은퇴설계_${SAVED.ra}세은퇴.xlsx`, buf}]); }
       catch (e) { rtxToast(ROOT, '엑셀을 만들지 못했어요'); }
       b.disabled = false; b.querySelector('span').textContent = '엑셀 다운로드';
     };

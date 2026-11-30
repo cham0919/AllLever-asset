@@ -58,8 +58,13 @@ function viewOnboard(){
 }
 function finishOb(){ S.ob = {step: 'done', path: S.ob.path}; saveOb(); document.body.classList.remove('onboarding'); }
 async function restartOb(){
-  if (S.meta.source === 'local' && yearsList().length && !(await ask('이 기기에만 저장된 가계부·자산 데이터가 지워져요.\n먼저 백업 파일 만들기를 권해요.', {title: '처음 화면으로 갈까요?', ok: '지우고 처음으로', danger: true}))) return;
   if (S.queue?.length) return toast('아직 시트에 저장하지 못한 기록이 있어요. 저장된 뒤 다시 시도해 주세요');
+  // 무엇이 지워지는지 그대로 말해요: 이 기기 저장 데이터·은퇴 설계 입력(구글 시트·백업 파일은 그대로)
+  const src = S.meta.source, rt = !!RTX.load()?.st;
+  const msg = src === 'local' && yearsList().length ? `이 기기에만 저장된 가계부·자산${rt ? ' 데이터와 은퇴 설계 입력이' : ' 데이터가'} 지워져요.\n먼저 백업 파일 만들기를 권해요.`
+    : src === 'google' ? `연결한 구글 시트는 그대로 남아요.${rt ? '\n이 기기의 은퇴 설계 입력은 지워져요.' : ''}`
+    : rt ? `${src === 'demo' ? '예시 데이터로 만든 ' : ''}은퇴 설계 입력이 지워져요.` : '';
+  if (msg && !(await ask(msg, {title: '처음 화면으로 갈까요?', ok: src === 'google' && !rt ? '처음으로' : '지우고 처음으로', danger: src !== 'google' || rt}))) return;
   // 구글 시트 연결도 앱에서만 풀어요 (드라이브의 시트와 공유는 그대로). 연결이 남아 있으면 처음 화면 대신 '불러오지 못했어요'가 떠요.
   S.gfiles = []; gSave(); for (const k of ['sjoinedf', 'snames', 'sjoined', 'smates', 'pjoin']) LS.del(k);
   S.years = {}; S.meta = {}; LS.set('years', {}); LS.set('meta', {}); setYear(null);

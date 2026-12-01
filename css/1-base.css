@@ -1,0 +1,51 @@
+/* 기본: 글꼴, 색 토큰(라이트·다크), 바탕, 상단 바
+   index.html이 css/1~8을 번호 순서대로 읽어요. 뒤 파일이 앞 파일을 덮어쓰니 순서를 바꾸지 마세요. */
+@font-face{font-family:"Pretendard Variable";font-weight:45 920;font-style:normal;font-display:swap;src:url(../fonts/PretendardVariable.subset.woff2) format("woff2-variations"),url(../fonts/PretendardVariable.subset.woff2) format("woff2")}
+@media (prefers-color-scheme: dark){html:not([data-theme="light"]){background:#15171B}body{background:#0E1013}}
+:root{
+  --bg:#F1F1EE; --card:#F9F9F6; --ink:#1E2027; --sub:#6E7178; --faint:#AFB1B5; --line:#E8E8E3;
+  --chip:#EBEBE6; --accent:#4A5FC1; --accent-soft:#E6E9F7; --accent-sh:rgba(74,95,193,.32);
+  --up:#E5484D; --down:#4A5FC1; --income:#4A5FC1; --expense:#E5484D; --saving:#2A9D74; --repay:#7C5CFC; --fixed:#F08A3C;
+  --shadow:0 1px 2px rgba(40,40,30,.04),0 4px 16px rgba(40,40,30,.04);
+  --btn2:#DFDFD9; --warn:#F59E0B; --warn-soft:#FFF4E0; --warn-ink:#B76E00; --bad-soft:#FFEBEE; --bad-ink:#C62835; --good-soft:#E6F7EF; --good-ink:#137A52;
+}
+:root[data-theme="dark"]{
+  --bg:#0E1013; --card:#1A1D22; --ink:#ECEEF1; --sub:#9AA2AD; --faint:#5E6670; --line:#262A31;
+  --chip:#23272E; --accent:#7D8EE8; --accent-soft:#232A47; --accent-sh:rgba(0,0,0,.4);
+  --up:#FF6B6F; --down:#7D8EE8; --income:#7D8EE8; --expense:#FF6B6F; --saving:#2FC48D; --repay:#9B86FF; --fixed:#FDA15A;
+  --shadow:none;
+  --btn2:#2E333B; --warn:#FBBF24; --warn-soft:#3A2E14; --warn-ink:#FCD38A; --bad-soft:#3A1A1F; --bad-ink:#FF9AA4; --good-soft:#123326; --good-ink:#7FE0B6;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* 바탕: 페이지 내용은 body(--bg). html(가장 바깥 바탕)은 하단 바 색 — 아이폰 홈 화면 앱에서 화면 아래 틈이 생겨도 하단 바와 같은 색으로 보여요 */
+html{margin:0;background:var(--navfill);color:var(--ink)}
+body{margin:0;background:var(--bg);color:var(--ink);min-height:100vh;word-break:keep-all;overflow-wrap:break-word}   /* 한글은 낱말 단위로 줄바꿈(한 글자만 다음 줄로 넘어가지 않게), 긴 낱말은 칸 안에서 끊어요 */
+body{font-family:"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;font-feature-settings:"tnum";
+  font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select{font:inherit;color:var(--ink)}
+.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(env(safe-area-inset-top) + 16px) 16px 8px}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:45;pointer-events:none}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.top h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0}
+.icon-btn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow)}
+.icon-btn svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn .ld{display:none}.icon-btn.spin svg:not(.ld){display:none}.icon-btn.spin .ld{display:block;width:24px;height:24px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.status{font-size:12px;color:var(--sub);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw;line-height:1.25}
+.status:empty{display:none}
+
+.stepper{display:flex;align-items:center;justify-content:center;gap:4px;margin:6px 0 2px}
+.stepper button{width:40px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
+.stepper button:disabled{opacity:.25}
+.stepper button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.src{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.src .y{font-weight:700;min-width:62px}
+.src .u{flex:1;min-width:0;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src .u small{display:block;font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis}
+.src button{color:var(--sub);font-size:13px;font-weight:600;padding:4px 2px}
+.src a{color:var(--accent);font-size:13px;font-weight:600;text-decoration:none}
+[hidden]{display:none!important}

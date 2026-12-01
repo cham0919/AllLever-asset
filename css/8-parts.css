@@ -1,0 +1,189 @@
+/* 12/1 디자인 개편 공통 부품(위 파일들의 규칙을 덮어써요. 맨 마지막에 읽어야 해요)
+   index.html이 css/1~8을 번호 순서대로 읽어요. 뒤 파일이 앞 파일을 덮어쓰니 순서를 바꾸지 마세요. */
+/* ───── 12/1 디자인 개편: 공통 부품 ───── */
+/* 좌우 선택 버튼: 고른 칸은 진한 색 (지출/수입/저축과 같은 모양) */
+.eseg{gap:3px;padding:4px;border-radius:13px}
+.eseg button{padding:9px 0;border-radius:10px;font-size:14px;font-weight:600;color:var(--sub)}
+.eseg button.on{background:var(--ink);color:var(--bg);box-shadow:none;font-weight:750}
+/* 줄 카드 */
+.frm{background:var(--card);border-radius:18px;box-shadow:var(--shadow);margin:0 0 12px;overflow:hidden}
+.fr{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 16px;font-size:15px;text-align:left;color:var(--ink);background:none;position:relative}
+.fr + .fr:before,.fr + .fwrap:before,.fwrap + .fr:before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--line)}
+.fl{flex:none;color:var(--sub);font-weight:500}
+.fv{flex:1;min-width:0;text-align:right;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv em{font-style:normal;color:var(--sub);font-weight:500}.fv small{color:var(--faint);font-weight:500;font-size:12.5px}
+.fv.ph{color:var(--faint);font-weight:500}
+.fc{font-style:normal;color:var(--faint);font-size:18px;line-height:1;margin-left:-4px}
+.fr.tap:active{background:var(--chip)}
+.fin{flex:1;min-width:0;border:0;background:none;text-align:right;font:inherit;font-weight:600;color:var(--ink);padding:6px 0;outline:none}
+.fin::placeholder{color:var(--faint);font-weight:500}
+.fr input[type=date].fin{-webkit-appearance:none;appearance:none;min-height:30px;display:flex;justify-content:flex-end}
+.fr input[type=date].fin::-webkit-date-and-time-value{text-align:right}
+.famt input{flex:1;min-width:0;border:0;background:none;text-align:right;font:inherit;font-size:20px;font-weight:800;letter-spacing:-.01em;color:var(--ink);padding:6px 0;outline:none;font-variant-numeric:tabular-nums}
+.famt input::placeholder{color:var(--faint)}
+.famt b{font-size:16px;font-weight:700}
+.fr.famt:focus-within,.fr.fon{box-shadow:inset 0 0 0 2px var(--accent);border-radius:18px}
+.fr.famt:focus-within:before,.fr.fon:before{display:none}
+.fhint{font-size:12px;color:var(--sub);text-align:right;margin:-6px 6px 10px;min-height:0}
+.fhint:empty{display:none}
+.fsub{display:block;font-size:12px;color:var(--faint);font-weight:500;margin-top:1px}
+.fr.fprin{min-height:44px;padding-left:28px}.fr.fprin .pn{font-size:14px;color:var(--sub);font-weight:600}.fr.fprin input{font-size:15px;font-weight:600;color:var(--sub)}.fr.fprin.edited input,.fr.fprin input:focus{color:var(--ink)}
+.btop2 .pnote{margin:10px 0 0;font-size:13px;color:var(--sub)}
+.fl b{display:block;color:var(--ink);font-weight:600}
+.fgrp{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);font-weight:650;margin:16px 6px 6px}
+.fgrp:first-child{margin-top:2px}
+/* 스위치 */
+.tgl{-webkit-appearance:none;appearance:none;width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:none;margin-left:auto;cursor:pointer;transition:background .15s}
+.tgl:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .15s}
+.tgl:checked{background:var(--accent)}.tgl:checked:after{transform:translateX(20px)}
+/* 회색 삭제 글씨 */
+.dtxt{display:block;width:100%;text-align:center;color:var(--sub);font-weight:600;font-size:15px;padding:12px 0;margin:4px 0}
+.btn.ghost.danger,.btn.danger{background:none;color:var(--sub);font-weight:600;height:40px}
+.dlg-o.danger{background:var(--accent)!important;color:#fff!important}
+/* 가운데 팝업 입력창 */
+.dlg.pf{max-width:340px;padding:20px 0 14px}
+.dlg.pf .dlg-t{padding:0 18px 4px}
+.dlg.pf .dlg-b{padding:0 18px;margin-top:16px}
+/* 키보드가 올라와 화면이 줄어도 팝업 버튼이 가려지지 않게: 팝업이 화면보다 크면 팝업 안에서 스크롤 */
+.dlg-bg{overflow-y:auto}
+.dlg{max-height:calc(100% - 8px);overflow-y:auto}
+.pf-b{padding:0 18px}
+.pf-l{font-size:13px;color:var(--sub);font-weight:600;margin:12px 0 6px}
+.pf-fix{padding:11px 14px;border-radius:13px;background:var(--chip);font-weight:650;color:var(--sub);font-size:15px}
+.pf-in{display:block;width:100%;border:0;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 2px var(--accent);padding:12px 14px;font-size:17px;font-weight:650;outline:none;color:var(--ink)}
+.pf-n{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.45}
+.pf .eseg{margin:0}
+.pf-x{display:block;margin:12px auto 0;color:var(--sub);font-weight:600;font-size:14.5px;padding:4px 10px}
+/* 아래에서 올라오는 고르기 창 */
+.psh-bg{position:fixed;inset:0;z-index:80;background:rgba(20,20,24,.38);opacity:0;transition:opacity .2s}
+.psh-bg.on{opacity:1}.psh-bg.out{opacity:0}
+.psh{position:absolute;left:0;right:0;bottom:0;max-height:82vh;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;padding:10px 0 calc(env(safe-area-inset-bottom) + 18px);transform:translateY(100%);transition:transform .22s ease-out}
+.psh-bg.on .psh{transform:none}.psh-bg.out .psh{transform:translateY(100%)}
+.psh-g{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 8px;flex:none}
+.psh-t{display:block;font-size:17px;font-weight:750;padding:6px 20px 10px}
+.psh-b{overflow:auto;flex:1;min-height:0}
+.pli{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 20px;font-size:15.5px;text-align:left;border-top:1px solid var(--line)}
+.pli small{display:block;font-size:13px;color:var(--sub);font-weight:500;margin-top:2px}
+.pli i{font-style:normal;color:var(--line);font-weight:800;font-size:17px}
+.pli.on{color:var(--accent);font-weight:700}.pli.on i{color:var(--accent)}
+.pli.add{color:var(--accent);font-weight:650}
+.psh .btn{margin:14px 20px 0;width:calc(100% - 40px)}
+/* 두 칸 고르기 (항목 고르기·분류 관리) */
+.pk2{display:grid;grid-template-columns:120px 1fr;border-top:1px solid var(--line);min-height:300px;height:56vh}
+.pk2-l{background:var(--bg);overflow:auto}.pk2-r{overflow:auto}
+.pk2-l button{display:block;width:100%;text-align:left;padding:13px 14px;font-size:15px;font-weight:550;color:var(--sub)}
+.pk2-l button small{display:block;font-size:11.5px;color:var(--faint);font-weight:500;margin-top:1px}
+.pk2-l button.on{background:var(--card);color:var(--ink);font-weight:750}
+.pk2-l .add,.pk2-r .add{color:var(--accent);font-weight:650}
+.pk2-r button,.pk2-r .pr{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line)}
+.pk2-r button.on{color:var(--accent);font-weight:700}
+.pk2-r button i{font-style:normal;color:var(--accent);font-weight:800}
+.pk2-r .pr-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.pk2-r .pr-h b{font-size:16px;font-weight:750}.pk2-r .pr-h button{display:inline;width:auto;padding:0;border:0;color:var(--accent);font-weight:650;font-size:14px}
+.pk2-r .num{color:var(--sub);font-size:13.5px;font-weight:500}
+.pk2-r .dl{color:var(--sub);font-weight:600;border-bottom:0}
+.pk2-r .em{padding:18px;color:var(--faint);font-size:14px}
+/* 반복 날짜 */
+.dgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:4px 16px 0}
+.dgrid button{height:42px;border-radius:12px;font-size:15px;font-weight:600}
+.dgrid button.on{background:var(--ink);color:var(--bg)}
+.dgrid .last{grid-column:span 7;background:var(--chip);color:var(--ink)}
+.dgrid .last.on{background:var(--ink);color:var(--bg)}
+/* 날짜 칸 있는 거래 줄 */
+.tr2{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.tr2 .td{width:30px;text-align:center;flex:none}.tr2 .td b{display:block;font-size:15px;font-weight:750}.tr2 .td small{color:var(--faint);font-size:11px}
+.tr2 .tn{flex:1;min-width:0}.tr2 .tn b{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr2 .tn small{display:block;color:var(--sub);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr2 .ta{font-weight:700;flex:none}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0 8px}.mhead b{font-size:15px;font-weight:750}.mhead span{font-size:13px;color:var(--sub)}
+/* 달력 아래 일별 카드: 글자 아바타 대신 구분 색 점, 금액은 기본 글자색(수입 +파랑, 저축 초록), 그날 합계 크게 */
+.kdot{width:8px;height:8px;border-radius:50%;flex:none;margin:0 4px 0 2px}
+.dh2{margin-bottom:6px}.dh2 span{font-size:18px;font-weight:800;color:var(--ink)}
+.row .a.inc{color:var(--income)}.row .a.sav{color:var(--saving)}
+/* 예산 편집·잔액 입력 위 카드 */
+.btop2{margin-bottom:12px}.btop2 .r{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.btop2 .v{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.btop2 .p{text-align:right;font-size:13px;color:var(--sub)}.btop2 .p b{display:block;color:var(--ink);font-size:15px;margin-top:2px}
+.qf{display:block;width:100%;height:46px;margin-top:14px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:15px}
+.addrow2{display:block;color:var(--accent);font-weight:650;font-size:15px;padding:6px 6px 14px}
+.frm .fwrap{position:relative;border-top:0;overflow:hidden}
+.frm .fwrap + .fwrap:before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--line);z-index:2}
+.frm .fwrap .fr{background:var(--card)}
+.fr.bre input{font-size:17px;font-weight:700;max-width:46%}
+.fr.bre .fl{min-width:0;flex:1}
+.fr.bre .fl b{font-weight:600;font-size:15px}
+.fr.bre.edited input{color:var(--accent)}
+.fr .an{display:block;text-align:left;font-weight:600;font-size:15px;color:var(--ink);padding:0}.fr .an i{font-style:normal;color:var(--faint)}
+button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;font:inherit;font-size:13.5px;color:var(--ink);font-weight:700}
+.fgrp small{color:var(--faint);font-weight:600;font-size:12.5px}.fgrp i{font-style:normal;color:var(--faint)}.fgrp em{font-style:normal;color:var(--sub)}
+.adds{display:flex;gap:22px;padding:2px 6px 10px}.adds button{color:var(--accent);font-weight:650;font-size:15px;padding:8px 0}
+/* 항목 상세·중분류 상세 */
+.sbar2{margin-top:12px}.sbar2 div{display:grid;grid-template-columns:72px 1fr 64px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.sbar2 i{display:block;height:8px;border-radius:4px;background:var(--accent)}.sbar2 b{text-align:right;font-weight:700}
+.sbar2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msub{font-size:14px;color:var(--sub);margin-top:2px}
+.svgc{display:block;width:100%;height:auto;margin-top:12px}
+.lgd2{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:8px;font-size:12.5px;color:var(--sub)}.lgd2 span{display:flex;align-items:center;gap:5px}.lgd2 i{width:8px;height:8px;border-radius:50%}
+.arow2{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.arow2 .n{flex:1;min-width:0;font-weight:600}.arow2 .n small{display:block;color:var(--faint);font-size:12.5px;font-weight:500}
+.arow2 .v{text-align:right}.arow2 .v b{display:block;font-weight:700}.arow2 .v small{font-size:12.5px;font-weight:600}
+.fr.bre input.bin{width:auto;flex:none;max-width:46%;height:auto;border:0;background:none;border-radius:0;padding:6px 0;font-size:17px}
+.fr.bre input.bin.rep{color:var(--sub);background:none}
+.hgoal .prog{height:8px}.hgoal .prog i{background:var(--accent)}
+.msin{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+/* 설정 첫 화면: 묶음별 카드 */
+.setpage .spage[data-page="main"] .slist{margin:0 16px;border-radius:16px;border:0;box-shadow:var(--shadow)}
+.setpage .spage[data-page="main"] .srow{padding:0 16px}.setpage .spage[data-page="main"] .srow + .srow:before{left:16px}
+.setpage .spage[data-page="main"] .shd{margin:20px 22px 8px}
+.srestart{display:block;margin:26px auto 4px;padding:10px 16px;color:var(--sub);font-weight:600;font-size:15px}
+.setpage .seg button.on{background:var(--ink);color:var(--bg);box-shadow:none}
+.setpage .seg{padding:4px;border-radius:13px}.setpage .seg button{height:38px;border-radius:10px}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}
+.setpage .sinrow:focus-within{box-shadow:inset 0 0 0 2px var(--accent);border-radius:16px}
+.setpage .sinrow:focus-within:before{display:none}
+#svNotice{color:var(--accent)!important}
+#ctKind{display:flex;flex-wrap:nowrap;background:var(--chip);border-radius:13px;padding:4px;gap:3px}
+#ctKind button{flex:1;height:36px;border:0;border-radius:10px;background:none;color:var(--sub);font-weight:600}
+#ctKind button.on{background:var(--ink);color:var(--bg);font-weight:750}
+#shPick{display:block}#shPick .pli{padding:9px 0;font-size:15px}#shPick .pli:first-child{border-top:0}
+.shform .trow{grid-template-columns:100px minmax(0,1fr)}.shform .tlbl{font-size:14.5px;font-weight:650;color:var(--sub)}
+/* 은퇴 설계 결과: 한 단어 강조 없음, 네모 칸 → 줄 목록, 계산 기준 접기 */
+.rtx.rtx.rtx[data-p="result"] .hero .big em{color:inherit}
+.rtx.rtx.rtx[data-p="result"] .hero .big em.bad{color:inherit}
+.rtx.rtx.rtx[data-p="result"] .tiles{display:block;margin-top:4px}
+.rtx.rtx.rtx[data-p="result"] .tiles div{display:flex;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:0 8px;background:none;border-radius:0;padding:11px 0;border-top:1px solid var(--line)}
+.rtx.rtx.rtx[data-p="result"] .tiles div small{flex:1;font-size:14.5px;color:var(--sub)}
+.rtx.rtx.rtx[data-p="result"] .tiles div b{margin:0;font-size:16px;color:var(--ink)}
+.rtx.rtx.rtx[data-p="result"] .tiles .hl{background:none}.rtx.rtx.rtx[data-p="result"] .tiles .hl b{color:var(--ink)}
+.rtx.rtx.rtx[data-p="result"] .tiles .dl{width:100%;text-align:right;min-height:0;margin:0}
+.rtx.rtx.rtx[data-p="result"] .basis{border-top:1px solid var(--line)}
+.rtx.rtx.rtx[data-p="result"] .basis summary{display:flex;align-items:center;gap:8px;padding:11px 0;cursor:pointer;list-style:none;font-size:14.5px;color:var(--sub)}
+.rtx.rtx.rtx[data-p="result"] .basis summary::-webkit-details-marker{display:none}
+.rtx.rtx.rtx[data-p="result"] .basis summary em{flex:1;text-align:right;font-style:normal;color:var(--sub);font-weight:600}
+.rtx.rtx.rtx[data-p="result"] .basis summary i{font-style:normal;color:var(--faint);transition:transform .15s}
+.rtx.rtx.rtx[data-p="result"] .basis[open] summary i{transform:rotate(90deg)}
+.rtx.rtx.rtx[data-p="result"] .basis .aply{margin-top:0}.rtx.rtx.rtx[data-p="result"] .basis .fine{margin:6px 0 4px}
+.rtx-max2{margin:6px 0 14px;padding:12px 0 0;border-top:1px solid var(--line)}.rtx-max2 b{color:var(--ink)}
+/* 은퇴 설계 처음 설정: 제목 한 줄, 고르는 칩 → 좌우 선택 버튼, 접은 설명 */
+.rtx.rtx.rtx[data-p="setup"] .q{font-size:22px;line-height:1.4}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg{flex-wrap:nowrap;gap:3px;padding:4px;border-radius:13px;background:var(--chip)}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg button{flex:1;min-width:0;height:40px;padding:0 6px;border:0;border-radius:10px;background:none;color:var(--sub);font-size:15px;font-weight:600;white-space:nowrap}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg button.on{background:var(--accent);color:#fff;font-weight:750}
+.rtx.rtx.rtx[data-p="setup"] .chips.sg button.on::before{content:none}
+.rtx.rtx.rtx[data-p="setup"] .whyb{display:flex;justify-content:space-between;align-items:center;width:100%;margin:12px 0 0;padding:12px 16px;border:0;border-radius:14px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:14.5px;font-weight:650;cursor:pointer;text-align:left}
+.rtx.rtx.rtx[data-p="setup"] .whyb i{font-style:normal;transition:transform .15s}.rtx.rtx.rtx[data-p="setup"] .whyb.on i{transform:rotate(90deg)}
+.rtx.rtx.rtx[data-p="setup"] .whyb + .qs,.rtx.rtx.rtx[data-p="setup"] .whyb + .hint{margin-top:10px}
+.rtx.rtx.rtx[data-p="setup"] .sum2{background:var(--card);border-radius:18px;overflow:hidden;margin-top:16px}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sline{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:13px 16px;border:0;border-radius:0;border-top:1px solid var(--line);background:none;text-align:left;font:inherit;font-size:14.5px;color:var(--ink);box-shadow:none;cursor:pointer}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sline:first-child{border-top:0}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sl{flex:none;width:104px;color:var(--sub)}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sv{flex:1;min-width:0;text-align:right;font-weight:600;line-height:1.45}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sv b{color:inherit;font-weight:700}
+.rtx.rtx.rtx[data-p="setup"] .sum2 i{font-style:normal;color:var(--faint);font-size:17px}
+/* 은퇴 계산 내역·계획 개선: 빨강·큰 파랑 금액 → 기본 글자색 */
+.rtx.rtx.rtx[data-p="detail"] .ln.hd.tx b,.rtx.rtx.rtx[data-p="detail"] .total b,.rtx.rtx.rtx[data-p="detail"] .big{color:var(--ink)}
+.rtx.rtx.rtx[data-p="improve"] .big{color:var(--ink)}
+/* 분류 관리 두 칸 */
+.frm.cat2 .pk2{border-top:0;height:calc(92vh - 150px);height:calc(100dvh - 130px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}   /* 분류 관리: 화면 아래까지 써서 왼쪽 항목 목록이 좁은 칸에 갇히지 않게 */
+/* 검색 */
+.sfield.card{padding:0 6px 0 14px}
+#sres .eseg{margin:4px 0 10px}

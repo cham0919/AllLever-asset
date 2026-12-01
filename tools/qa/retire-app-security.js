@@ -88,7 +88,7 @@ async function genHtml(){
 }
 function swList(){
   const sw = fs.readFileSync(path.join(ROOTDIR, 'sw.js'), 'utf8'), FILES = JSON.parse(sw.match(/const FILES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
-  const html = fs.readFileSync(path.join(ROOTDIR, 'index.html'), 'utf8'), srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => './' + m[1]);
+  const html = fs.readFileSync(path.join(ROOTDIR, 'index.html'), 'utf8'), srcs = [...html.matchAll(/<script src="([^"]+)"/g), ...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => './' + m[1]);
   const extra = ['./js/retire-worker.js', './vendor/exceljs.min.js'];
   const missing = [...srcs, ...extra].filter(f => !FILES.includes(f)), notFound = FILES.filter(f => f !== './' && !fs.existsSync(path.join(ROOTDIR, f)));
   return {shell: (sw.match(/const SHELL = '([^']+)'/) || [])[1], missing, notFound, files: FILES.length};

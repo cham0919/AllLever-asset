@@ -4,7 +4,7 @@ import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, appendFileSync } f
 const OUT = 'www';
 const FILES = ['index.html', 'privacy.html', 'theme-boot.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png',
   'demo.xlsx', 'demo2025.xlsx', 'template.xlsx', 'template-personal.xlsx'];
-const DIRS = ['js', 'fonts', 'vendor'];
+const DIRS = ['js', 'css', 'fonts', 'vendor'];
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT);
 for (const f of FILES) cpSync(f, `${OUT}/${f}`);
 for (const d of DIRS) if (existsSync(d)) cpSync(d, `${OUT}/${d}`, { recursive: true });

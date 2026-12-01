@@ -10,6 +10,7 @@ on:
       - 'index.html'
       - 'theme-boot.js'
       - 'js/**'
+      - 'css/**'
       - 'fonts/**'
       - 'vendor/**'
       - 'android/**'

@@ -65,6 +65,8 @@ const repId = r => 'R' + hash36([r.kind, r.name, r.sub || '', r.memo || ''].join
 // 화면에는 아직 보여 주지 않아요(11/24 결정): 시트에서 직접 넣은 거래는 표시가 없어 헷갈릴 수 있어서. 기록만 남겨 두고 나중에 켤 수 있게.
 const newTxId = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (S.meta?.source === 'google' && typeof MY_TAG === 'string' && MY_TAG ? '.' + MY_TAG : '');
 const txOf = (m, y = S.year) => { [m, y] = wrapYM(m, y); return S.years?.[y]?.txMode ? (S.years[y].tx?.[m] || []).filter(t => !t.skip) : null; };
+// 달력 칸: 1만원 아래도 '만'으로 맞춰요(-5,000 → -0.5만). 칸이 좁아서 원 단위 설정과 관계없이 늘 만 단위예요
+const calAmt = n => { const a = Math.abs(n); return a >= 1e4 ? shortAmt(a) : (+(a / 1e4).toFixed(a < 1e3 ? 2 : 1)) + '만'; };
 const shortAmt = n => { const a = Math.abs(n); return a >= 1e5 ? Math.round(a / 1e4) + '만' : a >= 1e4 ? (+(a / 1e4).toFixed(1)) + '만' : a.toLocaleString('ko-KR'); };
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const PAY_OPTS = ['신용카드', '체크카드', '현금'];
@@ -125,10 +127,10 @@ function viewCal(){
   const bs = budState(y, m);
   let cells = WD.map((w, i) => `<div class="w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</div>`).join('') + '<div></div>'.repeat(R.s.getDay());
   for (let dt = R.s; dt <= R.e; dt = addD(dt, 1)){ const d = dt.getDate(), k = key(dt), p = per[k];
-    cells += `<button class="d${+dt === +sel ? ' sel' : ''}${+dt === +t0 ? ' today' : ''}${dt > t0 ? ' fut' : ''}" data-day="${k}"><span>${!R.cal && d === 1 ? `<em class="cmk">${dt.getMonth() + 1}월</em>` : ''}${d}</span>${p && p.i ? `<small class="inc">+${shortAmt(p.i)}</small>` : ''}${p && p.e ? `<small class="exp">-${shortAmt(p.e)}</small>` : ''}${p && p.s ? `<small class="sav">${shortAmt(p.s)}</small>` : ''}</button>`; }
+    cells += `<button class="d${+dt === +sel ? ' sel' : ''}${+dt === +t0 ? ' today' : ''}${dt > t0 ? ' fut' : ''}" data-day="${k}"><span>${!R.cal && d === 1 ? `<em class="cmk">${dt.getMonth() + 1}월</em>` : ''}${d}</span>${p && p.i ? `<small class="inc">+${calAmt(p.i)}</small>` : ''}${p && p.e ? `<small class="exp">-${calAmt(p.e)}</small>` : ''}${p && p.s ? `<small class="sav">${calAmt(p.s)}</small>` : ''}</button>`; }
   const dayT = T.filter(t => +t._dt === +sel).sort((a, z) => (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
   const dSum = dayT.reduce((a, t) => a + (t.kind === '수입' ? t.amt : t.kind === '저축' ? 0 : -t.amt), 0);
-  $('#view').innerHTML = bsegHtml() + `
+  $('#view').innerHTML = bsegHtml() + (typeof nyCalCard === 'function' ? nyCalCard(y, m) : '') + `
   <section class="card"><div class="sum3 num"><div>수입<b class="inc">${money(b.income)}</b></div><div>지출<b class="exp">${money(b.expense)}</b></div><div>저축<b class="sav">${money(b.save)}</b></div></div>${bs.total ? budStrip(bs) : ''}</section>
   <section class="card calcard"><div class="cal num">${cells}</div></section>
   <section class="card">
@@ -238,7 +240,7 @@ async function fixCheck(y, m, it, row){
   if (paid){
     const chk = mine.filter(t => t.memo === CHECK_MEMO);
     if (!chk.length) return openItemTx(m, (S.years[y].budget[m] || []).indexOf(it));
-    if (!(await ask(`체크할 때 넣은 거래 ${chk.length}건이 지워져요.`, {title: `${it.name} 체크를 풀까요?`, ok: '풀기', danger: true}))) return;
+    if (!(await ask('', {title: `체크할 때 넣은 ${it.name} 거래 ${chk.length}건을 삭제할까요?`, ok: '삭제'}))) return;
     haptic('light'); return commit(chk.map(t => ({t: 'tx', y: t._y, m: t._m, act: 'del', tx: {id: t.id}})));
   }
   const later = mine.filter(t => t._dt > at).sort((a, z) => a._dt - z._dt);
@@ -477,9 +479,9 @@ const nameClean = s => String(s || '').trim().replace(/\|/g, ' ').slice(0, 30);
 async function newItemPop(y, kinds, kind0){
   const fixed = kinds.length === 1;
   const r = await popForm({title: '새 항목', ok: '추가',
-    body: (kinds.length && !(fixed && ['수입', '저축'].includes(kinds[0])) ? pfLab('위치') + (fixed ? fixBox(kinds[0]) : segH('niKind', kinds.map(k => [k, k]), kind0 || kinds[0])) : '') + pfLab('분류명') + pfName('niName', '', '예: 반려동물'),
+    body: (kinds.length && !(fixed && ['수입', '저축'].includes(kinds[0])) ? pfLab('위치') + (fixed ? fixBox(kinds[0]) : segH('niKind', kinds.map(k => [k, k]), kind0 || kinds[0])) : '') + pfLab('항목명') + pfName('niName', '', '예: 반려동물'),
     onOk: el => { const name = nameClean(el.querySelector('#niName').value), kind = fixed ? kinds[0] : segVal(el, 'niKind');
-      if (!name) return toast('분류명을 넣어 주세요');
+      if (!name) return toast('항목명을 넣어 주세요');
       const ex = Object.values(S.years[y].budget || {}).some(L => (L || []).some(i => i.kind === kind && i.name === name));
       if (ex && !isHidB(y, kind, name)) return toast('같은 이름의 항목이 이미 있어요');
       return {kind, name, ex}; }});
@@ -492,8 +494,8 @@ async function newItemPop(y, kinds, kind0){
 }
 // 새 세부분류 (가운데 팝업) → 이름 또는 null
 async function newSubPop(kind, name, subs){
-  return popForm({title: '새 세부분류', ok: '추가', body: pfLab('위치') + fixBox(`${kind} › ${name}`) + pfLab('분류명') + pfName('nsName', '', '예: 점심'),
-    onOk: el => { const s = subClean(el.querySelector('#nsName').value); if (!s) return toast('분류명을 넣어 주세요'); if ((subs || []).includes(s)) return toast('이미 있는 세부분류예요'); return s; }});
+  return popForm({title: '새 세부분류', ok: '추가', body: pfLab('위치') + fixBox(`${kind} › ${name}`) + pfLab('세부분류명') + pfName('nsName', '', '예: 점심'),
+    onOk: el => { const s = subClean(el.querySelector('#nsName').value); if (!s) return toast('세부분류명을 넣어 주세요'); if ((subs || []).includes(s)) return toast('이미 있는 세부분류예요'); return s; }});
 }
 // 항목 고르기 (두 칸): 왼쪽 항목(자주 쓴 순서 · 작은 구분), 오른쪽 세부분류. onPick({kind, name, sub, newSub})
 function itemPicker({y, m, mode, cur, U, onPick, kinds}){
@@ -571,7 +573,7 @@ function editTx(id, presetDay, at){
     $('#txDate').onchange = () => { const pm = st.m; keep(); if (st.m !== pm) draw(); else if ($('#txRepNote')) $('#txRepNote').textContent = repSpan(y, st.m, st.d); };
     if (at?.onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = at.onBack; } else $('#edX').onclick = closeEd;   // 검색·항목 거래 목록에서 열었으면 뒤로 가면 그 화면으로
     $('#edSave').onclick = () => { keep(); saveTx(); };
-    if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 지울까요?', ok: '지우기'}))) return; closeEd();
+    if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 삭제할까요?', ok: '삭제'}))) return; closeEd();
       commit([old.id.startsWith('R') ? {t: 'tx', y, m: m0, act: 'set', tx: {...old, amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}]); };
   };
   const saveTx = () => {
@@ -703,10 +705,10 @@ function openCats(kind, onBack){
     $('#ed').querySelectorAll('[data-sj]').forEach(b => b.onclick = async () => {
       const s = subs[+b.dataset.sj], n = catTxCount(Y, it, s);
       const r = await popForm({title: '세부분류', ok: '저장', extra: '세부분류 삭제',
-        body: pfLab('위치') + fixBox(`${it.kind} › ${it.name}`) + pfLab('분류명') + pfName('sbName', s) + (n ? pfNote(`${s}${josa(s, '으로', '로')} 적은 거래 ${n}건도 함께 바뀌어요.`) : ''),
-        onOk: el => { const to = subClean(el.querySelector('#sbName').value); if (!to) return toast('분류명을 넣어 주세요'); if (to !== s && subs.includes(to)) return toast('이미 있는 세부분류예요'); return to; }});
+        body: pfLab('위치') + fixBox(`${it.kind} › ${it.name}`) + pfLab('세부분류명') + pfName('sbName', s) + (n ? pfNote(`기존 거래 ${n}건도 함께 바뀌어요.`) : ''),
+        onOk: el => { const to = subClean(el.querySelector('#sbName').value); if (!to) return toast('세부분류명을 넣어 주세요'); if (to !== s && subs.includes(to)) return toast('이미 있는 세부분류예요'); return to; }});
       if (r === 'extra'){
-        if (!(await ask(n ? `${s}${josa(s, '으로', '로')} 적은 거래 ${n}건은 지우지 않고 그대로 남아요.` : '', {title: `${s}${josa(s, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+        if (!(await ask(n ? `기존 거래 ${n}건은 그대로 남아요.` : '', {title: `${s}${josa(s, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
         return saveSubs(subs.filter(x => x !== s));
       }
       if (!r || r === s) return;
@@ -721,8 +723,8 @@ function openCats(kind, onBack){
     });
     $('#ciRen').onclick = async () => {
       const n = catTxCount(Y, it);
-      const to = await popForm({title: '이름 바꾸기', ok: '저장', body: pfLab('위치') + fixBox(it.kind) + pfLab('분류명') + pfName('irName', it.name) + (n ? pfNote(`${it.name}${josa(it.name, '으로', '로')} 적은 거래 ${n}건도 함께 바뀌어요.`) : ''),
-        onOk: el => { const v = nameClean(el.querySelector('#irName').value); if (!v) return toast('분류명을 넣어 주세요');
+      const to = await popForm({title: '이름 바꾸기', ok: '저장', body: pfLab('위치') + fixBox(it.kind) + pfLab('항목명') + pfName('irName', it.name) + (n ? pfNote(`기존 거래 ${n}건도 함께 바뀌어요.`) : ''),
+        onOk: el => { const v = nameClean(el.querySelector('#irName').value); if (!v) return toast('항목명을 넣어 주세요');
           if (v !== it.name && Object.values(Y.budget).some(L2 => L2.some(i => i.kind === it.kind && i.name === v))) return toast(`'${v}' 항목이 이미 있어요`); return v; }});
       if (!to || to === it.name) return;
       const ms = months.filter(mm => findBudget(Y, mm, it.kind, it.name, 0));
@@ -731,7 +733,7 @@ function openCats(kind, onBack){
     };
     $('#ciDel').onclick = async () => {
       const n = catTxCount(Y, it);
-      if (!(await ask(n ? `${it.name}${josa(it.name, '으로', '로')} 적은 거래 ${n}건은 지우지 않고 그대로 남아요.` : '', {title: `${it.name}${josa(it.name, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+      if (!(await ask(n ? `기존 거래 ${n}건은 그대로 남아요.` : '', {title: `${it.name}${josa(it.name, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
       const hasTx = mm => (Y.tx?.[mm] || []).some(t => !t.skip && t.kind === it.kind && t.name === it.name);
       const ops = [], del = months.filter(mm => findBudget(Y, mm, it.kind, it.name, 0) && !hasTx(mm));
       if (del.length) ops.push({t: 'delB', y, kind: it.kind, name: it.name, months: del});

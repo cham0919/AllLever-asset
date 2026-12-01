@@ -227,6 +227,19 @@ const homeSeg = (big, mid) => segH('hmSeg', [['invest', '금융투자'], ['cash'
 const setHome = (big, mid, g) => { setMidHome(big, mid, g || 'none'); if (typeof metaMidHome === 'function') metaMidHome(big, mid, g || 'none'); };
 const aClean = s => String(s || '').trim().replace(/\|/g, ' ').slice(0, 30);
 // 아직 저장 안 한 잔액이 0원(또는 빈칸)인지: 이번 달과 그 뒤 달 모두
+// 12/1: 어느 달에도 잔액이 없는 항목(잘못 만든 항목 등)은 실제로 지우고, 지난 잔액이 있으면 이번 달부터 목록에서만 빼요.
+// 사용자에게는 둘 다 '삭제'로 보여요. 지난 잔액을 지우면 지난달 순자산·그래프가 바뀌어서 그렇게 해요
+const assetNone = a => { const st = editAssetMonth.state; return a.v.every((x, i) => !(st && st.val.has(a) && i === st.m - 1 ? st.val.get(a) : x)); };
+function assetDrop(y, m, list){
+  const Y = S.years[y], gone = list.filter(assetNone), keep = list.filter(a => !gone.includes(a));
+  keep.forEach(a => hideA(y, a, true));
+  if (gone.length){
+    const ops = gone.map(a => ({a, idx: occ(Y.assets, a, aKey)})).reverse().map(({a, idx}) => ({t: 'delA', y, big: a.big, mid: a.mid, small: a.small, idx}));
+    gone.forEach(a => { if (isHidA(y, a)) hideA(y, a, false); editAssetMonth.state?.val.delete(a); });
+    commit(ops);
+  }
+  return keep.length;
+}
 const assetEmpty = (a, m) => { const st = editAssetMonth.state, v = st && st.val.has(a) ? st.val.get(a) : a.v[m - 1]; return !v && a.v.slice(m).every(x => !x); };
 // 새 항목 (가운데 팝업): 위치 = 그 대분류의 중분류
 async function addAssetItem(m, big){
@@ -262,9 +275,9 @@ async function midMenu(m, big, mid){
       return {to, g: big !== '부채' ? segVal(el, 'hmSeg', 'g') : null}; }});
   if (!r) return;
   if (r === 'extra'){
-    if (!its.every(a => assetEmpty(a, m))) return toast('잔액을 0원으로 바꾼 뒤 숨겨 주세요.');
-    if (!(await ask('입력한 잔액은 지우지 않고 그대로 남아요.', {title: `${mid}${josa(mid, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
-    its.forEach(a => hideA(y, a, true)); render(); return editAssetMonth(m, big);
+    if (!its.every(a => assetEmpty(a, m))) return toast('잔액을 0원으로 바꾼 뒤 삭제해 주세요.');
+    if (!(await ask(its.every(assetNone) ? '' : '지난달 잔액은 그대로 남아요.', {title: `${mid}${josa(mid, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+    assetDrop(y, m, its); render(); return editAssetMonth(m, big);
   }
   if (big !== '부채' && r.g !== (homeGroupOf({big, mid}) || 'none')){ setHome(big, r.to, r.g); haptic(); }
   if (r.to !== mid){
@@ -283,9 +296,9 @@ async function assetItemMenu(m, big, a){
       if ((small !== a.small || mid !== a.mid) && findAsset(Y, big, mid, small)) return toast('같은 항목이 이미 있어요'); return {small, mid}; }});
   if (!r) return;
   if (r === 'extra'){
-    if (!assetEmpty(a, m)) return toast('잔액을 0원으로 바꾼 뒤 숨겨 주세요.');
-    if (!(await ask('입력한 잔액은 지우지 않고 그대로 남아요.', {title: `${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
-    hideA(y, a, true); render(); return editAssetMonth(m, big);
+    if (!assetEmpty(a, m)) return toast('잔액을 0원으로 바꾼 뒤 삭제해 주세요.');
+    if (!(await ask(assetNone(a) ? '' : '지난달 잔액은 그대로 남아요.', {title: `${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+    assetDrop(y, m, [a]); render(); return editAssetMonth(m, big);
   }
   if (r.small === a.small && r.mid === a.mid) return;
   const hid = isHidA(y, a); if (hid) hideA(y, a, false);

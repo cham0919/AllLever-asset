@@ -4,6 +4,7 @@
 //  4) 예산 편집: 금액을 고치면 고정비·변동비 소계도 바뀌어요
 //  5) 그래프 축 숫자가 겹치지 않아요 (15,000 → 1.5만)
 //  6) 짧은 토스트는 한 줄로 보여요
+//  7) 바뀐 게 없는 새로고침도 '업데이트' 시각을 바꿔요
 // 실행: (서버) python3 -m http.server 8811 & → node tools/qa/fix1201-checks.js
 'use strict';
 const { chromium } = require('playwright');
@@ -143,6 +144,17 @@ const { chromium } = require('playwright');
   if (tl.h > tl.lh + 26) P('토스트 두 줄 ' + JSON.stringify(tl)); else OK(`짧은 토스트 한 줄 (폭 ${Math.round(tl.w)}px)`);
   const tl2 = await ev(async () => { toast('아직 시트에 저장하지 못한 기록이 있어요. 저장된 뒤 다시 시도해 주세요'); await new Promise(r => setTimeout(r, 400)); return {w: $('#toast').getBoundingClientRect().width, vw: innerWidth}; });
   if (tl2.w > tl2.vw * 0.9) P('긴 토스트 폭 ' + JSON.stringify(tl2)); else OK('긴 토스트는 화면 88% 안에서 줄바꿈');
+
+  // ── 7) 바뀐 게 없는 새로고침도 '업데이트' 시각을 바꿔요 (12/1 #15) ──
+  await p.reload(); await wait(600);   // 앞에서 syncGoogle을 막아 두었으니 새로 열어요
+  const up = await ev(async () => { await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()), y = md.year; finishOb(); setYears({[y]: md}, {source: 'google'});
+    S.gfiles = [{id: 'T15', name: '가계부_' + y, year: +y}]; S.meta.source = 'google'; S.meta.syncedAt = Date.now() - 3600e3; LS.set('meta', S.meta);
+    const keep = [globalThis.gToken, globalThis.gDownload, globalThis.gWhoAmI]; S.guser = S.guser || 't@example.com';
+    globalThis.gToken = async () => 'tok'; globalThis.gWhoAmI = async () => {}; globalThis.gDownload = async () => Object.assign(JSON.parse(JSON.stringify(md)), {__cached: true});
+    const before = S.meta.syncedAt; let msg = ''; const t0 = globalThis.toast; globalThis.toast = m => { msg = m; };
+    try { await syncGoogle(true); } finally { [globalThis.gToken, globalThis.gDownload, globalThis.gWhoAmI] = keep; globalThis.toast = t0; }
+    return {moved: S.meta.syncedAt > before, saved: (LS.get('meta') || {}).syncedAt === S.meta.syncedAt, msg}; });
+  if (!up.moved || !up.saved || up.msg !== '최신 데이터예요') P('바뀐 게 없는 새로고침 ' + JSON.stringify(up)); else OK("바뀐 게 없는 새로고침: '업데이트' 시각 갱신 + '최신 데이터예요'");
 
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   console.log(OKS.map(m => '✓ ' + m).join('\n')); console.log(PR.length ? PR.map(m => '✗ ' + m).join('\n') : '\n문제 없음');

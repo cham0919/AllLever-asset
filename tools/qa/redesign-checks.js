@@ -81,7 +81,7 @@ const { chromium } = require('playwright');
   await ev(() => [...document.querySelectorAll('.fr[data-k] .an')].find(b => /포인트/.test(b.textContent)).click()); await wait(300);
   await ev(() => document.querySelector('.dlg-bg .pf-x').click()); await wait(300);
   const t1 = await ev(() => ({toast: document.querySelector('.toast')?.textContent || '', hid: isHidA(2026, S.years[2026].assets.find(a => a.small === '포인트'))}));
-  if (!/0원으로 바꾼 뒤/.test(t1.toast) || t1.hid) P('잔액 있는 항목 숨기기 ' + JSON.stringify(t1)); else OK('잔액이 있으면 "잔액을 0원으로 바꾼 뒤 숨겨 주세요."');
+  if (!/0원으로 바꾼 뒤/.test(t1.toast) || t1.hid) P('잔액 있는 항목 숨기기 ' + JSON.stringify(t1)); else OK('잔액이 있으면 "잔액을 0원으로 바꾼 뒤 삭제해 주세요."');
   await clean(); await wait(200);
   await ev(() => { const a = S.years[2026].assets.find(a => a.small === '포인트'); commit([{t: 'a', y: 2026, m: 3, big: a.big, mid: a.mid, small: a.small, idx: 0, v: 0, o: a.v[2]}]); editAssetMonth(3, '유동자산'); }); await wait(400);
   await ev(() => [...document.querySelectorAll('.fr[data-k] .an')].find(b => /포인트/.test(b.textContent)).click()); await wait(300);

@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   if (await row() !== false) P('고정비 체크 전 상태'); await tap(); await wait(400);
   if (await row() !== true) P('동그라미를 눌러도 냈어요로 안 바뀜'); else OK('고정비 동그라미 → 냈어요');
   if (await ev(() => !!document.querySelector('#ed.on'))) P('동그라미를 눌렀는데 편집 화면이 열림');
-  await tap(); await wait(300); const dlg = await ev(() => document.querySelector('.dlg-bg')?.innerText || ''); if (!/체크를 풀까요/.test(dlg)) P('체크 풀기 확인 창 없음');
+  await tap(); await wait(300); const dlg = await ev(() => document.querySelector('.dlg-bg')?.innerText || ''); if (!/체크할 때 넣은 .+ 거래 \d+건을 삭제할까요/.test(dlg)) P('체크 풀기 확인 창 없음');
   await ev(() => document.querySelector('.dlg-bg .dlg-o')?.click()); await wait(400); if (await row() !== false) P('체크를 풀었는데 그대로'); else OK('체크 풀기(확인 창)');
   // 2) 반복 거래: 이번 달부터 앞으로 미리 넣기, 고치면 앞날짜만 바뀜, 그만하면 앞날짜만 지움
   const reps = () => ev(({Y}) => { const o = []; for (let m = 1; m <= 12; m++) for (const t of S.years[Y].tx[m] || []) if (t.memo === '점검 반복' && !t.skip) o.push(m + '/' + t.d + ':' + t.amt); return o; }, {Y});

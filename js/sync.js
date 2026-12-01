@@ -189,7 +189,10 @@ async function flushQueue(interactive){
         const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z300`], tok), L = locateAsset(V);
         const hit = L && L.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
         if (hit && op.t === 'renA') await writeCells(op.fileId, [{range: `'자산관리'!B${hit.row}:C${hit.row}`, values: [[op.to.mid, op.to.small]]}], tok);
-        if (hit && op.t === 'delA'){
+        // 지울 줄에 다른 기기가 넣은 잔액이 있으면 줄을 지우지 않고 목록에서만 빼요(지난 잔액 보호)
+        const blank = hit && Object.values(L.col).every(i => { const x = hit.r[i]; return x == null || x === '' || !+String(x).replace(/[,\s원]/g, ''); });
+        if (hit && op.t === 'delA' && !blank && typeof hideA === 'function') hideA(op.y, {big: op.big, mid: op.mid, small: op.small}, true);
+        if (hit && op.t === 'delA' && blank){
           const sid = await sheetIdOf(op.fileId, '자산관리', tok);
           await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${op.fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({requests: [{deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: hit.row - 1, endIndex: hit.row}}}]})}, tok);

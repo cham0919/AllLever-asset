@@ -223,8 +223,14 @@ function gChooser(files){
   // 앱(아이폰·안드로이드)도 로그인 서버의 구글 선택 창으로 고를 수 있어요(nativePicker)
   const noPicker = false;
   const day = t => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} 수정`; };
+  // 12/1: 이름에 연도가 있으면 미리 체크할 시트를 골라 두어요(목록은 최근 수정순). 잘못 눌러 쓰던 시트가 바뀌지 않게
+  //  - 이미 연결된 해의 다른 시트, 같은 해의 두 번째 시트: 체크 빼고 이유 표시
+  //  - 연결된 해보다 앞선 해(일부러 빼 둔 지난 시트일 수 있어요): 체크만 빼요
+  const pre = {}, off = new Set(), have = S.gfiles.map(g => g.year).filter(Boolean), top = have.length ? Math.max(...have) : 0, seen = new Set(have);
+  for (const f of files){ const y = +((String(f.name).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/) || [])[1] || 0); if (!y) continue;
+    if (have.includes(y)) pre[f.id] = `${y}년은 이미 연결됨`; else if (seen.has(y)) pre[f.id] = `같은 ${y}년 시트`; else if (y < top) off.add(f.id); seen.add(y); }
   el.innerHTML = `<h5>연결할 시트 고르기</h5>
-    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}" checked><span>${esc(f.name)}<small>${day(f.modifiedTime)}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
+    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}"${pre[f.id] || off.has(f.id) ? '' : ' checked'}><span>${esc(f.name)}<small>${day(f.modifiedTime)}${pre[f.id] ? ` · <b class="gcHas">${pre[f.id]}</b>` : ''}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
       : S.gfiles.length ? `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트는 모두 연결돼 있어요.${noPicker ? '' : ' 다른 시트는 아래 <b>구글 선택 창</b>에서 찾아 주세요.'}</p>`
       : `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트가 아직 없어요. ${noPicker ? '' : '아래 <b>구글 선택 창</b>에서 시트를 고르거나, '}<b>템플릿으로 새 시트 만들기</b>를 눌러 주세요.</p>`}
     <div class="row2">${files.length ? '<button class="btn" id="gcOk">연결하기</button>' : ''}<button class="btn ghost" id="gcCancel">닫기</button></div>
@@ -438,7 +444,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       if (owner[y] && owner[y] !== r.f || next[y]){
         // 같은 연도 시트가 이미 있으면 바꿀지 물어봐요 (새로 연결한 시트만, 저장 못 한 기록이 있는 시트는 바꾸지 않아요)
         const old = owner[y], isNew = !r.f.year;
-        if (isNew && old && !S.queue.some(o => o.fileId === old.id) && await ask(`${y}년에 이미 연결된 시트가 있어요. 변경할까요?`, {ok: '변경', cancel: '취소'})){
+        if (isNew && old && !S.queue.some(o => o.fileId === old.id) && await ask(`${old.name} → ${r.f.name}`, {title: `${y}년 시트를 바꿀까요?`, ok: '바꾸기', cancel: '취소'})){
           dup.push(old); swapped.push(y); next[y] = r.m; r.f.year = y; owner[y] = r.f; continue; }
         dup.push(r.f); continue;
       }
@@ -455,7 +461,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       toast(fail.some(r => r.e.auth) ? '구글 로그인이 만료됐어요. 새로고침 버튼을 눌러 다시 로그인해 주세요' : '불러오기 실패: ' + fail[0].e.message); return; }
     const same = res.every(r => r.m?.__cached) && !dup.length;
     for (const r of res) if (r.m) delete r.m.__cached;
-    if (same){ S.meta.syncedAt = Date.now(); LS.set('meta', S.meta); applyReps(); if (interactive) toast('최신 데이터예요'); return; }   // 바뀐 게 없으면 화면을 다시 그리지 않아요
+    if (same){ S.meta.syncedAt = Date.now(); LS.set('meta', S.meta); updateStatus(); if ($('#svSync')) $('#svSync').textContent = fmtTime(S.meta.syncedAt); applyReps(); if (interactive) toast('최신 데이터예요'); return; }   // 바뀐 게 없으면 화면은 그대로, '업데이트' 시각만 바꿔요
     finishOb(); setYears(next, {source: 'google'}, S.meta.source === 'google'); applyReps();
     const kept = dup.filter(d => !swapped.includes(res.find(r => r.f === d)?.m?.year ?? d.year));
     if (swapped.length) toast(`${swapped.join(', ')}년 시트를 변경했어요`);
@@ -492,6 +498,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
     S.bview = a === 'homeBud' ? 'bud' : 'cal'; LS.set('bview', S.bview); go('budget'); if (a === 'homeBud') openBudEdit(); }
   else if (a === 'homeGoal') go('analysis');
   else if (a === 'nyJoin') nyJoin(b.dataset.id);
+  else if (a === 'nyMake') nyMakeNow(+b.dataset.y);
   else if (a === 'homeAsset'){ const c = assetPoints().at(-1); if (c){ setYear(c.y); S.month.asset = c.m; } go('asset'); } else if (a === 'budAdd') openBudAdd(); else if (a === 'goBud'){ S.bview = 'bud'; LS.set('bview', 'bud'); render(); }
   else if (a === 'addB') addBudgetItem(S.month.budget, b.dataset.kind);
   else if (a === 'zeroItems'){ S.showZero = !S.showZero; render(); } });

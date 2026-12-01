@@ -318,7 +318,7 @@ ROOT.innerHTML = `<div class="wrap"><div class="bar"><button type="button" class
     <div class="kv"><span>매달 쓰는 돈<small>세금·건보료를 내고 손에 남는 돈</small></span><b class="num">${fmt(D.spend)}</b></div>
     <div class="kv"><span>100세에 남는 돈<small>세금 내기 전</small></span><b class="num">${D.lastAge > 100 ? fmt(left) : '0원'}</b></div>
     <div class="kv hl"><span>최대로 쓰면<small>${D.planAge}세까지 바닥나지 않는 가장 큰 금액</small></span><b class="num">한 달 ${fmt(D.maxMonthly)}</b></div>
-    <p class="fine">모든 금액은 ${T('물가', '현재 물가 기준')}이에요. ${D.house > 0 ? `자산 탭의 집 ${fmt(D.house)}은 꺼내 쓰지 않아요. ${X.rentM > 0 ? '월세와 ' : ''}집 세금·건보료만 계산에 넣었어요.` : ''}</p>
+    <p class="fine">모든 금액은 ${T('물가', '현재 물가 기준')}이에요. ${D.house > 0 ? `입력한 집 ${fmt(D.house)}은 꺼내 쓰지 않아요. ${X.rentM > 0 ? '월세와 ' : ''}집 세금·건보료만 계산에 넣었어요.` : ''}</p>
   </section>
 ${strategyHtml()}
   <div class="sec"><h2>한눈에 보기</h2></div>

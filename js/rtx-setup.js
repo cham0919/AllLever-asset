@@ -59,6 +59,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const invAcc = () => S.acc.filter(a => TAXABLE(a.k) || SHELTER(a.k));
   const people = () => S.couple ? ['me', 'sp'] : ['me'];
   let openAcc = -1, cur = 0, back2review = false, baseLabel = '다음';
+  const barAt = {cur: -1, pct: 0};
 
   const SCREENS = {
     intro: {
@@ -68,7 +69,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     who: {
       html: () => `<h1 class="q">누구와 함께<br>은퇴를 계획할까요?</h1>
         <div class="opts">${opt('c0', S.couple === false, '혼자', '나 혼자 기준으로 계산해요')}${opt('c1', S.couple === true, '배우자와 함께', '세금은 사람마다 따로, 건강보험료는 가구로 계산해요')}</div>`,
-      bind: () => { on('c0', () => { S.couple = false; go(1); }); on('c1', () => { S.couple = true; go(1); }); }, ok: () => S.couple != null},
+      bind: () => { on('c0', () => { S.couple = false; render(); }); on('c1', () => { S.couple = true; render(); }); }, ok: () => S.couple != null},
     birth: {
       html: () => `<h1 class="q">${S.couple ? '두 분은 언제<br>태어났나요?' : '언제 태어났나요?'}</h1>
         ${S.couple ? '<div class="flab">나</div>' : '<div class="field"></div>'}${big('by_me', S.by.me, '년', '1985')}
@@ -96,7 +97,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         return `<h1 class="q">은퇴할 때 자산은<br>어떻게 계산할까요?</h1>
         <div class="opts">${opt('md0', S.mode === 'grow', done ? '지금 자산으로 계산해 주세요' : '지금 자산에서 불려서 계산해 주세요', done ? '자산 탭 잔액으로 바로 계산해요' : `${S.ra}세까지 모으고 불어나는 것까지 계산해요`)}
         ${opt('md1', S.mode === 'direct', '은퇴할 때 자산을 바로 넣을게요', done ? '자산 탭과 다른 금액으로 계산해 볼 때' : '이미 은퇴했거나, 은퇴할 때 금액을 정해 두고 보고 싶을 때')}</div>`; },
-      bind: () => { on('md0', () => { S.mode = 'grow'; go(1); }); on('md1', () => { S.mode = 'direct'; go(1); }); }, ok: () => !!S.mode},
+      bind: () => { on('md0', () => { S.mode = 'grow'; render(); }); on('md1', () => { S.mode = 'direct'; render(); }); }, ok: () => !!S.mode},
     salary: {
       html: () => { const w = curP(), k = S.inc[w];
         return `<h1 class="q">${S.couple ? '두 분은 지금<br>어떻게 돈을 버나요?' : '지금 어떻게<br>돈을 버나요?'}</h1><p class="qs">회사원과 사업자는 연금저축·IRP로 돌려받는 세금, ISA 서민형 기준이 달라요.</p>
@@ -128,7 +129,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
       html: () => `<h1 class="q">국민연금 예상액을<br>알고 있나요?</h1>
         <div class="opts">${opt('n0', S.nps === 'know', '알아요', '국민연금공단 「내 연금 알아보기」에서 본 금액')}${opt('n1', S.nps === 'auto', '잘 몰라요', '연봉과 낸 기간으로 대신 계산해요')}</div>
         ${S.nps === 'know' ? people().map(w => `<div class="flab">${S.couple ? WHO[w] + ' · ' : ''}한 달 예상액</div>${big('na_' + w, S.npsAmt[w], '만원', w === 'me' ? '130' : '90')}`).join('') : ''}`,
-      bind: () => { on('n0', () => { S.nps = 'know'; render(); }); on('n1', () => { S.nps = 'auto'; go(1); });
+      bind: () => { on('n0', () => { S.nps = 'know'; render(); }); on('n1', () => { S.nps = 'auto'; render(); });
         if (S.nps === 'know') people().forEach(w => inp('na_' + w, v => S.npsAmt[w] = v)); },
       ok: () => S.nps === 'auto' || (S.nps === 'know' && people().every(w => S.npsAmt[w] != null))},
     npsYears: {
@@ -155,7 +156,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
             if (!ws.includes(w)) return `<div class="flab">${WHO[w]} · ${S.by[w]}년생</div><p class="hint" style="margin:0">이미 받는 나이(${CAw(w)}세)가 지나서 그대로 계산해요.</p>`;
             return `<div class="flab">${WHO[w]} · ${S.by[w]}년생은 ${CAw(w)}세부터</div>${seg('ns_' + w, [['normal', CAw(w) + '세부터'], ['early', '일찍'], ['late', '늦게']], q.m)}${hint(w, q)}`; }).join('')}`; },
       bind: () => { const one = NSW().length === 1 && !S.couple;
-        if (one) { on('ns0', () => { NSQ('me').m = 'normal'; go(1); }); on('ns1', () => { NSQ('me').m = 'early'; render(); }); on('ns2', () => { NSQ('me').m = 'late'; render(); }); }
+        if (one) { on('ns0', () => { NSQ('me').m = 'normal'; render(); }); on('ns1', () => { NSQ('me').m = 'early'; render(); }); on('ns2', () => { NSQ('me').m = 'late'; render(); }); }
         else people().forEach(w => bindSeg('ns_' + w, v => { NSQ(w).m = v; render(); }));
         ROOT.querySelectorAll('[data-nsd]').forEach(b => b.onclick = () => { const q = NSQ(b.dataset.nsd); q.y = Math.max(1, q.y - 1); render(); });
         ROOT.querySelectorAll('[data-nsu]').forEach(b => b.onclick = () => { const q = NSQ(b.dataset.nsu); q.y = Math.min(5, q.y + 1); render(); }); },
@@ -170,7 +171,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           ${q.on ? `<div class="mis">${mini('wa_' + w, q.amt, '만원', q.kind === '근로' ? '한 달 월급(세전)' : '한 달 순수입')}${mini('wt_' + w, q.to, '세', '몇 살까지')}</div>
           <p class="hint">${q.kind === '근로' ? '세금 떼기 전 월급이에요.' : '매출에서 재료비·가게 임대료·인건비 같은 경비를 뺀 돈이에요. 종합소득세 신고서의 <b>소득금액</b>과 같아요. 3.3% 떼고 받는 프리랜서라면 받은 돈에서 일에 쓴 돈을 빼 주세요.'}</p>` : ''}`; })() : ''}
         <div class="err" id="err" hidden></div>`; },
-      bind: () => { on('w0', () => { S.work = false; go(1); }); on('w1', () => { S.work = true; if (!S.couple) S.wk.me.on = true; render(); });
+      bind: () => { on('w0', () => { S.work = false; render(); }); on('w1', () => { S.work = true; if (!S.couple) S.wk.me.on = true; render(); });
         if (!S.work) return; const w = curP(); bindTabs();
         bindSeg('wk', v => { if (v === 'none') S.wk[w].on = false; else { S.wk[w].on = true; S.wk[w].kind = v; } render(); });
         inp('wa_' + w, v => S.wk[w].amt = v); inp('wt_' + w, v => S.wk[w].to = v); },
@@ -233,7 +234,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         <div class="opts">${opt('iv2', S.invest === 'def', '잘 모르겠어요 · 기본값으로', '아래 값으로 계산하고, 나중에 설정에서 바꿀 수 있어요')}
         ${S.invest === 'def' || true ? `<div class="defv"><div><span>일반 증권 계좌</span><b>수익률 6% · 배당 1.5%</b></div><div><span>ISA</span><b>수익률 6%</b></div><div><span>연금저축·IRP</span><b>수익률 4.5%</b></div></div>` : ''}
         ${opt('iv0', S.invest === 'all', '모든 계좌를 같게', '한 번만 넣어요. 확인 화면에서 계좌별로 고칠 수 있어요')}${opt('iv1', S.invest === 'per', '계좌마다 넣기', '계좌마다 갖고 있는 것이 다를 때')}</div>`,
-      bind: () => { on('iv2', () => { S.invest = 'def'; go(1); }); on('iv0', () => { S.invest = 'all'; go(1); }); on('iv1', () => { S.invest = 'per'; go(1); }); }, ok: () => !!S.invest},
+      bind: () => { on('iv2', () => { S.invest = 'def'; render(); }); on('iv0', () => { S.invest = 'all'; render(); }); on('iv1', () => { S.invest = 'per'; render(); }); }, ok: () => !!S.invest},
     investAll: {
       html: () => holdHtml('갖고 있는 것을<br>나눠서 알려 주세요', '모든 투자 계좌에 똑같이 넣어요. 하나만 있으면 한 줄만 쓰면 돼요.', S.hold, 'g', true),
       bind: () => holdBind(S.hold, 'g'), ok: () => holdOk(S.hold)},
@@ -254,7 +255,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         <div class="opts">${opt('sv0', S.saveMode === 'def', '잘 모르겠어요 · 지금 투자 계좌 비율대로', '현금 통장에는 넣지 않는다고 보고 계산해요')}
         <div class="defv">${d.map(x => `<div><span>${esc(x.a.n)}</span><b>${won(x.v)} · ${x.p}%</b></div>`).join('')}</div>
         ${opt('sv1', S.saveMode === 'set', '직접 나누기', '계좌마다 넣는 비율을 정해요')}</div>`; },
-      bind: () => { on('sv0', () => { S.saveMode = 'def'; go(1); }); on('sv1', () => { S.saveMode = 'set'; go(1); }); }, ok: () => !!S.saveMode},
+      bind: () => { on('sv0', () => { S.saveMode = 'def'; render(); }); on('sv1', () => { S.saveMode = 'set'; render(); }); }, ok: () => !!S.saveMode},
     saveSplit: {
       html: () => `<h1 class="q">계좌마다 몇 %씩<br>넣나요?</h1><p class="qs">1년 ${won(S.saving)} 기준이에요. 넣지 않는 계좌는 비워 두세요.</p>
         <div class="acc">${saveRows().map(r => `<div class="sr"><span><b>${esc(r.n)}</b><small id="ssw${r.id}">${r.k} · ${S.saveShare[r.id] > 0 ? '1년에 ' + won(S.saving * S.saveShare[r.id] / 100) : '넣지 않음'}</small></span>
@@ -282,7 +283,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     house: {
       html: () => `<h1 class="q">집이 있나요?</h1><p class="qs">건강보험료·세금·기초연금을 계산하는 데 써요. 세를 주고 있다면 받는 월세도 생활비에 보태요.</p>
         <div class="opts">${opt('h0', S.house === false, '없어요', '')}${opt('h1', S.house === true, '있어요', '')}</div>`,
-      bind: () => { on('h0', () => { S.house = false; go(1); }); on('h1', () => { S.house = true; go(1); }); }, ok: () => S.house != null},
+      bind: () => { on('h0', () => { S.house = false; render(); }); on('h1', () => { S.house = true; render(); }); }, ok: () => S.house != null},
     houseDetail: {
       html: () => `<h1 class="q">어떤 집인가요?</h1><p class="qs">집마다 알려 주세요. 여러 채면 "+ 집 추가"를 눌러요.</p>
         <div class="acc">${S.houses.map((h, i) => `<div class="hc"><div class="hch"><b>${houseName(i)}</b>${i ? `<button type="button" class="hdel" data-del="${i}">빼기</button>` : ''}</div>
@@ -310,12 +311,12 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     region: {
       html: () => `<h1 class="q">어디에 사나요?</h1><p class="qs">기초연금을 받을 수 있는지 계산하는 데 써요.</p>
         <div class="opts">${['대도시', '중소도시', '농어촌'].map((r, i) => opt('rg' + i, S.region === r, r, ['특별시·광역시의 구, 특례시', '도의 시, 세종시', '도의 군'][i])).join('')}</div>`,
-      bind: () => ['대도시', '중소도시', '농어촌'].forEach((r, i) => on('rg' + i, () => { S.region = r; go(1); })), ok: () => !!S.region},
+      bind: () => ['대도시', '중소도시', '농어촌'].forEach((r, i) => on('rg' + i, () => { S.region = r; render(); })), ok: () => !!S.region},
     dependent: {
       html: () => `<h1 class="q">은퇴 후 직장에 다니는<br>자녀나 가족이 있나요?</h1><p class="qs">그 가족의 건강보험 피부양자가 되면 건강보험료를 내지 않아요.</p>
         <div class="opts">${opt('dp0', S.dependent === 'yes', '있어요', '피부양자가 될 수 있는 해에는 건강보험료를 0원으로 계산해요')}${opt('dp1', S.dependent === 'no', '없어요', '지역가입자로 건강보험료를 내요')}</div>
         <p class="hint">피부양자는 소득(1년 2,000만원 이하)과 재산 조건이 있어요. 해마다 계산해서 조건에 맞는 해만 반영해요.</p>`,
-      bind: () => { on('dp0', () => { S.dependent = 'yes'; go(1); }); on('dp1', () => { S.dependent = 'no'; go(1); }); }, ok: () => !!S.dependent},
+      bind: () => { on('dp0', () => { S.dependent = 'yes'; render(); }); on('dp1', () => { S.dependent = 'no'; render(); }); }, ok: () => !!S.dependent},
     review: {
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), P = people();
         const L = [['who', `${S.couple ? '배우자와 함께' : '혼자'} · <b>${S.by.me}년생</b>${S.couple ? `, 배우자 ${S.by.sp}년생` : ''}`],
@@ -472,12 +473,15 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     if (tn) $('next').textContent = `다음: ${WHO[tn]}`; else if ($('next').textContent.startsWith('다음: ')) $('next').textContent = baseLabel;
     const er = $('err'); if (er && sc.err) { const m = sc.err(); er.hidden = !m; er.textContent = m; }
   }
+  // 12/1: 선택지를 누르면 고른 표시만 하고, 다음 질문은 항상 '다음'을 눌러야 넘어가요(눌러서 바로 넘어가는 질문이 섞여 있어 '다음'을 습관처럼 누르면 질문을 건너뛰었어요)
   function render(){
     const F = flow(), key = curKey(), sc = SCREENS[key];
     const m = $('main'); m.innerHTML = `<div class="screen">${sc.html()}</div>`;
     rtxTidy(m);   // 12/1 개편: 제목 한 줄, 긴 설명은 접기, 고르는 칩은 좌우 선택 버튼
-    $('bar').style.width = (cur / (F.length - 1) * 100) + '%';
-    $('cnt').textContent = cur && key !== 'review' ? `${cur}/${F.length - 2}` : '';
+    // 12/1: 답에 따라 뒤 질문 수가 바뀌어 '3/18'처럼 분모가 흔들려서 숫자는 빼고 막대만 둬요. 앞으로 갈 땐 줄지 않고, 뒤로 갈 땐 늘지 않아요
+    const r = cur / (F.length - 1) * 100, pct = key === 'review' ? 100 : cur > barAt.cur ? Math.max(r, barAt.pct) : cur < barAt.cur ? Math.min(r, barAt.pct) : Math.max(r, barAt.pct);
+    barAt.cur = cur; barAt.pct = pct; $('bar').style.width = pct + '%';
+    $('cnt').textContent = '';
     $('back').hidden = false;
     baseLabel = $('next').textContent = back2review && key !== 'review' && key !== 'holdEdit' && key !== 'newEdit' && !F.slice(cur + 1, F.indexOf('review')).some(k => (CHILD[key] || []).includes(k) || !SCREENS[k].ok()) ? '확인' : sc.next || '다음';
     $('skip').hidden = true;

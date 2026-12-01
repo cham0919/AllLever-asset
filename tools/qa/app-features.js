@@ -56,7 +56,7 @@ const W = +(process.argv.includes('--w') ? process.argv[process.argv.indexOf('--
     // 5) 삭제: 앱 확인 창 → 지우기
     await ev(id => editTx(id), tx.id); await wait(300); await p.click('#txDel'); await wait(300);
     const dlg = await ev(() => { const d = document.querySelector('.dlg, .dialog, [role="dialog"]'); return d ? d.innerText.slice(0, 40) : null; });
-    if (!dlg) P('삭제 확인 창이 안 보임'); else { await ev(() => { const bt = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '지우기' && x.offsetParent); bt && bt.click(); }); await wait(400); }
+    if (!dlg) P('삭제 확인 창이 안 보임'); else { await ev(() => { const bt = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '삭제' && x.offsetParent); bt && bt.click(); }); await wait(400); }
     const gone = await ev(({Y, M, id}) => !(S.years[Y].tx[M] || []).some(t => t.id === id), {Y, M, id: tx.id}); if (!gone) P('거래 삭제가 안 됨'); else OK('거래 삭제(확인 창)'); }
   // 6) 반복 거래 추가: 지난 날짜면 다음 달부터
   if (M < 12 && D > 1) {

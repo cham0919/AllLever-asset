@@ -155,7 +155,7 @@ const results = []; const check = (name, ok, info = '') => { results.push({ name
     // S7 반대 방향: B가 A 초대 (B 2026 ↔ A 2026: 같은 연도) → 변경/취소
     const link3 = await invite(B, 'a@x.com');
     await ev(A, l => { joinOpen(l); }, link3); await A.click('#jGo'); const t7 = await dialog(A, 'cancel', 6000); await A.waitForTimeout(800);
-    check('S7a 같은 연도 물어보기', (t7 || '').includes('2026년에 이미 연결된 시트가 있어요. 변경할까요?'), t7);
+    check('S7a 같은 연도 물어보기', (t7 || '').includes('2026년 시트를 바꿀까요?') && (t7 || '').includes('→'), t7);
     check('S7b 취소 → A 2026 유지', (await ev(A, () => S.gfiles.map(f => f.id).sort().join())) === 'A2025xxxxxxxx,A2026xxxxxxxx');
     s = await openShare(A); check('S7c A 공유 칸 (취소 후)', true, s.mates);
     s = await openShare(B); check('S7c2 취소했으면 B 쪽에 A 연결됨 아님', s.mates.includes('초대함'), s.mates);

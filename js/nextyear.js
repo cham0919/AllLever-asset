@@ -190,3 +190,21 @@ function nyMirrorOps(ops){
   }
   return out;
 }
+
+// 12/1: 12월 달력에서 다음 해 시트가 없으면(연결을 풀었거나 아직 못 만들었을 때) 달력 위에 작은 카드로 알려요.
+// 내가 만든·고른 시트일 때만(공유받은 사람은 주인이 만든 시트를 '연결하기' 카드로 받아요)
+function nyCalCard(y, m){
+  if (m !== 12 || S.meta.source !== 'google' || !nyTargets().includes(y + 1)) return '';
+  return `<section class="card nycard sm"><div><b>${y + 1}년 가계부가 없어요</b></div><button class="btn" data-act="nyMake" data-y="${y + 1}">만들기</button></section>`;
+}
+// 카드의 '만들기': 6시간 기다리지 않고 바로 만들어요(내 다른 기기가 이미 만든 시트가 있으면 그 시트를 연결)
+async function nyMakeNow(y){
+  if (nyBusy) return toast('시트를 만드는 중이에요');
+  let tok; try { tok = await gToken(true); } catch(e){ return toast(e.message); }
+  if (!tok) return;
+  const t = LS.get('nyTry', {}) || {}; delete t[y]; LS.set('nyTry', t);
+  busy(`${y}년 시트를 만드는 중이에요`);
+  try { await nextYearAuto(); } finally { busy(); }
+  if (!S.gfiles.some(f => f.year === y)) toast(`${y}년 시트를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요`);
+  render();
+}

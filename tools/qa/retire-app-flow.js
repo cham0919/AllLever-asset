@@ -70,6 +70,8 @@ async function run(browser, sc){
       const t = el.innerText; const attrs = [...el.querySelectorAll('[aria-label],[title],[placeholder]')].map(x => (x.getAttribute('aria-label') || '') + ' ' + (x.getAttribute('title') || '') + ' ' + (x.getAttribute('placeholder') || '')).join(' ');
       const m = (t + ' ' + attrs).match(re); return m ? (t + ' ' + attrs).slice(Math.max(0, m.index - 40), m.index + 40) : ''; }, {T, src: BAD.source});
     if (r) issue('화면', `${where}: 이상한 글자 «${r.replace(/\n/g, ' ')}»`); };
+  // 12/1: 선택지를 눌러도 넘어가지 않으니 '다음'까지 눌러요
+  const pick = async sel => { await click(sel); await nx(); };
   const stack = () => p.evaluate(() => RTX.stack.length);
   try {
     await p.goto(URL); await wait(1000);
@@ -84,7 +86,7 @@ async function run(browser, sc){
       const t = await q(); visited.push(t.slice(0, 14));
       if (/이대로계산할까요/.test(t)) break;
       if (/쓸수있을지계산해/.test(t)) { await nx(); continue; }
-      if (/누구와함께/.test(t)) { await click(sc.couple ? '#c1' : '#c0'); continue; }
+      if (/누구와함께/.test(t)) { await pick(sc.couple ? '#c1' : '#c0'); continue; }
       if (/태어났나요/.test(t)) { await fill('by_me', sc.byMe); if (sc.couple) await fill('by_sp', sc.bySp); await nx(); continue; }
       if (/몇살에/.test(t)) { for (let i = 0; i < 60; i++) { const v = +(await p.textContent(T + ' #raV')); if (v === sc.ra) break; await p.click(T + (v < sc.ra ? ' #up' : ' #dn')); } await nx(); continue; }
       if (/얼마를쓰고싶나요/.test(t)) { await fill('spend', sc.spend || 300); await nx();
@@ -93,10 +95,10 @@ async function run(browser, sc){
           // 값 유지 확인: 앞으로 가서 출생연도가 남았는지
           for (let i = 0; i < 6; i++) { const tt = await q(); if (/태어났나요/.test(tt)) { const v = await p.inputValue(T + ' #by_me'); if (+v !== sc.byMe) issue('흐름', `나갔다 오니 출생연도 사라짐(${v})`); else R.notes.push('나갔다 와도 출생연도 유지'); }
             if (/얼마를쓰고싶나요/.test(tt)) { const v = await p.inputValue(T + ' #spend'); if (+v !== (sc.spend || 300)) issue('흐름', `나갔다 오니 생활비 사라짐(${v})`); await nx(); break; }
-            if (/누구와함께/.test(tt)) { await click(sc.couple ? '#c1' : '#c0'); continue; }
+            if (/누구와함께/.test(tt)) { await pick(sc.couple ? '#c1' : '#c0'); continue; }
             await nx(); } }
         continue; }
-      if (/어떻게계산할까요/.test(t)) { await click(sc.mode === 'grow' ? '#md0' : '#md1'); continue; }
+      if (/어떻게계산할까요/.test(t)) { await pick(sc.mode === 'grow' ? '#md0' : '#md1'); continue; }
       if (/어떻게돈을버나요/.test(t)) { for (const w of sc.couple ? ['me', 'sp'] : ['me']) { const [k, a, b] = (sc.inc && sc.inc[w]) || ['none'];
           if (sc.couple) await click(`[data-pt="${w}"]`);
           await click(`[data-sg="ik"][data-v="${k}"]`); if (k === 'wage' || k === 'both') await fill('sal_' + w, a); if (k === 'biz') await fill('biz_' + w, a); if (k === 'both') await fill('biz_' + w, b); }
@@ -104,15 +106,15 @@ async function run(browser, sc){
       if (/퇴직금을받나요/.test(t)) { for (const w of ['me', 'sp']) { if (!(await p.$(`${T} [data-sv="${w}"]`))) continue; sevSeen.add(w); const [m, yrs, amt] = (sc.sev && sc.sev[w]) || ['no'];
           await click(`[data-sv="${w}"][data-v="${m}"]`); if (m === 'yes') { await fill('sy_' + w, yrs); if (amt) { await click(`[data-su="${w}"]`); await fill('sa_' + w, amt); } } }
         await shot('severance'); await nx(); continue; }
-      if (/국민연금예상액/.test(t)) { if (sc.nps === 'know') { await click('#n0'); for (const w of sc.couple ? ['me', 'sp'] : ['me']) await fill('na_' + w, sc.npsAmt[w]); await nx(); } else await click('#n1'); continue; }
+      if (/국민연금예상액/.test(t)) { if (sc.nps === 'know') { await click('#n0'); for (const w of sc.couple ? ['me', 'sp'] : ['me']) await fill('na_' + w, sc.npsAmt[w]); await nx(); } else await pick('#n1'); continue; }
       if (/몇년내게/.test(t)) { await nx(); continue; }
       if (/언제부터받을까요/.test(t)) {
-        if (await p.$(`${T} #ns0`)) { const [m, y] = sc.npsStart; if (m === 'normal') { await click('#ns0'); continue; } await click(m === 'early' ? '#ns1' : '#ns2'); for (let i = 1; i < y; i++) await click('[data-nsu="me"]'); await nx(); continue; }
+        if (await p.$(`${T} #ns0`)) { const [m, y] = sc.npsStart; if (m === 'normal') { await pick('#ns0'); continue; } await click(m === 'early' ? '#ns1' : '#ns2'); for (let i = 1; i < y; i++) await click('[data-nsu="me"]'); await nx(); continue; }
         // 부부(1.0.58): 사람마다 한 줄 선택. 배우자는 npsStartSp(없으면 정해진 나이)
         for (const [w, q] of [['me', sc.npsStart], ['sp', sc.npsStartSp || ['normal']]]) { if (!(await p.$(`${T} [data-sg="ns_${w}"]`))) continue;
           await click(`[data-sg="ns_${w}"][data-v="${q[0]}"]`); for (let i = 1; i < (q[1] || 1); i++) await click(`[data-nsu="${w}"]`); }
         await nx(); continue; }
-      if (/버는돈이있나요/.test(t)) { if (!sc.work) { await click('#w0'); continue; } await click('#w1');
+      if (/버는돈이있나요/.test(t)) { if (!sc.work) { await pick('#w0'); continue; } await click('#w1');
         for (const w of sc.couple ? ['me', 'sp'] : ['me']) { if (sc.couple) await click(`[data-pt="${w}"]`); const x = sc.work[w];
           if (!x) { if (sc.couple) await click('[data-sg="wk"][data-v="none"]'); continue; }
           await click(`[data-sg="wk"][data-v="${x[0]}"]`); await fill('wa_' + w, x[1]); await fill('wt_' + w, x[2]); }
@@ -130,27 +132,27 @@ async function run(browser, sc){
         for (const i of ids) { if (sc.pension === 'fill') { await fill('sv' + i, 1000); await fill('nd' + i, 300); } else await click(`[data-pu="${i}"]`); }
         await nx(); continue; }
       if (/넣은원금/.test(t)) { const ids = await p.$$eval(T + ' [data-bu]', bs => bs.map(b => b.dataset.bu)); for (const i of ids) { if (sc.basis === 'fill') await fill('bs' + i, 1000); else await click(`[data-bu="${i}"]`); } await nx(); continue; }
-      if (/수익률과배당률은/.test(t)) { await click(sc.invest === 'all' ? '#iv0' : sc.invest === 'per' ? '#iv1' : '#iv2'); continue; }
+      if (/수익률과배당률은/.test(t)) { await pick(sc.invest === 'all' ? '#iv0' : sc.invest === 'per' ? '#iv1' : '#iv2'); continue; }
       if (/나눠서알려주세요/.test(t)) { await fill('gw0', 60); await fill('gr0', 9); await fill('gd0', 0.5); await click('#hadd'); await fill('gw1', 40); await fill('gr1', 6); await fill('gd1', 3.5); await nx(); continue; }
       if (/계좌마다수익률과/.test(t)) { const eds = await p.$$eval(T + ' [data-ed]', bs => bs.map(b => b.dataset.ed));
         if (eds.length) { await click(`[data-ed="${eds[0]}"]`); await click('[data-le="0"]'); await p.fill(T + ' #sr', '8'); await p.click(T + ' #sok'); await wait(100); await nx(); }
         await nx(); continue; }
-      if (/어느계좌에넣나요/.test(t)) { await click(sc.saveMode === 'set' ? '#sv1' : '#sv0'); continue; }
+      if (/어느계좌에넣나요/.test(t)) { await pick(sc.saveMode === 'set' ? '#sv1' : '#sv0'); continue; }
       if (/몇%씩/.test(t)) { const ids = await p.$$eval(T + ' [id^="ss"]', xs => xs.filter(x => x.tagName === 'INPUT').map(x => x.id.slice(2)));
         const share = ids.map((_, j) => j === 0 ? 100 - 10 * (ids.length - 1) : 10); for (let j = 0; j < ids.length; j++) await fill('ss' + ids[j], share[j]); await nx(); continue; }
       if (/새로넣는돈으로/.test(t) && await p.$(T + ' [data-nb]')) { if (sc.newHold) { const nb = await p.$eval(T + ' [data-nb]', b => b.dataset.nb); await click(`[data-nb="${nb}"]`);
           const t2 = await q(); if (/새로넣는돈으로/.test(t2) && await p.$(T + ' #nw0')) { await fill('nw0', 100); await fill('nr0', 11); await fill('nd0', 0); } else { await click('[data-le="0"]'); if (await p.$(T + ' #sr')) { await p.fill(T + ' #sr', '10'); await p.click(T + ' #sok'); await wait(100); } }
           await nx(); }
         await nx(); continue; }
-      if (/집이있나요/.test(t)) { await click(sc.house ? '#h1' : '#h0'); continue; }
+      if (/집이있나요/.test(t)) { await pick(sc.house ? '#h1' : '#h0'); continue; }
       if (/어떤집인가요/.test(t)) { for (let i = 0; i < sc.house.length; i++) { const h = sc.house[i]; if (i) await click('#hadd');
           await fill('hp' + i, h.pub); if (h.since) await fill('hs' + i, h.since);
           if (sc.couple && h.o) { await click(`[data-ho="${i}"][data-v="${h.o}"]`); if (h.js != null) await fill('hj' + i, h.js); }
           const use = h.use || 'live'; await click(`[data-hu="${i}"][data-v="${use}"]`);
           if (use === 'rent') { await fill('hr' + i, h.rent); await fill('hd' + i, h.dep); if (h.reg) await click(`[data-hreg="${i}"]`); if (h.exp != null) { await click(`[data-hxu="${i}"]`); await fill('hx' + i, h.exp); } } }
         await shot('house'); await nx(); continue; }
-      if (/어디에사나요/.test(t)) { await click('#rg' + (sc.region || 0)); continue; }
-      if (/가족이있나요/.test(t)) { await click(sc.dependent === 'yes' ? '#dp0' : '#dp1'); continue; }
+      if (/어디에사나요/.test(t)) { await pick('#rg' + (sc.region || 0)); continue; }
+      if (/가족이있나요/.test(t)) { await pick(sc.dependent === 'yes' ? '#dp0' : '#dp1'); continue; }
       issue('흐름', '모르는 화면: ' + t); if (!(await nx())) break;
     }
     R.visited = visited.length;

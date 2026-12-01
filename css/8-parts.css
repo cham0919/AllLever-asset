@@ -187,3 +187,19 @@ button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;fo
 /* 검색 */
 .sfield.card{padding:0 6px 0 14px}
 #sres .eseg{margin:4px 0 10px}
+/* 12/1 자동 점검: 누르는 칸을 30px 이상으로 (보이는 위치는 그대로 — 안쪽 여백을 늘리고 바깥 여백을 그만큼 빼요) */
+.fr .an{padding:8px 0;margin:-8px 0}
+.frow .an{padding:10px 0;margin:-6px 0}
+button.fgrp{padding:8px 0;margin-top:8px;margin-bottom:-2px}button.fgrp:first-child{margin-top:-6px}
+.tgl{width:50px;height:30px;border-radius:15px}.tgl:after{top:4px;left:4px}.tgl:checked:after{transform:translateX(20px)}
+.hl-link{padding:8px 0;margin:-8px 0}
+.bedit{padding:8px 0;margin:-6px 0}
+.sfield input{align-self:stretch}
+.pk2-r .pr-h button{padding:10px 0 10px 12px;margin:-10px 0}
+.mvon{margin:-10px 0;padding:10px 0 10px 10px}
+.scopeseg button{position:relative}.scopeseg button::before{content:'';position:absolute;inset:-4px -10px 0}
+/* 12/1 자동 점검: 글자 크게(1.3배)·큰 숫자에서 홈 '월평균 증가'가 화면 밖으로 나가지 않게, 자산 구성 %가 '100 / %'로 끊기지 않게 */
+.hr3{grid-template-columns:repeat(3,minmax(0,1fr))}.hr3 b{display:block;overflow-wrap:anywhere}
+.hmix em{white-space:nowrap}
+/* 12/1: 스크롤하면 위 머리(월 이동 줄) 아래로 들어가는 칸이 반쯤 잘린 채 보이지 않게, 머리 아래에 바탕색으로 사라지는 띠 */
+.top::after{content:'';position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--bg),transparent);pointer-events:none;opacity:0;transition:opacity .15s}html.scrolled .top::after{opacity:1}

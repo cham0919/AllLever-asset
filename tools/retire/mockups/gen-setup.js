@@ -58,7 +58,7 @@ details.asm{margin-top:14px;border-radius:16px;background:var(--card);padding:0 
 .hint.bad{color:var(--bad);font-weight:700}
 .tax3{margin-top:18px;display:flex;flex-direction:column;gap:8px}.tax3 div{padding:12px 14px;border-radius:12px;background:var(--card)}.tax3 b{display:block;font-size:15px}.tax3 span{display:block;font-size:14px;color:var(--sub);margin-top:2px;line-height:1.5}
 .defv{margin:-2px 0 4px;padding:12px 16px;border-radius:14px;background:var(--chip);display:flex;flex-direction:column;gap:6px}.defv div{display:flex;justify-content:space-between;gap:8px;font-size:14px}.defv span{color:var(--sub)}.defv b{font-weight:700}
-.skip[hidden]{display:none}.conv{min-height:22px;margin-top:6px;font-size:16px;font-weight:700;color:var(--accent)}.skip{display:block;margin:10px auto 0;border:0;background:none;color:var(--sub);font-size:15px;cursor:pointer}
+.skip[hidden]{display:none}.conv{min-height:22px;margin-top:6px;font-size:16px;font-weight:700;color:var(--accent)}.skip{display:block;margin:-2px auto -12px;padding:12px 20px;border:0;background:none;color:var(--sub);font-size:15px;cursor:pointer}
 .back:focus-visible,.next:focus-visible,.opt:focus-visible,.chips button:focus-visible,.stepper button:focus-visible,.ac button:focus-visible,.sline:focus-visible,.kinds button:focus-visible,.skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .screen{animation:in .28s ease}@keyframes in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.screen{animation:none}.prog i{transition:none}}

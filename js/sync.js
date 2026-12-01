@@ -115,6 +115,32 @@ function locatePrin(V){
     rows.push({row: i + 1, big: b, mid: str(r[1]), small: str(r[2]), r}); }
   return end && col[1] != null ? {rows, col, end} : null;
 }
+// 시트 '자산관리'의 '중분류 표'(요약 아래, 대분류·중분류·(빈칸)·1월~12월 SUMIFS): 위 표에 있는 중분류가 빠져 있으면 표 끝에 줄을 넣어요 (12/1)
+// 표를 못 찾으면(직접 지운 시트 등) 아무것도 안 해요. 실패해도 저장에는 영향 없어요.
+function locateMidTable(V){
+  const h = (V || []).findIndex(r => str((r || [])[0]) === '대분류' && str((r || [])[1]) === '중분류' && str((r || [])[2]) === ''); if (h < 0) return null;
+  const col = {}; (V[h] || []).forEach((c, i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) col[+mm[1]] = i; });
+  const rows = []; let i = h + 1;
+  for (; i < V.length; i++){ const r = V[i] || [], b = str(r[0]); if (!BIGS.includes(b)) break; rows.push({row: i + 1, big: b, mid: str(r[1])}); }
+  return col[1] != null ? {h: h + 1, rows, end: i + 1, col} : null;
+}
+async function midTableFix(fileId, tok){
+  try {
+    const [V] = await readRanges(fileId, [`'자산관리'!A1:O600`], tok), L = locateAsset(V), T = locateMidTable(V); if (!L || !L.marker || !T) return 0;
+    const want = []; for (const r of L.rows) if (!want.some(w => w.big === r.big && w.mid === r.mid)) want.push({big: r.big, mid: r.mid});
+    const miss = want.filter(w => !T.rows.some(t => t.big === w.big && t.mid === w.mid)); if (!miss.length) return 0;
+    const top = L.rows.length ? L.rows[0].row : L.marker, end = L.marker; let at = T.end;
+    for (const w of miss){
+      await insertRow(fileId, '자산관리', at, tok);
+      const f = Object.entries(T.col).sort((a, z) => a[0] - z[0]).map(([, c]) => { const C = colL(c);
+        return `=SUMIFS(${C}$${top}:${C}$${end},$A$${top}:$A$${end},$A${at},$B$${top}:$B$${end},$B${at})`; });
+      const c0 = colL(Math.min(...Object.values(T.col))), c1 = colL(Math.max(...Object.values(T.col)));
+      await writeCells(fileId, [{range: `'자산관리'!A${at}:B${at}`, values: [[w.big, w.mid]]}, {range: `'자산관리'!${c0}${at}:${c1}${at}`, values: [f]}], tok, 'USER_ENTERED');
+      at++;
+    }
+    return miss.length;
+  } catch(e){ console.warn('mid table', e?.message); return 0; }
+}
 // 원금 줄의 대분류·중분류·소분류 수식 (위 표 topRow 줄을 따라가요)
 const prinRefs = top => ['A', 'B', 'C'].map(c => `=IF($${c}${top}="","",$${c}${top})`);
 let sheetIds = {};   // fileId → {시트이름: sheetId}
@@ -137,6 +163,16 @@ async function insertCells(fileId, title, rowNum, c0, c1, n, tok, fmtRow = rowNu
   const dst = g(rowNum - 1, rowNum - 1 + n), src = g(fmtRow - 1, fmtRow), requests = [{insertRange: {range: dst, shiftDimension: 'ROWS'}}];
   if (fmtRow >= 1 && fmtRow < rowNum) for (const pasteType of ['PASTE_FORMAT', 'PASTE_DATA_VALIDATION']) requests.push({copyPaste: {source: src, destination: dst, pasteType}});
   await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests})}, tok);
+}
+// 금액 칸에 시트와 같은 쉼표 서식(#,##0, 0은 '-')을 넣어요. 실패해도 저장은 그대로 (서식만이라)
+const AMT_FMT = '#,##0;-#,##0;"-"';
+async function amtFormat(fileId, title, spans, tok){
+  try {
+    const sid = await sheetIdOf(fileId, title, tok); if (sid == null) return;
+    const requests = spans.map(([r0, r1, c]) => ({repeatCell: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1},
+      cell: {userEnteredFormat: {numberFormat: {type: 'NUMBER', pattern: AMT_FMT}}}, fields: 'userEnteredFormat.numberFormat'}}));
+    await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests})}, tok);
+  } catch(e){ console.warn('amount format', e?.message); }
 }
 async function writeCells(fileId, data, tok, input = 'RAW'){
   if (!data.length) return;
@@ -227,6 +263,7 @@ async function flushQueue(interactive){
         if (!L.rows.some(r => r.big === op.big && r.mid === op.mid && r.small === op.small)){
           await insertRow(op.fileId, '자산관리', L.marker, tok);
           await writeCells(op.fileId, [{range: `'자산관리'!A${L.marker}:C${L.marker}`, values: [[op.big, op.mid, op.small]]}], tok);
+          if (!L.rows.some(r => r.big === op.big && r.mid === op.mid)) await midTableFix(op.fileId, tok);   // 새 중분류면 시트 '중분류 표'에도 한 줄
         }
       }
       S.queue = S.queue.filter(o => o !== op); saveQueue(); saved++;
@@ -270,9 +307,12 @@ async function flushQueue(interactive){
         await insertCells(fileId, title, C.txEnd + 1, C.tx, C.tx + TX_COLS, k, tok, C.txEnd);
         C.txEnd += k;
       }
-      if (ops.some(o => o.t === 'tx')){ const b = block(C.tx, C.txH, TX_COLS, tx.map(txRow), Math.min(usedTx, txCap(C))); if (b) data.push(b); }
-      if (reps){ const b = block(C.rep, C.repH, REP_COLS, reps.map(repRow), Math.min(usedRep, repCap(C))); if (b) data.push(b); }
+      const fmt = [];   // 금액 칸 쉼표 서식(12/1): 블록을 다시 쓰면 줄이 밀려 서식 없는 칸에 금액이 들어가는 일이 있어요
+      if (ops.some(o => o.t === 'tx')){ const b = block(C.tx, C.txH, TX_COLS, tx.map(txRow), Math.min(usedTx, txCap(C))); if (b){ data.push(b); fmt.push([C.txH + 1, C.txH + 1 + b.values.length, C.tx + 4]); } }
+      if (reps){ const b = block(C.rep, C.repH, REP_COLS, reps.map(repRow), Math.min(usedRep, repCap(C))); if (b){ data.push(b); fmt.push([C.repH + 1, C.repH + 1 + b.values.length, C.rep + 4]); } }
+      if (C.bud >= 0) for (const op of ops) if (op.t === 'cat'){ const hit = L.rows.filter(r => r.kind === op.kind && r.name === op.name)[0]; if (hit) fmt.push([hit.row - 1, hit.row, C.bud]); }
       await writeCells(fileId, data, tok);
+      if (fmt.length) await amtFormat(fileId, title, fmt, tok);
       const Yl = S.yAll?.[ops[0].y], mk = ops[0].src === 'p';   // 다른 기기·시트에서 넣은 거래도 화면에 바로 반영 (개인 시트면 그쪽만 바꿔요)
       if (Yl?.txMode && ops.some(o => o.t === 'tx')){ const mm = ops[0].m, side = t => isP(t.name) === mk, mark = x => ({...x, name: mk ? pOn(x.name) : x.name});
         Yl.tx[mm] = [...(Yl.tx[mm] || []).filter(t => !side(t)), ...tx.map(mark)]; if (reps) Yl.reps[mm] = [...(Yl.reps[mm] || []).filter(r => !side(r)), ...reps.map(mark)];
@@ -395,4 +435,14 @@ function openPending(){
     });
   };
   draw();
+}
+// 앱을 연 뒤: 내 시트(공유받은 시트 말고)의 '중분류 표'에 빠진 중분류를 채워요. 파일마다 하루 한 번만 확인해요 (12/1)
+async function midFixAuto(){
+  if (S.meta.source !== 'google' || !navigator.onLine) return;
+  const seen = LS.get('midFix', {}) || {}, now = Date.now();
+  const files = S.gfiles.filter(f => f.year && (f.mime || MIME_SHEET) === MIME_SHEET && !f.ro && !f.gone && !f.newer && !(typeof isJoinedFile === 'function' && isJoinedFile(f.id)) && now - (seen[f.id] || 0) > 864e5);
+  if (!files.length) return;
+  let tok; try { tok = await gToken(false); } catch(e){ return; } if (!tok) return;
+  for (const f of files){ seen[f.id] = now; await midTableFix(f.id, tok); }
+  LS.set('midFix', seen);
 }

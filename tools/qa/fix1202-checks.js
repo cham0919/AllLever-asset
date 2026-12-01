@@ -1,0 +1,61 @@
+// 12/2 고친 것 점검: 날짜 합계에 저축 포함 · 자산 구성 범례(값 없는 분류 빼기) · 스크롤 띠 · 메모칸 커서 끝 · 시트 금액 쉼표 서식 · 시트 '중분류 표' 채우기
+// 실행: (서버) python3 -m http.server 8811 & → node tools/qa/fix1202-checks.js
+'use strict';
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({viewport: {width: 412, height: 915}});
+  const errs = [], PR = [], OKS = [], P = m => PR.push(m), OK = m => OKS.push(m); p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(800);
+  await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(600);
+  await p.evaluate(async () => { await xlsxReady(); const ys = {}; for (const f of ['demo2025.xlsx', 'demo.xlsx']){ const md = parseWorkbook(await (await fetch(f)).arrayBuffer()); ys[md.year] = md; } finishOb(); setYears(ys, {source: 'demo'}); render(); });
+
+  // 1) 날짜 합계: 저축만 있는 날도 0원이 아니에요
+  const d = await p.evaluate(async () => { const Y = S.years[2026], m = 3, d = 9;
+    Y.tx[m] = (Y.tx[m] || []).filter(t => t.d !== d); Y.tx[m].push({id: 'Tsv', d, kind: '저축', name: '적금', sub: '', amt: 300000, pay: '', memo: ''}); recalcMonth(Y, m);
+    S.year = 2026; S.month.budget = m; go('budget'); S.sel = {y: 2026, m, d}; render(); await new Promise(r => setTimeout(r, 300));
+    const c = document.querySelector(`[data-day$="-${d}"], [data-day="${d}"]`); c?.click(); await new Promise(r => setTimeout(r, 300));
+    return document.querySelector('.dayhead .num')?.textContent || ''; });
+  if (d !== '-300,000원') P('저축만 있는 날 합계 ' + d); else OK('날짜 합계에 저축 포함: 저축 300,000원만 있는 날 → -300,000원');
+
+  // 2) 자산 구성 변화: 값이 없는 분류는 범례·막대에서 빠져요
+  const lg = await p.evaluate(async () => { go('asset'); render(); await new Promise(r => setTimeout(r, 600));
+    const ch = Chart.getChart(document.getElementById('cMix')); return ch ? ch.data.datasets.map(x => [x.label, x.data.some(v => v)]) : null; });
+  if (!lg || !lg.length || lg.some(([, has]) => !has)) P('범례 ' + JSON.stringify(lg)); else OK(`자산 구성 변화 범례: 값이 있는 분류만 ${lg.length}개`);
+
+  // 3) 스크롤하면 머리 아래 띠
+  const sc = await p.evaluate(async () => { go('budget'); render(); await new Promise(r => setTimeout(r, 300)); window.scrollTo(0, 300); await new Promise(r => setTimeout(r, 200));
+    const on = document.documentElement.classList.contains('scrolled'), op = getComputedStyle(document.querySelector('.top'), '::after').opacity; window.scrollTo(0, 0); await new Promise(r => setTimeout(r, 200));
+    return {on, op, off: document.documentElement.classList.contains('scrolled')}; });
+  if (!sc.on || sc.off) P('스크롤 띠 ' + JSON.stringify(sc)); else OK('내리면 머리 아래 띠(html.scrolled), 맨 위에서는 없음');
+
+  // 4) 메모칸: 누르면 커서가 글 끝
+  const cu = await p.evaluate(async () => { document.body.insertAdjacentHTML('beforeend', '<input class="fin" id="qaMemo" value="테스트">'); const i = $('#qaMemo'); i.setSelectionRange(0, 0); i.focus(); await new Promise(r => setTimeout(r, 50)); const r = [i.selectionStart, i.value.length]; i.remove(); return r; });
+  if (cu[0] !== cu[1]) P('메모 커서 ' + cu); else OK('메모칸을 누르면 커서가 글 끝(이어 쓰면 뒤에 붙음)');
+
+  // 5·6) 시트 쓰기: 금액 서식 요청 · 중분류 표 채우기 (구글 요청은 가짜로)
+  const sh = await p.evaluate(async () => {
+    const calls = [], V = [['2026년 자산관리'], [], ['대분류', '중분류', '소분류', '1월', '2월'], ['유동자산', '저축', '통장', 1, 2], ['유동자산', 'GOLD', 'GOLD', 3, 4], ['유동자산', '코인', '코인', 0, 0], ['▲ 항목 추가 시 이 행 위에 행 삽입'], [],
+      ['요약'], [], ['대분류', '중분류', '', '1월', '2월'], ['유동자산', '저축', '', '=x', '=x'], ['중분류를 새로 만들었다면 …']];
+    const g0 = window.gFetch; window.gFetch = async (url, opt = {}) => { calls.push({url, body: opt.body ? JSON.parse(opt.body) : null});
+      if (url.includes('values:batchGet')) return {json: async () => ({valueRanges: [{values: V}]})};
+      if (url.includes('fields=sheets.properties')) return {json: async () => ({sheets: [{properties: {title: '자산관리', sheetId: 7}}, {properties: {title: '3월', sheetId: 8}}]})};
+      return {json: async () => ({})}; };
+    sheetIds = {};
+    const n = await midTableFix('fileAAAAAAAAAAAA', 'tok');
+    const ins = calls.filter(c => c.body?.requests?.[0]?.insertDimension).map(c => c.body.requests[0].insertDimension.range.startIndex);
+    const wr = calls.filter(c => c.url.includes('values:batchUpdate')).map(c => c.body.data.map(x => [x.range, x.values[0]]));
+    calls.length = 0; await amtFormat('fileAAAAAAAAAAAA', '3월', [[27, 30, 12]], 'tok');
+    const fm = calls[0]?.body?.requests?.[0]?.repeatCell;
+    window.gFetch = g0; return {n, ins, wr, fm};
+  });
+  const w0 = sh.wr[0] || [];
+  if (sh.n !== 2 || sh.ins.join() !== '12,13' || w0[0]?.[0] !== "'자산관리'!A13:B13" || w0[0]?.[1].join() !== '유동자산,GOLD' || !/^=SUMIFS\(D\$4:D\$7,\$A\$4:\$A\$7,\$A13,\$B\$4:\$B\$7,\$B13\)$/.test(w0[1]?.[1]?.[0] || ''))
+    P('중분류 표 ' + JSON.stringify(sh));
+  else OK('중분류 표: 빠진 GOLD·코인 2줄을 표 끝(13행~)에 넣고 SUMIFS 수식(위 표 4~7행)으로 채움');
+  if (!sh.fm || sh.fm.range.startRowIndex !== 27 || sh.fm.range.startColumnIndex !== 12 || sh.fm.cell.userEnteredFormat.numberFormat.pattern !== '#,##0;-#,##0;"-"' || sh.fm.fields !== 'userEnteredFormat.numberFormat')
+    P('금액 서식 ' + JSON.stringify(sh.fm));
+  else OK('시트 금액 칸 서식: 거래 블록을 쓴 줄의 금액 열에 #,##0 서식만 다시 넣음(값은 안 건드림)');
+
+  console.log('── 확인됨 ──\n' + OKS.map(x => ' ✓ ' + x).join('\n') + '\n── 문제 ──\n' + (PR.length ? PR.map(x => ' ✗ ' + x).join('\n') : ' 없음') + '\n── 오류 ──\n' + (errs.join('\n') || ' 없음'));
+  await b.close(); process.exit(PR.length || errs.length ? 1 : 0);
+})();

@@ -3,14 +3,14 @@
 @font-face{font-family:"Pretendard Variable";font-weight:45 920;font-style:normal;font-display:swap;src:url(../fonts/PretendardVariable.subset.woff2) format("woff2-variations"),url(../fonts/PretendardVariable.subset.woff2) format("woff2")}
 @media (prefers-color-scheme: dark){html:not([data-theme="light"]){background:#15171B}body{background:#0E1013}}
 :root{
-  --bg:#F1F1EE; --card:#F9F9F6; --ink:#1E2027; --sub:#6E7178; --faint:#AFB1B5; --line:#E8E8E3;
+  --bg:#F1F1EE; --card:#F9F9F6; --ink:#1E2027; --sub:#6E7178; --faint:#7E8187; --line:#E8E8E3;
   --chip:#EBEBE6; --accent:#4A5FC1; --accent-soft:#E6E9F7; --accent-sh:rgba(74,95,193,.32);
   --up:#E5484D; --down:#4A5FC1; --income:#4A5FC1; --expense:#E5484D; --saving:#2A9D74; --repay:#7C5CFC; --fixed:#F08A3C;
   --shadow:0 1px 2px rgba(40,40,30,.04),0 4px 16px rgba(40,40,30,.04);
   --btn2:#DFDFD9; --warn:#F59E0B; --warn-soft:#FFF4E0; --warn-ink:#B76E00; --bad-soft:#FFEBEE; --bad-ink:#C62835; --good-soft:#E6F7EF; --good-ink:#137A52;
 }
 :root[data-theme="dark"]{
-  --bg:#0E1013; --card:#1A1D22; --ink:#ECEEF1; --sub:#9AA2AD; --faint:#5E6670; --line:#262A31;
+  --bg:#0E1013; --card:#1A1D22; --ink:#ECEEF1; --sub:#9AA2AD; --faint:#717984; --line:#262A31;
   --chip:#23272E; --accent:#7D8EE8; --accent-soft:#232A47; --accent-sh:rgba(0,0,0,.4);
   --up:#FF6B6F; --down:#7D8EE8; --income:#7D8EE8; --expense:#FF6B6F; --saving:#2FC48D; --repay:#9B86FF; --fixed:#FDA15A;
   --shadow:none;

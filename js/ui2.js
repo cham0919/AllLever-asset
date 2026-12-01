@@ -55,3 +55,7 @@ const KIND_DOT = {'수입': 'var(--income)', '고정비': 'var(--fixed)', '변�
 // 거래 한 줄 (날짜 칸 있는 카드형: 거래 검색·항목 상세)
 const txRow2 = (t, y, m, attrs = '') => { const wd = WD[new Date(y, m - 1, t.d).getDay()], inc = t.kind === '수입', sav = t.kind === '저축';
   return `<div class="tr2" ${attrs}><div class="td num"><b>${t.d}</b><small>${wd}</small></div><div class="tn"><b>${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}</b><small>${esc(t.sub || t.name)}${t.pay ? ' · ' + esc(t.pay) : ''}</small></div><b class="ta num${inc ? ' inc' : sav ? ' sav' : ''}">${inc ? '+' : ''}${fmtWon(t.amt)}</b></div>`; };
+// 12/1: 글이 있는 입력칸(메모 등, 오른쪽 정렬)을 누르면 커서를 글 끝으로 — 이어 쓰면 앞에 붙던 문제
+document.addEventListener('focusin', e => { const t = e.target;
+  if (!t?.matches?.('input.fin') || !t.value) return;
+  setTimeout(() => { try { if (document.activeElement === t){ const n = t.value.length; t.setSelectionRange(n, n); } } catch(_){} }, 0); });

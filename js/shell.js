@@ -327,3 +327,5 @@ function updateStatus(){
 }
 let toastT; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }
 
+// 12/1: 화면을 내렸을 때만 위 머리 아래 사라지는 띠를 보여요 (css 8-parts .top::after)
+window.addEventListener('scroll', () => document.documentElement.classList.toggle('scrolled', window.scrollY > 4), {passive: true});

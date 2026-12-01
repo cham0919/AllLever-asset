@@ -16,7 +16,7 @@ const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
 .rtx.rtx.rtx[data-p] :focus:not(:focus-visible){outline:none}   /* 손가락으로 누른 뒤 남는 테두리는 숨기고, 키보드로 옮길 때만 보여요 */
 .rtx.rtx.rtx[data-p] .bar{top:0}
 .rtx.rtx.rtx[data-p="setup"] .top{position:sticky;top:0;z-index:6;background:var(--bg)}   /* 입력 화면 위 줄(뒤로·진행 막대)도 스크롤해도 남게 */   /* 화면 층이 이미 상태바 높이만큼 비워 둬서, 위 막대는 맨 위에 붙여요 */
-.rtx.rtx[data-p] .bar .rbk{width:64px;border:0;background:none;padding:0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx.rtx[data-p] .bar .rbk.r{text-align:right}
+.rtx.rtx[data-p] .bar .rbk{width:64px;border:0;background:none;padding:12px 0;margin:-12px 0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx.rtx[data-p] .bar .rbk.r{text-align:right}
 .rtx.rtx[data-p] .asm button.rw{width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;padding:0;cursor:pointer;text-align:left}.rtx.rtx[data-p] .asm button.rw b i{font-style:normal;font-size:14px;font-weight:700;color:var(--sub);margin-left:10px}.rtx.rtx[data-p] .asm button.rw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rtx.rtx[data-p] .bar .rbk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}`;
 function rtxStyle(p){

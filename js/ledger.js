@@ -125,7 +125,7 @@ function viewCal(){
   for (let dt = R.s; dt <= R.e; dt = addD(dt, 1)){ const d = dt.getDate(), k = key(dt), p = per[k];
     cells += `<button class="d${+dt === +sel ? ' sel' : ''}${+dt === +t0 ? ' today' : ''}${dt > t0 ? ' fut' : ''}" data-day="${k}"><span>${!R.cal && d === 1 ? `<em class="cmk">${dt.getMonth() + 1}월</em>` : ''}${d}</span>${p && p.i ? `<small class="inc">+${calAmt(p.i)}</small>` : ''}${p && p.e ? `<small class="exp">-${calAmt(p.e)}</small>` : ''}${p && p.s ? `<small class="sav">${calAmt(p.s)}</small>` : ''}</button>`; }
   const dayT = T.filter(t => +t._dt === +sel).sort((a, z) => (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
-  const dSum = dayT.reduce((a, t) => a + (t.kind === '수입' ? t.amt : t.kind === '저축' ? 0 : -t.amt), 0);
+  const dSum = dayT.reduce((a, t) => a + (t.kind === '수입' ? t.amt : -t.amt), 0);   // 12/1: 저축도 넣어요(시트 달력처럼 수입 +, 지출·저축 −). 저축만 있는 날이 0원으로 보이지 않게
   $('#view').innerHTML = bsegHtml() + (typeof nyCalCard === 'function' ? nyCalCard(y, m) : '') + `
   <section class="card"><div class="sum3 num"><div>수입<b class="inc">${money(b.income)}</b></div><div>지출<b class="exp">${money(b.expense)}</b></div><div>저축<b class="sav">${money(b.save)}</b></div></div>${bs.total ? budStrip(bs) : ''}</section>
   <section class="card calcard"><div class="cal num">${cells}</div></section>

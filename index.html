@@ -52,7 +52,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .top h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0}
 .icon-btn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow)}
 .icon-btn svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.icon-btn.spin svg{animation:spin 1s linear infinite}
+.icon-btn .ld{display:none}.icon-btn.spin svg:not(.ld){display:none}.icon-btn.spin .ld{display:block;width:24px;height:24px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .status{font-size:12px;color:var(--sub);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw;line-height:1.25}
 .status:empty{display:none}
@@ -396,11 +396,14 @@ main:has(.fab){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .busy{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s}
 .busy.on{opacity:1;pointer-events:auto}
 .busy .box{background:var(--card);color:var(--ink);border-radius:20px;padding:26px 28px 22px;min-width:220px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.2)}
-.busy .spin{width:36px;height:36px;margin:0 auto 14px;border-radius:50%;border:3.5px solid var(--accent-soft);border-top-color:var(--accent);animation:busySpin .8s linear infinite}
+.busy .ld{width:48px;height:48px;margin:0 auto 14px;display:block}
+/* 로딩 아이콘(12/1): 머니머슬 ₩ 동전은 가만히, 바깥 테두리가 차올랐다 비워져요 */
+.ld{overflow:visible;stroke:none!important}.ld .ldt{fill:none;stroke:var(--accent-soft);stroke-width:5}.ld .lda{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;transform-box:fill-box;transform-origin:center;animation:ldFill 1.4s ease-in-out infinite}
+.ld .ldc{fill:var(--accent)}.ld .ldw{fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
 .busy .t{font-size:16px;font-weight:700}
 .busy .s{font-size:13px;color:var(--sub);margin-top:6px}
-@keyframes busySpin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.busy .spin{animation-duration:2.4s}}
+@keyframes ldFill{0%{stroke-dasharray:4 160;transform:rotate(-90deg)}50%{stroke-dasharray:110 160;transform:rotate(90deg)}100%{stroke-dasharray:4 160;transform:rotate(270deg)}}
+@media (prefers-reduced-motion:reduce){.ld .lda{animation-duration:3.6s}}
 .spage{display:none}
 .spage.on{display:block;animation:spIn .24s cubic-bezier(.2,.8,.2,1)}
 .spage.on.back{animation-name:spBack}
@@ -884,7 +887,7 @@ button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;fo
     </div>
     <div style="display:flex;gap:8px;align-items:center;min-width:0">
       <div class="status" id="status"></div>
-      <button class="icon-btn" id="syncBtn" aria-label="동기화"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></button>
+      <button class="icon-btn" id="syncBtn" aria-label="동기화"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg><svg class="ld" viewBox="0 0 56 56" aria-hidden="true"><circle class="ldt" cx="28" cy="28" r="24"/><circle class="lda" cx="28" cy="28" r="24"/><circle class="ldc" cx="28" cy="28" r="17"/><path class="ldw" d="M20.5 20.5l3.6 15 3.9-12 3.9 12 3.6-15M18.5 25.8h19M18.5 30.2h19"/></svg></button>
       <button class="icon-btn" id="ntcBtn" aria-label="공지사항" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
       <button class="icon-btn" id="setBtn" aria-label="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
@@ -1116,7 +1119,7 @@ button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;fo
 
 <section class="sheet ed" id="ed" aria-label="입력"></section>
 <div class="toast" id="toast"></div>
-<div class="busy" id="busy" role="alertdialog" aria-live="assertive" aria-modal="true"><div class="box"><div class="spin"></div><div class="t" id="busyT">생성 중입니다</div><div class="s" id="busyS"></div></div></div>
+<div class="busy" id="busy" role="alertdialog" aria-live="assertive" aria-modal="true"><div class="box"><svg class="ld" viewBox="0 0 56 56" aria-hidden="true"><circle class="ldt" cx="28" cy="28" r="24"/><circle class="lda" cx="28" cy="28" r="24"/><circle class="ldc" cx="28" cy="28" r="17"/><path class="ldw" d="M20.5 20.5l3.6 15 3.9-12 3.9 12 3.6-15M18.5 25.8h19M18.5 30.2h19"/></svg><div class="t" id="busyT">생성 중입니다</div><div class="s" id="busyS"></div></div></div>
 
 <script src="vendor/chart.umd.min.js"></script>
 <script src="js/core.js"></script>

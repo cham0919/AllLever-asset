@@ -1,0 +1,63 @@
+// 점검을 한 번에 돌려요. 로컬 서버(8811)가 없으면 직접 띄우고, 끝나면 표로 정리해요.
+//   node tools/qa/run.js          빠른 점검(약 5분): 파일 목록 + 앱 동작 점검 + 은퇴 엔진
+//   node tools/qa/run.js all      전체(약 30분): 빠른 점검 + 은퇴 경우의 수 + 화면 깨짐 검사
+//   node tools/qa/run.js personal ledger   이름이 들어간 점검만
+// 준비: playwright가 필요해요 (npm i -D playwright 또는 전역 설치 후 NODE_PATH=$(npm root -g)).
+'use strict';
+const { spawn } = require('child_process'), http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..', '..');
+// [파일, 무엇을 보는지, 전체에서만?]
+const SUITES = [
+  ['files-check.js', '파일 목록 · 웹 저장본 이름'],
+  ['personal-checks.js', '개인 시트 · 함께/공유/개인 보기 · 거래·자산 옮기기'],
+  ['sheetup-checks.js', '시트 양식 1 → 2 옮기기'],
+  ['format-guard-checks.js', '새 양식 시트는 읽기만'],
+  ['ledger-checks.js', '가계부·자산 기본 동작'],
+  ['period-checks.js', '한 달 기준(매달 N일~)'],
+  ['nextyear-checks.js', '다음 연도 시트'],
+  ['share-scenarios.js', '공유(초대·참여·끊기)'],
+  ['widget-checks.js', '홈 화면 위젯 데이터'],
+  ['notice-checks.js', '공지사항'],
+  ['app-features.js', '화면 기능 전반'],
+  ['app-files.js', '엑셀 내보내기·가져오기'],
+  ['redesign-checks.js', '12/1 디자인 개편'],
+  ['ui1201-checks.js', '12/1 화면 정리'],
+  ['fix1201-checks.js', '12/1 고친 것'],
+  ['flow1201-checks.js', '12/1 흐름'],
+  ['retire-scenarios.js', '은퇴 엔진 시나리오 300개'],
+  ['retire-app-content.js', '은퇴 화면 내용'],
+  ['retire-app-security.js', '보안(XSS·외부 요청·저장값)'],
+  ['../retire/engine.test.js', '은퇴 엔진 단위 테스트'],
+  ['retire-improve-cases.js', '계획 개선 128경우', true],
+  ['retire-app-cases.js', '은퇴 화면 경우의 수', true],
+  ['retire-app-flow.js', '은퇴 화면 흐름 6가지', true],
+  ['retire-cases.js', '은퇴 계산 1656경우', true],
+  ['visual-sweep.js', '화면 깨짐(폭 6 × 라이트·다크)', true],
+];
+const args = process.argv.slice(2), all = args.includes('all'), names = args.filter(a => a !== 'all');
+const pick = SUITES.filter(([f, , heavy]) => names.length ? names.some(n => f.includes(n)) : (all || !heavy));
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.xlsx': 'application/octet-stream', '.webmanifest': 'application/manifest+json'};
+const up = () => new Promise(ok => { const r = http.get('http://localhost:8811/index.html', res => { res.resume(); ok(res.statusCode === 200); }); r.on('error', () => ok(false)); });
+function serve(){   // 저장소 폴더만, 읽기 전용
+  return http.createServer((q, s) => {
+    const p = path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^([/\\])+/, '') || 'index.html', f = path.join(ROOT, p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ s.writeHead(404); return s.end(); }
+    s.writeHead(200, {'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream'}); fs.createReadStream(f).pipe(s);
+  }).listen(8811, '127.0.0.1');
+}
+const run = f => new Promise(ok => { const t0 = Date.now(), c = spawn(process.execPath, [path.join(__dirname, f)], {cwd: ROOT, env: process.env}); let out = '';
+  c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
+  const to = setTimeout(() => c.kill(), 40 * 60e3);
+  c.on('close', code => { clearTimeout(to); ok({code, sec: Math.round((Date.now() - t0) / 1000), out}); }); });
+(async () => {
+  let srv = null; if (!(await up())) srv = serve();
+  const rows = []; let bad = 0;
+  for (const [f, what] of pick){
+    process.stdout.write(`… ${f} `); const r = await run(f); const ok = r.code === 0; if (!ok) bad++;
+    console.log(ok ? `✓ ${r.sec}초` : `✗ ${r.sec}초`); rows.push([ok, f, what, r.sec]);
+    if (!ok) console.log(r.out.split('\n').filter(l => /✗|Error|오류|FAIL|not ok/.test(l)).slice(0, 8).map(l => '    ' + l.slice(0, 240)).join('\n'));
+  }
+  if (srv) srv.close();
+  console.log('\n' + rows.map(([ok, f, w, s]) => `${ok ? '✓' : '✗'} ${f.padEnd(26)} ${w} (${s}초)`).join('\n'));
+  console.log(bad ? `\n${bad}개 실패` : `\n${rows.length}개 모두 통과`); process.exit(bad ? 1 : 0);
+})();

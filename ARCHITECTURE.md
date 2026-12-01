@@ -1,0 +1,123 @@
+# 코드 구조 안내
+
+머니머슬 앱 코드를 처음 보는 사람(또는 새 Claude 세션)이 10분 안에 어디를 고칠지 찾도록 정리한 문서예요.
+고치기 전에 **1. 큰 그림 → 3. 파일 지도 → 6. 고칠 때 영향 범위**를 먼저 보세요.
+
+## 1. 큰 그림
+
+- 빌드 도구 없이 `index.html`이 `css/*.css`와 `js/*.js`를 **순서대로** 읽어요. 모든 파일이 같은 전역 범위를 써요(모듈 아님).
+  - 그래서 파일을 나누거나 순서를 바꿀 때는 "읽는 순간 실행되는 코드"가 아직 안 읽힌 파일의 함수를 부르지 않는지만 조심하면 돼요. 클릭·화면 그리기처럼 나중에 실행되는 코드는 순서와 상관없어요.
+- 같은 코드를 웹(GitHub Pages, 저장소 루트)과 앱(Capacitor, `www/` 복사본)이 함께 써요.
+- 데이터 원본은 **사용자 구글 드라이브의 시트**예요(앱만 사용하기를 고르면 기기 저장). 서버는 구글 로그인 유지만 맡고 가계부 데이터는 받지 않아요.
+
+```
+구글 시트(xlsx로 내려받기) ─parseWorkbook→ 연도별 데이터 ─합치기(공유+개인)→ S.yAll ─보기(함께/공유/개인)→ S.years → render()
+                                                                         ↑
+화면에서 고치기 → commit(ops) → applyOp(S.yAll)로 화면에 바로 반영 + S.queue(저장 대기열) → flushQueue() → 시트에 쓰기
+```
+
+## 2. 꼭 알아야 할 상태 (js/core.js `S`, js/personal.js)
+
+| 이름 | 뜻 |
+|---|---|
+| `S.yAll` | 연도 → 데이터. 공유 시트 + 개인 시트를 합친 **진짜 데이터**. 바꾸기는 늘 여기에 해요 |
+| `S.years` | 지금 보기(함께/공유/개인)만 담은 사본(getter). 화면 그리기는 이걸 읽어요. 함께 보기면 `S.yAll`과 같아요 |
+| `S.model` | 지금 고른 연도(`S.year`)의 `S.years[S.year]` |
+| `S.scope` | 보기: `'all'` 함께 · `'s'` 공유 · `'p'` 개인. 가계부·자산 탭이 아니면 `'all'`로 돌아가요 |
+| `S.queue` | 시트에 아직 못 쓴 작업(op) 목록. 기기에 저장돼서 앱을 다시 열어도 이어서 저장해요 |
+| `S.gfiles` | 연결된 시트 `[{id, name, year, kind}]`. `kind: 'p'`면 개인 시트 |
+| `S.meta.source` | `'google'` · `'local'`(앱만 사용) · `'demo'`(예시로 둘러보기) · `'file'` |
+| `LS` | localStorage 감싼 것(`LS.get/set/del`). 저장 키 이름은 코드에서 `LS.get('키'` 로 찾으세요 |
+
+**개인 시트 표시(PMK)**: 개인 시트에서 온 항목·거래 이름 끝에 보이지 않는 글자 `⁣`을 붙여 공유 쪽과 구분해요.
+`isP(name)`, `pOn/pOff`, 화면 표시는 `nm(name)`(이름 + '개인' 표시). **시트에 쓸 때는 반드시 뗀 값**이 나가야 해요(`stripOp`, 테스트가 확인).
+
+## 3. 파일 지도 (읽는 순서)
+
+| 파일 | 하는 일 |
+|---|---|
+| `theme-boot.js` | 첫 화면 깜빡임 없이 다크/라이트 정하기 |
+| `css/1-base.css` ~ `css/8-parts.css` | 화면 모양. **번호 순서대로** 읽고 뒤 파일이 앞을 덮어써요. 새 공통 부품은 `8-parts.css` |
+| `js/boot-lock.js` | 앱 잠금(Face ID)을 화면보다 먼저 |
+| `js/core.js` | `S`·`LS`·포맷(`won`, `money`)·엑셀 파싱(`parseWorkbook`)·계산(`aMonth`, `bMonth`, `flowOf`)·차트 |
+| `js/personal.js` | 개인 시트: 합치기/나누기, 보기 전환, 대기열 작업 표시 붙이기·떼기, 거래·자산 옮기기 작업 만들기 |
+| `js/period.js` | 한 달 기준(매달 N일 ~) |
+| `js/views.js` · `views-analysis.js` · `views-ledger.js` · `views-asset.js` | 탭 화면 그리기: 홈 · 목표(분석) · 가계부 요약/월별 추이 · 자산 |
+| `js/shell.js` | `render()`·탭 이동(`go`)·테마·설정 화면·문의하기 |
+| `js/google.js` | 구글 로그인·토큰·`gFetch` (토큰은 메모리에만) |
+| `js/google-files.js` | 시트 내려받기(`gDownload`)·고르기·폴더·새 시트 만들기(`gMakeSheet`)·연결 목록 화면·로딩창(`busy`) |
+| `js/google-sync.js` | `syncGoogle()`: 시트들 받아 합치기, 같은 연도 정리, 새 양식 안내, 공통 클릭(`data-act`) |
+| `js/sync.js` | 저장: `commit` → `applyOp` → `flushQueue`(1 항목 줄 → 2 거래·반복·세부분류 → 3 값). `gfileOf(y, 'p'/'s')` |
+| `js/editor.js` | 전체 화면 편집(`openEd`/`closeEd`)·뒤로 가기·예산 편집·잔액 입력·자산 항목(옮기기 `assetMove`) |
+| `js/ui2.js` | 공통 부품: `segH`(선택지)·`pickSheet`(아래 고르기 창)·`popForm`(가운데 팝업)·줄 카드 `frow*` |
+| `js/ledger.js` | 가계부 공통(거래 ID·반복 거래 넣기 `applyReps`)·달력 |
+| `js/ledger-budget.js` | 예산·통계 |
+| `js/ledger-tx.js` | 거래 입력·고치기(`editTx`, 1건 옮기기)·반복 거래 관리 |
+| `js/ledger-cats.js` | 분류 관리·항목 하나의 거래 목록(`openItemTx`, 여러 건 옮기기) |
+| `js/ledger-search.js` | 거래 검색 |
+| `js/onboard.js` | 처음 시작·앱만 사용하기·엑셀 내보내기(`exportYear`) |
+| `js/native.js` | 확인창(`ask`)·앱 전용(잠금·알림·진동·기기 파일 저장) |
+| `js/notice.js` | 공지사항 |
+| `js/share.js` | 공유(초대 링크·참여·끊기). 개인 시트는 공유 목록에서 빠져요 |
+| `js/meta.js` | 숨긴 항목·중분류 홈 분류를 시트 파일 속성(appProperties)에 저장 |
+| `js/nextyear.js` | 다음 연도 시트 자동 준비·12월 카드 |
+| `js/sheetup.js` | 시트 양식 1 → 2 자동 옮기기(새 파일 복사 → 확인 → 바꾸기) |
+| `js/widget.js` | 홈 화면 위젯 데이터 |
+| `js/rules.js` | **생성 파일** 세법 수치(`tools/rules/gen.py`) — 직접 고치지 않기 |
+| `js/retire.js`, `js/retire-worker.js` | 은퇴 계산 엔진(무거운 계산은 워커) |
+| `js/retireui.js`, `js/rtx*.js` | 은퇴 설계 화면. `rtx-css.js`·`rtx-report.js`·`rtx-xlsx.js`는 **생성 파일**(`tools/retire/`) |
+| `js/rtx-dev.js` | 은퇴 테스트 모드·예시 상황(출시 앱에서는 꺼짐, 테스트가 씀) |
+| `js/main.js` | 시작(`boot`) — 맨 마지막 |
+| `sw.js` | 웹 저장본(서비스 워커). **화면 파일을 바꾸면 `SHELL` 숫자를 올려야** 웹 사용자에게 전달돼요 |
+
+## 4. 저장 작업(op) 종류 (js/sync.js `applyOp`)
+
+| `t` | 뜻 | 시트에 쓰는 단계 |
+|---|---|---|
+| `addB` `renB` `delB` | 가계부 항목 추가·이름 바꾸기·삭제 | 1 |
+| `addA` `renA` `delA` | 자산 항목 추가·바꾸기·삭제(잔액 남은 줄은 지우지 않고 숨김) | 1 |
+| `tx` | 거래 하나(`act: 'set'/'del'`) | 2 |
+| `reps` | 그 달 반복 거래 목록 통째로 | 2 |
+| `cat` | 항목의 세부분류·예산 | 2 |
+| `b` `a` `p` | 월 금액·자산 잔액·투자 원금 값 | 3 |
+
+- 개인 시트 작업은 대기열에 **표시를 뗀 값 + `src: 'p'`**로 들어가요(`commit`이 처리).
+- **옮기기**: 들어갈 시트 작업에 `mv: 키`, 원래 시트 작업에 `after: 키`를 붙이면, `mv`가 다 저장된 뒤에만 `after`를 써요(모든 단계 공통).
+
+## 5. 시트 양식
+
+- 템플릿: `template.xlsx`(공유)·`template-personal.xlsx`(개인) ← `python3 tools/build_template.py [out] [personal]`
+- '설정' C4/D4 = 양식 버전(지금 2). 앱보다 새 양식이면 읽기만 해요(`sheetFmt`, `SHEET_FMT`).
+- 개인 시트: '설정' E4/F4 = '시트 종류'/'개인'.
+- 양식을 바꾸면: `SHEET_FMT` 올리기 · `parseWorkbook`/`locate*` · `exportYear` · `sheetup.js` 옮기기 · 테스트 픽스처를 함께 봐요.
+
+## 6. 고칠 때 영향 범위
+
+| 고치는 곳 | 같이 확인할 것 | 돌릴 점검 |
+|---|---|---|
+| 화면 모양(css) | 라이트·다크, 폭 360~430 | `npm run qa -- visual`, 바뀐 화면은 눈으로 확인 |
+| `core.js` 계산(`aMonth`, `flowOf` 등) | 홈·목표·자산 숫자, 위젯 | `npm run qa` 전체 |
+| `parseWorkbook`, `sync.js` 쓰기 | 공유·개인 시트, 양식 1/2, 옮기기 | `personal` `sheetup` `format-guard` `share` |
+| `personal.js` | 표시 기호가 시트로 새지 않는지 | `personal` |
+| 가계부(`ledger*.js`) | 반복 거래, 한 달 기준, 개인 시트 | `ledger` `period` `personal` `fix1201` |
+| 공유(`share.js`) | 개인 시트 제외, 초대·끊기 | `share-scenarios` |
+| 은퇴(`retire*.js`, `rtx*.js`) | 생성 파일은 생성기에서 고치기 | `npm run qa:all` |
+| 새 js/css 파일 추가·이름 바꾸기 | `index.html` 순서, `sw.js` FILES, `SHELL` 올리기 | `files-check` |
+
+## 7. 점검 돌리기
+
+```
+npm run qa            # 빠른 점검(약 5분): 파일 목록 + 앱 동작 + 은퇴 엔진
+npm run qa:all        # 전체(약 30분): + 은퇴 경우의 수 + 화면 깨짐 검사
+npm run qa -- personal ledger   # 이름이 들어간 점검만
+node tools/qa/files-check.js    # 몇 초: 새 파일 등록·웹 저장본 이름
+```
+
+- 로컬 서버(8811)가 없으면 `run.js`가 직접 띄워요. playwright가 필요해요(`NODE_PATH=$(npm root -g)` 또는 `npm i -D playwright`).
+- 리팩토링처럼 화면이 그대로여야 하는 작업: 바꾸기 전 코드를 다른 폴더에서 8812로 띄우고 `node tools/qa/pixel-compare.js`(화면 48장 픽셀 비교).
+
+## 8. 규칙
+
+- 사용자에게 보이는 문구·디자인 규칙: 프로젝트 문서 `claude/design-rules.md`(Claude 프로젝트) — 버튼 색 #4A5FC1, 삭제 글씨 회색, 안내 문장 넣지 않기, 확인창은 한 문장.
+- 보안: 비밀값을 코드·로그에 넣지 않기, 사용자 입력·시트 값은 화면에 넣을 때 `esc()`, 외부 요청은 CSP(`index.html` 맨 위)에 있는 곳만.
+- 출시: `package.json` version과 `sw.js` SHELL을 함께 올리고, 출시 노트는 '~습니다' 문체.

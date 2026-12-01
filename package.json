@@ -6,7 +6,9 @@
   "scripts": {
     "build:web": "node tools/build-www.mjs",
     "sync": "npm run build:web && npx cap sync",
-    "assets": "npx capacitor-assets generate --ios --android --iconBackgroundColor '#F1F1EE' --iconBackgroundColorDark '#0E1013' --splashBackgroundColor '#F1F1EE' --splashBackgroundColorDark '#0E1013'"
+    "assets": "npx capacitor-assets generate --ios --android --iconBackgroundColor '#F1F1EE' --iconBackgroundColorDark '#0E1013' --splashBackgroundColor '#F1F1EE' --splashBackgroundColorDark '#0E1013'",
+    "qa": "node tools/qa/run.js",
+    "qa:all": "node tools/qa/run.js all"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",

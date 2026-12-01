@@ -1,0 +1,9 @@
+# 머니머슬 저장소 안내 (작업 시작 전에 읽기)
+
+- 코드 구조·파일 지도·영향 범위: [ARCHITECTURE.md](ARCHITECTURE.md) — 먼저 읽으세요.
+- 빌드 도구 없음: `index.html`이 `css/1~8`과 `js/*.js`를 순서대로 읽고 같은 전역 범위를 써요.
+- 화면 파일(`index.html`, `js/`, `css/`, `theme-boot.js`, 엑셀 템플릿)을 바꾸면 `sw.js`의 `SHELL` 숫자를 올리세요. 새 파일은 `index.html`과 `sw.js` FILES에 둘 다 넣으세요. → `node tools/qa/files-check.js`가 확인해요.
+- 생성 파일은 직접 고치지 말고 생성기에서: `js/rules.js`(tools/rules/gen.py), `js/rtx-css.js`·`js/rtx-report.js`·`js/rtx-xlsx.js`(tools/retire/).
+- 고친 뒤: `npm run qa`(빠른 점검), 큰 변경은 `npm run qa:all`. 화면이 그대로여야 하는 정리 작업은 `tools/qa/pixel-compare.js`.
+- 개인 시트 표시 글자(`⁣`)가 시트로 나가면 안 돼요. 시트에 쓰는 값은 `stripOp`를 거쳐요.
+- 사용자 문구는 한국어, 출시 노트는 '~습니다' 문체.

@@ -10,7 +10,8 @@
 
 | 위치 | 내용 |
 |---|---|
-| `index.html`, `js/*.js` | 앱 화면 (번들러 없이 순서대로 불러와요. 순서는 `index.html` 아래쪽) |
+| `index.html`, `css/*.css`, `js/*.js` | 앱 화면 (번들러 없이 순서대로 불러와요). 파일 지도와 고칠 때 영향 범위는 [ARCHITECTURE.md](ARCHITECTURE.md) |
+| `tools/qa/` | 점검: `npm run qa`(빠른 점검) · `npm run qa:all`(전체) |
 | `vendor/` | Chart.js, SheetJS(엑셀, 필요할 때만 불러옴), Capacitor 브리지 |
 | `ios/`, `android/` | 앱 껍데기와 직접 만든 플러그인 (`ios/App/App/WebAuthPlugin.swift`) |
 | `server/` | 로그인 유지 서버 + alllever.app 페이지 (Cloudflare Worker, D1) → [SERVER_SETUP.md](SERVER_SETUP.md) |

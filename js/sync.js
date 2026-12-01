@@ -35,6 +35,7 @@ function applyOp(years, op){
   if (op.t === 'b'){ const it = findBudget(Y, op.m, op.kind, op.name, op.idx); if (!it) return;
     if (op.f === 'memo') it.memo = op.v || ''; else { it.amt = op.v ?? 0; it.filled = op.v != null; } }
   else if (op.t === 'a'){ const a = findAsset(Y, op.big, op.mid, op.small, op.idx); if (a) a.v[op.m - 1] = op.v; }
+  else if (op.t === 'p'){ const a = findAsset(Y, op.big, op.mid, op.small, op.idx); if (a){ a.p = a.p || Array(12).fill(null); a.p[op.m - 1] = op.v; if (a.p.every(v => v == null)) delete a.p; } }
   else if (op.t === 'addB'){ for (const m of op.months){ const L = Y.budget[m] = Y.budget[m] || [];
       if (!L.some(i => i.kind === op.kind && i.name === op.name)) L.push({kind: op.kind, name: op.name, amt: 0, memo: '', filled: false, subs: [], bud: null}); } }
   else if (op.t === 'addA'){ if (!findAsset(Y, op.big, op.mid, op.small)) Y.assets.push({big: op.big, mid: op.mid, small: op.small, v: Array(12).fill(null)}); }
@@ -67,7 +68,7 @@ function commit(ops, quiet){
   }
   for (const op of ops){ op.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); op.fileId = gfileOf(op.y)?.id;
     if (op.t === 'renA' || op.t === 'delA'){   // 아직 저장 안 된 같은 항목의 잔액 입력: 이름을 따라가거나(바꾸기) 버려요(삭제)
-      const same = o => o.t === 'a' && o.y === op.y && o.big === op.big && o.mid === op.mid && o.small === op.small && (o.idx || 0) === (op.idx || 0);
+      const same = o => (o.t === 'a' || o.t === 'p') && o.y === op.y && o.big === op.big && o.mid === op.mid && o.small === op.small && (o.idx || 0) === (op.idx || 0);
       if (op.t === 'renA') S.queue.filter(same).forEach(o => { o.mid = op.to.mid; o.small = op.to.small; });
       else S.queue = S.queue.filter(o => !same(o));
     }
@@ -100,6 +101,17 @@ function locateAsset(V){
     if (BIGS.includes(b)) rows.push({row: i + 1, big: b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', r}); }
   return {rows, col, marker};
 }
+// '투자 원금' 표(양식 2) 찾기: 줄마다 대분류·중분류·소분류(위 표를 따라가는 수식 값)와 행 번호, 끝(▲) 행 번호
+function locatePrin(V){
+  const t = (V || []).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === '투자원금'); if (t < 0) return null;
+  const h = t + 1, col = {}; (V[h] || []).forEach((c, i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) col[+mm[1]] = i; });
+  const rows = []; let end = null;
+  for (let i = h + 1; i < V.length; i++){ const r = V[i] || [], b = str(r[0]); if (b.startsWith('▲')){ end = i + 1; break; }
+    rows.push({row: i + 1, big: b, mid: str(r[1]), small: str(r[2]), r}); }
+  return end && col[1] != null ? {rows, col, end} : null;
+}
+// 원금 줄의 대분류·중분류·소분류 수식 (위 표 topRow 줄을 따라가요)
+const prinRefs = top => ['A', 'B', 'C'].map(c => `=IF($${c}${top}="","",$${c}${top})`);
 let sheetIds = {};   // fileId → {시트이름: sheetId}
 async function sheetIdOf(fileId, title, tok){
   if (!sheetIds[fileId]){
@@ -130,6 +142,7 @@ async function writeCells(fileId, data, tok, input = 'RAW'){
 let flushing = false;
 async function flushQueue(interactive){
   if (flushing || !S.queue.length) return;
+  if (typeof upLock !== 'undefined' && upLock.size) return;   // 시트를 새 양식으로 옮기는 중이면 끝난 뒤에 저장해요 (sheetup.js)
   if (!navigator.onLine){ updateStatus(); if (interactive) toast('오프라인이에요. 입력은 보관해 두고 연결되면 저장할게요'); return; }
   flushing = true; updateStatus();
   let saved = 0, curFile = null, again = false;
@@ -186,19 +199,22 @@ async function flushQueue(interactive){
             await writeCells(op.fileId, [{range: `${qs(title)}!C${r}`, values: [[`=SUMIFS($${c(4)}$${r0}:$${c(4)}$${r1},$${c(1)}$${r0}:$${c(1)}$${r1},A${r},$${c(2)}$${r0}:$${c(2)}$${r1},B${r})`]]}], tok, 'USER_ENTERED'); }
         }
       } else if (op.t === 'renA' || op.t === 'delA'){   // 자산 항목 고치기·삭제
-        const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z300`], tok), L = locateAsset(V);
+        const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z600`], tok), L = locateAsset(V);
         const hit = L && L.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
         if (hit && op.t === 'renA') await writeCells(op.fileId, [{range: `'자산관리'!B${hit.row}:C${hit.row}`, values: [[op.to.mid, op.to.small]]}], tok);
         // 지울 줄에 다른 기기가 넣은 잔액이 있으면 줄을 지우지 않고 목록에서만 빼요(지난 잔액 보호)
-        const blank = hit && Object.values(L.col).every(i => { const x = hit.r[i]; return x == null || x === '' || !+String(x).replace(/[,\s원]/g, ''); });
+        const zero = x => x == null || x === '' || !+String(x).replace(/[,\s원]/g, '');
+        const P = op.t === 'delA' ? locatePrin(V) : null, ph = P && P.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
+        const blank = hit && Object.values(L.col).every(i => zero(hit.r[i])) && (!ph || Object.values(P.col).every(i => zero(ph.r[i])));
         if (hit && op.t === 'delA' && !blank && typeof hideA === 'function') hideA(op.y, {big: op.big, mid: op.mid, small: op.small}, true);
         if (hit && op.t === 'delA' && blank){
-          const sid = await sheetIdOf(op.fileId, '자산관리', tok);
+          const sid = await sheetIdOf(op.fileId, '자산관리', tok), del = r => ({deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: r - 1, endIndex: r}}});
+          // 원금 줄(아래쪽)을 먼저 지워야 위 표 행 번호가 그대로예요
           await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${op.fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({requests: [{deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: hit.row - 1, endIndex: hit.row}}}]})}, tok);
+            body: JSON.stringify({requests: [...(ph && ph.row > hit.row ? [del(ph.row)] : []), del(hit.row)]})}, tok);
         }
       } else {
-        const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z300`], tok), L = locateAsset(V);
+        const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z600`], tok), L = locateAsset(V);
         if (!L || !L.marker) throw new Error("'자산관리' 시트에서 '▲' 행을 찾지 못했어요");
         if (!L.rows.some(r => r.big === op.big && r.mid === op.mid && r.small === op.small)){
           await insertRow(op.fileId, '자산관리', L.marker, tok);
@@ -252,11 +268,27 @@ async function flushQueue(interactive){
       S.queue = S.queue.filter(o => !done.includes(o)); saveQueue(); saved += done.length;
     }
     // 3) 값 쓰기: 파일·시트별로 한 번 읽고, 이름으로 칸을 찾아 비교 후 쓰기
-    const byFile = {}; for (const op of S.queue.filter(o => !o.err && (o.t === 'b' || o.t === 'a'))) (byFile[op.fileId] = byFile[op.fileId] || []).push(op);
+    const byFile = {}; for (const op of S.queue.filter(o => !o.err && (o.t === 'b' || o.t === 'a' || o.t === 'p'))) (byFile[op.fileId] = byFile[op.fileId] || []).push(op);
     for (const [fileId, ops] of Object.entries(byFile)){ curFile = fileId;
       const titles = [...new Set(ops.map(o => o.t === 'b' ? o.m + '월' : '자산관리'))];
-      const Vs = await readRanges(fileId, titles.map(t => t === '자산관리' ? `'자산관리'!A1:Z300` : `${qs(t)}!A1:D400`), tok);
+      let Vs = await readRanges(fileId, titles.map(t => t === '자산관리' ? `'자산관리'!A1:Z600` : `${qs(t)}!A1:D400`), tok);
+      // 원금: 원금 표에 그 항목 줄이 없으면(앱이나 시트에서 새로 만든 항목) 표 끝(▲) 위에 줄을 넣고 다시 읽어요
+      const ai = titles.indexOf('자산관리');
+      if (ai >= 0 && ops.some(o => o.t === 'p')){
+        const A0 = locateAsset(Vs[ai]), P0 = locatePrin(Vs[ai]), added = new Set();
+        if (P0 && A0) for (const op of ops.filter(o => o.t === 'p')){
+          const top = A0.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
+          const have = P0.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small).length > (op.idx || 0);
+          if (!top || have || added.has(top.row)) continue;
+          const P = added.size ? locatePrin((await readRanges(fileId, [`'자산관리'!A1:Z600`], tok))[0]) : P0;
+          await insertRow(fileId, '자산관리', P.end, tok);
+          await writeCells(fileId, [{range: `'자산관리'!A${P.end}:C${P.end}`, values: [prinRefs(top.row)]}], tok, 'USER_ENTERED');
+          added.add(top.row);
+        }
+        if (added.size) Vs = await readRanges(fileId, titles.map(t => t === '자산관리' ? `'자산관리'!A1:Z600` : `${qs(t)}!A1:D400`), tok);
+      }
       const loc = Object.fromEntries(titles.map((t, i) => [t, t === '자산관리' ? locateAsset(Vs[i]) : locateBudget(Vs[i])]));
+      const prin = ai >= 0 ? locatePrin(Vs[ai]) : null;
       const data = [], done = [], conflicts = [];
       for (const op of ops){
         let range, cur;
@@ -265,7 +297,9 @@ async function flushQueue(interactive){
           if (!hit){ op.err = '시트에서 항목을 찾지 못했어요'; continue; }
           range = `${qs(op.m + '월')}!${op.f === 'memo' ? 'D' : 'C'}${hit.row}`; cur = op.f === 'memo' ? hit.memo : hit.amt;
         } else {
-          const L = loc['자산관리'], hit = L && L.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
+          const L = op.t === 'p' ? prin : loc['자산관리'];
+          if (op.t === 'p' && !L){ op.err = '이전 양식 시트라 원금을 저장할 수 없어요'; continue; }
+          const hit = L && L.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
           if (!hit || L.col[op.m] == null){ op.err = '시트에서 항목이나 월 열을 찾지 못했어요'; continue; }
           range = `'자산관리'!${colL(L.col[op.m])}${hit.row}`; cur = hit.r[L.col[op.m]];
         }
@@ -320,6 +354,7 @@ function opLabel(o){
     case 'cat': return `${m}${o.name} 세부분류·예산`;
     case 'b': return `${m}${o.name}${o.f === 'memo' ? ' 메모' : ''}`;
     case 'a': return `${m}${o.small} 잔액`;
+    case 'p': return `${m}${o.small} 원금`;
     case 'addB': return `항목 추가 · ${o.name}`;
     case 'addA': return `자산 항목 추가 · ${o.small}`;
     case 'renA': return `자산 항목 고치기 · ${o.small} → ${o.to.small}`;

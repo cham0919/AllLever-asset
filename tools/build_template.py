@@ -40,6 +40,10 @@ st = wb.active; st.title = "설정"
 title(st, "설정 · 항목 관리", "파란 글씨·노란 칸이 직접 입력하는 칸입니다. 항목을 추가·삭제하면 각 시트의 드롭다운 목록에 반영됩니다.")
 st["A4"] = "기준 연도"; body(st["A4"], bold=True)
 st["B4"] = 2026; body(st["B4"], "0", inp=True)
+# 양식 버전: 앱이 이 값을 보고 자기가 고칠 수 있는 양식인지 판단해요 (옛 앱은 읽기만 해요). 지우지 마세요.
+# 2 = 자산관리 아래 '투자 원금' 표가 있는 양식 (앱 1.0.63~)
+st["C4"] = "양식 버전"; st["C4"].font = f(False, 8, "C0C4CC"); st["C4"].alignment = Alignment(horizontal="right")
+st["D4"] = 2; st["D4"].font = f(False, 8, "C0C4CC")
 
 BUDGET = [("수입", "월급"), ("수입", "기타수입"),
           ("고정비", "주거비"), ("고정비", "용돈"), ("고정비", "관리비"), ("고정비", "통신"),
@@ -360,6 +364,23 @@ for i, (a, b) in enumerate(MIDS):
 MID_END = M0 + len(MIDS)
 aw.cell(MID_END + 1, 1, "중분류를 새로 만들었다면 이 표에도 한 줄 추가하세요 (대분류·중분류만 적으면 자동 합산).").font = f(False, 9, SUB)
 
+# ── 투자 원금 (양식 2): 위 표의 같은 줄을 따라와요(대분류·중분류·소분류는 수식). 앱이 홈 분류 '금융투자' 항목의 원금을 적어요.
+#    빈 달은 지난달 원금을 써요. 위 표에 항목을 추가하면 앱이 이 표에도 줄을 넣어요(직접 추가할 땐 아래 ▲ 행 위에 행을 넣고 수식을 복사)
+PT = MID_END + 3; PR0 = PT + 2; PR_END = PR0 + len(ASSETS)
+aw.cell(PT, 1, "투자 원금").font = f(True, 12)
+aw.cell(PT, 4, "증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.").font = f(False, 9, SUB)
+PRIN = "EEF2FF"; AUTO = "F3F4F6"
+for i, h in enumerate(["대분류", "중분류", "소분류"] + [f"{m}월" for m in range(1, 13)]):
+    c = aw.cell(PT + 1, 1 + i, h); head(c)
+for k in range(len(ASSETS)):
+    r = PR0 + k; src = A0 + k
+    for j in range(3):
+        c = aw.cell(r, 1 + j, f'=IF(${L(1 + j)}{src}="","",${L(1 + j)}{src})'); body(c, color=SUB); c.fill = PatternFill("solid", fgColor=AUTO)
+    for m in range(1, 13):
+        c = aw.cell(r, MC + m - 1); body(c, WON, inp=True); c.fill = PatternFill("solid", fgColor=PRIN)
+aw.cell(PR_END, 1, "▲ 원금 표 끝 (앱이 관리해요)").font = f(False, 9, SUB)
+aw.merge_cells(start_row=PR_END, start_column=1, end_row=PR_END, end_column=3)
+
 # 그래프: 요약/중분류 표를 직접 참조 (입력 없는 달은 막대가 비어 보임)
 cats = Reference(aw, min_col=MC, max_col=MC + 11, min_row=HDR)
 lc = BarChart(); lc.type = "col"; lc.grouping = "clustered"
@@ -402,4 +423,4 @@ with zipfile.ZipFile(OUT) as zi, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED)
             data = _re.sub(rb"(</f>)<v\s*/?>(</v>)?", rb"\1", data)
         zo.writestr(it, data)
 shutil.move(tmp, OUT)
-print("rows", A0, A_END, S0, SUM_END, M0)
+print("rows", A0, A_END, S0, SUM_END, M0, PT, PR_END)

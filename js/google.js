@@ -190,7 +190,9 @@ async function gDownload(f, tok){
   const url = f.mime === MIME_SHEET || !f.mime ? `${base}/export?mimeType=${encodeURIComponent(MIME_XLSX)}` : `${base}?alt=media`;
   const buf = await (await gFetch(url, {cache: 'no-store'}, tok)).arrayBuffer(), h = new Uint8Array(buf.slice(0, 2));
   if (h[0] !== 0x50 || h[1] !== 0x4B) throw new Error('스프레드시트 파일이 아니에요');
-  await xlsxReady(); const M = parseWorkbook(buf); f.mod = f.modNext; delete f.modNext; f.newer = (M.fmt || 1) > SHEET_FMT; return M;
+  await xlsxReady(); const M = parseWorkbook(buf); f.mod = f.modNext; delete f.modNext; f.newer = (M.fmt || 1) > SHEET_FMT;
+  if (M.movedTo) f.ro = true;   // 새 양식으로 옮긴 예전 파일: 고치지 않아요(새 파일로 연결을 바꿔요 · syncGoogle)
+  return M;
 }
 function gSave(){ LS.set('gfiles', S.gfiles); }
 function gAdd(list){
@@ -432,6 +434,14 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     if (!tok){ if (!S.model || gServer()) toast('새로고침 버튼을 눌러 구글 로그인을 이어가 주세요'); return; }   // 자동 동기화: 로그인 만료
     if (!S.guser) await gWhoAmI(tok);
     const res = await Promise.all(S.gfiles.map(f => gDownload(f, tok).then(m => ({f, m}), e => ({f, e}))));
+    // 다른 기기에서 새 양식으로 옮긴 시트: 예전 파일 '설정'의 '새 양식 파일'을 보고 새 파일로 연결을 바꾼 뒤 다시 받아요 (내 시트만, 한 번만)
+    const mv = res.filter(r => r.m?.movedTo && r.m.movedTo !== r.f.id && !isJoinedFile(r.f.id) && !S.gfiles.some(g => g.id === r.m.movedTo));
+    if (mv.length && !syncGoogle.moving){
+      for (const r of mv){ const old = r.f.id; r.f.id = r.m.movedTo; delete r.f.mod; delete r.f.ro; delete r.f.path; for (const o of S.queue) if (o.fileId === old) o.fileId = r.f.id; }
+      gSave(); if (typeof saveQueue === 'function') saveQueue();
+      syncGoogle.moving = true; gSyncing = false;
+      try { return await syncGoogle(interactive, show); } finally { syncGoogle.moving = false; }
+    }
     const old = S.meta.source === 'google' ? (S.years || {}) : {}, next = {}, dup = [], fail = [];
     // 같은 연도 시트는 하나만: 먼저 연결한 시트를 남기고, 나중에 연결한 시트는 연결을 풀어요 (드라이브 파일은 그대로)
     const owner = {};
@@ -469,7 +479,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       toast(`${y}년 시트는 이미 연결돼 있어서 '${d.name}'${dup.length > 1 ? ` 외 ${dup.length - 1}개` : ''}는 연결하지 않았어요`); }
     else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${fail[0].e.message}`);
     else if (interactive) toast('최신 데이터로 업데이트했어요');
-  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
+  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof sheetUpAuto === 'function') setTimeout(sheetUpAuto, 2500); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
 }
 // 새 양식 시트를 처음 봤을 때 한 번 알려요 (시트마다 한 번)
 const STORE_URL = () => window.Capacitor?.getPlatform?.() === 'android' ? 'https://play.google.com/store/apps/details?id=com.alllever.asset' : 'https://apps.apple.com/app/id6829369619';

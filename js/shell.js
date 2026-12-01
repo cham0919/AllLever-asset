@@ -167,7 +167,7 @@ function goalFields(){   // 설정 › 목표: 목록 → 항목별 화면 (바�
   // 목표 값 아래 '참고' 줄 카드
   const refRows = L => L.length ? `<div class="fgrp" style="margin:18px 4px 6px"><span>참고</span></div><div class="slist pl">${L.map(([k, v]) => `<div class="srow srow-info"><span>${k}</span><em style="color:var(--ink);font-weight:650">${v}</em></div>`).join('')}</div>` : '';
   $('#gnTarget').innerHTML = cur ? refRows([['지금 순자산', esc(money(cur.net))], ['진행', pctPlain(Math.max(0, cur.net / g.target), 0)]]) : '';
-  $('#gnRate').innerHTML = inp?.rateMonths ? refRows([[`내 실제 수익률 <small>가계부 저축 제외 · ${inp.rateMonths}개월</small>`, pct(inp.rate, 1).replace('+', '')]]) : '';
+  $('#gnRate').innerHTML = inp?.rateMonths ? refRows([[`내 실제 수익률 <small>${inp.prin ? '저축 제외' : '가계부 저축 제외'} · ${inp.rateMonths}개월</small>`, pct(inp.rate, 1).replace('+', '')]]) : '';
   $('#gnSave').innerHTML = '';
   $('#gnDiv').innerHTML = '';
   const ys = [...new Set([...yearsList(), new Date().getFullYear(), g.planYear])].sort((a, b) => a - b);

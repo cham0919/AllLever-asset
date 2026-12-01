@@ -95,17 +95,19 @@ function analysisInputs(pts){
   for (let i = 1; i < pts.length; i++){
     const a = pts[i-1], b = pts[i];
     if (ymIdx(b.y, b.m) - ymIdx(a.y, a.m) !== 1 || a.net <= 0) continue;
-    g *= 1 + (b.net - a.net - savingOf(b.m, b.y)) / a.net; n++;
+    const fl = flowOf(b.m, b.y);   // 원금 방식이면 자산 탭의 저축, 이전 양식이면 가계부 저축
+    g *= 1 + (b.net - a.net - (fl.ok ? fl.save || 0 : savingOf(b.m, b.y))) / a.net; n++;
   }
   const rate = n ? Math.pow(g, 12 / n) - 1 : 0;
-  const cur = pts.at(-1), sv = [];
+  const cur = pts.at(-1), sv = [], pm = prinMode(cur.y);
   for (let k = 0; k < 24 && sv.length < 12; k++){
-    const [y, m] = idxYM(ymIdx(cur.y, cur.m) - k); const b = bMonth(m, y);
-    if (b.has) sv.push(b.saving);
+    const [y, m] = idxYM(ymIdx(cur.y, cur.m) - k);
+    if (pm){ const fl = flowOf(m, y); if (fl.ok) sv.push(fl.save); continue; }
+    const b = bMonth(m, y); if (b.has) sv.push(b.saving);
   }
   const ex = []; for (let k = 0; k < 24 && ex.length < 12; k++){ const [y, m] = idxYM(ymIdx(cur.y, cur.m) - k); const b = bMonth(m, y); if (b.has) ex.push(b.expense); }
   const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
-  return {rate, rateMonths: n, save: avg(sv), saveMonths: sv.length, expense: avg(ex)};
+  return {rate, rateMonths: n, save: avg(sv), saveMonths: sv.length, expense: avg(ex), prin: pm};
 }
 // 예측: 다음 달 순자산 = 이번 달 × (1 + 월 수익률) + 월 저축
 function project(start, rate, save, target, max = 720){
@@ -169,7 +171,7 @@ function viewAnalysis(){
     <div class="gtop"><b class="num">${pctPlain(pctDone, 0)}</b><span class="num"><b>${money(cur.net)}</b> / ${S.unit === 'full' ? money(T) : T / 1e8 + '억'}</span></div>
     <div class="prog"><i style="width:${pctDone * 100}%"></i></div>
     <div class="gwhen"><b>${projHit != null ? `${ymText(projHit)} 달성 예상` : '60년 안에 달성하기 어려워요'}</b></div>
-    <div class="kv grate"><span>연평균 수익률 <small>가계부 저축 제외 · ${inp.rateMonths}개월</small></span><b class="num ${dir(inp.rate)}">${pct(inp.rate, 1)}</b></div>
+    <div class="kv grate"><span>연평균 수익률 <small>${inp.prin ? '저축 제외' : '가계부 저축 제외'} · ${inp.rateMonths}개월</small></span><b class="num ${dir(inp.rate)}">${pct(inp.rate, 1)}</b></div>
   </section>
 
   ${gap != null ? `<section class="card gplan"><h3>계획 대비 <small>연 ${+(g.planRate * 100).toFixed(2)}% · 매년 ${money(g.planSave)}</small></h3>
@@ -187,8 +189,8 @@ function viewAnalysis(){
   </section>
 
   <section class="card"><h3>목표 시뮬레이터 <button id="simReset" style="font-size:13px;color:var(--accent);font-weight:600">초기화</button></h3>
-    <div class="rng"><div class="lab"><span>월 저축액 <small>가계부 저축 평균</small></span><b class="num" id="simSaveV"></b></div><input type="range" id="simSave" min="0" max="20000000" step="100000"></div>
-    <div class="rng"><div class="lab"><span>연 수익률 <small>가계부 저축 제외</small></span><b class="num" id="simRateV"></b></div><input type="range" id="simRate" min="-5" max="30" step="0.5"></div>
+    <div class="rng"><div class="lab"><span>월 저축액 <small>${inp.prin ? '최근 12개월 평균' : '가계부 저축 평균'}</small></span><b class="num" id="simSaveV"></b></div><input type="range" id="simSave" min="0" max="20000000" step="100000"></div>
+    <div class="rng"><div class="lab"><span>연 수익률 <small>${inp.prin ? '저축 제외' : '가계부 저축 제외'}</small></span><b class="num" id="simRateV"></b></div><input type="range" id="simRate" min="-5" max="30" step="0.5"></div>
     <div class="res" id="simRes"></div>
   </section>
 
@@ -384,7 +386,7 @@ function viewAsset(){
       ytd.push([g.label, sum(j), sum(cur), g.note]);
     }
   }
-  // 매달 늘어난 순자산: 저축(가계부 저축) + 투자·시세(나머지)
+  // 매달 늘어난 순자산: 저축 + 투자 수익·시세 (원금 방식이면 자산 탭 숫자로, 이전 양식이면 가계부 저축으로 나눠요 · flowOf)
   const grow = ms.map((x, i) => { if (i === 0 && !x.has) return null; const r = analysis(i + 1); return r.prevOk ? {sv: r.saving || 0, ot: r.other} : null; });
   const gl = grow.filter(Boolean), growAvg = gl.length ? gl.reduce((t, g) => t + g.sv + g.ot, 0) / gl.length : 0;
 
@@ -394,7 +396,7 @@ function viewAsset(){
     ${A.prevOk ? `<div class="sub">${m === 1 ? '지난달' : (m - 1) + '월'}보다 <span class="num ${dir(A.dNet)}">${signed(A.dNet)}</span></div>` : ''}
     <div class="heq num">총자산 <b>${money(c.total)}</b>${c.debt ? ` − 부채 <b>${money(c.debt)}</b>` : ''}</div>
   </section>
-  ${A.prevOk && A.saving != null && A.dNet ? (() => { const parts = [['가계부 저축', A.saving, '--saving'], ['그 외 (투자·시세)', A.other, '--accent']], pos = parts.filter(x => x[1] > 0), tp = pos.reduce((t, x) => t + x[1], 0) || 1;
+  ${A.prevOk && A.saving != null && A.dNet ? (() => { const parts = A.mode === 'prin' ? [['저축', A.saving, '--saving'], ['투자 수익·시세', A.other, '--accent']] : [['가계부 저축', A.saving, '--saving'], ['그 외 (투자·시세)', A.other, '--accent']], pos = parts.filter(x => x[1] > 0), tp = pos.reduce((t, x) => t + x[1], 0) || 1;
     return `<section class="card"><h3>${m === 1 ? '지난달' : (m - 1) + '월'}보다 ${A.dNet > 0 ? '늘어난' : '줄어든'} ${money(Math.abs(A.dNet))}</h3>
     <div class="flow">${pos.map(x => `<i style="width:${x[1] / tp * 100}%;background:var(${x[2]})"></i>`).join('')}</div>
     <div class="hmix">${parts.map(x => `<div><i class="dot" style="background:var(${x[2]})"></i><span>${x[0]}</span><b class="num ${x[1] < 0 ? 'down' : ''}">${x[1] < 0 ? signed(x[1]) : money(x[1])}</b><em></em></div>`).join('')}</div>
@@ -421,8 +423,8 @@ function viewAsset(){
   $('#view').innerHTML = html;
   $('#view').querySelectorAll('.amid[data-mid]').forEach(b => b.onclick = () => openMidDetail(b.dataset.big, b.dataset.mid));   // 중분류를 누르면 상세 화면
   if (gl.length) mk('cGrow', {type:'bar', data:{labels:monthLabels(), datasets:[
-      {label:'가계부 저축', data: grow.map(g => g ? g.sv : null), backgroundColor: css('--saving'), maxBarThickness:22, borderRadius:2, stack:'g'},
-      {label:'그 외 (투자·시세)', data: grow.map(g => g ? g.ot : null), backgroundColor: css('--accent'), maxBarThickness:22, borderRadius:2, stack:'g'}]},
+      {label: prinMode() ? '저축' : '가계부 저축', data: grow.map(g => g ? g.sv : null), backgroundColor: css('--saving'), maxBarThickness:22, borderRadius:2, stack:'g'},
+      {label: prinMode() ? '투자 수익·시세' : '그 외 (투자·시세)', data: grow.map(g => g ? g.ot : null), backgroundColor: css('--accent'), maxBarThickness:22, borderRadius:2, stack:'g'}]},
     options:{interaction:{mode:'index', intersect:false}, plugins:{legend:{position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}}, tooltip:{...baseTip, ...tipWon}}, scales:{x:{...scaleX, stacked:true}, y:scaleWon({stacked:true})}}});
 
   const leg = {position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}};

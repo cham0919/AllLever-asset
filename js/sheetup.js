@@ -1,0 +1,111 @@
+/* ───────── 시트 양식 올리기: 양식 1 → 2 (1.0.63~) ─────────
+   - 양식 2 = 양식 1 + '설정'의 '양식 버전' 2 + '자산관리' 아래 '투자 원금' 표(위 표의 같은 줄을 수식으로 따라가요).
+   - 동기화가 끝난 뒤 뒤에서, 내가 만든·고른(공유받지 않은) 수정 가능한 양식 1 시트를 새 파일로 옮겨요.
+       1) 예전 파일을 그대로 복사(드라이브 복사: 거래·잔액·서식·수식 그대로)
+       2) 복사본에 '양식 버전'과 '투자 원금' 표를 넣고, 앱 표시(숨긴 항목·홈 분류)를 옮겨요
+       3) 복사본을 다시 받아 읽고, 예전 데이터와 하나하나 같은지 확인해요. 다르면 복사본을 휴지통으로 보내고 예전 파일을 계속 써요
+       4) 연결을 새 파일로 바꾸고, 예전 파일은 이름 끝에 '(이전 양식)'을 붙이고 '설정'에 '양식 버전' 2와 '새 양식 파일'(새 파일 id)을 적어요
+          → 예전 앱(1.0.61~)은 새 양식으로 보고 읽기만 하며 업데이트를 안내하고, 다른 기기의 새 앱은 새 파일로 연결을 바꿔요(syncGoogle)
+   - 다른 사람과 공유한 시트, 공유받은 시트, 보기 전용 시트는 옮기지 않아요(원금 입력 자리에 이전 양식 안내).
+   - 옮기는 동안 그 파일의 저장(flushQueue)은 잠시 미뤄요(upLock). 실패하면 6시간 뒤 다시 해요. */
+const UP_RETRY = 6 * 3600 * 1000;
+let upBusy = false;
+const upLock = new Set();
+const upEnc = id => encodeURIComponent(id);
+function upDrive(path, opt, tok){ return drive(path, opt, tok); }   // 드라이브 API (점검에서 바꿔 끼워요)
+const upTargets = () => S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id)
+  && S.years?.[f.year] && (S.years[f.year].fmt || 1) < 2 && !S.years[f.year].movedTo);
+// '설정'에서 '기준 연도' 줄의 C열부터 vals를 적을 빈칸을 찾아요(없으면 1~10행 중 C열부터 빈 줄)
+function upFreeCells(St, vals){
+  const col = i => String.fromCharCode(67 + i), empty = r => vals.every((_, i) => str((St[r] || [])[2 + i]) === '');
+  const yr = (St || []).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === '기준연도');
+  const cand = [yr, ...Array.from({length: 10}, (_, i) => i)].filter(r => r >= 0);
+  const r = cand.find(empty); if (r == null) return null;
+  return {range: `'설정'!C${r + 1}:${col(vals.length - 1)}${r + 1}`, values: [vals]};
+}
+// 예전 데이터(M)와 복사본(N)이 같은지: 자산 이름·잔액, 달마다 가계부 항목·예산·세부분류, 거래, 반복 거래
+function upSame(M, N){
+  const J = x => JSON.stringify(x);
+  const as = Y => (Y.assets || []).map(a => [a.big, a.mid, a.small, a.v]);
+  if (J(as(M)) !== J(as(N))) return false;
+  for (let m = 1; m <= 12; m++){
+    const bs = Y => (Y.budget?.[m] || []).map(i => [i.kind, i.name, i.amt, i.bud ?? null, (i.subs || []).join(',')]);
+    const ts = Y => (Y.tx?.[m] || []).map(t => [t.id, t.d, t.kind, t.name, t.sub || '', t.amt, t.skip ? 1 : 0]).sort((a, z) => String(a[0]).localeCompare(String(z[0])));
+    const rs = Y => (Y.reps?.[m] || []).map(r => [r.d, r.kind, r.name, r.amt]);
+    if (J(bs(M)) !== J(bs(N)) || J(ts(M)) !== J(ts(N)) || J(rs(M)) !== J(rs(N))) return false;
+  }
+  return true;
+}
+async function sheetUp(f, tok){
+  const M = S.years[f.year];
+  // 공유한 시트는 옮기지 않아요(함께 쓰는 사람이 예전 파일을 계속 쓰게 돼요)
+  const pj = await (await upDrive(`${upEnc(f.id)}/permissions?fields=permissions(type,role)`, {cache: 'no-store'}, tok)).json();
+  if ((pj.permissions || []).some(p => p.role !== 'owner')) return null;
+  const meta = await (await upDrive(`${upEnc(f.id)}?fields=name,parents,appProperties`, {cache: 'no-store'}, tok)).json();
+  const name = String(meta.name || f.name || `가계부_${f.year}`).slice(0, 180);
+  upLock.add(f.id);
+  let nf = null, switched = false;
+  try {
+    // 1) 복사
+    nf = await (await upDrive(`${upEnc(f.id)}/copy?fields=id,name,mimeType`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name, ...(Array.isArray(meta.parents) ? {parents: meta.parents} : {})})}, tok)).json();
+    if (!nf?.id || !FILE_ID_RE.test(nf.id)) throw new Error('시트를 복사하지 못했어요');
+    upLock.add(nf.id);
+    // 2) 양식 버전 · 투자 원금 표
+    const [St, A] = await readRanges(nf.id, [`'설정'!A1:H10`, `'자산관리'!A1:O600`], tok);
+    const ver = upFreeCells(St, ['양식 버전', SHEET_FMT]); if (!ver) throw new Error("'설정' 시트에 양식 버전을 적을 칸이 없어요");
+    const L = locateAsset(A); if (!L || !L.marker) throw new Error("'자산관리' 시트에서 '▲' 행을 찾지 못했어요");
+    if (locatePrin(A)) throw new Error('이미 원금 표가 있어요');
+    const PT = A.length + 2, months = Array.from({length: 12}, (_, i) => `${i + 1}월`);
+    const rows = [['투자 원금', '', '', '증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.'], ['대분류', '중분류', '소분류', ...months],
+      ...L.rows.map(r => prinRefs(r.row)), ['▲ 원금 표 끝 (앱이 관리해요)']];
+    await writeCells(nf.id, [ver, {range: `'자산관리'!A${PT}:O${PT + rows.length - 1}`, values: rows.map(r => [...r, ...Array(15 - r.length).fill('')])}], tok, 'USER_ENTERED');
+    // 3) 앱 표시(숨긴 항목·홈 분류)
+    const props = Object.fromEntries(Object.entries(meta.appProperties || {}).filter(([k, v]) => /^(hb|ha|mh)\d$/.test(k) && typeof v === 'string'));
+    if (Object.keys(props).length) await setProps([{id: nf.id}], props, tok);
+    // 4) 확인: 원금 표가 위 표 줄마다 있는지, 다시 받아 읽은 데이터가 예전과 같은지
+    const [A2] = await readRanges(nf.id, [`'자산관리'!A1:O600`], tok), P2 = locatePrin(A2), L2 = locateAsset(A2);
+    if (!P2 || !L2 || P2.rows.length !== L2.rows.length || P2.rows.some((p, i) => p.big !== L2.rows[i].big || p.mid !== L2.rows[i].mid || p.small !== L2.rows[i].small))
+      throw new Error('원금 표가 위 표와 맞지 않아요');
+    const N = await gDownload({id: nf.id, mime: MIME_SHEET, name}, tok);
+    if ((N.fmt || 1) !== SHEET_FMT || N.year !== f.year || !upSame(M, N)) throw new Error('옮긴 시트의 데이터가 예전 시트와 달라요');
+    // 5) 연결 바꾸기 (저장 대기 중인 입력도 새 파일로)
+    const old = {id: f.id, name};
+    f.id = nf.id; f.name = nf.name || name; delete f.mod; delete f.path; gSave(); switched = true;
+    for (const o of S.queue) if (o.fileId === old.id) o.fileId = nf.id;
+    if (typeof saveQueue === 'function') saveQueue();
+    // 6) 예전 파일: 예전 앱은 읽기만, 다른 기기의 새 앱은 새 파일로 (실패해도 새 파일은 그대로 써요)
+    try {
+      const [St0] = await readRanges(old.id, [`'설정'!A1:H10`], tok), mark = upFreeCells(St0, ['양식 버전', SHEET_FMT, '새 양식 파일', nf.id]);
+      if (mark) await writeCells(old.id, [mark], tok);
+      await upDrive(upEnc(old.id), {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: `${name} (이전 양식)`.slice(0, 200)})}, tok);
+      const prev = S.gfiles.find(g => g.year === f.year - 1 && !isJoinedFile(g.id));   // 작년 시트의 '다음 해 시트' 표시도 새 파일로
+      if (prev && typeof nyProps === 'function'){ const pp = await nyProps(prev.id, tok); if (pp?.appProperties?.['nx.' + f.year] === old.id) await setProps([prev], {['nx.' + f.year]: nf.id}, tok); }
+    } catch(e){ console.warn('sheet up mark', e?.message); }
+    return {y: f.year, name: f.name, old: `${name} (이전 양식)`};
+  } catch(e){
+    if (nf?.id && !switched) try { await upDrive(upEnc(nf.id), {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({trashed: true})}, tok); } catch(_){}
+    throw e;
+  } finally { upLock.delete(f.id); if (nf?.id) upLock.delete(nf.id); }
+}
+// 동기화 뒤 뒤에서 불러요 (로그인 창은 띄우지 않아요)
+async function sheetUpAuto(){
+  if (upBusy || S.meta.source !== 'google' || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
+  const tries = LS.get('upTry', {}) || {};
+  const todo = upTargets().filter(f => Date.now() - (tries[f.year] || 0) >= UP_RETRY); if (!todo.length) return;
+  upBusy = true; const done = [];
+  try {
+    const tok = await gToken(false); if (!tok) return;
+    for (const f of todo){
+      if (S.queue.some(o => o.fileId === f.id)) continue;   // 저장 대기 중인 입력이 있으면 저장된 뒤에
+      tries[f.year] = Date.now(); LS.set('upTry', tries);
+      try { const r = await sheetUp(f, tok); if (r) done.push(r); } catch(e){ console.warn('sheet up', f.year, e?.message); }
+    }
+  } catch(e){ console.warn('sheet up', e?.message); }
+  finally { upBusy = false; }
+  if (done.length){
+    toast(done.length === 1 ? `${done[0].y}년 시트를 새 양식으로 옮겼어요. 예전 파일은 '${done[0].old}'으로 남겨 뒀어요` : `시트 ${done.length}개를 새 양식으로 옮겼어요. 예전 파일은 '(이전 양식)'으로 남겨 뒀어요`);
+    await syncGoogle(false);
+    if (S.queue.length) flushQueue(false);
+  }
+}

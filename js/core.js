@@ -76,7 +76,36 @@ const PALETTE = ['#4A5FC1','#2A9D74','#F59E0B','#8B5CF6','#F04452','#06B6D4','#E
 const KINDS = ['수입','고정비','변동비','저축'], BIGS = ['유동자산','비유동자산','부채'];
 // 시트 양식 버전: 이 앱이 고칠 수 있는 양식은 SHEET_FMT까지예요. 더 새 양식이면 읽기만 하고 시트는 고치지 않아요(앱 업데이트 안내).
 //  - 새 양식은 '설정' 시트에 '양식 버전' 칸이 있어요. 그 칸을 지웠어도 '자산관리' A열에 '투자 원금' 표가 있으면 새 양식(2)으로 봐요.
-const SHEET_FMT = 1;
+//  - 양식 2(1.0.63~): '자산관리' 아래 '투자 원금' 표(위 표의 같은 줄을 수식으로 따라가요). 이 앱은 양식 1 시트를 새 파일(양식 2)로 옮겨요(sheetup.js)
+const SHEET_FMT = 2;
+// 새 양식으로 옮긴 예전 파일: '설정'에 '새 양식 파일' = 새 시트 id를 적어 두면, 다른 기기의 새 앱도 새 파일로 연결을 바꿔요
+const FILE_ID_RE = /^[\w-]{20,200}$/;
+function sheetMoved(st){
+  for (const r of st || []){ const i = (r || []).findIndex(c => str(c).replace(/\s/g, '') === '새양식파일'); if (i >= 0){ const id = str(r[i + 1]); if (FILE_ID_RE.test(id)) return id; } }
+  return null;
+}
+// '투자 원금' 표 읽기: 제목 '투자 원금' 다음 줄 머리글(대분류·…·1월~12월), 그 아래 줄들(▲ 행까지). 대분류·중분류·소분류는 위 표를 따라가는 수식 값
+function readPrin(A){
+  const t = (A || []).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === '투자원금'); if (t < 0) return null;
+  const h = t + 1, col = {}; ((A[h] || [])).forEach((c, i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) col[+mm[1]] = i; });
+  if (!col[1]) return null;
+  const rows = [];
+  for (let i = h + 1; i < A.length; i++){ const r = A[i] || [], b = str(r[0]); if (b.startsWith('▲')) break;
+    const p = []; for (let m = 1; m <= 12; m++) p.push(col[m] != null ? toNum(r[col[m]]) : null);
+    rows.push({big: b, mid: str(r[1]), small: str(r[2]), p}); }
+  return rows;
+}
+// 원금 줄을 자산 항목에 붙여요: 이름(대분류|중분류|소분류)과 같은 이름 안의 순서로 맞춰요. 이름 칸이 비어 있으면(수식 값이 없는 파일) 같은 순서의 줄로 맞춰요
+function attachPrin(assets, rows){
+  if (!rows) return;
+  const named = rows.some(r => r.big), used = new Set(), key = a => a.big + '|' + a.mid + '|' + a.small;
+  assets.forEach((a, k) => {
+    let r = null;
+    if (named){ const n = assets.slice(0, k).filter(x => key(x) === key(a)).length; r = rows.filter(x => key(x) === key(a))[n] || null; }
+    else r = rows[k] || null;
+    if (r && !used.has(r)){ used.add(r); if (r.p.some(v => v != null)) a.p = r.p.slice(); }
+  });
+}
 const toNum = v => { if (v==null || v==='') return null; if (typeof v === 'number') return isFinite(v) ? v : null;
   const t = String(v).replace(/[,원\s]/g,''); if (t==='' || t==='-') return null; const n = Number(t); return isFinite(n) ? n : null; };
 const str = v => v==null ? '' : String(v).trim();
@@ -139,7 +168,8 @@ function parseWorkbook(buf){
     const v = []; for (let m=1; m<=12; m++) v.push(monthCol[m]!=null ? toNum(r[monthCol[m]]) : null);
     assets.push({big:b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', v});
   }
-  const Y = {year, budget, assets, fmt: sheetFmt(st, A)};
+  attachPrin(assets, readPrin(A));
+  const Y = {year, budget, assets, fmt: sheetFmt(st, A)}, moved = sheetMoved(st); if (moved) Y.movedTo = moved;
   if (txMode){ Object.assign(Y, {txMode, tx, reps}); for (let m = 1; m <= 12; m++) recalcMonth(Y, m); }
   return Y;
 }
@@ -209,13 +239,50 @@ function aMonth(m, y = S.year){
   const total = liquid + fixedA;
   return {m, y, has, liquid, fixedA, debt, total, net: total-debt, val};
 }
+/* ───────── 저축 / 투자 수익·시세 나누기 ─────────
+   원금 방식(새 양식 시트·이 기기 저장·예시): 자산 탭 숫자만 써요(가계부와 따로)
+     - 현금·홈 분류 없음 항목: 늘어난 만큼 저축
+     - 금융투자 항목: 원금을 적었으면 원금이 늘어난 만큼 저축, 나머지(평가액 변화 − 원금 변화)는 투자 수익
+                      원금을 아직 안 적었으면 늘어난 만큼 투자 수익·시세
+     - 부동산: 시세(투자 수익·시세)
+     - 부채: 늘어난 만큼 저축에서 빼요(갚으면 저축)
+     저축 + 투자 수익·시세 = 순자산 변화
+   가계부 방식(이전 양식 시트): 그 달 가계부 '저축' = 저축, 나머지 = 투자·시세 */
+const prinMode = (y = S.year) => S.meta.source !== 'google' || (S.years?.[y]?.fmt || 1) >= 2;
+// 그 달의 원금: 그 달에 적은 값, 없으면 그해 앞 달 중 마지막으로 적은 값, 그것도 없으면 작년 같은 항목의 마지막 값
+function prinAt(a, m, y){
+  for (let k = m; k >= 1; k--) if (a.p && a.p[k - 1] != null) return a.p[k - 1];
+  const P = S.years?.[y - 1]; if (!P) return null;
+  const key = x => x.big + '|' + x.mid + '|' + x.small, b = P.assets.find(x => key(x) === key(a));
+  if (b && b.p) for (let k = 12; k >= 1; k--) if (b.p[k - 1] != null) return b.p[k - 1];
+  return null;
+}
+function flowOf(m, y = S.year){
+  [m, y] = wrapYM(m, y);
+  const c = aMonth(m, y), p = aMonth(m - 1, y); if (!(c.has && p.has)) return {ok: false};
+  const dNet = c.net - p.net;
+  if (!prinMode(y)){ const b = bMonth(m, y); const save = b.has ? b.save : null; return {ok: true, mode: 'ledger', save, gain: dNet - (save || 0), dNet}; }
+  const [pm, py] = wrapYM(m - 1, y); let save = 0;
+  for (const a of S.years[y].assets){
+    const dv = c.val(a) - p.val(a); if (!dv && a.big !== '부채' && homeGroupOf(a) !== 'invest') continue;
+    if (a.big === '부채'){ save -= dv; continue; }
+    const g = homeGroupOf(a);
+    if (g === 'estate') continue;                                   // 시세
+    if (g === 'invest'){ const p1 = prinAt(a, m, y), p0 = py === y ? prinAt(a, pm, y) : prinAt(a, 0, y);
+      if (p1 != null && p0 != null) save += p1 - p0;                 // 원금이 늘어난 만큼 저축
+      continue; }
+    save += dv;                                                     // 현금·홈 분류 없음
+  }
+  return {ok: true, mode: 'prin', save, gain: dNet - save, dNet};
+}
 function analysis(m){
-  const c = aMonth(m), p = aMonth(m-1), b = bMonth(m);
+  const c = aMonth(m), p = aMonth(m-1);
   const r = {c, p, prevOk: c.has && p.has};
   if (r.prevOk){
     r.dTotal = c.total - p.total; r.dNet = c.net - p.net;
     r.rTotal = p.total ? r.dTotal/p.total : null; r.rNet = p.net ? r.dNet/p.net : null;
-    r.saving = b.has ? b.save : null;
+    const fl = flowOf(m); r.mode = fl.mode;
+    r.saving = fl.save;
     r.other = r.dNet - (r.saving || 0);   // 저축 외 자산 변동 (투자손익 · 시세 등)
     r.rOther = (r.other!=null && p.net) ? r.other/p.net : null;
   }

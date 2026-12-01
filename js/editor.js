@@ -183,17 +183,25 @@ function editAssetMonth(m, bigSel){
   const big = bigSel || '유동자산', list = S.years[y].assets, pv = aMonth(m - 1);
   const st = editAssetMonth.state && editAssetMonth.state.m === m && editAssetMonth.state.y === y ? editAssetMonth.state : (editAssetMonth.state = {y, m, val: new Map()});
   const V = {get: a => st.val.has(a) ? st.val.get(a) : a.v[m - 1], set: (a, v) => st.val.set(a, v)};   // 탭을 바꿔도 입력값 유지
+  // 투자 원금(양식 2): 홈 분류 '금융투자' 항목만. 빈 달은 지난달 원금을 써요(prinAt)
+  st.pval = st.pval || new Map();
+  const P = {get: a => st.pval.has(a) ? st.pval.get(a) : (a.p?.[m - 1] ?? null), set: (a, v) => st.pval.set(a, v), o: a => a.p?.[m - 1] ?? null};
+  const prinOk = assetPrinOk(y), isInv = a => a.big !== '부채' && homeGroupOf(a) === 'invest';
+  const prinH = a => { if (!prinOk || !isInv(a)) return ''; const v = P.get(a), k = list.indexOf(a), last = prinAt(a, m - 1, y);
+    return `<label class="fr famt bre fprin${v !== P.o(a) ? ' edited' : ''}" data-pk="${k}"><span class="fl"><span class="pn">원금</span>${last != null ? `<span class="fsub num">${m === 1 ? '작년 말' : (m - 1) + '월'} ${money(last)}</span>` : ''}</span>
+      <input inputmode="numeric" autocomplete="off" placeholder="${last != null ? fmtWon(last) : ''}" value="${v != null ? fmtWon(v) : ''}" aria-label="${esc(a.small)} 원금"></label>`; };
   const its = list.filter(a => a.big === big && (!isHidA(y, a) || V.get(a))), mids = [...new Set(its.map(a => a.mid))];
   const rowH = a => { const p = pv.has ? pv.val(a) : null, v = V.get(a), k = list.indexOf(a);
     return `<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 고치기">${esc(a.small)} <i>›</i></button>${p != null && pv.has ? `<span class="fsub num">${pv.m}월 ${money(p)}</span>` : ''}</span>
-      <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"></label>`; };
+      <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"></label>${prinH(a)}`; };
   const net = () => { let t = 0; for (const a of list){ const v = V.get(a) ?? 0; t += a.big === '부채' ? -v : v; } return t; };
-  const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length;
+  const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length + list.filter(a => P.get(a) !== P.o(a)).length;
   const canFill = pv.has && list.some(a => !isHidA(y, a) && V.get(a) == null && pv.val(a) != null);
   openEd(`<h4>${m}월 말 잔액 <button class="ex" id="edX">닫기</button></h4>
     ${segH('aBig', BIGS.map(b => [b, b]), big, 'b')}
     <section class="card btop2"><div class="r"><div><div class="lab">순자산</div><div class="v num" id="aNet"></div></div>${pv.has ? `<div class="p"><span>${pv.m}월보다</span><b class="num" id="aDiff"></b></div>` : ''}</div>
-      ${canFill ? `<button type="button" class="qf" id="aFill">${pv.m}월 잔액으로 채우기</button>` : ''}</section>
+      ${canFill ? `<button type="button" class="qf" id="aFill">${pv.m}월 잔액으로 채우기</button>` : ''}
+      ${!prinOk && its.some(isInv) ? `<p class="pnote">이 시트는 이전 양식이라 원금을 입력할 수 없어요.</p>` : ''}</section>
     ${mids.map(md => `<button type="button" class="fgrp mtag" data-mid="${esc(md)}"><span>${esc(md)}${big !== '부채' ? ` <small>· ${esc(homeTag(big, md))}</small>` : ''} <i>›</i></span><em class="num" data-sum="${esc(md)}"></em></button>
       <div class="frm">${its.filter(a => a.mid === md).map(rowH).join('')}</div>`).join('') || '<div class="frm"><div class="fr"><span class="fl">항목이 없어요</span></div></div>'}
     <div class="adds"><button type="button" id="adA">+ 항목</button><button type="button" id="adM">+ 중분류</button></div>
@@ -208,6 +216,10 @@ function editAssetMonth(m, bigSel){
     bindWon(inp, v => { V.set(a, Number.isNaN(v) ? null : v); r.classList.toggle('edited', V.get(a) !== a.v[m - 1]); upd(); });
     r.querySelector('.an').onclick = e => { e.preventDefault(); assetItemMenu(m, big, a); };
   });
+  $('#ed').querySelectorAll('.fr[data-pk]').forEach(r => {
+    const a = list[+r.dataset.pk], inp = r.querySelector('input');
+    bindWon(inp, v => { P.set(a, Number.isNaN(v) ? null : v); r.classList.toggle('edited', P.get(a) !== P.o(a)); upd(); });
+  });
   $('#aBig').querySelectorAll('button').forEach(b => b.onclick = () => editAssetMonth(m, b.dataset.b));
   if ($('#aFill')) $('#aFill').onclick = () => { let n = 0; for (const a of list) if (!isHidA(y, a) && V.get(a) == null && pv.val(a) != null){ V.set(a, pv.val(a)); n++; } editAssetMonth(m, big); toast(n ? `${pv.m}월 잔액 ${n}개를 채웠어요` : '채울 빈 칸이 없어요'); };
   $('#adA').onclick = () => addAssetItem(m, big);
@@ -215,8 +227,9 @@ function editAssetMonth(m, bigSel){
   $('#ed').querySelectorAll('.mtag').forEach(b => b.onclick = () => midMenu(m, big, b.dataset.mid));
   $('#edX').onclick = () => { editAssetMonth.state = null; closeEd(); };
   $('#edSave').onclick = () => {
-    if ([...$('#ed').querySelectorAll('.fr[data-k] input')].some(i => Number.isNaN(parseWon(i.value)))) return toast('숫자가 아닌 칸이 있어요');
-    const ops = list.filter(a => V.get(a) !== a.v[m - 1]).map(a => ({t: 'a', y, m, big: a.big, mid: a.mid, small: a.small, idx: occ(list, a, aKey), v: V.get(a), o: a.v[m - 1]}));
+    if ([...$('#ed').querySelectorAll('.fr[data-k] input, .fr[data-pk] input')].some(i => Number.isNaN(parseWon(i.value)))) return toast('숫자가 아닌 칸이 있어요');
+    const ops = [...list.filter(a => V.get(a) !== a.v[m - 1]).map(a => ({t: 'a', y, m, big: a.big, mid: a.mid, small: a.small, idx: occ(list, a, aKey), v: V.get(a), o: a.v[m - 1]})),
+      ...(prinOk ? list.filter(a => P.get(a) !== P.o(a)).map(a => ({t: 'p', y, m, big: a.big, mid: a.mid, small: a.small, idx: occ(list, a, aKey), v: P.get(a), o: P.o(a)})) : [])];
     editAssetMonth.state = null; closeEd(); commit(ops); if (!ops.length) toast('바뀐 값이 없어요');
   };
   upd();
@@ -229,7 +242,9 @@ const aClean = s => String(s || '').trim().replace(/\|/g, ' ').slice(0, 30);
 // 아직 저장 안 한 잔액이 0원(또는 빈칸)인지: 이번 달과 그 뒤 달 모두
 // 12/1: 어느 달에도 잔액이 없는 항목(잘못 만든 항목 등)은 실제로 지우고, 지난 잔액이 있으면 이번 달부터 목록에서만 빼요.
 // 사용자에게는 둘 다 '삭제'로 보여요. 지난 잔액을 지우면 지난달 순자산·그래프가 바뀌어서 그렇게 해요
-const assetNone = a => { const st = editAssetMonth.state; return a.v.every((x, i) => !(st && st.val.has(a) && i === st.m - 1 ? st.val.get(a) : x)); };
+const assetNone = a => { const st = editAssetMonth.state; return a.v.every((x, i) => !(st && st.val.has(a) && i === st.m - 1 ? st.val.get(a) : x)) && !(a.p || []).some(Boolean); };
+// 원금을 적을 수 있는 시트: 이 기기 저장·예시는 늘, 구글 시트는 새 양식(2)일 때만
+const assetPrinOk = y => S.meta.source !== 'google' || (S.years[y]?.fmt || 1) >= 2;
 function assetDrop(y, m, list){
   const Y = S.years[y], gone = list.filter(assetNone), keep = list.filter(a => !gone.includes(a));
   keep.forEach(a => hideA(y, a, true));

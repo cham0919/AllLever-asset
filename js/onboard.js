@@ -141,7 +141,7 @@ async function addLocalYear(){
 function exportYear(y){   // → {name, wb}
   const M = S.years[y]; if (!M) return null;
   const wb = XLSX.utils.book_new();
-  const st = [['기준 연도', y], [], ['이 파일은 머니머슬 앱에서 내보낸 백업이에요. 앱 설정 탭 → "엑셀 파일 가져오기"로 다시 불러올 수 있어요.']];
+  const st = [['기준 연도', y, '양식 버전', SHEET_FMT], [], ['이 파일은 머니머슬 앱에서 내보낸 백업이에요. 앱 설정 탭 → "엑셀 파일 가져오기"로 다시 불러올 수 있어요.']];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(st), '설정');
   for (let m = 1; m <= 12; m++){
     const rows = [[`${m}월 가계부`], [], ['구분(1차)', '항목(2차)', '금액', '메모']];
@@ -179,6 +179,10 @@ function exportYear(y){   // → {name, wb}
   const ar = [['자산관리'], [], ['대분류', '중분류', '소분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)]];
   for (const a of M.assets) ar.push([a.big, a.mid, a.small, ...a.v.map(v => v ?? null)]);
   ar.push(['▲ 항목 추가 시 이 행 위에 행 삽입']);
+  // 투자 원금 (양식 2): 위 표와 같은 순서·이름으로 값만 적어요
+  ar.push([], ['투자 원금'], ['대분류', '중분류', '소분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)]);
+  for (const a of M.assets) ar.push([a.big, a.mid, a.small, ...(a.p || Array(12).fill(null)).map(v => v ?? null)]);
+  ar.push(['▲ 원금 표 끝']);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ar), '자산관리');
   return {name: `머니머슬_${y}_백업.xlsx`, wb};
 }

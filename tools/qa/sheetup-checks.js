@@ -1,0 +1,176 @@
+// 시트 양식 2(투자 원금) 점검 — 구글 API는 가짜(함수 바꿔 끼우기)로 흉내 내요
+//  1) 새 템플릿·백업 엑셀: 양식 2로 읽히고, 원금 표가 항목에 붙어요(내보내기 → 다시 읽기)
+//  2) 원금 방식 계산: 저축(현금·원금 증가·빚 갚기) + 투자 수익·시세 = 순자산 변화
+//  3) 원금 저장: 원금 표의 맞는 칸에 쓰고, 줄이 없으면 ▲ 위에 줄을 넣어요 · 이전 양식 시트면 저장하지 않아요
+//  4) 양식 1 → 2 옮기기: 복사 → 원금 표·양식 버전 → 확인 → 연결 바꾸기 → 예전 파일 이름·표시
+//     데이터가 다르면 복사본을 휴지통으로 보내고 예전 파일을 그대로 써요 · 공유한 시트는 옮기지 않아요
+//  5) 다른 기기: 예전 파일의 '새 양식 파일'을 보고 새 파일로 연결을 바꿔요 · 예전 파일은 고치지 않아요
+//  6) 잔액 입력 화면: 금융투자 항목에만 원금 줄, 이전 양식 시트면 안내 한 줄
+// 실행: (서버) python3 -m http.server 8811 → node tools/qa/sheetup-checks.js
+'use strict';
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({viewport: {width: 360, height: 780}, serviceWorkers: 'block'})).newPage();
+  const errs = [], PR = [], OKS = [], P = m => PR.push(m), OK = m => OKS.push(m); p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => { const D = Date; const fixed = new D(2026, 2, 28, 12).getTime(); globalThis.Date = class extends D { constructor(...a){ super(...(a.length ? a : [fixed])); } static now(){ return fixed; } }; });
+  await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(600); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
+  const ev = (f, a) => p.evaluate(f, a), wait = ms => p.waitForTimeout(ms);
+  await ev(() => { globalThis.__flush = flushQueue; globalThis.__sync = syncGoogle;
+    // 진짜 구글 로그인·뒤 작업이 끼어들지 않게 막아요
+    globalThis.gToken = async () => null; globalThis.nextYearAuto = async () => {}; globalThis.sheetUpAuto = async () => {}; globalThis.metaLoad = async () => {}; globalThis.newerNotice = () => {}; globalThis.shareWatch = async () => {}; globalThis.shareGone = () => []; });
+
+  // ── 1) 템플릿·백업 엑셀 ──
+  const t1 = await ev(async () => { await xlsxReady(); const T = parseWorkbook(await (await fetch('template.xlsx', {cache: 'no-store'})).arrayBuffer());
+    const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026;
+    const a = md.assets.find(x => x.small === '주식계좌1'); a.p = Array(12).fill(null); a.p[0] = 70e6; a.p[2] = 72e6;
+    setYears({2026: md}, {source: 'local'}); setYear(2026);
+    const {wb} = exportYear(2026), out = XLSX.write(wb, {type: 'array', bookType: 'xlsx'}), R = parseWorkbook(out);
+    const ra = R.assets.find(x => x.small === '주식계좌1'), other = R.assets.filter(x => x.small !== '주식계좌1' && x.p);
+    return {tfmt: T.fmt, tAssets: T.assets.length, rfmt: R.fmt, rp: ra.p, other: other.length, sameV: JSON.stringify(R.assets.map(x => x.v)) === JSON.stringify(md.assets.map(x => x.v))}; });
+  if (t1.tfmt !== 2 || !t1.tAssets) P('템플릿 양식 ' + JSON.stringify(t1)); else OK(`새 템플릿은 양식 2 (자산 ${t1.tAssets}줄)`);
+  if (t1.rfmt !== 2 || t1.rp?.[0] !== 70e6 || t1.rp?.[2] !== 72e6 || t1.rp?.[1] != null || t1.other || !t1.sameV) P('백업 엑셀 원금 ' + JSON.stringify(t1)); else OK('백업 엑셀(이 기기 저장): 양식 2, 원금 표 내보내기 → 다시 읽기 그대로');
+
+  // ── 2) 원금 방식 계산 ──
+  const c2 = await ev(() => {
+    const Y = S.years[2026], A = n => Y.assets.find(x => x.small === n);
+    Y.assets.forEach(a => { delete a.p; a.v = Array(12).fill(null); });
+    const set = (n, v1, v2) => { const a = A(n); a.v[0] = v1; a.v[1] = v2; };
+    set('현금', 1000, 1300);                 // 현금 +300 → 저축
+    set('주식계좌1', 10000, 11500); A('주식계좌1').p = [9000, 10000, ...Array(10).fill(null)];   // 원금 +1000 저축, 수익 +500
+    set('주식계좌2', 5000, 5400);            // 원금 없음 → 시세 +400
+    const house = Y.assets.find(x => homeGroupOf(x) === 'estate'); house.v[0] = 50000; house.v[1] = 52000;   // 부동산 +2000 → 시세
+    const loan = Y.assets.find(x => x.big === '부채'); loan.v[0] = 3000; loan.v[1] = 2800;          // 빚 −200 → 저축 +200
+    const f = flowOf(2), an = analysis(2);
+    const ledger = (() => { const s = S.meta.source; S.meta.source = 'google'; Y.fmt = 1; const r = flowOf(2); S.meta.source = s; Y.fmt = 2; return r; })();
+    return {f, an: {saving: an.saving, other: an.other, mode: an.mode}, ledger: ledger.mode};
+  });
+  const want = {save: 300 + 1000 + 200, dNet: 300 + 1500 + 400 + 2000 + 200};
+  if (c2.f.save !== want.save || c2.f.dNet !== want.dNet || c2.f.gain !== want.dNet - want.save || c2.an.mode !== 'prin' || c2.ledger !== 'ledger') P('원금 방식 계산 ' + JSON.stringify(c2));
+  else OK(`원금 방식: 저축 ${c2.f.save}(현금 300 + 원금 1000 + 빚 갚기 200) + 투자 수익·시세 ${c2.f.gain} = 순자산 변화 ${c2.f.dNet} · 이전 양식 시트는 가계부 방식`);
+
+  // ── 3) 원금 저장 (가짜 시트) ──
+  const c3 = await ev(async () => {
+    const keep = {gToken, readRanges, writeCells, insertRow, sheetIdOf, gFetch};
+    const prinHdr = ['대분류', '중분류', '소분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)];
+    let A = [['자산관리'], [], ['대분류', '중분류', '소분류', ...prinHdr.slice(3)], ['유동자산', '투자', '주식계좌1', 10000], ['유동자산', '투자', '새계좌'], ['▲ 항목 추가 시 이 행 위에 행 삽입'], [],
+      ['투자 원금'], prinHdr, ['유동자산', '투자', '주식계좌1', 9000], ['▲ 원금 표 끝']];
+    const writes = [], inserts = [];
+    try {
+      S.meta.source = 'google'; S.gfiles = [{id: 'F2026xxxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}]; S.years[2026].fmt = 2;
+      globalThis.gToken = async () => 'tok'; globalThis.sheetIdOf = async () => 1;
+      globalThis.readRanges = async (id, R) => R.map(() => A.map(r => [...r]));
+      globalThis.insertRow = async (id, t, row) => { inserts.push(row); A.splice(row - 1, 0, []); };
+      globalThis.writeCells = async (id, data, tok, input) => { for (const d of data){ writes.push({...d, input}); const m = /!([A-Z])(\d+)/.exec(d.range), c = m[1].charCodeAt(0) - 65, r = +m[2] - 1;
+        d.values[0].forEach((v, j) => { const mm = /^=IF\(\$([A-C])(\d+)=/.exec(String(v)); A[r][c + j] = mm ? A[+mm[2] - 1][mm[1].charCodeAt(0) - 65] : v; }); } };
+      S.queue = [{t: 'p', y: 2026, m: 2, big: '유동자산', mid: '투자', small: '주식계좌1', idx: 0, v: 9500, o: null, fileId: S.gfiles[0].id},
+                 {t: 'p', y: 2026, m: 3, big: '유동자산', mid: '투자', small: '새계좌', idx: 0, v: 300, o: null, fileId: S.gfiles[0].id}];
+      await __flush(false);
+      const r1 = A.findIndex(r => r[0] === '투자 원금');
+      return {q: S.queue.length, writes, inserts, rows: A.slice(r1 + 2).map(r => r.slice(0, 6))};
+    } finally { Object.assign(globalThis, keep); }
+  });
+  const pr = c3.rows;
+  if (c3.q || !c3.inserts.length || pr[0][4] !== 9500 || pr[1]?.[2] !== '새계좌' || pr[1]?.[5] !== 300 || !String(pr[2]?.[0]).startsWith('▲')
+      || !c3.writes.some(w => w.input === 'USER_ENTERED' && /=IF\(\$A5=/.test(JSON.stringify(w.values)))) P('원금 저장 ' + JSON.stringify(c3));
+  else OK('원금 저장: 주식계좌1 2월 칸에 9,500 · 표에 없던 새계좌는 ▲ 위에 수식 줄(=IF($A5…))을 넣고 3월 칸에 300');
+  const c3b = await ev(async () => {
+    const keep = {gToken, readRanges, writeCells};
+    try { globalThis.gToken = async () => 'tok'; const A = [['대분류', '중분류', '소분류', '1월', '2월'], ['유동자산', '투자', '주식계좌1', 1], ['▲']];
+      globalThis.readRanges = async (id, R) => R.map(() => A); let w = 0; globalThis.writeCells = async (id, data) => { if (data.length) w++; };
+      S.queue = [{t: 'p', y: 2026, m: 2, big: '유동자산', mid: '투자', small: '주식계좌1', idx: 0, v: 1, o: null, fileId: S.gfiles[0].id}];
+      await __flush(false); const e = S.queue[0]?.err; S.queue = []; return {e, w}; }
+    finally { Object.assign(globalThis, keep); }
+  });
+  if (!/이전 양식/.test(c3b.e || '') || c3b.w) P('이전 양식 시트 원금 저장 ' + JSON.stringify(c3b)); else OK('이전 양식 시트에는 원금을 쓰지 않아요: ' + c3b.e);
+
+  // ── 4) 양식 1 → 2 옮기기 ──
+  const run4 = async (mode) => ev(async (mode) => {
+    const keep = {gToken, readRanges, writeCells, upDrive, setProps, gDownload, nyProps};
+    const store = {}, calls = [];
+    const v1 = () => ({St: [['설정 · 항목 관리'], [], [], ['기준 연도', 2026]], A: [['자산관리'], [], ['대분류', '중분류', '소분류', '1월'], ['유동자산', '저축', '현금', 100], ['유동자산', '투자', '주식계좌1', 200], ['▲ 항목 추가 시 이 행 위에 행 삽입'], [], ['요약', '', '', '1월']]});
+    store['OLD2026xxxxxxxxxxxxxxxx'] = v1();
+    const evalF = (sh, v) => { const mm = /^=IF\(\$([A-C])(\d+)=/.exec(String(v)); return mm ? (sh[+mm[2] - 1] || [])[mm[1].charCodeAt(0) - 65] : v; };
+    try {
+      S.meta.source = 'google'; S.queue = [];
+      const M = S.years[2026]; M.fmt = 1; delete M.movedTo; M.assets = [{big: '유동자산', mid: '저축', small: '현금', v: [100, ...Array(11).fill(null)]}, {big: '유동자산', mid: '투자', small: '주식계좌1', v: [200, ...Array(11).fill(null)]}];
+      S.gfiles = [{id: 'OLD2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}];
+      globalThis.gToken = async () => 'tok';
+      globalThis.upDrive = async (path, opt = {}) => { calls.push([path, opt.method || 'GET', opt.body || '']);
+        const id = decodeURIComponent(path.split(/[/?]/)[0]);
+        const json = x => ({json: async () => x});
+        if (/\/permissions/.test(path)) return json({permissions: mode === 'shared' ? [{role: 'owner'}, {role: 'writer', type: 'user'}] : [{role: 'owner', type: 'user'}]});
+        if (/\/copy/.test(path)){ const nid = 'NEW2026xxxxxxxxxxxxxxxx'; store[nid] = JSON.parse(JSON.stringify(store[id])); return json({id: nid, name: JSON.parse(opt.body).name, mimeType: MIME_SHEET}); }
+        if (/appProperties/.test(path)) return json({name: '가계부_2026', parents: ['FOLDERxxxxxxxx'], appProperties: {ha0: 'abc123', 'x.zzz': 'nope'}});
+        return json({});
+      };
+      globalThis.setProps = async (files, props) => { calls.push(['props', files.map(f => f.id).join(), JSON.stringify(props)]); };
+      globalThis.nyProps = async () => null;
+      globalThis.readRanges = async (id, R) => R.map(r => /설정/.test(r) ? store[id].St : store[id].A).map(x => x.map(r => [...r]));
+      globalThis.writeCells = async (id, data) => { for (const d of data){ const sh = /설정/.test(d.range) ? store[id].St : store[id].A, m = /!([A-Z])(\d+)/.exec(d.range), c = m[1].charCodeAt(0) - 65, r0 = +m[2] - 1;
+        d.values.forEach((row, i) => { while (sh.length <= r0 + i) sh.push([]); row.forEach((v, j) => { sh[r0 + i][c + j] = evalF(sh, v); }); }); } };
+      globalThis.gDownload = async f => { const s = store[f.id], N = JSON.parse(JSON.stringify(M)); N.fmt = sheetFmt(s.St, s.A); if (mode === 'diff') N.assets[0].v[0] = 999; return N; };
+      const f = S.gfiles[0]; let err = null, r = null;
+      try { r = await sheetUp(f, 'tok'); } catch(e){ err = e.message; }
+      const nw = store['NEW2026xxxxxxxxxxxxxxxx'], old = store['OLD2026xxxxxxxxxxxxxxxx'];
+      return {err, r, fid: f.id, oldSt: old.St[3], newSt: nw?.St[3], newA: nw?.A.slice(8).map(r => r.slice(0, 4)), oldA: old.A.length,
+        trashed: calls.some(c => /NEW/.test(c[0]) && /trashed/.test(c[2])), renamed: calls.find(c => /OLD/.test(c[0]) && c[1] === 'PATCH')?.[2] || '',
+        props: calls.filter(c => c[0] === 'props').map(c => c[2]), copied: calls.some(c => /\/copy/.test(c[0])), parents: (calls.find(c => /\/copy/.test(c[0])) || [])[2] || ''};
+    } finally { Object.assign(globalThis, keep); }
+  }, mode);
+  const ok4 = await run4('ok');
+  const nA = ok4.newA || [];
+  if (ok4.err || ok4.fid !== 'NEW2026xxxxxxxxxxxxxxxx' || nA[1]?.[0] !== '투자 원금' || nA[3]?.[2] !== '현금' || nA[4]?.[2] !== '주식계좌1' || !String(nA[5]?.[0]).startsWith('▲')
+      || ok4.newSt?.[2] !== '양식 버전' || ok4.newSt?.[3] !== 2 || ok4.trashed || !/이전 양식/.test(ok4.renamed) || !/FOLDER/.test(ok4.parents)) P('양식 옮기기 ' + JSON.stringify(ok4));
+  else OK(`양식 1 → 2: 같은 폴더에 복사, 원금 표(현금·주식계좌1 줄) + 양식 버전 2, 연결을 새 파일로, 예전 파일은 이름 '…(이전 양식)'`);
+  if (JSON.stringify(ok4.oldSt) !== JSON.stringify(['기준 연도', 2026, '양식 버전', 2, '새 양식 파일', 'NEW2026xxxxxxxxxxxxxxxx'])) P('예전 파일 표시 ' + JSON.stringify(ok4.oldSt));
+  else OK("예전 파일 '설정'에 '양식 버전 2'(예전 앱은 읽기만) + '새 양식 파일'(다른 기기 새 앱이 따라가요)");
+  if (ok4.props.length !== 1 || !/ha0/.test(ok4.props[0]) || /x\.zzz/.test(ok4.props[0])) P('앱 표시 옮기기 ' + JSON.stringify(ok4.props)); else OK('숨긴 항목·홈 분류 표시만 새 파일로 옮겨요(공유 표시는 안 옮김)');
+  const bad = await run4('diff');
+  if (!bad.err || bad.fid !== 'OLD2026xxxxxxxxxxxxxxxx' || !bad.trashed || bad.renamed) P('확인 실패 시 ' + JSON.stringify(bad)); else OK('옮긴 데이터가 다르면: 복사본은 휴지통, 예전 파일 그대로 (' + bad.err + ')');
+  const sh = await run4('shared');
+  if (sh.r || sh.copied || sh.fid !== 'OLD2026xxxxxxxxxxxxxxxx') P('공유 시트 ' + JSON.stringify(sh)); else OK('다른 사람과 공유한 시트는 옮기지 않아요');
+
+  // ── 5) 다른 기기: 새 파일로 따라가기 ──
+  const c5 = await ev(async () => {
+    const keep = {gToken, gDownload, flushQueue}; const got = [];
+    try {
+      S.meta.source = 'google'; S.queue = [{t: 'a', y: 2026, m: 1, fileId: 'OLD2026xxxxxxxxxxxxxxxx', big: '유동자산', mid: '저축', small: '현금', idx: 0, v: 1, o: null}];
+      S.gfiles = [{id: 'OLD2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}];
+      const base = JSON.parse(JSON.stringify(S.years[2026]));
+      globalThis.gToken = async () => 'tok'; globalThis.flushQueue = async () => {};
+      globalThis.gDownload = async f => { got.push(f.id); const N = JSON.parse(JSON.stringify(base)); N.year = 2026;
+        if (f.id.startsWith('OLD')){ N.fmt = 2; N.movedTo = 'NEW2026xxxxxxxxxxxxxxxx'; f.ro = true; } else N.fmt = 2; return N; };
+      await __sync(false);
+      return {got, id: S.gfiles[0].id, ro: !!S.gfiles[0].ro, q: S.queue[0]?.fileId};
+    } finally { Object.assign(globalThis, keep); S.queue = []; }
+  });
+  if (c5.id !== 'NEW2026xxxxxxxxxxxxxxxx' || c5.ro || c5.q !== c5.id || c5.got.join() !== 'OLD2026xxxxxxxxxxxxxxxx,NEW2026xxxxxxxxxxxxxxxx') P('다른 기기 따라가기 ' + JSON.stringify(c5));
+  else OK('다른 기기: 예전 파일의 표시를 보고 새 파일로 연결을 바꿔 다시 받아요(저장 대기 입력도 새 파일로)');
+  const c5b = await ev(async () => { await xlsxReady(); const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['기준 연도', 2026, '양식 버전', 2, '새 양식 파일', 'NEW2026xxxxxxxxxxxxxxxx']]), '설정');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['대분류', '중분류', '소분류', '1월'], ['유동자산', '저축', '현금', 1], ['▲']]), '자산관리');
+    const M = parseWorkbook(XLSX.write(wb, {type: 'array', bookType: 'xlsx'}));
+    const wb2 = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet([['기준 연도', 2026, '새 양식 파일', '<script>bad']]), '설정');
+    XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet([['대분류', '중분류', '소분류', '1월'], ['▲']]), '자산관리');
+    return {moved: M.movedTo, fmt: M.fmt, bad: parseWorkbook(XLSX.write(wb2, {type: 'array', bookType: 'xlsx'})).movedTo || null}; });
+  if (c5b.moved !== 'NEW2026xxxxxxxxxxxxxxxx' || c5b.fmt !== 2 || c5b.bad) P('새 양식 파일 표시 읽기 ' + JSON.stringify(c5b)); else OK('예전 파일의 새 파일 표시는 파일 id 모양일 때만 따라가요');
+
+  // ── 6) 잔액 입력 화면 ──
+  const c6 = await ev(async () => {
+    const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; md.fmt = 2;
+    globalThis.gToken = async () => null; globalThis.syncGoogle = async () => {}; globalThis.nextYearAuto = async () => {}; globalThis.sheetUpAuto = async () => {}; globalThis.metaLoad = async () => {};
+    S.gfiles = [{id: 'NEW2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}]; S.years = {2026: md}; S.meta.source = 'google'; setYear(2026);
+    globalThis.flushQueue = async () => {};
+    editAssetMonth.state = null; editAssetMonth(3, '유동자산'); await new Promise(r => setTimeout(r, 200));
+    const rows = [...document.querySelectorAll('#ed .fr[data-pk]')].map(r => S.years[2026].assets[+r.dataset.pk].small);
+    const note = !!document.querySelector('#ed .pnote');
+    md.fmt = 1; editAssetMonth.state = null; editAssetMonth(3, '유동자산'); await new Promise(r => setTimeout(r, 200));
+    const rows1 = document.querySelectorAll('#ed .fr[data-pk]').length, note1 = document.querySelector('#ed .pnote')?.textContent || ''; md.fmt = 2;
+    return {rows, note, rows1, note1};
+  });
+  if (c6.rows.join() !== '주식계좌1,주식계좌2,비트코인' || c6.note || c6.rows1 || !c6.note1) P('원금 줄 ' + JSON.stringify(c6)); else OK(`원금 줄은 금융투자 항목에만(${c6.rows.join('·')}) · 이전 양식 시트면 "${c6.note1}"`);
+
+  if (errs.length) P('페이지 오류 ' + errs.join(' | '));
+  console.log(OKS.map(m => '✓ ' + m).join('\n')); console.log(PR.length ? PR.map(m => '✗ ' + m).join('\n') : '\n문제 없음');
+  await b.close(); process.exit(PR.length ? 1 : 0);
+})();

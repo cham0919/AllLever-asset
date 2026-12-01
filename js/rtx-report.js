@@ -335,7 +335,7 @@ ${strategyHtml()}
     ${growHtml}
     <div class="kv"><span>지금 자산</span><b class="num">${fmt(D.start)}</b></div>
     <div class="kv"><span>+ ${D.R - D.nowAge}년 동안 저축</span><b class="num">${fmt(D.savedReal)}</b></div>
-    <div class="kv"><span>+ 돌려받은 세금<small>연금저축·IRP에 넣어 돌려받은 돈</small></span><b class="num">${fmt(D.refundReal)}</b></div>
+    <div class="kv"><span>+ 돌려받은 세금<small>연금저축·IRP에 넣어 돌려받은&nbsp;돈</small></span><b class="num">${fmt(D.refundReal)}</b></div>
     <div class="kv"><span>+ 불어난 몫</span><b class="num">${fmt(grew)}</b></div>
     ${X.sev >= 1e4 ? `<div class="kv"><span>+ 퇴직금<small>은퇴할 때 IRP로 받아요</small></span><b class="num">${fmt(X.sev)}</b></div>` : ''}
     ${D.debtPaid >= 1e4 ? `<div class="kv minus"><span>− 남은 빚 갚기<small>은퇴할 때 모은 돈으로 한 번에</small></span><b class="num">−${fmt(D.debtPaid)}</b></div>` : ''}

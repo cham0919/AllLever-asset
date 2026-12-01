@@ -13,6 +13,19 @@ function toDate(y, m, i){
   if (!S.years[y]?.txMode || R.e < t0) return i.amt;
   return perTx(y, m).filter(t => t.kind === i.kind && t.name === i.name && t._dt <= t0).reduce((a, t) => a + t.amt, 0);
 }
+// 고정비 줄 아래 글자(12/1): 아직 안 낸 고정비라도 미리 넣어 둔 앞날짜 거래가 있으면 '12월 31일 18,000원 예정',
+// 시트에서 이번 기간을 건너뛴 반복 거래만 있으면 '이번 달 건너뜀' (y, m = 기간 이름)
+function fixState(y, m, i){
+  if (!S.years[y]?.txMode) return {};
+  const R = perRange(y, m), t0 = today0(), mine = t => t.kind === i.kind && t.name === i.name, all = [];
+  for (let c = D0(R.s.getFullYear(), R.s.getMonth() + 1, 1); c <= R.e; c = D0(c.getFullYear(), c.getMonth() + 2, 1)){
+    const cy = c.getFullYear(), cm = c.getMonth() + 1;
+    for (const t of S.years?.[cy]?.tx?.[cm] || []){ const dt = D0(cy, cm, t.d); if (mine(t) && inRange(R, dt)) all.push({...t, _m: cm, _dt: dt}); }
+  }
+  const fut = all.filter(t => !t.skip && t._dt > t0).sort((a, z) => a._dt - z._dt);
+  if (fut.length) return {plan: {m: fut[0]._m, d: fut[0].d, amt: fut.reduce((s, t) => s + t.amt, 0)}};
+  return {skip: all.length > 0 && all.every(t => t.skip)};
+}
 // 예산에 쓰는 금액: 이 기간 전체(미리 넣어 둔 앞날짜 반복 거래 포함). 고정비 '냈어요'는 오늘까지 낸 것(toDate)으로 봐요
 function perAmt(y, m, i){
   if (!S.years[y]?.txMode) return i.amt;
@@ -57,7 +70,7 @@ function viewBud(){
   html += `<section class="card bhero"><div class="lab">${bs.cur ? '이번 달' : `${m}월`}${bs.R.cal ? '' : `(${perShort(bs.R)})`} 예산 ${won(bs.total)} 중</div>
     <div class="big num">${rem >= 0 ? `${won(rem)} 남았어요` : `<span class="up">${won(-rem)} 넘었어요</span>`}</div>
     <div class="btrack"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${Math.min(bs.okLine / bs.total, 1) * 100}%" data-l="적정선"></b>` : ''}</div>
-    ${bs.cur ? `<div class="bmeta2"><span>오늘까지 적정 <b>${won(bs.okLine)}</b> · 쓴 돈 <b class="${bs.spent > bs.okLine + 1e4 ? 'up' : ''}">${won(bs.spent)}</b></span><span>${bs.left}일 남음</span></div>` : ''}${alert}</section>`;
+    ${bs.cur ? `<div class="bmeta2"><span>오늘까지 적정 <b>${won(bs.okLine)}</b> · 쓴 돈 <b class="${bs.spent > bs.okLine + 1e4 ? 'up' : ''}">${won(bs.spent)}</b>${bs.rows.some(r => r.amt > r.paidAmt) ? ' (예정 포함)' : ''}</span><span>${bs.left}일 남음</span></div>` : ''}${alert}</section>`;
   // 변동비: 오른쪽에 남은 돈(넘으면 빨간 '넘음'), 넘은 항목부터. 고정비: 냈는지만 체크 목록으로
   const L = S.model.budget[m] || [], ORD = {over: 0, warn: 1, fit: 2, ok: 3};
   const left = (i, a) => a > i.bud ? `<span class="up">${won(a - i.bud)} 넘음</span>` : `${won(i.bud - a)} 남음`;
@@ -66,9 +79,9 @@ function viewBud(){
       <div class="r1"><span class="nm">${nm(i.name)}</span><span class="lf num">${left(i, a)}</span></div>
       <div class="btrack sm"><i class="${bClass(rr)}" style="width:${Math.min(rr, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${bs.frac * 100}%"></b>` : ''}</div>
       <div class="bsub num"><span>${won(a)} 씀</span><span>예산 ${won(i.bud)}</span></div></button></div>`; };
-  const fixRow = x => { const i = x.it, a = x.paidAmt, paid = a >= i.bud;
+  const fixRow = x => { const i = x.it, a = x.paidAmt, paid = a >= i.bud, fs = paid ? null : fixState(y, m, i);
     return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit bfx${paid ? ' paid' : ''}" data-bi="${L.indexOf(srcOf(i))}">
-      <span class="ck" data-ck="1" role="checkbox" aria-checked="${paid}" aria-label="${esc(i.name)} ${paid ? '냈어요' : '아직 안 냈어요'}">${paid ? '✓' : ''}</span><span class="nm">${esc(i.name)}${paid ? '' : `<small>${a ? `${won(a)} 냈어요` : '아직 안 냈어요'}</small>`}</span>
+      <span class="ck" data-ck="1" role="checkbox" aria-checked="${paid}" aria-label="${esc(i.name)} ${paid ? '냈어요' : '아직 안 냈어요'}">${paid ? '✓' : ''}</span><span class="nm">${esc(i.name)}${paid ? '' : `<small>${fs.plan ? `${fs.plan.m}월 ${fs.plan.d}일 ${won(fs.plan.amt)} 예정` : fs.skip ? '이번 달 건너뜀' : a ? `${won(a)} 냈어요` : '아직 안 냈어요'}</small>`}</span>
       <span class="am num">${a > i.bud ? `<span class="up">${won(a - i.bud)} 넘음</span>` : won(i.bud)}</span></button></div>`; };
   const V = bs.rows.filter(x => x.it.kind === '변동비').sort((a, z) => ORD[a.st] - ORD[z.st] || z.amt / z.it.bud - a.amt / a.it.bud);
   const F = bs.rows.filter(x => x.it.kind === '고정비').sort((a, z) => (a.paidAmt >= a.it.bud) - (z.paidAmt >= z.it.bud) || z.it.bud - a.it.bud);

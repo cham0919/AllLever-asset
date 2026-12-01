@@ -196,7 +196,7 @@ function syncSheet(){
   seg('#segUnit', S.unit, v => { S.unit=v; LS.set('unit',v); syncSheet(); render(); });
   for (const k of ['ledger', 'asset']) $('#use-' + k).setAttribute('aria-checked', S.use[k]);
   $('#sGoalSec').hidden = !S.use.asset;
-  $('#svUse').textContent = [S.use.ledger && '가계부', S.use.asset && '자산'].filter(Boolean).join(' · ');
+  $('#svUse').textContent = [S.use.ledger && '가계부', S.use.asset && '자산·목표'].filter(Boolean).join(' · ');   // '자산'을 켜면 목표 탭도 같이 보여요
   const ys = yearsList().slice().reverse().join(', '), src = S.meta.source, g = S.goal;
   $('#svData').textContent = !S.model ? '없음' : src === 'google' ? `구글 시트 · ${ys}년` : src === 'local' ? `이 기기에 저장 · ${ys}년` : src === 'file' ? `기기 파일 · ${ys}년` : `예시 데이터 · ${ys}년`;
   $('#btnAddYear').hidden = src !== 'local'; $('#btnExport').hidden = !S.model || src === 'demo';

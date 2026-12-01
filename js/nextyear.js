@@ -226,3 +226,36 @@ async function nyMakeNow(y){
   if (!S.gfiles.some(f => f.year === y)) toast(`${y}년 시트를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요`);
   render();
 }
+
+/* ───────── 다음 해 시트 빈자리 채우기 (12/1) ─────────
+   '다음 해에도 맞추기'(nyMirrorOps)는 1.0.63부터라, 그 전에 올해 추가한 항목(예: 자산 GOLD)은 다음 해 시트에 빠져 있을 수 있어요.
+   앱을 연 뒤(동기화가 끝나고) 올해·다음 해 시트가 둘 다 있으면, 올해에만 있는 가계부 항목·자산 항목을 다음 해에 '추가만' 해요.
+   - 해마다 한 번만 해요('nyFill'). 그 뒤 바뀌는 구성은 nyMirrorOps가 따라가고, 다음 해에서만 지운 항목을 되살리지 않게요.
+   - 숨긴 항목(올해·다음 해)은 넣지 않아요. 금액·거래·예산은 건드리지 않아요. 개인 시트 항목은 다음 해 개인 시트가 있을 때만. */
+function nyFillOps(y){
+  const A = S.yAll?.[y], B = S.yAll?.[y + 1]; if (!A || !B) return [];
+  const ops = [], months = Array.from({length: 12}, (_, i) => i + 1), hid = (fn, ...a) => typeof fn === 'function' && fn(...a);
+  const lastM = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].find(m => (A.budget?.[m] || []).length) || 12;
+  for (const i of A.budget?.[lastM] || []){
+    if (hid(isHidB, y, i.kind, i.name) || hid(isHidB, y + 1, i.kind, i.name)) continue;
+    if (months.some(m => findBudget(B, m, i.kind, i.name, 0)) || ops.some(o => o.t === 'addB' && o.kind === i.kind && o.name === i.name)) continue;
+    ops.push({t: 'addB', y: y + 1, kind: i.kind, name: i.name, months});
+  }
+  for (const a of A.assets || []){
+    if (hid(isHidA, y, a) || hid(isHidA, y + 1, a) || findAsset(B, a.big, a.mid, a.small)) continue;
+    if (ops.some(o => o.t === 'addA' && o.big === a.big && o.mid === a.mid && o.small === a.small)) continue;
+    ops.push({t: 'addA', y: y + 1, big: a.big, mid: a.mid, small: a.small});
+  }
+  return ops.filter(o => opSrc(o) !== 'p' || gfileOf(y + 1, 'p')).map(o => ({...o, ny: 1}));
+}
+function nyFillAuto(){
+  if (S.meta.source !== 'google' || !S.yAll) return [];
+  const done = LS.get('nyFill', {}) || {}, out = [];
+  for (const y of Object.keys(S.yAll).map(Number).sort()){
+    if (done[y] || !nyNextOk(y)) continue;
+    out.push(...nyFillOps(y)); done[y] = Date.now();
+  }
+  LS.set('nyFill', done);
+  if (out.length) commit(out, true);
+  return out;
+}

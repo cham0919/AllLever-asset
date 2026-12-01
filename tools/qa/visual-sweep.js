@@ -104,7 +104,8 @@ S('은퇴-레포트', async p => { await p.evaluate(() => { for (let i = 0; i < 
 S('은퇴-결과(이미 은퇴)', async p => { await rtSample(p, 'retired'); await p.evaluate(() => rtxResultOpen()); }, {wait: 2500});
 S('은퇴-레포트(혼자·바닥)', async p => { await rtSample(p, 'low'); await p.evaluate(() => rtxReportOpen()); }, {wait: 3000});
 
-(async () => {
+module.exports = {pageHelpers, SCREENS, close};   // full-census.js가 같은 검사·화면 목록을 써요
+if (require.main === module) (async () => {
   const b = await chromium.launch(); const issues = {}, errs = [];
   for (const fsz of FSS) for (const theme of THEMES) for (const W of WIDTHS) {
     const H = Math.round(W * 2.16), key = `${W}-${theme}${fsz !== 1 ? '-fs' + fsz : ''}`, dir = path.join(OUT, key); fs.mkdirSync(dir, {recursive: true});

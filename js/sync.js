@@ -384,13 +384,13 @@ function openPending(){
   const draw = () => {
     if (!S.queue.length){ closeEd(); if (S.dropped){ S.dropped = false; syncGoogle(true); } else toast('저장 대기 중인 입력이 없어요'); return; }
     openEd(`<h4>저장 대기 <button class="ex" id="edX">닫기</button></h4>
-      <div class="esub">아직 구글 시트에 저장되지 않은 입력이에요. 저장할 수 없는 입력은 버리면 시트 내용으로 다시 맞춰요.</div>
-      <div class="ecard">${S.queue.map((o, i) => `<div class="row"><div class="n">${esc(opLabel(o))}<small>${o.y ? o.y + '년 · ' : ''}${o.err ? `<b class="up">${esc(o.err)}</b>` : o.conflict ? '시트 값과 달라 확인이 필요해요' : '저장 대기 중'}</small></div><button class="pq-drop" data-i="${i}">버리기</button></div>`).join('')}</div>
+      <div class="esub">아직 구글 시트에 저장되지 않은 입력이에요. 저장할 수 없는 입력은 삭제하면 시트 내용으로 다시 맞춰요.</div>
+      <div class="ecard">${S.queue.map((o, i) => `<div class="row"><div class="n">${esc(opLabel(o))}<small>${o.y ? o.y + '년 · ' : ''}${o.err ? `<b class="up">${esc(o.err)}</b>` : o.conflict ? '시트 값과 달라 확인이 필요해요' : '저장 대기 중'}</small></div><button class="pq-drop" data-i="${i}">삭제</button></div>`).join('')}</div>
       <button class="btn" id="pqRetry">다시 저장하기</button>`);
     $('#edX').onclick = () => { closeEd(); if (S.dropped){ S.dropped = false; syncGoogle(true); } };
     $('#pqRetry').onclick = () => { closeEd(); flushQueue(true); };
     $('#ed').querySelectorAll('.pq-drop').forEach(b => b.onclick = async () => {
-      const i = +b.dataset.i, o = S.queue[i]; if (!o || !(await ask('앱 화면은 시트 내용으로 다시 맞춰요.', {title: `'${opLabel(o)}' 입력을 버릴까요?`, ok: '버리기', danger: true})) || S.queue[i] !== o) return;
+      const i = +b.dataset.i, o = S.queue[i]; if (!o || !(await ask('앱 화면은 시트 내용으로 다시 맞춰요.', {title: `'${opLabel(o)}' 입력을 삭제할까요?`, ok: '삭제', danger: true})) || S.queue[i] !== o) return;
       S.queue.splice(i, 1); saveQueue(); S.dropped = true; updateStatus(); draw();
     });
   };

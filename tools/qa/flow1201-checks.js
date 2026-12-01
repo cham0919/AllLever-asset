@@ -36,6 +36,9 @@ const { chromium } = require('playwright');
   const r6 = await ev(() => ({dlg: !!document.querySelector('.dlg-bg:not(.out)'), ed: $('#ed').classList.contains('on')}));
   if (r6.dlg || !r6.ed) P('뒤로 버튼 확인 창 ' + JSON.stringify(r6)); else OK('뒤로 버튼: 확인 창이 떠 있으면 확인 창만 닫음');
   await ev(() => closeEd()); await wait(300);
+  await ev(() => { go('settings'); busy('엑셀 파일을 만드는 중이에요'); }); await wait(200); await back();
+  const r7 = await ev(() => ({tab: S.tab, busy: $('#busy').classList.contains('on')})); await ev(() => busy()); await wait(100);
+  if (r7.tab !== 'settings' || !r7.busy) P('뒤로 버튼 로딩창 ' + JSON.stringify(r7)); else OK('뒤로 버튼: 로딩창이 떠 있으면 아무것도 안 함');
 
   // ── 2) 입력칸 누르면 탭 바·+ 버튼 숨김 ──
   await ev(() => { go('settings'); }); await wait(300); await ev(() => { sPage('contact'); ctOpen?.(); }); await wait(300);

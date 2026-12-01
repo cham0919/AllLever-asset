@@ -228,6 +228,7 @@ function backInit(App = nativePlugin('App')){   // App: 점검에서 흉내 낸 
   const vis = el => el && !el.hidden && el.offsetParent !== null;
   App.addListener('backButton', () => {
     if (document.documentElement.classList.contains('locked')) return App.exitApp?.();
+    if ($('#busy')?.classList.contains('on')) return;   // 전체 화면 로딩창(엑셀 내보내기·시트 만들기 등)이 떠 있는 동안은 뒤로 가지 않아요
     const dlg = [...document.querySelectorAll('.dlg-bg:not(.out)')].pop(); if (dlg){ (dlg.querySelector('.dlg-c') || dlg).click(); return; }
     const ps = [...document.querySelectorAll('.psh-bg:not(.out)')].pop(); if (ps){ ps.click(); return; }
     const t = typeof RTX !== 'undefined' ? RTX.stack.at(-1) : null;

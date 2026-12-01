@@ -12,12 +12,13 @@ function assetPoints(){
 }
 const grpSum = (g, x) => S.years[x.y].assets.filter(g.match).reduce((s, a) => s + x.val(a), 0);
 const monthsBetween = (a, b) => (b.y * 12 + b.m) - (a.y * 12 + a.m);
-// 연평균 증가율(CAGR): 값이 처음 0보다 컸던 달 → 현재. 저축·추가 납입이 포함된 잔액 기준이라 '수익률'이 아님
+// 월평균 증가율: 값이 처음 0보다 컸던 달 → 현재, 입력한 기간(n개월) 동안 한 달에 평균 몇 % 늘었는지 (복리 평균).
+// 12/1: 1년으로 바꾸면(연평균) 기록이 1~2달일 때 +700%처럼 튀어서 한 달 기준으로만 보여줘요. 저축·추가 납입이 포함된 잔액 기준이라 '수익률'이 아님
 function cagr(pts, fn){
   const cur = pts.at(-1), v1 = fn(cur), st = pts.find(x => fn(x) > 0);
   if (!st || st === cur || v1 <= 0) return null;
   const n = monthsBetween(st, cur), v0 = fn(st);
-  return {rate: Math.pow(v1 / v0, 12 / n) - 1, n, from: st, total: v1 / v0 - 1};
+  return {rate: Math.pow(v1 / v0, 1 / n) - 1, n, from: st, total: v1 / v0 - 1};
 }
 // 홈 위쪽: 이번 달 가계부 (매일 보는 것) — 올해 파일이 있으면 이번 달, 없으면 보고 있는 해의 마지막 기록 달
 function homeLedgerPos(){
@@ -76,7 +77,7 @@ function viewHome(){
     <div class="flow">${mix.map(x => `<i style="width:${x[1] / tot * 100}%;background:${x[2]}"></i>`).join('')}</div>
     <div class="hmix">${mix.map(x => `<div><i class="dot" style="background:${x[2]}"></i><span>${x[0]}</span><b class="num">${money(x[1])}</b><em class="num">${pctPlain(x[1] / tot, 0)}</em></div>`).join('')}</div>
   </section>${homeGoal(pts)}
-  ${span ? `<section class="card hrate"><div class="hl-top"><span class="label">연평균 증가</span><span class="num">${span.n}개월 기준</span></div>
+  ${span ? `<section class="card hrate"><div class="hl-top"><span class="label">월평균 증가</span><span class="num">${span.n}개월 기준</span></div>
     <div class="hr3">${rate('순자산', rNet)}${rate('총자산', rTotal)}${rate('금융투자', rInv)}</div>
     </section>` : ''}
   ${fab}${fab ? '<div style="height:64px"></div>' : ''}`;

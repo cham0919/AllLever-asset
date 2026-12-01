@@ -80,6 +80,23 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const bad = await p.evaluate(() => { LS.set('nyInv', []); nyFound({['x.' + MY_TAG]: '2027|<img src=x>|' + 'C'.repeat(24) + '|abcdef'}); nyFound({['x.' + MY_TAG]: '1999|abcdefghijkl|' + 'C'.repeat(24) + '|abcdef'}); return LS.get('nyInv', []).length; });
   if (bad) P('이상한 표시를 받아들임'); else OK('모양이 틀린 표시(이상한 id·연도)는 무시');
 
+  // 3-2) 다음 해 시트 빈자리 채우기(12/1): 올해에만 있는 항목은 추가만, 숨긴 항목·이미 있는 항목은 그대로, 해마다 한 번
+  const fl = await p.evaluate(() => {
+    const B = (kind, name) => ({kind, name, amt: 0}), A = (big, mid, small) => ({big, mid, small, v: Array(12).fill(null)});
+    const save = {yAll: S.yAll, src: S.meta.source, commit: window.commit, gf: S.gfiles};
+    S.yAll = {2026: {year: 2026, budget: {12: [B('고정비', '통신'), B('변동비', '생활비'), B('변동비', '숨김항목')]}, assets: [A('유동자산', '저축', '통장'), A('유동자산', 'GOLD', 'GOLD'), A('유동자산', '투자', 'ISA')]},
+      2027: {year: 2027, budget: {1: [B('고정비', '통신')]}, assets: [A('유동자산', '저축', '통장')]}};
+    hideB(2026, '변동비', '숨김항목'); hideA(2026, {big: '유동자산', mid: '투자', small: 'ISA'});
+    const ops = nyFillOps(2026).map(o => o.t + ':' + (o.name || o.small) + ':' + o.y + ':' + (o.ny || 0));
+    S.meta.source = 'google'; S.gfiles = [{id: 'f2026aaaaaaaa', year: 2026, mime: MIME_SHEET}, {id: 'f2027bbbbbbbb', year: 2027, mime: MIME_SHEET}]; let sent = []; window.commit = o => { sent = o; }; LS.del('nyFill');
+    const n1 = nyFillAuto().length, n2 = nyFillAuto().length;
+    hideB(2026, '변동비', '숨김항목', false); hideA(2026, {big: '유동자산', mid: '투자', small: 'ISA'}, false);
+    S.yAll = save.yAll; S.meta.source = save.src; window.commit = save.commit; S.gfiles = save.gf; LS.del('nyFill');
+    return {ops, n1, n2, sent: sent.length};
+  });
+  if (fl.ops.join() !== 'addB:생활비:2027:1,addA:GOLD:2027:1' || fl.n1 !== 2 || fl.n2 !== 0 || fl.sent !== 2) P('다음 해 빈자리 채우기 ' + JSON.stringify(fl));
+  else OK('다음 해 빈자리 채우기: 올해에만 있는 생활비·GOLD만 추가(숨긴 항목·이미 있는 항목 제외), 두 번째 열 때는 다시 안 함');
+
   // 4) 시트 고르기 목록: 기본 전체 선택
   const ch = await p.evaluate(() => { gChooser([{id: 'aaaaaaaaaaaa', name: 'A', mimeType: MIME_SHEET, modifiedTime: '2026-11-01'}, {id: 'bbbbbbbbbbbb', name: 'B', mimeType: MIME_SHEET, modifiedTime: '2026-11-01'}]);
     return [...document.querySelectorAll('#gChooser input[type=checkbox]')].map(i => i.checked); });

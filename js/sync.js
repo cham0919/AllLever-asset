@@ -9,7 +9,7 @@
 S.queue = LS.get('queue', []);
 const saveQueue = () => LS.set('queue', S.queue);
 const NEWER_ERR = '새 양식 시트라 앱을 업데이트해야 저장할 수 있어요';
-const gfileOf = y => S.gfiles.find(f => f.year === y);
+const gfileOf = (y, k) => S.gfiles.find(f => f.year === y && (f.kind === 'p') === (k === 'p'));   // k 'p' = 나만 보는 개인 시트 (personal.js)
 const canEdit = (y = S.year) => S.meta.source === 'local' ? !!S.years?.[y]
   : S.meta.source === 'google' && !!gfileOf(y) && (gfileOf(y).mime || MIME_SHEET) === MIME_SHEET && !gfileOf(y).ro && !gfileOf(y).gone && !gfileOf(y).newer;
 const editNote = y => S.meta.source === 'demo' ? '예시 데이터는 고칠 수 없어요' : S.meta.source !== 'google' ? '구글 시트를 연결하거나 "앱만 사용하기"로 시작하면 입력할 수 있어요'
@@ -44,7 +44,8 @@ function applyOp(years, op){
   else if (op.t === 'tx'){ const L = (Y.tx = Y.tx || {})[op.m] = Y.tx[op.m] || [], i = L.findIndex(t => t.id === op.tx.id);
     if (op.act === 'del'){ if (i >= 0) L.splice(i, 1); } else if (i >= 0) L[i] = {...op.tx}; else L.push({...op.tx}); }
   else if (op.t === 'cat'){ const it = findBudget(Y, op.m, op.kind, op.name, 0); if (it){ it.subs = [...op.subs]; it.bud = op.bud ?? null; } }
-  else if (op.t === 'reps'){ (Y.reps = Y.reps || {})[op.m] = op.reps.map(r => ({...r})); }
+  else if (op.t === 'reps'){ const R = Y.reps = Y.reps || {};   // src가 있으면 그쪽(공유/개인) 반복 거래만 바꿔요
+    R[op.m] = op.src ? [...(R[op.m] || []).filter(r => (isP(r.name) ? 'p' : 's') !== op.src), ...op.reps.map(r => ({...r}))] : op.reps.map(r => ({...r})); }
   else if (op.t === 'renB') for (const m of op.months){ const it = findBudget(Y, m, op.kind, op.name, 0); if (it) it.name = op.to;
     for (const t of Y.tx?.[m] || []) if (t.kind === op.kind && t.name === op.name) t.name = op.to;
     for (const r of Y.reps?.[m] || []) if (r.kind === op.kind && r.name === op.name) r.name = op.to; }
@@ -52,7 +53,7 @@ function applyOp(years, op){
     if (Y.reps?.[m]) Y.reps[m] = Y.reps[m].filter(r => !(r.kind === op.kind && r.name === op.name)); }
   if (op.m) recalcMonth(Y, op.m); else if (op.months) op.months.forEach(m => recalcMonth(Y, m));
 }
-function reapplyQueue(years){ for (const op of S.queue) applyOp(years, op); }
+function reapplyQueue(years){ for (const op of S.queue) applyOp(years, markOp(op)); }   // 개인 시트 작업은 표시를 다시 붙여 반영
 
 // 화면에 바로 반영하고 대기열에 넣은 뒤 저장 시도
 function commit(ops, quiet){
@@ -63,17 +64,21 @@ function commit(ops, quiet){
   const recorded = ops.some(o => (o.t === 'tx' && o.act !== 'del' && !String(o.tx?.id || '').startsWith('R')) || (o.t === 'b' && o.f !== 'memo' && o.v != null));
   setTimeout(() => { budgetCross(snap, budgetSnap(ops)); haptic(); if (recorded){ LS.set('lastInput', ymdKey(new Date())); notiSoon(); } }, 0);
   if (S.meta.source === 'local'){   // 이 기기에만 저장
-    for (const op of ops) applyOp(S.years, op);
-    LS.set('years', S.years); S.meta.savedAt = Date.now(); LS.set('meta', S.meta); render(); if (!quiet) toast(withNote('저장했어요')); return;
+    for (const op of ops) applyOp(S.yAll, op);
+    saveYears(); scopeRefresh(); S.meta.savedAt = Date.now(); LS.set('meta', S.meta); render(); if (!quiet) toast(withNote('저장했어요')); return;
   }
-  for (const op of ops){ op.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); op.fileId = gfileOf(op.y)?.id;
-    if (op.t === 'renA' || op.t === 'delA'){   // 아직 저장 안 된 같은 항목의 잔액 입력: 이름을 따라가거나(바꾸기) 버려요(삭제)
-      const same = o => (o.t === 'a' || o.t === 'p') && o.y === op.y && o.big === op.big && o.mid === op.mid && o.small === op.small && (o.idx || 0) === (op.idx || 0);
-      if (op.t === 'renA') S.queue.filter(same).forEach(o => { o.mid = op.to.mid; o.small = op.to.small; });
+  ops = splitRepsOps(ops);   // 반복 거래 목록은 공유·개인 시트로 나눠요
+  for (const op of ops){
+    // 개인 시트 쪽 작업은 표시를 뗀 값으로 대기열에 넣고 개인 시트로만 보내요 (personal.js)
+    const src = opSrc(op), q = src === 'p' ? {...stripOp(op), src: 'p'} : op;
+    q.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); q.fileId = gfileOf(op.y, src)?.id;
+    if (q.t === 'renA' || q.t === 'delA'){   // 아직 저장 안 된 같은 항목의 잔액 입력: 이름을 따라가거나(바꾸기) 버려요(삭제)
+      const same = o => (o.t === 'a' || o.t === 'p') && o.fileId === q.fileId && o.y === q.y && o.big === q.big && o.mid === q.mid && o.small === q.small && (o.idx || 0) === (q.idx || 0);
+      if (q.t === 'renA') S.queue.filter(same).forEach(o => { o.mid = q.to.mid; o.small = q.to.small; });
       else S.queue = S.queue.filter(o => !same(o));
     }
-    applyOp(S.years, op); S.queue.push(op); }
-  saveQueue(); LS.set('years', S.years); render();
+    applyOp(S.yAll, op); S.queue.push(q); }
+  saveQueue(); saveYears(); scopeRefresh(); render();
   flushQueue(!quiet);
 }
 
@@ -154,6 +159,7 @@ async function flushQueue(interactive){
       if (!o.fileId || !f) o.err = `${o.y}년 시트가 연결돼 있지 않아요`;
       else if (f.gone) o.err = '시트를 찾을 수 없어요';
       else if (f.newer) o.err = NEWER_ERR;
+      else if (f.pshared) o.err = '개인 시트가 다른 사람과 공유돼 있어 저장하지 않았어요';
       else if (f.ro) o.err = '보기 전용 시트라 저장할 수 없어요';
     }
     // 쓰기 직전에 시트 양식을 다시 확인해요 (그새 다른 기기·공유한 사람이 새 양식으로 바꿨을 수 있어요)
@@ -226,7 +232,11 @@ async function flushQueue(interactive){
     // 2) 거래 내역·반복 거래·세부분류: 그 달 시트를 읽어 ID로 합친 뒤 블록을 통째로 다시 써요
     const LT = ['tx', 'reps', 'cat'], byMon = {};
     for (const op of S.queue.filter(o => !o.err && LT.includes(o.t))) (byMon[op.fileId + '|' + op.m] = byMon[op.fileId + '|' + op.m] || []).push(op);
-    for (const ops of Object.values(byMon)){
+    // 거래 옮기기(personal.js mvPair): 들어갈 시트 쪽(mv)을 먼저 쓰고, 원래 시트에서 지우기(after)는 그게 저장된 뒤에만 해요
+    const held = o => o.after && S.queue.some(q => q.mv === o.after);
+    const groups = Object.values(byMon).sort((a, z) => z.some(o => o.mv) - a.some(o => o.mv));
+    for (const all of groups){
+      const ops = all.filter(o => !held(o)); if (!ops.length) continue;
       const fileId = ops[0].fileId, title = ops[0].m + '월'; curFile = fileId;
       // 그 달 시트를 읽지 못하면(탭이 없음 등) 그 달 입력만 '저장 안 됨'으로 표시하고 다음 달은 계속해요.
       // 예전에는 여기서 멈춰서 '저장 대기'가 이유 없이 계속 남았어요(1.0.57 점검: 세부분류 추가·삭제 뒤 12건)
@@ -262,8 +272,11 @@ async function flushQueue(interactive){
       if (ops.some(o => o.t === 'tx')){ const b = block(C.tx, C.txH, TX_COLS, tx.map(txRow), Math.min(usedTx, txCap(C))); if (b) data.push(b); }
       if (reps){ const b = block(C.rep, C.repH, REP_COLS, reps.map(repRow), Math.min(usedRep, repCap(C))); if (b) data.push(b); }
       await writeCells(fileId, data, tok);
-      const Yl = S.years?.[ops[0].y];   // 다른 기기·시트에서 넣은 거래도 화면에 바로 반영
-      if (Yl?.txMode && ops.some(o => o.t === 'tx')){ Yl.tx[ops[0].m] = tx.map(t => ({...t})); if (reps) Yl.reps[ops[0].m] = reps.map(r => ({...r})); recalcMonth(Yl, ops[0].m); LS.set('years', S.years); }
+      const Yl = S.yAll?.[ops[0].y], mk = ops[0].src === 'p';   // 다른 기기·시트에서 넣은 거래도 화면에 바로 반영 (개인 시트면 그쪽만 바꿔요)
+      if (Yl?.txMode && ops.some(o => o.t === 'tx')){ const mm = ops[0].m, side = t => isP(t.name) === mk, mark = x => ({...x, name: mk ? pOn(x.name) : x.name});
+        Yl.tx[mm] = [...(Yl.tx[mm] || []).filter(t => !side(t)), ...tx.map(mark)]; if (reps) Yl.reps[mm] = [...(Yl.reps[mm] || []).filter(r => !side(r)), ...reps.map(mark)];
+        for (const q of S.queue) if (q.fileId === fileId && q.m === mm && (q.t === 'tx' || q.t === 'reps') && !ops.includes(q)) applyOp(S.yAll, markOp(q));   // 아직 기다리는 작업(옮긴 거래 지우기 등)은 화면에 그대로
+        recalcMonth(Yl, mm); saveYears(); scopeRefresh(); }
       const done = ops.filter(o => !o.err);
       S.queue = S.queue.filter(o => !done.includes(o)); saveQueue(); saved += done.length;
     }
@@ -339,7 +352,7 @@ function resolveConflicts(list){
         <button class="btn" id="cfMine">내 값으로 저장</button><button class="btn ghost" id="cfTheirs">시트 값 유지</button>`, {noClose: true});
       $('#cfMine').onclick = () => { op.force = true; delete op.conflict; saveQueue(); next(); setTimeout(() => flushQueue(true), 0); };
       $('#cfTheirs').onclick = () => { S.queue = S.queue.filter(o => o !== op); saveQueue();
-        applyOp(S.years, {...op, v: op.f === 'memo' ? str(c.cur) : toNum(c.cur)}); LS.set('years', S.years); next(); };
+        applyOp(S.yAll, markOp({...op, v: op.f === 'memo' ? str(c.cur) : toNum(c.cur)})); saveYears(); scopeRefresh(); next(); };
     };
     next();
   });

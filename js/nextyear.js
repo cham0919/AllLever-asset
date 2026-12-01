@@ -12,7 +12,7 @@ const NY_MONTH = 10;   // 이 달부터 다음 연도 시트를 준비해요
 const NY_RETRY = 6 * 3600 * 1000;
 const NY_VAL = /^(\d{4})\|([\w-]{10,200})\|([A-Za-z0-9_-]{16,64})\|([A-Za-z0-9]{6})$/;
 let nyBusy = false;
-const nyOwn = () => S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id));
+const nyOwn = () => S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id) && f.kind !== 'p');
 // 만들 연도: [올해(작년 시트만 있을 때), 내년(10월부터)] 중 아직 연결 안 된 것, 바로 앞 연도의 내 시트가 있어야 해요
 function nyTargets(now = new Date()){
   const cy = now.getFullYear(), have = y => S.gfiles.some(f => f.year === y), own = y => nyOwn().some(f => f.year === y);
@@ -21,14 +21,19 @@ function nyTargets(now = new Date()){
   if (now.getMonth() + 1 >= NY_MONTH && !have(cy + 1) && (own(cy) || out.includes(cy))) out.push(cy + 1);
   return out;
 }
+// 개인 시트(personal.js) 다음 해: 작년 개인 시트가 있고, 그해 공유 시트는 있는데 개인 시트가 아직 없을 때 (공유받은 사람도 자기 개인 시트는 직접 만들어요)
+function pyTargets(now = new Date()){
+  const cy = now.getFullYear(), ys = [cy, ...(now.getMonth() + 1 >= NY_MONTH ? [cy + 1] : [])];
+  return ys.filter(y => S.gfiles.some(f => f.kind === 'p' && f.year === y - 1 && !f.gone && !f.ro) && !gfileOf(y, 'p') && gfileOf(y));
+}
 async function nyProps(id, tok){ try { return (await (await drive(`${encodeURIComponent(id)}?fields=appProperties,trashed`, {cache: 'no-store'}, tok)).json()); } catch(e){ return null; } }
 // 동기화가 끝난 뒤 뒤에서 불러요 (로그인 창은 띄우지 않아요)
 async function nextYearAuto(){
   nyCheckInv();
-  if (nyBusy || S.meta.source !== 'google' || !navigator.onLine || !nyOwn().length || typeof gReady === 'function' && !gReady()) return;
-  const todo = nyTargets(); if (!todo.length) return;
+  if (nyBusy || S.meta.source !== 'google' || !navigator.onLine || typeof gReady === 'function' && !gReady()) return;
+  const todo = nyOwn().length ? nyTargets() : [], ptodo = pyTargets(); if (!todo.length && !ptodo.length) return;
   const tries = LS.get('nyTry', {}) || {};
-  if (todo.every(y => Date.now() - (tries[y] || 0) < NY_RETRY)) return;
+  if (todo.every(y => Date.now() - (tries[y] || 0) < NY_RETRY) && ptodo.every(y => Date.now() - (tries['p' + y] || 0) < NY_RETRY)) return;
   nyBusy = true;
   try {
     const tok = await gToken(false); if (!tok) return;
@@ -51,12 +56,25 @@ async function nextYearAuto(){
       const mates = await nyShare(src, f, y, tok);
       toast(mates.length ? `${y}년 시트를 만들고 ${mates.join(', ')}님과 공유했어요` : `${y}년 시트를 만들었어요`);
     }
+    // 나만 보는 개인 시트도 다음 해 것을 만들어요(그해 공유 시트가 생긴 뒤). 내 다른 기기가 만들었으면 연결만
+    for (const y of pyTargets()){
+      if (Date.now() - (tries['p' + y] || 0) < NY_RETRY) continue;
+      tries['p' + y] = Date.now(); LS.set('nyTry', tries);
+      const pv = S.gfiles.find(f => f.kind === 'p' && f.year === y - 1 && !f.gone && !f.ro); if (!pv) continue;
+      const sp = await nyProps(pv.id, tok), made = sp?.appProperties?.['nx.' + y];
+      if (made && FILE_ID.test(made)){ const j = await nyProps(made, tok); if (j && !j.trashed){ gAdd([{id: made, name: `가계부_${y}_개인`, mime: MIME_SHEET, kind: 'p'}]); await syncGoogle(false); continue; } }
+      const {f} = await gMakeSheet(y, tok, `가계부_${y}_개인`, 'template-personal.xlsx');
+      await setProps([pv], {['nx.' + y]: f.id}, tok);
+      gAdd([{id: f.id, name: f.name, mime: f.mimeType, kind: 'p'}]);
+      await syncGoogle(false);
+      if (S.yAll?.[y] && S.yAll?.[y - 1]) nyCarry(y, 'p');
+    }
   } catch(e){ console.warn('next year', e?.message); }
   finally { nyBusy = false; }
 }
 // 작년 시트의 분류·예산·반복 거래(마지막 달 기준)와 자산 항목 이름을 새 시트로 옮겨요 (저장은 대기열로)
-function nyCarry(y){
-  const A = S.years[y - 1], B = S.years[y];
+function nyCarry(y, side = 's'){   // side 'p' = 나만 보는 개인 시트 쪽만 (personal.js)
+  const A = partModel(S.yAll[y - 1], side === 'p'), B = partModel(S.yAll[y], side === 'p');
   const lastM = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].find(m => (A.budget[m] || []).length) || 12;
   const src = (A.budget[lastM] || []).filter(i => !(typeof isHidB === 'function' && isHidB(y - 1, i.kind, i.name))), tgt = B.budget[1] || [], months = Array.from({length: 12}, (_, i) => i + 1);
   const has = (L, i) => L.some(x => x.kind === i.kind && x.name === i.name);
@@ -68,7 +86,7 @@ function nyCarry(y){
       for (const m of months) ops.push({t: 'cat', y, m, kind: i.kind, name: i.name, subs: [...(i.subs || [])], bud: i.bud ?? null});
   }
   const reps = (A.reps?.[lastM] || []).filter(r => r.amt != null && src.some(i => i.kind === r.kind && i.name === r.name));
-  if (B.txMode && reps.length) for (const m of months) ops.push({t: 'reps', y, m, reps: reps.map(r => ({...r}))});
+  if (B.txMode && reps.length) for (const m of months) ops.push({t: 'reps', y, m, src: side, reps: reps.map(r => ({...r}))});
   const aKey2 = a => a.big + '|' + a.mid + '|' + a.small, srcA = (A.assets || []).filter(a => !(typeof isHidA === 'function' && isHidA(y - 1, a))), tgtA = B.assets || [];
   if (srcA.length){
     for (const a of tgtA) if (!srcA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'delA', y, big: a.big, mid: a.mid, small: a.small, idx: 0});

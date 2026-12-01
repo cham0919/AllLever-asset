@@ -6,7 +6,8 @@ nativeRestore().then(ok => { if (ok) location.reload(); else boot(); }, () => bo
 function boot(){
   applyTheme();
   ['token','authState','clientId','fileRef'].forEach(k => LS.del(k));   // 이전 로그인 방식 흔적 정리
-  if (!S.years){ const m = LS.get('model', null); S.years = m ? {[m.year]: m} : {}; LS.set('years', S.years); LS.del('model'); }
+  if (!S.yAll){ const m = LS.get('model', null); S.years = m ? {[m.year]: m} : {}; saveYears(); LS.del('model'); }
+  scopeRefresh();   // 개인 시트 보기 (personal.js)
   if (S.ob.step !== 'done' && (S.gfiles.length || (S.model && S.meta.source !== 'demo'))) { S.ob.step = 'done'; saveOb(); }   // 기존 사용자
   setYear(S.year);
   render();

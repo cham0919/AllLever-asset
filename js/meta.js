@@ -53,8 +53,20 @@ function metaSave(y){
 async function metaFlush(){
   const ys = [...metaDirty]; metaDirty.clear(); if (!ys.length) return;
   try { const tok = await gToken(false); if (!tok) return;
-    for (const y of ys){ const f = gfileOf(y); if (f && canEdit(y)) await setProps([f], metaPack(metaOf(y)), tok); } }
+    for (const y of ys){ const f = gfileOf(y), pf = gfileOf(y, 'p'), [Ms, Mp] = metaSplit(y);
+      if (f && canEdit(y)) await setProps([f], metaPack(Ms), tok);
+      if (pf && !pf.ro && !pf.gone) await setProps([pf], metaPack(Mp), tok); } }
   catch(e){ console.warn('meta save', e?.message); }
+}
+// 개인 시트(personal.js)가 있는 해: 개인 항목의 숨김·개인에만 있는 중분류의 홈 분류는 개인 시트 속성에만 적어요 (공유 시트에 흔적을 남기지 않게)
+function metaSplit(y){
+  const M = metaOf(y), Y = S.yAll?.[y];
+  if (!gfileOf(y, 'p') || !Y) return [M, {hb: [], ha: [], mh: {}}];
+  const pb = new Set(), pa = new Set(), pm = new Set(), sm = new Set();
+  for (const L of Object.values(Y.budget || {})) for (const i of L || []) if (isP(i.name)) pb.add(bHide(i.kind, i.name));
+  for (const a of Y.assets || []){ if (isP(a.small)){ pa.add(aHide(a)); pm.add(mhKey(a.big, a.mid)); } else sm.add(mhKey(a.big, a.mid)); }
+  const mhS = {}, mhP = {}; for (const [h, g] of Object.entries(M.mh || {})) (pm.has(h) && !sm.has(h) ? mhP : mhS)[h] = g;
+  return [{hb: M.hb.filter(h => !pb.has(h)), ha: M.ha.filter(h => !pa.has(h)), mh: mhS}, {hb: M.hb.filter(h => pb.has(h)), ha: M.ha.filter(h => pa.has(h)), mh: mhP}];
 }
 // 동기화 뒤 뒤에서: 연결된 시트들의 표시를 읽어요 (바뀌었으면 다시 그려요)
 let metaLoading = false;
@@ -64,10 +76,12 @@ async function metaLoad(){
   try {
     const tok = await gToken(false); if (!tok) return;
     const before = JSON.stringify(META) + JSON.stringify(MID_HOME);
-    for (const f of S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone)){
+    const got = {};   // 해마다 공유 시트 + 개인 시트 표시를 합쳐요
+    for (const f of S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone).sort((a, z) => (a.kind === 'p') - (z.kind === 'p'))){
       if (metaDirty.has(f.year)) continue;   // 아직 저장 전인 내 변경이 있으면 덮지 않아요
       try { const j = await (await drive(`${encodeURIComponent(f.id)}?fields=appProperties`, {cache: 'no-store'}, tok)).json();
-        const M = metaUnpack(j.appProperties || {}); META[f.year] = M;
+        const U = metaUnpack(j.appProperties || {}), G = got[f.year];
+        const M = G ? {hb: [...new Set([...G.hb, ...U.hb])], ha: [...new Set([...G.ha, ...U.ha])], mh: {...G.mh, ...U.mh}} : U; got[f.year] = M; META[f.year] = M;
         for (const a of S.years[f.year]?.assets || []){ const g = M.mh[mhKey(a.big, a.mid)]; if (g && MID_HOME[a.big + '|' + a.mid] !== g) MID_HOME[a.big + '|' + a.mid] = g; } }
       catch(e){}
     }

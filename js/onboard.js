@@ -131,7 +131,7 @@ async function addLocalYear(){
   const ans = await askText('추가할 연도', {value: String(next), mode: 'numeric', max: 4, ok: '추가'}); if (ans == null) return;
   const y = parseInt(ans, 10); if (!(y >= 2000 && y <= 2100)) return toast('연도를 숫자로 넣어 주세요');
   if (S.years[y]) return toast(`${y}년은 이미 있어요`);
-  const M = await blankYear(y); S.years[y] = M; LS.set('years', S.years); setYear(y); closeSheet(); render();
+  const M = await blankYear(y); S.yAll[y] = M; saveYears(); scopeRefresh(); setYear(y); closeSheet(); render();
   toast(`${y}년을 추가했어요${y - 1 in S.years ? ' (전년도 항목 구성을 가져왔어요)' : ''}`);
 }
 

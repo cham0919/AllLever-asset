@@ -15,7 +15,7 @@ const shareIds = s => { const m = /[#?&]f=([\w,-]+)/.exec(String(s || '')) || /^
   return m ? m[1].split(',').filter(x => FILE_ID.test(x)).slice(0, 10) : []; };
 const joinCode = s => { const m = /[#?&]c=([A-Za-z0-9_-]{16,64})/.exec(String(s || '')); return m ? m[1] : ''; };
 const joinFrom = s => { const m = /[#&]n=([^&]*)/.exec(String(s || '')); try { return m ? decodeURIComponent(m[1]).replace(/[\u0000-\u001f<>]/g, '').slice(0, 20) : ''; } catch(e){ return ''; } };
-const shareSheets = () => S.gfiles.filter(f => f.mime === MIME_SHEET && !f.gone);
+const shareSheets = () => S.gfiles.filter(f => f.mime === MIME_SHEET && !f.gone && f.kind !== 'p');   // 나만 보는 개인 시트는 공유 목록에서 늘 빼요
 const NAME_MAX = 20;
 const cleanName = v => String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, NAME_MAX);
 
@@ -91,6 +91,10 @@ function shPaint(){
     $('#shSheets').textContent = files.length ? files.map(f => f.name).join(' · ') : '없음';
     const joinedSide = files.some(f => isJoinedFile(f.id));
     $('#shInvite').hidden = !!sh.mates.length; $('#shStop').hidden = !sh.mates.length; $('#shResend').hidden = !sh.mates.length || joinedSide;
+    // 나만 보는 개인 시트: 공유 중일 때만 (personal.js)
+    const pf = S.gfiles.filter(f => f.kind === 'p' && !f.gone).sort((a, z) => (z.year || 0) - (a.year || 0));
+    $('#shPRow').hidden = $('#shPLine').hidden = !sh.mates.length && !pf.length;
+    $('#shP').innerHTML = pf.length ? esc(pf.map(f => f.name).join(' · ')) : '<span class="lk">만들기 ›</span>';
   }
   if (sh.step === 'form'){
     $('#shPick').innerHTML = files.map(f => { const on = sh.pick[f.id] !== false; return `<button type="button" class="pli${on ? ' on' : ''}" data-id="${esc(f.id)}" aria-pressed="${on}" aria-label="${esc(f.name)} ${on ? '빼기' : '넣기'}"><span>${esc(f.name)}</span><i>✓</i></button>`; }).join('');
@@ -218,8 +222,8 @@ function shareDrop(files){
   LS.set('sjoinedf', (LS.get('sjoinedf', []) || []).filter(id => !ids.includes(id)));
   if (!(LS.get('sjoinedf', []) || []).length){ LS.del('snames'); LS.del('sjoined'); }
   let changed = false;
-  for (const f of files) if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.years[f.year]; changed = true; }
-  if (changed){ LS.set('years', S.years); setYear(S.year); render(); }
+  for (const f of files) if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; changed = true; }
+  if (changed){ saveYears(); scopeRefresh(); setYear(S.year); render(); }
   renderG(); syncSheet();
 }
 // 공유받은 쪽: 동기화 때 시트를 열 수 없게 됐으면(주인이 공유를 그만둠) 알리고 정리해요

@@ -1,5 +1,6 @@
 import sys
 OUT = sys.argv[1] if len(sys.argv) > 1 else "template.xlsx"
+PERSONAL = len(sys.argv) > 2 and sys.argv[2] == "personal"   # 나만 보는 개인 시트용: 기본 항목 없이, 설정에 '시트 종류' = '개인'
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.chart import PieChart, BarChart, LineChart, Reference
@@ -44,11 +45,15 @@ st["B4"] = 2026; body(st["B4"], "0", inp=True)
 # 2 = 자산관리 아래 '투자 원금' 표가 있는 양식 (앱 1.0.63~)
 st["C4"] = "양식 버전"; st["C4"].font = f(False, 8, "C0C4CC"); st["C4"].alignment = Alignment(horizontal="right")
 st["D4"] = 2; st["D4"].font = f(False, 8, "C0C4CC")
+if PERSONAL:
+    st["E4"] = "시트 종류"; st["E4"].font = f(False, 8, "C0C4CC"); st["E4"].alignment = Alignment(horizontal="right")
+    st["F4"] = "개인"; st["F4"].font = f(False, 8, "C0C4CC")
 
 BUDGET = [("수입", "월급"), ("수입", "기타수입"),
           ("고정비", "주거비"), ("고정비", "용돈"), ("고정비", "관리비"), ("고정비", "통신"),
           ("변동비", "할부금"), ("변동비", "생활비"), ("변동비", "초과금"), ("변동비", "의료비"), ("변동비", "기타"),
           ("저축", "적금"), ("저축", "투자")]
+if PERSONAL: BUDGET = []
 st["A6"] = "가계부 항목"; st["A6"].font = f(True, 12)
 for i, h in enumerate(["구분(1차)", "항목(2차)"]): head(st.cell(7, 1 + i, h))
 for r, (a, b) in enumerate(BUDGET, start=8):
@@ -62,6 +67,7 @@ ASSETS = [("유동자산", "저축", "입출금통장"), ("유동자산", "저�
           ("비유동자산", "부동산", "집"), ("비유동자산", "퇴직금", "퇴직연금"),
           ("비유동자산", "청약", "청약"),
           ("부채", "대출", "주택담보대출"), ("부채", "대출", "신용대출"), ("부채", "대출", "기타대출")]
+if PERSONAL: ASSETS = []
 st["E6"] = "자산 분류"; st["E6"].font = f(True, 12)
 for i, h in enumerate(["대분류", "중분류", "소분류"]): head(st.cell(7, 5 + i, h))
 for r, row in enumerate(ASSETS, start=8):
@@ -192,14 +198,14 @@ for m in range(1, 13):
         ws.cell(r, RC + 7).font = f(False, 8, "9CA3AF")
     REPR = lambda k: f"{cl(k)}{REP_H0 + 1}:{cl(k)}{REP_H0 + REP_CAP}"
     dvk = DataValidation(type="list", formula1='"수입,고정비,변동비,저축"', allow_blank=True)
-    ws.add_data_validation(dvk); dvk.add(f"{cl(1)}{TX0}:{cl(1)}{TX_END - 1}"); dvk.add(REPR(1)); dvk.add(f"A{T0}:A{T_END - 1}")
+    ws.add_data_validation(dvk); dvk.add(f"{cl(1)}{TX0}:{cl(1)}{TX_END - 1}"); dvk.add(REPR(1)); dvk.add(f"A{T0}:A{max(T0, T_END - 1)}")
     dvp = DataValidation(type="list", formula1='"신용카드,체크카드,현금"', allow_blank=True, showErrorMessage=True, errorStyle="information",
                          error="신용카드·체크카드·현금 중에서 고르는 걸 권해요. 그대로 쓰려면 '예'를 누르세요.")
     ws.add_data_validation(dvp); dvp.add(f"{cl(5)}{TX0}:{cl(5)}{TX_END - 1}"); dvp.add(REPR(5))
     dv2 = DataValidation(type="list", formula1=f"=설정!$B$8:$B${BUD_END}", allow_blank=True,
                          showErrorMessage=True, errorStyle="information",
                          error="설정 시트 목록에 없는 항목입니다. 그대로 사용하려면 '예'를 누르세요.")
-    ws.add_data_validation(dv2); dv2.add(f"B{T0}:B{T_END - 1}")
+    ws.add_data_validation(dv2); dv2.add(f"B{T0}:B{max(T0, T_END - 1)}")
 
     # ── 수입 배분 그래프 (왼쪽, 달력 아래) · 그래프가 쓰는 값은 그래프 뒤에 가려진 칸(B27:C30)에 둬요
     GR = CHART_ROW + 2
@@ -290,7 +296,7 @@ for i, (a, b, c) in enumerate(ASSETS):
 aw.cell(A_END, 1, "▲ 항목 추가 시 이 행 위에 행 삽입").font = f(False, 9, SUB)
 aw.merge_cells(start_row=A_END, start_column=1, end_row=A_END, end_column=3)
 dvA = DataValidation(type="list", formula1='"유동자산,비유동자산,부채"', allow_blank=True)
-aw.add_data_validation(dvA); dvA.add(f"A{A0}:A{A_END - 1}")
+aw.add_data_validation(dvA); dvA.add(f"A{A0}:A{max(A0, A_END - 1)}")
 
 rA = f"$A${A0}:$A${A_END}"; rB = f"$B${A0}:$B${A_END}"
 assert S0 == A_END + 2 and DEBT_ROW == S0 + 4

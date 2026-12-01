@@ -105,7 +105,7 @@ function editBudgetMonth(m){
   const prevOf = it => prevB.items.filter(i => i.kind === it.kind && i.name === it.name)[0];
   const val = new Map(items.map(it => [it, it.filled ? it.amt : null]));
   const rowH = (it, k) => { const p = prevOf(it);
-    return `<div class="frow" data-k="${k}"><div class="n">${esc(it.name)}${p && p.filled ? `<small>지난달 ${money(p.amt)}</small>` : ''}</div>
+    return `<div class="frow" data-k="${k}"><div class="n">${nm(it.name)}${p && p.filled ? `<small>지난달 ${money(p.amt)}</small>` : ''}</div>
       <input inputmode="numeric" autocomplete="off" placeholder="금액 입력" value="${it.filled ? fmtWon(it.amt) : ''}">
       ${p && p.filled ? '<button class="same">같게</button>' : '<span class="same"></span>'}</div>`; };
   openEd(`<h4>${m}월 가계부 입력 <button class="ex" id="edX">닫기</button></h4>
@@ -192,7 +192,7 @@ function editAssetMonth(m, bigSel){
       <input inputmode="numeric" autocomplete="off" placeholder="${last != null ? fmtWon(last) : ''}" value="${v != null ? fmtWon(v) : ''}" aria-label="${esc(a.small)} 원금"></label>`; };
   const its = list.filter(a => a.big === big && (!isHidA(y, a) || V.get(a))), mids = [...new Set(its.map(a => a.mid))];
   const rowH = a => { const p = pv.has ? pv.val(a) : null, v = V.get(a), k = list.indexOf(a);
-    return `<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 고치기">${esc(a.small)} <i>›</i></button>${p != null && pv.has ? `<span class="fsub num">${pv.m}월 ${money(p)}</span>` : ''}</span>
+    return `<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 고치기">${nm(a.small)} <i>›</i></button>${p != null && pv.has ? `<span class="fsub num">${pv.m}월 ${money(p)}</span>` : ''}</span>
       <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"></label>${prinH(a)}`; };
   const net = () => { let t = 0; for (const a of list){ const v = V.get(a) ?? 0; t += a.big === '부채' ? -v : v; } return t; };
   const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length + list.filter(a => P.get(a) !== P.o(a)).length;
@@ -238,7 +238,7 @@ const assetMids = (y, big) => [...new Set([...(big === '부채' ? ['대출'] : b
   ...S.years[y].assets.filter(a => a.big === big).map(a => a.mid)])];
 const homeSeg = (big, mid) => segH('hmSeg', [['invest', '금융투자'], ['cash', '현금'], ['estate', '부동산'], ['none', '없음']], homeGroupOf({big, mid}) || 'none', 'g');
 const setHome = (big, mid, g) => { setMidHome(big, mid, g || 'none'); if (typeof metaMidHome === 'function') metaMidHome(big, mid, g || 'none'); };
-const aClean = s => String(s || '').trim().replace(/\|/g, ' ').slice(0, 30);
+const aClean = s => pClean(String(s || '')).trim().replace(/\|/g, ' ').slice(0, 30);
 // 아직 저장 안 한 잔액이 0원(또는 빈칸)인지: 이번 달과 그 뒤 달 모두
 // 12/1: 어느 달에도 잔액이 없는 항목(잘못 만든 항목 등)은 실제로 지우고, 지난 잔액이 있으면 이번 달부터 목록에서만 빼요.
 // 사용자에게는 둘 다 '삭제'로 보여요. 지난 잔액을 지우면 지난달 순자산·그래프가 바뀌어서 그렇게 해요
@@ -260,8 +260,8 @@ const assetEmpty = (a, m) => { const st = editAssetMonth.state, v = st && st.val
 async function addAssetItem(m, big){
   const y = S.year, mids = [...new Set(S.years[y].assets.filter(a => a.big === big).map(a => a.mid))];
   if (!mids.length) return addAssetMid(m, big);
-  const r = await popForm({title: '새 항목', ok: '추가', body: pfLab('위치') + (mids.length === 1 ? fixBox(mids[0]) : segH('niMid', mids.map(x => [x, x]), mids[0])) + pfLab('항목명') + pfName('niName', '', '예: 토스증권, ISA'),
-    onOk: el => { const small = aClean(el.querySelector('#niName').value), mid = mids.length === 1 ? mids[0] : segVal(el, 'niMid'); if (!small) return toast('항목명을 넣어 주세요');
+  const r = await popForm({title: '새 항목', ok: '추가', body: pfLab('위치') + (mids.length === 1 ? fixBox(mids[0]) : segH('niMid', mids.map(x => [x, x]), mids[0])) + pSegH(y) + pfLab('항목명') + pfName('niName', '', '예: 토스증권, ISA'),
+    onOk: el => { const small = pName(aClean(el.querySelector('#niName').value), pSide(el, y)), mid = mids.length === 1 ? mids[0] : segVal(el, 'niMid'); if (!pOff(small)) return toast('항목명을 넣어 주세요');
       const ex = findAsset(S.years[y], big, mid, small); if (ex && !isHidA(y, ex)) return toast('같은 항목이 이미 있어요'); return {mid, small, ex}; }});
   if (!r) return;
   if (r.ex){ hideA(y, r.ex, false); return editAssetMonth(m, big); }   // 숨겼던 항목이면 다시 보여요
@@ -271,8 +271,8 @@ async function addAssetItem(m, big){
 // 새 중분류: 분류명 + 홈 분류 + 첫 항목 이름(비우면 분류명과 같게)
 async function addAssetMid(m, big){
   const y = S.year;
-  const r = await popForm({title: '새 중분류', ok: '추가', body: pfLab('위치') + fixBox(big) + pfLab('분류명') + pfName('nmName', '', '예: 연금, 금') + pfLab('첫 항목명') + `<input class="pf-in" id="nmItem" maxlength="30" placeholder="비우면 분류명과 같게" autocomplete="off" style="box-shadow:inset 0 0 0 1.5px var(--line)">` + (big !== '부채' ? pfLab('홈 분류') + homeSeg(big, '') : ''),
-    onOk: el => { const mid = aClean(el.querySelector('#nmName').value), small = aClean(el.querySelector('#nmItem').value) || mid; if (!mid) return toast('분류명을 넣어 주세요');
+  const r = await popForm({title: '새 중분류', ok: '추가', body: pfLab('위치') + fixBox(big) + pSegH(y) + pfLab('분류명') + pfName('nmName', '', '예: 연금, 금') + pfLab('첫 항목명') + `<input class="pf-in" id="nmItem" maxlength="30" placeholder="비우면 분류명과 같게" autocomplete="off" style="box-shadow:inset 0 0 0 1.5px var(--line)">` + (big !== '부채' ? pfLab('홈 분류') + homeSeg(big, '') : ''),
+    onOk: el => { const mid = aClean(el.querySelector('#nmName').value), small = pName(aClean(el.querySelector('#nmItem').value) || mid, pSide(el, y)); if (!mid) return toast('분류명을 넣어 주세요');
       if (S.years[y].assets.some(a => a.big === big && a.mid === mid && !isHidA(y, a))) return toast('같은 중분류가 이미 있어요');
       return {mid, small, g: big !== '부채' ? segVal(el, 'hmSeg', 'g') : null}; }});
   if (!r) return;
@@ -307,7 +307,7 @@ async function midMenu(m, big, mid){
 async function assetItemMenu(m, big, a){
   const y = S.year, Y = S.years[y], idx = occ(Y.assets, a, aKey), mids = assetMids(y, big).filter(x => Y.assets.some(b => b.big === big && b.mid === x));
   const r = await popForm({title: '항목', ok: '저장', extra: '항목 삭제', body: pfLab('위치') + (mids.length > 1 ? segH('aiMid', mids.map(x => [x, x]), a.mid) : fixBox(a.mid)) + pfLab('항목명') + pfName('aiName', a.small),
-    onOk: el => { const small = aClean(el.querySelector('#aiName').value), mid = mids.length > 1 ? segVal(el, 'aiMid') : a.mid; if (!small) return toast('항목명을 넣어 주세요');
+    onOk: el => { const small = pName(aClean(el.querySelector('#aiName').value), isP(a.small)), mid = mids.length > 1 ? segVal(el, 'aiMid') : a.mid; if (!pOff(small)) return toast('항목명을 넣어 주세요');
       if ((small !== a.small || mid !== a.mid) && findAsset(Y, big, mid, small)) return toast('같은 항목이 이미 있어요'); return {small, mid}; }});
   if (!r) return;
   if (r === 'extra'){

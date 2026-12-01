@@ -282,7 +282,7 @@ function viewBudget(){
     <h3>지출 구성 <small>${exItems.length}개 항목</small></h3>
     <div class="donut"><canvas id="cExp"></canvas><div class="center"><div><b class="num" style="font-size:18px">${money(b.expense)}</b><span>총 지출</span></div></div></div>
     <div class="legend">${exItems.map((i,k)=>`
-      <div class="lg"><i class="dot" style="background:${PALETTE[k%PALETTE.length]}"></i><span class="n">${esc(i.name)} <span class="muted" style="font-size:12px">${i.kind}</span></span><span class="p num">${pctPlain(i.amt/b.expense,0)}</span><span class="a num">${money(i.amt)}</span></div>`).join('')}</div>
+      <div class="lg"><i class="dot" style="background:${PALETTE[k%PALETTE.length]}"></i><span class="n">${nm(i.name)} <span class="muted" style="font-size:12px">${i.kind}</span></span><span class="p num">${pctPlain(i.amt/b.expense,0)}</span><span class="a num">${money(i.amt)}</span></div>`).join('')}</div>
   </section>`;
   // 그 달에 0원인 항목(금액·거래 없음)은 숨겨요. 저장 대기 중인 항목과 '0원 항목 보기'를 켰을 때는 보여요
   const pendOf = i => S.queue.some(o => o.t === 'b' && o.y === S.year && o.m === m && o.kind === i.kind && o.name === i.name);
@@ -297,7 +297,7 @@ function viewBudget(){
     return `<div class="dk"><div class="dkh"><span><i class="dot" style="background:var(${KC[k]})"></i>${k}${k !== '수입' && b.income > 0 ? `<small>수입의 ${pctPlain(tot / b.income, 0)}</small>` : ''}</span><b class="num">${money(tot)}</b></div>
       ${its.map(i=>{ const d = pb.has && prevMap[i.name]!=null ? i.amt - prevMap[i.name] : null, pend = pendOf(i);
         if (d && i.filled) anyD = true;
-        return `<div class="row dit${(ed || TX) && !i._x ? ' tap' : ''}${i.filled ? '' : ' unfilled'}"${(ed || TX) && !i._x ? ` data-act="eb" data-k="${m}|${b.items.indexOf(i)}" role="button" tabindex="0"` : ''}><div class="n">${esc(i.name)}${pend ? '<span class="memo pend">저장 대기</span>' : i.memo?`<span class="memo">${esc(i.memo)}</span>`:''}</div>
+        return `<div class="row dit${(ed || TX) && !i._x ? ' tap' : ''}${i.filled ? '' : ' unfilled'}"${(ed || TX) && !i._x ? ` data-act="eb" data-k="${m}|${b.items.indexOf(i)}" role="button" tabindex="0"` : ''}><div class="n">${nm(i.name)}${pend ? '<span class="memo pend">저장 대기</span>' : i.memo?`<span class="memo">${esc(i.memo)}</span>`:''}</div>
           ${d && i.filled ? `<span class="dch ${dir(d)} num">${d > 0 ? '▲' : '▼'} ${money(Math.abs(d))}</span>` : ''}<div class="a num">${i.filled ? money(i.amt) : TX ? '-' : '입력 안 함'}</div>${i._x ? '' : ed ? '<span class="pen" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span>' : TX ? '<span class="go" aria-hidden="true">›</span>' : ''}</div>`;}).join('')}
       ${ed ? `<button class="eadd" data-act="addB" data-kind="${k}">+ ${k} 항목 추가</button>` : ''}</div>`;
   }).join('');
@@ -390,7 +390,7 @@ function viewAsset(){
   const grow = ms.map((x, i) => { if (i === 0 && !x.has) return null; const r = analysis(i + 1); return r.prevOk ? {sv: r.saving || 0, ot: r.other} : null; });
   const gl = grow.filter(Boolean), growAvg = gl.length ? gl.reduce((t, g) => t + g.sv + g.ot, 0) / gl.length : 0;
 
-  let html = `${edA ? `<div class="ebtnrow"><button class="btn" data-act="editAsset">✎ ${m}월 말 잔액 입력</button></div>` : ''}
+  let html = `${scopeSeg()}${edA ? `<div class="ebtnrow"><button class="btn" data-act="editAsset">✎ ${m}월 말 잔액 입력</button></div>` : ''}
   <section class="card hero"><div class="label">${m}월 말 순자산</div>
     <div class="big num">${money(c.net)}</div>
     ${A.prevOk ? `<div class="sub">${m === 1 ? '지난달' : (m - 1) + '월'}보다 <span class="num ${dir(A.dNet)}">${signed(A.dNet)}</span></div>` : ''}
@@ -501,6 +501,6 @@ function openMidDetail(big, mid){
     ${shown.length > 1 ? `<section class="card"><h3>항목별 흐름</h3>${svgStack(shown.map((a, k) => ({c: IC[k % IC.length], d: ms.map(x => x.has ? x.val(a) : null)})))}${lgd2(shown.map((a, k) => [a.small, IC[k % IC.length]]))}</section>` : ''}
     <section class="card"><div class="mhead"><b>항목</b><span class="num">${shown.length}개</span></div>
       ${shown.map(a => { const v = a.v[m - 1] || 0, p = m > 1 ? (a.v[m - 2] || 0) : null;
-        return `<div class="arow2"><span class="n">${esc(a.small)}${p != null ? `<small class="num">${m - 1}월 ${money(p)}</small>` : ''}</span><span class="v num"><b>${money(v)}</b>${p != null && v !== p ? `<small class="${dir(v - p)}">${signed(v - p)}</small>` : ''}</span></div>`; }).join('')}</section>`, {tall: true});
+        return `<div class="arow2"><span class="n">${nm(a.small)}${p != null ? `<small class="num">${m - 1}월 ${money(p)}</small>` : ''}</span><span class="v num"><b>${money(v)}</b>${p != null && v !== p ? `<small class="${dir(v - p)}">${signed(v - p)}</small>` : ''}</span></div>`; }).join('')}</section>`, {tall: true});
   $('#edX').onclick = closeEd;
 }

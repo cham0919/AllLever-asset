@@ -3,7 +3,7 @@
 import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, appendFileSync } from 'node:fs';
 const OUT = 'www';
 const FILES = ['index.html', 'privacy.html', 'theme-boot.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png',
-  'demo.xlsx', 'demo2025.xlsx', 'template.xlsx'];
+  'demo.xlsx', 'demo2025.xlsx', 'template.xlsx', 'template-personal.xlsx'];
 const DIRS = ['js', 'fonts', 'vendor'];
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT);
 for (const f of FILES) cpSync(f, `${OUT}/${f}`);

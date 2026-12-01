@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
     const a = md.assets.find(x => x.small === '주식계좌1'); a.p = Array(12).fill(null); a.p[0] = 70e6; a.p[2] = 72e6;
     setYears({2026: md}, {source: 'local'}); setYear(2026);
     const {wb} = exportYear(2026), out = XLSX.write(wb, {type: 'array', bookType: 'xlsx'}), R = parseWorkbook(out);
-    const ra = R.assets.find(x => x.small === '주식계좌1'), other = R.assets.filter(x => x.small !== '주식계좌1' && x.p);
+    const ra = R.assets.find(x => x.small === '주식계좌1'), other = R.assets.filter((x, i) => x.small !== '주식계좌1' && JSON.stringify(x.p || null) !== JSON.stringify(md.assets[i].p || null));   // 예시의 다른 원금은 그대로
     return {tfmt: T.fmt, tAssets: T.assets.length, rfmt: R.fmt, rp: ra.p, other: other.length, sameV: JSON.stringify(R.assets.map(x => x.v)) === JSON.stringify(md.assets.map(x => x.v))}; });
   if (t1.tfmt !== 2 || !t1.tAssets) P('템플릿 양식 ' + JSON.stringify(t1)); else OK(`새 템플릿은 양식 2 (자산 ${t1.tAssets}줄)`);
   if (t1.rfmt !== 2 || t1.rp?.[0] !== 70e6 || t1.rp?.[2] !== 72e6 || t1.rp?.[1] != null || t1.other || !t1.sameV) P('백업 엑셀 원금 ' + JSON.stringify(t1)); else OK('백업 엑셀(이 기기 저장): 양식 2, 원금 표 내보내기 → 다시 읽기 그대로');
@@ -98,9 +98,10 @@ const { chromium } = require('playwright');
       globalThis.upDrive = async (path, opt = {}) => { calls.push([path, opt.method || 'GET', opt.body || '']);
         const id = decodeURIComponent(path.split(/[/?]/)[0]);
         const json = x => ({json: async () => x});
-        if (/\/permissions/.test(path)) return json({permissions: mode === 'shared' ? [{role: 'owner'}, {role: 'writer', type: 'user'}] : [{role: 'owner', type: 'user'}]});
+        if (/\/permissions\?fields/.test(path)) return json({permissions: mode === 'shared' ? [{role: 'owner', type: 'user', emailAddress: 'me@x.com'}, {role: 'writer', type: 'user', emailAddress: 'b@x.com'}] : mode === 'link' ? [{role: 'owner', type: 'user'}, {role: 'reader', type: 'anyone'}] : [{role: 'owner', type: 'user'}]});
+        if (/\/permissions\?/.test(path)) return json({id: 'perm1'});
         if (/\/copy/.test(path)){ const nid = 'NEW2026xxxxxxxxxxxxxxxx'; store[nid] = JSON.parse(JSON.stringify(store[id])); return json({id: nid, name: JSON.parse(opt.body).name, mimeType: MIME_SHEET}); }
-        if (/appProperties/.test(path)) return json({name: '가계부_2026', parents: ['FOLDERxxxxxxxx'], appProperties: {ha0: 'abc123', 'x.zzz': 'nope'}});
+        if (/appProperties/.test(path)) return json({name: '가계부_2026', parents: ['FOLDERxxxxxxxx'], appProperties: {ha0: 'abc123', 'x.zzz': 'nope', 'n.Ab12Cd': '민지', 'i.codeAAAAAAAAAAAAAAAA': 'tag'}});
         return json({});
       };
       globalThis.setProps = async (files, props) => { calls.push(['props', files.map(f => f.id).join(), JSON.stringify(props)]); };
@@ -114,7 +115,7 @@ const { chromium } = require('playwright');
       const nw = store['NEW2026xxxxxxxxxxxxxxxx'], old = store['OLD2026xxxxxxxxxxxxxxxx'];
       return {err, r, fid: f.id, oldSt: old.St[3], newSt: nw?.St[3], newA: nw?.A.slice(8).map(r => r.slice(0, 4)), oldA: old.A.length,
         trashed: calls.some(c => /NEW/.test(c[0]) && /trashed/.test(c[2])), renamed: calls.find(c => /OLD/.test(c[0]) && c[1] === 'PATCH')?.[2] || '',
-        props: calls.filter(c => c[0] === 'props').map(c => c[2]), copied: calls.some(c => /\/copy/.test(c[0])), parents: (calls.find(c => /\/copy/.test(c[0])) || [])[2] || ''};
+        props: calls.filter(c => c[0] === 'props').map(c => c[2]), copied: calls.some(c => /\/copy/.test(c[0])), parents: (calls.find(c => /\/copy/.test(c[0])) || [])[2] || '', reshare: calls.filter(c => /NEW.*\/permissions\?/.test(c[0]) && c[1] === 'POST').map(c => [c[0].includes('sendNotificationEmail=false'), c[2]])};
     } finally { Object.assign(globalThis, keep); }
   }, mode);
   const ok4 = await run4('ok');
@@ -128,7 +129,12 @@ const { chromium } = require('playwright');
   const bad = await run4('diff');
   if (!bad.err || bad.fid !== 'OLD2026xxxxxxxxxxxxxxxx' || !bad.trashed || bad.renamed) P('확인 실패 시 ' + JSON.stringify(bad)); else OK('옮긴 데이터가 다르면: 복사본은 휴지통, 예전 파일 그대로 (' + bad.err + ')');
   const sh = await run4('shared');
-  if (sh.r || sh.copied || sh.fid !== 'OLD2026xxxxxxxxxxxxxxxx') P('공유 시트 ' + JSON.stringify(sh)); else OK('다른 사람과 공유한 시트는 옮기지 않아요');
+  if (sh.err || sh.fid !== 'NEW2026xxxxxxxxxxxxxxxx' || sh.reshare.length !== 1 || !sh.reshare[0][0] || !/"role":"writer"/.test(sh.reshare[0][1]) || !/b@x\.com/.test(sh.reshare[0][1])
+      || !/n\.Ab12Cd/.test(sh.props[0] || '') || /i\.code/.test(sh.props[0] || '')) P('공유 시트 옮기기 ' + JSON.stringify(sh));
+  else OK('내가 공유한 시트도 옮기고, 새 파일을 같은 사람(b@x.com)에게 같은 권한(writer)으로 알림 메일 없이 다시 공유 · 이름표는 옮기고 일회용 초대 코드는 안 옮김');
+  if (!/n\.Ab12Cd/.test(ok4.props[0] || '') === false) P('혼자 쓰는 시트에 이름표를 옮김 ' + ok4.props[0]); else OK('혼자 쓰는 시트는 숨김·홈 분류 표시만 옮겨요');
+  const ln = await run4('link');
+  if (ln.r || ln.copied || ln.fid !== 'OLD2026xxxxxxxxxxxxxxxx') P('링크 공개 시트 ' + JSON.stringify(ln)); else OK('링크 공개·도메인 공유가 있는 시트는 옮기지 않아요(공유 범위를 넓히지 않게)');
 
   // ── 5) 다른 기기: 새 파일로 따라가기 ──
   const c5 = await ev(async () => {
@@ -146,6 +152,20 @@ const { chromium } = require('playwright');
   });
   if (c5.id !== 'NEW2026xxxxxxxxxxxxxxxx' || c5.ro || c5.q !== c5.id || c5.got.join() !== 'OLD2026xxxxxxxxxxxxxxxx,NEW2026xxxxxxxxxxxxxxxx') P('다른 기기 따라가기 ' + JSON.stringify(c5));
   else OK('다른 기기: 예전 파일의 표시를 보고 새 파일로 연결을 바꿔 다시 받아요(저장 대기 입력도 새 파일로)');
+  const c5j = await ev(async () => {
+    const run = async (open) => { const keep = {gToken, gDownload, flushQueue, gFetch};
+      try {
+        S.meta.source = 'google'; S.queue = []; S.gfiles = [{id: 'OLD2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}]; LS.set('sjoinedf', ['OLD2026xxxxxxxxxxxxxxxx']);
+        const base = JSON.parse(JSON.stringify(S.years[2026]));
+        globalThis.gToken = async () => 'tok'; globalThis.flushQueue = async () => {};
+        globalThis.gFetch = async u => ({json: async () => open ? {id: 'NEW2026xxxxxxxxxxxxxxxx', trashed: false} : (() => { throw new Error('404'); })()});
+        globalThis.gDownload = async f => { const N = JSON.parse(JSON.stringify(base)); N.year = 2026; N.fmt = 2; if (f.id.startsWith('OLD')){ N.movedTo = 'NEW2026xxxxxxxxxxxxxxxx'; f.ro = true; } return N; };
+        await __sync(false);
+        return {id: S.gfiles[0].id, ro: !!S.gfiles[0].ro, joined: LS.get('sjoinedf', [])};
+      } finally { Object.assign(globalThis, keep); S.queue = []; LS.set('sjoinedf', []); } };
+    return {open: await run(true), closed: await run(false)}; });
+  if (c5j.open.id !== 'NEW2026xxxxxxxxxxxxxxxx' || c5j.open.joined[0] !== 'NEW2026xxxxxxxxxxxxxxxx' || c5j.closed.id !== 'OLD2026xxxxxxxxxxxxxxxx' || !c5j.closed.ro) P('공유받은 시트 따라가기 ' + JSON.stringify(c5j));
+  else OK('공유받은 사람: 새 파일이 나에게 열리면 따라가고(공유받은 표시도 새 파일로), 안 열리면 예전 파일을 읽기만');
   const c5b = await ev(async () => { await xlsxReady(); const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['기준 연도', 2026, '양식 버전', 2, '새 양식 파일', 'NEW2026xxxxxxxxxxxxxxxx']]), '설정');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['대분류', '중분류', '소분류', '1월'], ['유동자산', '저축', '현금', 1], ['▲']]), '자산관리');

@@ -6,14 +6,16 @@
        3) 복사본을 다시 받아 읽고, 예전 데이터와 하나하나 같은지 확인해요. 다르면 복사본을 휴지통으로 보내고 예전 파일을 계속 써요
        4) 연결을 새 파일로 바꾸고, 예전 파일은 이름 끝에 '(이전 양식)'을 붙이고 '설정'에 '양식 버전' 2와 '새 양식 파일'(새 파일 id)을 적어요
           → 예전 앱(1.0.61~)은 새 양식으로 보고 읽기만 하며 업데이트를 안내하고, 다른 기기의 새 앱은 새 파일로 연결을 바꿔요(syncGoogle)
-   - 다른 사람과 공유한 시트, 공유받은 시트, 보기 전용 시트는 옮기지 않아요(원금 입력 자리에 이전 양식 안내).
+   - 내가 다른 사람과 공유한 시트(12/1 개인 시트 1단계): 새 파일도 같은 사람에게 같은 권한으로 다시 공유해요(알림 메일 없이).
+     공유받은 사람의 앱은 예전 파일의 '새 양식 파일'을 보고 새 파일로 연결을 바꿔요(syncGoogle). 링크 공개·도메인 공유가 있으면 옮기지 않아요.
+   - 공유받은 시트, 보기 전용 시트는 이 앱이 옮기지 않아요(주인 앱이 옮겨요 · 원금 입력 자리에 이전 양식 안내).
    - 옮기는 동안 그 파일의 저장(flushQueue)은 잠시 미뤄요(upLock). 실패하면 6시간 뒤 다시 해요. */
 const UP_RETRY = 6 * 3600 * 1000;
 let upBusy = false;
 const upLock = new Set();
 const upEnc = id => encodeURIComponent(id);
 function upDrive(path, opt, tok){ return drive(path, opt, tok); }   // 드라이브 API (점검에서 바꿔 끼워요)
-const upTargets = () => S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id)
+const upTargets = () => S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id) && f.kind !== 'p'
   && S.years?.[f.year] && (S.years[f.year].fmt || 1) < 2 && !S.years[f.year].movedTo);
 // '설정'에서 '기준 연도' 줄의 C열부터 vals를 적을 빈칸을 찾아요(없으면 1~10행 중 C열부터 빈 줄)
 function upFreeCells(St, vals){
@@ -38,9 +40,10 @@ function upSame(M, N){
 }
 async function sheetUp(f, tok){
   const M = S.years[f.year];
-  // 공유한 시트는 옮기지 않아요(함께 쓰는 사람이 예전 파일을 계속 쓰게 돼요)
-  const pj = await (await upDrive(`${upEnc(f.id)}/permissions?fields=permissions(type,role)`, {cache: 'no-store'}, tok)).json();
-  if ((pj.permissions || []).some(p => p.role !== 'owner')) return null;
+  // 공유: 사람(user)에게 준 권한만 새 파일에 그대로 다시 줘요. 링크 공개·도메인·그룹 공유는 옮기지 않아요(범위를 넓히지 않게)
+  const pj = await (await upDrive(`${upEnc(f.id)}/permissions?fields=permissions(type,role,emailAddress)`, {cache: 'no-store'}, tok)).json();
+  const others = (pj.permissions || []).filter(p => p.role !== 'owner');
+  if (others.some(p => p.type !== 'user' || !p.emailAddress || !['writer', 'reader', 'commenter'].includes(p.role))) return null;
   const meta = await (await upDrive(`${upEnc(f.id)}?fields=name,parents,appProperties`, {cache: 'no-store'}, tok)).json();
   const name = String(meta.name || f.name || `가계부_${f.year}`).slice(0, 180);
   upLock.add(f.id);
@@ -61,7 +64,9 @@ async function sheetUp(f, tok){
       ...L.rows.map(r => prinRefs(r.row)), ['▲ 원금 표 끝 (앱이 관리해요)']];
     await writeCells(nf.id, [ver, {range: `'자산관리'!A${PT}:O${PT + rows.length - 1}`, values: rows.map(r => [...r, ...Array(15 - r.length).fill('')])}], tok, 'USER_ENTERED');
     // 3) 앱 표시(숨긴 항목·홈 분류)
-    const props = Object.fromEntries(Object.entries(meta.appProperties || {}).filter(([k, v]) => /^(hb|ha|mh)\d$/.test(k) && typeof v === 'string'));
+    // 공유한 시트면 이름표(n.)·연결 표시(j.)·다음 해 초대(x.)도 옮겨요. 일회용 초대 코드(i.)는 예전 파일에만 두어요(그 링크로 들어오면 예전 파일 → 새 파일로 따라와요)
+    const keep = others.length ? /^((hb|ha|mh)\d|[nj]\.[A-Za-z0-9]{6}|x\.[A-Za-z0-9]{6}|nx\.\d{4})$/ : /^(hb|ha|mh)\d$/;
+    const props = Object.fromEntries(Object.entries(meta.appProperties || {}).filter(([k, v]) => keep.test(k) && typeof v === 'string' && v.length <= 124));
     if (Object.keys(props).length) await setProps([{id: nf.id}], props, tok);
     // 4) 확인: 원금 표가 위 표 줄마다 있는지, 다시 받아 읽은 데이터가 예전과 같은지
     const [A2] = await readRanges(nf.id, [`'자산관리'!A1:O600`], tok), P2 = locatePrin(A2), L2 = locateAsset(A2);
@@ -69,6 +74,11 @@ async function sheetUp(f, tok){
       throw new Error('원금 표가 위 표와 맞지 않아요');
     const N = await gDownload({id: nf.id, mime: MIME_SHEET, name}, tok);
     if ((N.fmt || 1) !== SHEET_FMT || N.year !== f.year || !upSame(M, N)) throw new Error('옮긴 시트의 데이터가 예전 시트와 달라요');
+    // 4-2) 같은 사람에게 같은 권한으로 다시 공유 (하나라도 실패하면 옮기지 않아요)
+    for (const p of others){
+      const q = new URLSearchParams({sendNotificationEmail: 'false', fields: 'id'});
+      await upDrive(`${upEnc(nf.id)}/permissions?` + q, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({type: 'user', role: p.role, emailAddress: p.emailAddress})}, tok);
+    }
     // 5) 연결 바꾸기 (저장 대기 중인 입력도 새 파일로)
     const old = {id: f.id, name};
     f.id = nf.id; f.name = nf.name || name; delete f.mod; delete f.path; gSave(); switched = true;

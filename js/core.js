@@ -80,6 +80,8 @@ const KINDS = ['수입','고정비','변동비','저축'], BIGS = ['유동자산
 const SHEET_FMT = 2;
 // 새 양식으로 옮긴 예전 파일: '설정'에 '새 양식 파일' = 새 시트 id를 적어 두면, 다른 기기의 새 앱도 새 파일로 연결을 바꿔요
 const FILE_ID_RE = /^[\w-]{20,200}$/;
+// 나만 보는 개인 시트: '설정'에 '시트 종류' = '개인' (personal.js)
+function sheetPersonal(st){ for (const r of st || []){ const i = (r || []).findIndex(c => str(c).replace(/\s/g, '') === '시트종류'); if (i >= 0 && str(r[i + 1]) === '개인') return true; } return false; }
 function sheetMoved(st){
   for (const r of st || []){ const i = (r || []).findIndex(c => str(c).replace(/\s/g, '') === '새양식파일'); if (i >= 0){ const id = str(r[i + 1]); if (FILE_ID_RE.test(id)) return id; } }
   return null;
@@ -170,6 +172,7 @@ function parseWorkbook(buf){
   }
   attachPrin(assets, readPrin(A));
   const Y = {year, budget, assets, fmt: sheetFmt(st, A)}, moved = sheetMoved(st); if (moved) Y.movedTo = moved;
+  if (sheetPersonal(st)) Y.personal = true;
   if (txMode){ Object.assign(Y, {txMode, tx, reps}); for (let m = 1; m <= 12; m++) recalcMonth(Y, m); }
   return Y;
 }

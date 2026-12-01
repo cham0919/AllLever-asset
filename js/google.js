@@ -176,14 +176,26 @@ async function gWhoAmI(tok){
   try { const j = await (await gFetch('https://www.googleapis.com/oauth2/v3/userinfo', {}, tok)).json();
     if (j.email){ S.guser = j.email; LS.set('guser', j.email); } } catch(e){}
 }
+// 개인 시트가 다른 사람과 공유돼 있으면(드라이브에서 직접 공유한 경우) 저장을 멈추고 한 번 알려요 (personal.js)
+async function pShareCheck(f, tok){
+  try { const j = await (await gFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '/permissions?fields=permissions(role)', {cache: 'no-store'}, tok)).json();
+    f.pshared = (j.permissions || []).some(p => p.role !== 'owner');
+    if (f.pshared){ f.ro = true; if (!f.pwarned){ f.pwarned = true; toast('개인 시트가 다른 사람과 공유돼 있어서 저장을 멈췄어요'); } } else delete f.pwarned; }
+  catch(e){ if (e.auth) throw e; }
+}
 async function gDownload(f, tok){
   try {   // 편집 권한 (보기 전용 공유 시트는 앱에서 입력을 막아요) · 휴지통
     const c = await (await gFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?fields=capabilities(canEdit),trashed,modifiedTime', {cache: 'no-store'}, tok)).json();
     if (c.trashed) throw Object.assign(new Error('시트가 휴지통에 있어요'), {gone: true, status: 404});
     f.ro = c.capabilities?.canEdit === false;
+    if (f.kind === 'p') await pShareCheck(f, tok);   // 개인 시트: 내려받기 생략할 때도 공유 여부는 늘 확인
     // 마지막으로 받은 뒤 시트가 바뀌지 않았고 저장 대기 중인 입력도 없으면, 기기에 있는 데이터를 그대로 써요 (엑셀 변환·내려받기 생략)
-    const have = S.meta.source === 'google' && f.year && S.years?.[f.year];
-    if (c.modifiedTime && f.mod === c.modifiedTime && have && !S.queue.some(o => o.fileId === f.id)) return Object.assign(S.years[f.year], {__cached: true});
+    const have = S.meta.source === 'google' && f.year && S.yAll?.[f.year];
+    if (c.modifiedTime && f.mod === c.modifiedTime && have && !S.queue.some(o => o.fileId === f.id)){
+      const Y = S.yAll[f.year];   // 개인 시트가 있는 해는 합친 데이터에서 이 파일 몫만 꺼내요 (personal.js)
+      if (f.kind === 'p') return Object.assign(unmarkModel(partModel(Y, true)), {__cached: true});
+      return Object.assign(hasPersonal(Y) ? partModel(Y, false) : Y, {__cached: true});
+    }
     f.modNext = c.modifiedTime || null;
   } catch(e){ if (e.gone || e.auth) throw e; }
   const base = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id);
@@ -192,12 +204,13 @@ async function gDownload(f, tok){
   if (h[0] !== 0x50 || h[1] !== 0x4B) throw new Error('스프레드시트 파일이 아니에요');
   await xlsxReady(); const M = parseWorkbook(buf); f.mod = f.modNext; delete f.modNext; f.newer = (M.fmt || 1) > SHEET_FMT;
   if (M.movedTo) f.ro = true;   // 새 양식으로 옮긴 예전 파일: 고치지 않아요(새 파일로 연결을 바꿔요 · syncGoogle)
+  if (f.kind !== 'p' && M.personal) await pShareCheck(f, tok);   // 다른 기기에서 고른 개인 시트 (처음)
   return M;
 }
 function gSave(){ LS.set('gfiles', S.gfiles); }
 function gAdd(list){
   let n = 0;
-  for (const d of list) if (!S.gfiles.some(f => f.id === d.id)){ S.gfiles.push({id: d.id, name: d.name, mime: d.mime, year: null, ...(d.path != null ? {path: d.path} : {})}); n++; }
+  for (const d of list) if (!S.gfiles.some(f => f.id === d.id)){ S.gfiles.push({id: d.id, name: d.name, mime: d.mime, year: null, ...(d.path != null ? {path: d.path} : {}), ...(d.kind === 'p' ? {kind: 'p'} : {})}); n++; }
   gSave(); renderG(); return n;
 }
 // 시트 고르기: 먼저 이 앱이 접근할 수 있는 시트(전에 고른 시트·앱이 만든 시트)를 드라이브에서 직접 목록으로 보여주고,
@@ -356,10 +369,10 @@ async function gFillPaths(list, after){   // list: 경로를 채울 파일들 ({
   catch(e){} finally { gPathsBusy = false; }
 }
 // 템플릿으로 y년 시트를 드라이브 '머니머슬' 폴더에 만들고 기준 연도를 적어요 → {f: {id, name, mimeType}, folder}
-async function gMakeSheet(y, tok){
-  const tpl = await fetch('template.xlsx'); if (!tpl.ok) throw new Error('템플릿 파일을 찾지 못했어요');
+async function gMakeSheet(y, tok, base = `가계부_${y}`, file = 'template.xlsx'){   // file: 개인 시트는 template-personal.xlsx (기본 항목 없이, '시트 종류' 개인)
+  const tpl = await fetch(file); if (!tpl.ok) throw new Error('템플릿 파일을 찾지 못했어요');
   let folder = null; try { folder = await gFolder(tok); } catch(e){}   // 폴더를 못 만들면 내 드라이브 맨 위에라도 만들어요
-  const name = await gFreeName(`가계부_${y}`, folder || 'root', tok);   // 같은 폴더에 같은 이름이 있으면 '가계부_2026 (2)'처럼
+  const name = await gFreeName(base, folder || 'root', tok);   // 같은 폴더에 같은 이름이 있으면 '가계부_2026 (2)'처럼
   const meta = {name, mimeType: MIME_SHEET, ...(folder ? {parents: [folder]} : {})};
   const form = new FormData();
   form.append('metadata', new Blob([JSON.stringify(meta)], {type: 'application/json'}));
@@ -396,7 +409,7 @@ async function gCreate(year){
 async function gRemove(i){
   const f = S.gfiles[i]; if (!(await ask('구글 드라이브의 파일은 지워지지 않아요.', {title: `${f.year ? f.year + '년 ' : ''}'${f.name}' 연결을 해제할까요?`, ok: '해제', danger: true}))) return;
   S.gfiles.splice(i, 1); gSave();
-  if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.years[f.year]; LS.set('years', S.years); setYear(S.year); render(); }
+  if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; saveYears(); scopeRefresh(); setYear(S.year); render(); }
   syncSheet();
 }
 async function gSignOut(){
@@ -417,7 +430,7 @@ function renderG(){
   $('#gUser').textContent = S.guser || (S.gfiles.length ? '로그인 필요' : '연결 안 됨');
   $('#gOut').hidden = !(S.guser || S.gfiles.length);
   const list = S.gfiles.slice().sort((a, b) => (a.year || 9999) - (b.year || 9999));
-  $('#gList').innerHTML = list.length ? list.map(f => `<div class="src"><span class="y">${f.year ? f.year + '년' : '확인 전'}${f.gone ? ' · <b class="up">찾을 수 없음</b>' : f.newer ? ' · <b class="up">앱 업데이트 필요</b>' : f.ro ? ' · 보기 전용' : ''}</span>
+  $('#gList').innerHTML = list.length ? list.map(f => `<div class="src"><span class="y">${f.year ? f.year + '년' : '확인 전'}${f.kind === 'p' ? ' · 나만' : ''}${f.gone ? ' · <b class="up">찾을 수 없음</b>' : f.newer ? ' · <b class="up">앱 업데이트 필요</b>' : f.ro ? ' · 보기 전용' : ''}</span>
       <span class="u">${esc(f.name)}${f.path ? `<small>${esc(f.path)}</small>` : ''}</span><a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f.id)}/edit" target="_blank" rel="noopener">열기</a><button data-i="${S.gfiles.indexOf(f)}">해제</button></div>`).join('')
     : '';
   $('#gList').querySelectorAll('button').forEach(b => b.onclick = () => gRemove(+b.dataset.i));
@@ -433,16 +446,36 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     try { tok = await gToken(interactive); } catch(e){ if (interactive) toast(e.message); return; }
     if (!tok){ if (!S.model || gServer()) toast('새로고침 버튼을 눌러 구글 로그인을 이어가 주세요'); return; }   // 자동 동기화: 로그인 만료
     if (!S.guser) await gWhoAmI(tok);
-    const res = await Promise.all(S.gfiles.map(f => gDownload(f, tok).then(m => ({f, m}), e => ({f, e}))));
-    // 다른 기기에서 새 양식으로 옮긴 시트: 예전 파일 '설정'의 '새 양식 파일'을 보고 새 파일로 연결을 바꾼 뒤 다시 받아요 (내 시트만, 한 번만)
-    const mv = res.filter(r => r.m?.movedTo && r.m.movedTo !== r.f.id && !isJoinedFile(r.f.id) && !S.gfiles.some(g => g.id === r.m.movedTo));
+    let res = await Promise.all(S.gfiles.map(f => gDownload(f, tok).then(m => ({f, m}), e => ({f, e}))));
+    // 새 양식으로 옮긴 시트: 예전 파일 '설정'의 '새 양식 파일'을 보고 새 파일로 연결을 바꾼 뒤 다시 받아요 (한 번만)
+    //  - 내 다른 기기가 옮긴 내 시트, 그리고 공유받은 시트(주인 앱이 옮기고 나에게 다시 공유해 둔 새 파일)
+    //  - 공유받은 시트는 새 파일이 나에게 실제로 열리는지(휴지통 아님) 먼저 확인해요. 안 열리면 예전 파일을 읽기만 해요
+    let mv = res.filter(r => r.m?.movedTo && r.m.movedTo !== r.f.id && !S.gfiles.some(g => g.id === r.m.movedTo));
     if (mv.length && !syncGoogle.moving){
-      for (const r of mv){ const old = r.f.id; r.f.id = r.m.movedTo; delete r.f.mod; delete r.f.ro; delete r.f.path; for (const o of S.queue) if (o.fileId === old) o.fileId = r.f.id; }
+      const ok = [];
+      for (const r of mv){ if (!isJoinedFile(r.f.id)){ ok.push(r); continue; }
+        try { const j = await (await gFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(r.m.movedTo) + '?fields=id,trashed', {cache: 'no-store'}, tok)).json(); if (j.id === r.m.movedTo && !j.trashed) ok.push(r); } catch(e){} }
+      mv = ok;
+    }
+    if (mv.length && !syncGoogle.moving){
+      for (const r of mv){ const old = r.f.id; r.f.id = r.m.movedTo; delete r.f.mod; delete r.f.ro; delete r.f.path; for (const o of S.queue) if (o.fileId === old) o.fileId = r.f.id;
+        if (isJoinedFile(old)) LS.set('sjoinedf', (LS.get('sjoinedf', []) || []).map(id => id === old ? r.f.id : id)); }
       gSave(); if (typeof saveQueue === 'function') saveQueue();
       syncGoogle.moving = true; gSyncing = false;
       try { return await syncGoogle(interactive, show); } finally { syncGoogle.moving = false; }
     }
-    const old = S.meta.source === 'google' ? (S.years || {}) : {}, next = {}, dup = [], fail = [];
+    const old = S.meta.source === 'google' ? (S.yAll || {}) : {}, next = {}, dup = [], fail = [];
+    // 나만 보는 개인 시트(personal.js): 해마다 하나, 표시를 붙여 공유 시트 데이터와 합쳐요. 못 받은 해는 이전 데이터의 개인 몫을 써요
+    const pnext = {};
+    for (const r of res) if (r.m?.personal && r.f.kind !== 'p' && !isJoinedFile(r.f.id)){ r.f.kind = 'p'; gSave(); }   // 다른 기기에서 고른 개인 시트
+    for (const r of res.filter(r => r.f.kind === 'p')){
+      r.f.gone = !r.m && !!r.e?.gone;
+      if (!r.m){ const y = r.f.year; if (y && old[y] && !pnext[y] && hasPersonal(old[y])) pnext[y] = partModel(old[y], true); continue; }
+      if (pnext[r.m.year] && r.f.year !== r.m.year) continue;   // 같은 해 개인 시트가 이미 있으면 먼저 것만
+      r.f.year = r.m.year; pnext[r.m.year] = markModel(r.m);
+    }
+    const pRes = res.filter(r => r.f.kind === 'p'); res = res.filter(r => r.f.kind !== 'p');
+    for (const r of res) if (r.m && !r.m.__cached) r.m = pScrub(r.m);
     // 같은 연도 시트는 하나만: 먼저 연결한 시트를 남기고, 나중에 연결한 시트는 연결을 풀어요 (드라이브 파일은 그대로)
     const owner = {};
     for (const r of res) if (r.m && r.f.year === r.m.year && !(r.m.year in owner)) owner[r.m.year] = r.f;   // 이미 그 연도로 쓰던 시트 우선
@@ -461,7 +494,8 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       next[y] = r.m; r.f.year = y; owner[y] = r.f;
     }
     if (dup.length) S.gfiles = S.gfiles.filter(f => !dup.includes(f));
-    for (const r of fail){ const y = r.f.year; if (y && old[y] && !next[y]) next[y] = old[y]; }   // 실패한 연도는 이전 데이터 유지
+    for (const r of fail){ const y = r.f.year; if (y && old[y] && !next[y]) next[y] = hasPersonal(old[y]) ? partModel(old[y], false) : old[y]; }   // 실패한 연도는 이전 데이터 유지
+    for (const [y, P] of Object.entries(pnext)) next[y] = mergeModel(next[y], P);   // 공유 + 개인
     gSave(); renderG(); newerNotice();
     const dropped = typeof shareGone === 'function' ? shareGone(res) : [];   // 공유받은 시트를 주인이 끊었으면 알리고 목록에서 빼요
     for (const f of dropped) if (f.year && !S.gfiles.some(g => g.year === f.year)) delete next[f.year];
@@ -469,8 +503,8 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     else if (typeof shareWatch === 'function') shareWatch(tok);   // 내가 공유한 상대가 나갔는지 (뒤에서)
     if (!res.some(r => r.m)){   // 하나도 못 받았으면 기존 데이터·동기화 시각을 그대로 둬요
       toast(fail.some(r => r.e.auth) ? '구글 로그인이 만료됐어요. 새로고침 버튼을 눌러 다시 로그인해 주세요' : '불러오기 실패: ' + fail[0].e.message); return; }
-    const same = res.every(r => r.m?.__cached) && !dup.length;
-    for (const r of res) if (r.m) delete r.m.__cached;
+    const same = res.every(r => r.m?.__cached) && pRes.every(r => r.m?.__cached) && !dup.length;
+    for (const r of [...res, ...pRes]) if (r.m) delete r.m.__cached;
     if (same){ S.meta.syncedAt = Date.now(); LS.set('meta', S.meta); updateStatus(); if ($('#svSync')) $('#svSync').textContent = fmtTime(S.meta.syncedAt); applyReps(); if (interactive) toast('최신 데이터예요'); return; }   // 바뀐 게 없으면 화면은 그대로, '업데이트' 시각만 바꿔요
     finishOb(); setYears(next, {source: 'google'}, S.meta.source === 'google'); applyReps();
     const kept = dup.filter(d => !swapped.includes(res.find(r => r.f === d)?.m?.year ?? d.year));

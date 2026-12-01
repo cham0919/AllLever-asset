@@ -6,6 +6,8 @@ const TAB_USE = {budget: 'ledger', asset: 'asset', analysis: 'asset'};
 const tabOn = t => !TAB_USE[t] || S.use[TAB_USE[t]];
 const isYearView = () => S.tab === 'budget' && effView() === 'rep' && S.rview === 'y';   // 가계부 › 리포트 › 올해 (예전 월별추이)
 function render(){
+  // '공유 · 나만' 보기는 가계부·자산 탭에서만. 다른 탭(홈·목표·설정)으로 가면 '함께'로 돌아가요 (personal.js)
+  if (S.scope !== 'all' && !['budget', 'asset'].includes(S.tab)){ S.scope = 'all'; LS.set('scope', 'all'); scopeRefresh(); }
   ghostClear(); killCharts(); if (typeof widgetPush === 'function') widgetPush();   // 홈 화면 위젯 숫자
   renderHead();
   if (S.tab === 'settings'){ syncSheet(); sPage(S.spage || 'main', false, true); return; }   // 다시 그릴 때(동기화 등)는 스크롤 그대로
@@ -97,7 +99,7 @@ function ghostAdopt(){
   renderHead();
   if (S.tab === 'budget' && effView() === 'bud') setTimeout(() => budCarry(S.year, S.month.budget), 0);
 }
-const curEls = () => [...$('#view').children].filter(el => !el.matches('.bseg,.rseg'));
+const curEls = () => [...$('#view').children].filter(el => !el.matches('.bseg,.rseg,.scopeseg'));
 const tx = (el, x, tr) => { el.style.transition = tr || 'none'; el.style.transform = x ? `translate3d(${x}px,0,0)` : ''; };
 let sliding = false;
 function dragTo(n, dx, els){   // n: 넘어갈 방향(1 다음 달, -1 이전 달), dx: 손가락 이동
@@ -288,8 +290,8 @@ function setYears(years, meta, keepView){
   const y = S.year, keep = {...S.month};
   if (S.meta?.source === 'demo' && meta.source !== 'demo') demoRestoreRt();   // 예시를 보다가 내 데이터로 바뀌면 은퇴 설계 입력도 원래대로
   if (meta.source === 'google' && S.queue?.length) reapplyQueue(years);   // 아직 시트에 못 쓴 입력은 유지
-  S.years = years; S.meta = {...meta, syncedAt: Date.now()};
-  LS.set('years', years); LS.set('meta', S.meta);
+  S.years = years; S.meta = {...meta, syncedAt: Date.now()};   // S.years = 합친 데이터(S.yAll)로 들어가고 보기 사본을 다시 만들어요 (personal.js)
+  saveYears(); LS.set('meta', S.meta);
   S.year = null; setYear(keepView && years[y] ? y : defaultYear());
   if (keepView && S.year === y) S.month = keep;
   render();

@@ -235,13 +235,15 @@ async function gRemove(i){
   if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; saveYears(); scopeRefresh(); setYear(S.year); render(); }
   syncSheet();
 }
-async function gSignOut(){
+async function gSignOut(dry){   // dry === true: 테스트 도구(dev-tools.js) — 확인·진행·완료 화면만, 세션·서버는 건드리지 않아요
+  dry = dry === true;
   if (!(await ask('· 이 앱에 준 구글 권한을 취소해요\n· 로그인 서버에 저장된 로그인 정보를 모든 기기에서 삭제해요\n· 이 기기의 시트 목록을 지워요\n\n구글 드라이브의 시트 파일은 내 파일이라 그대로 남아요.', {title: '계정을 삭제할까요?', ok: '계정 삭제', danger: true}))) return;
   busy('계정을 삭제하는 중이에요');
   try {
-    const sid = await sidGet();
+    const sid = dry ? null : await sidGet();
+    if (dry) await new Promise(r => setTimeout(r, 900));
     if (sid) await fetch(gServer() + '/logout', {method: 'POST', headers: {Authorization: 'Bearer ' + sid}, signal: AbortSignal.timeout?.(8000)}).catch(() => {});   // 서버 세션 삭제 + 구글 권한 취소
-    await sidDel();
+    if (!dry) await sidDel();
     gTok = null; S.gfiles = []; S.guser = null; gSave(); LS.del('guser'); LS.del('gfolder');
     if (S.meta.source === 'google'){ S.years = {}; LS.set('years', {}); S.meta = {}; LS.set('meta', {}); setYear(null); rtClearAll(); render(); }
   } finally { busy(); }

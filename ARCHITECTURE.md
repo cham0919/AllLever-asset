@@ -67,6 +67,7 @@
 | `js/retire.js`, `js/retire-worker.js` | 은퇴 계산 엔진(무거운 계산은 워커) |
 | `js/retireui.js`, `js/rtx*.js` | 은퇴 설계 화면. `rtx-css.js`·`rtx-report.js`·`rtx-xlsx.js`는 **생성 파일**(`tools/retire/`) |
 | `js/rtx-dev.js` | 은퇴 테스트 모드·예시 상황(출시 앱에서는 꺼짐, 테스트가 씀) |
+| `js/dev-tools.js` | 설정 › 테스트 도구(테스트 모드일 때만): 공유·계정 삭제·시트 상태·가상 오늘·알림 상황. 열면 '테스트 중'이 돼서 저장은 메모리에만, 밖으로 나가는 요청은 막아요. 새 상황은 `DEV_CASES`·`DEV_RUN`에 추가하고 `tools/qa/devtools-checks.js`에도 넣어요 |
 | `js/main.js` | 시작(`boot`) — 맨 마지막 |
 | `sw.js` | 웹 저장본(서비스 워커). **화면 파일을 바꾸면 `SHELL` 숫자를 올려야** 웹 사용자에게 전달돼요 |
 

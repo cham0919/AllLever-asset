@@ -34,9 +34,9 @@ function homeLedger(){
   const three = `<div class="hl3 num"><div><span>수입</span><b class="i">${b.income ? '+' : ''}${money(b.income)}</b></div><div><span>지출</span><b class="e">${money(b.expense)}</b></div><div><span>저축</span><b class="s">${money(b.save)}</b></div></div>`;
   return `<section class="card hledger" data-act="homeLedger" role="button" tabindex="0">
     <div class="hl-top"><span class="label">${P.cur ? '' : `${P.y}년 `}${P.m}월 가계부${R.cal ? '' : ` · ${perShort(R)}`}</span>${P.cur && TX ? `<span class="hl-tday num">오늘 ${money(today)} ›</span>` : '<span class="go">›</span>'}</div>
-    ${bs?.total ? `<div class="big num">${rem >= 0 ? `${money(rem)} <em>남았어요</em>` : `${money(-rem)} <em class="up">넘었어요</em>`}</div>
+    ${bs?.total ? `<div class="big num">${rem >= 0 ? `${won(rem)} <em>남았어요</em>` : `${won(-rem)} <em class="up">넘었어요</em>`}</div>
       <div class="btrack sm"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${Math.min(bs.okLine / bs.total, 1) * 100}%"></b>` : ''}</div>
-      <div class="hl-row"><span>예산 ${money(bs.total)} 중 ${Math.round(r * 100)}%</span><span>${bs.cur ? `오늘까지 적정 <b>${money(bs.okLine)}</b>` : ''}</span></div>`
+      <div class="hl-row"><span>예산 ${won(bs.total)} 중 ${Math.round(r * 100)}%</span><span>${bs.cur ? `오늘까지 적정 <b>${won(bs.okLine)}</b>` : ''}</span></div>`
     : `<div class="big num">${money(b.expense)} <em>썼어요</em></div>${ed ? '<div class="hl-row"><span></span><button class="hl-link" data-act="homeBud">예산 정하기 ›</button></div>' : ''}`}
     ${three}
   </section>`;
@@ -114,14 +114,16 @@ function project(start, rate, save, target, max = 720){
   return {vals, months: v >= target ? vals.length - 1 : null};
 }
 // 계획: 매년 말 = 전년도 말 × (1 + r) + 연 저축. 월 값은 연말 사이를 직선으로 잇는다.
-function planCurve(base, g){
-  const y0 = g.planYear - 1, ends = [base]; let v = base;
+// s0: 계획을 시작하는 달(기본 = 시작 연도 전해 12월). 시작 순자산이 '자동'이면 첫 기록 달부터 시작해요
+//     (11월에 처음 기록했는데 1월부터 매달 저축한 것으로 계산해 '계획보다 부족'이 크게 나오던 문제)
+function planCurve(base, g, s0){
+  const y0 = g.planYear - 1, st = s0 ?? ymIdx(y0, 12), ends = [base]; let v = base;
   while (v < g.target && ends.length < 80){ v = v * (1 + g.planRate) + g.planSave; ends.push(v); }
-  const at = i => { const k = i - ymIdx(y0, 12); if (k < 0) return null; const q = Math.floor(k / 12), r = k % 12;
+  const at = i => { const k = i - st; if (k < 0) return null; const q = Math.floor(k / 12), r = k % 12;
     if (q >= ends.length - 1) return q === ends.length - 1 && r === 0 ? ends.at(-1) : null;
     return ends[q] + (ends[q+1] - ends[q]) * r / 12; };
-  let hit = null; for (let i = ymIdx(y0, 12); i <= ymIdx(y0, 12) + 12 * (ends.length - 1); i++){ const v2 = at(i); if (v2 != null && v2 >= g.target){ hit = i; break; } }
-  return {at, ends, start: ymIdx(y0, 12), hitIdx: hit, hitYear: ends.length > 1 && ends.at(-1) >= g.target ? y0 + ends.length - 1 : null};
+  let hit = null; for (let i = st; i <= st + 12 * (ends.length - 1); i++){ const v2 = at(i); if (v2 != null && v2 >= g.target){ hit = i; break; } }
+  return {at, ends, start: st, hitIdx: hit, hitYear: ends.length > 1 && ends.at(-1) >= g.target && hit != null ? idxYM(hit)[0] : null};
 }
 let anaChart = null;
 function viewAnalysis(){
@@ -135,7 +137,7 @@ function viewAnalysis(){
   const g = S.goal, cur = pts.at(-1), curI = ymIdx(cur.y, cur.m), T = g.target;
   const inp = analysisInputs(pts);
   const base = g.planBase ?? pts[0].net;
-  const plan = planCurve(base, g);
+  const plan = planCurve(base, g, g.planBase == null ? Math.max(ymIdx(g.planYear - 1, 12), ymIdx(pts[0].y, pts[0].m)) : undefined);
   const proj = project(cur.net, inp.rate, inp.save, T);
   const projHit = proj.months != null ? curI + proj.months : null;
   const planNow = plan.at(curI), gap = planNow != null ? cur.net - planNow : null;   // 계획상 지금 순자산과 차이
@@ -167,7 +169,7 @@ function viewAnalysis(){
     <div class="gtop"><b class="num">${pctPlain(pctDone, 0)}</b><span class="num"><b>${money(cur.net)}</b> / ${S.unit === 'full' ? money(T) : T / 1e8 + '억'}</span></div>
     <div class="prog"><i style="width:${pctDone * 100}%"></i></div>
     <div class="gwhen"><b>${projHit != null ? `${ymText(projHit)} 달성 예상` : '60년 안에 달성하기 어려워요'}</b></div>
-    <div class="kv grate"><span>연평균 수익률 <small>저축 제외 · ${inp.rateMonths}개월</small></span><b class="num ${dir(inp.rate)}">${pct(inp.rate, 1)}</b></div>
+    <div class="kv grate"><span>연평균 수익률 <small>가계부 저축 제외 · ${inp.rateMonths}개월</small></span><b class="num ${dir(inp.rate)}">${pct(inp.rate, 1)}</b></div>
   </section>
 
   ${gap != null ? `<section class="card gplan"><h3>계획 대비 <small>연 ${+(g.planRate * 100).toFixed(2)}% · 매년 ${money(g.planSave)}</small></h3>
@@ -185,8 +187,8 @@ function viewAnalysis(){
   </section>
 
   <section class="card"><h3>목표 시뮬레이터 <button id="simReset" style="font-size:13px;color:var(--accent);font-weight:600">초기화</button></h3>
-    <div class="rng"><div class="lab"><span>월 저축액</span><b class="num" id="simSaveV"></b></div><input type="range" id="simSave" min="0" max="20000000" step="100000"></div>
-    <div class="rng"><div class="lab"><span>연 수익률 (저축 제외)</span><b class="num" id="simRateV"></b></div><input type="range" id="simRate" min="-5" max="30" step="0.5"></div>
+    <div class="rng"><div class="lab"><span>월 저축액 <small>가계부 저축 평균</small></span><b class="num" id="simSaveV"></b></div><input type="range" id="simSave" min="0" max="20000000" step="100000"></div>
+    <div class="rng"><div class="lab"><span>연 수익률 <small>가계부 저축 제외</small></span><b class="num" id="simRateV"></b></div><input type="range" id="simRate" min="-5" max="30" step="0.5"></div>
     <div class="res" id="simRes"></div>
   </section>
 
@@ -315,7 +317,7 @@ function viewTrend(){
   <section class="card hero">
     <div class="label">${S.model.year}년 누적 저축 <span class="muted">· ${on.length}개월</span></div>
     <div class="big num">${money(sav)}</div>
-    <div class="sub">평균 저축률 <b style="color:var(--saving)">${pctPlain(inc? sav/inc : 0)}</b> · 월평균 ${money(sav/on.length)}</div>
+    <div class="sub">평균 저축률 <b style="color:var(--saving)">${inc > 0 ? pctPlain(sav / inc) : '-'}</b> · 월평균 ${money(sav/on.length)}</div>
     <div class="split" style="margin-top:8px">
       <div class="s"><div class="t"><i class="dot" style="background:var(--saving)"></i>저축</div><div class="v num">${money(sav)}</div><div class="d muted">월 ${money(sav/on.length)}</div></div>
       <div class="s"><div class="t"><i class="dot" style="background:var(--faint)"></i>남은 돈</div><div class="v num ${left<0?'up':''}">${money(left)}</div><div class="d muted">월 ${money(left/on.length)}</div></div>
@@ -345,11 +347,12 @@ function viewTrend(){
     options:{plugins:{legend:leg, tooltip:tipIdx}, scales:{x:scaleX, y:scaleWon()}}});
   mk('cSav', {type:'bar', data:{labels:monthLabels(), datasets:[
       {label:'저축', data:ms.map(x=>nul(x,'save')), backgroundColor:css('--saving'), borderRadius:3, maxBarThickness:22},
-      {label:'남은 돈', data:ms.map(x=>x.has ? Math.max(x.left, 0) : null), backgroundColor:css('--faint'), borderRadius:3, maxBarThickness:22}]},
+      // 남은 돈이 적자인 달은 0 아래로 빨간 막대 (예전엔 0으로 그려서 적자 달이 안 보였어요)
+      {label:'남은 돈', data:ms.map(x=>x.has ? x.left : null), backgroundColor:ms.map(x=>x.has && x.left < 0 ? css('--expense') : css('--faint')), borderRadius:3, maxBarThickness:22}]},
     options:{plugins:{legend:leg, tooltip:{...tipIdx, callbacks:{...tipWon.callbacks, footer:it=>{ const t=it.reduce((a,c)=>a+(c.raw||0),0); return '합계 '+money(t); }}}},
       scales:{x:{...scaleX, stacked:true}, y:scaleWon({stacked:true})}}});
   mk('cRate', {data:{labels:monthLabels(), datasets:[
-      {type:'line', label:'저축률', data:ms.map(x=>x.has? +(x.rate*100).toFixed(1) : null), borderColor:css('--ink'), backgroundColor:css('--ink'), tension:.35, pointRadius:3, spanGaps:true, yAxisID:'y1', borderWidth:1.8},
+      {type:'line', label:'저축률', data:ms.map(x=>x.has && x.income > 0 ? +(x.rate*100).toFixed(1) : null), borderColor:css('--ink'), backgroundColor:css('--ink'), tension:.35, pointRadius:3, spanGaps:true, yAxisID:'y1', borderWidth:1.8},
       {type:'bar', label:'누적 저축', data:cum('save'), backgroundColor:css('--saving'), borderRadius:3, maxBarThickness:22, yAxisID:'y', stack:'c'}]},
     options:{plugins:{legend:leg, tooltip:{...baseTip, mode:'index', intersect:false, callbacks:{label:c=> c.raw==null?'':` ${c.dataset.label}: ${c.dataset.yAxisID==='y1'? c.raw+'%' : money(c.raw)}`}}},
       scales:{x:{...scaleX, stacked:true}, y:scaleWon({position:'left', stacked:true, beginAtZero:true, ...(cum('save').every(v => !v) ? {suggestedMax:1e6} : {})}), y1:{position:'right', beginAtZero:true, suggestedMax:10, grid:{display:false}, border:{display:false}, ticks:{callback:v=>v+'%', maxTicksLimit:5}}}}});   // 저축이 모두 0이어도 축이 0부터(1.0.57 점검)
@@ -391,7 +394,7 @@ function viewAsset(){
     ${A.prevOk ? `<div class="sub">${m === 1 ? '지난달' : (m - 1) + '월'}보다 <span class="num ${dir(A.dNet)}">${signed(A.dNet)}</span></div>` : ''}
     <div class="heq num">총자산 <b>${money(c.total)}</b>${c.debt ? ` − 부채 <b>${money(c.debt)}</b>` : ''}</div>
   </section>
-  ${A.prevOk && A.saving != null && A.dNet ? (() => { const parts = [['저축', A.saving, '--saving'], ['투자·시세', A.other, '--accent']], pos = parts.filter(x => x[1] > 0), tp = pos.reduce((t, x) => t + x[1], 0) || 1;
+  ${A.prevOk && A.saving != null && A.dNet ? (() => { const parts = [['가계부 저축', A.saving, '--saving'], ['그 외 (투자·시세)', A.other, '--accent']], pos = parts.filter(x => x[1] > 0), tp = pos.reduce((t, x) => t + x[1], 0) || 1;
     return `<section class="card"><h3>${m === 1 ? '지난달' : (m - 1) + '월'}보다 ${A.dNet > 0 ? '늘어난' : '줄어든'} ${money(Math.abs(A.dNet))}</h3>
     <div class="flow">${pos.map(x => `<i style="width:${x[1] / tp * 100}%;background:var(${x[2]})"></i>`).join('')}</div>
     <div class="hmix">${parts.map(x => `<div><i class="dot" style="background:var(${x[2]})"></i><span>${x[0]}</span><b class="num ${x[1] < 0 ? 'down' : ''}">${x[1] < 0 ? signed(x[1]) : money(x[1])}</b><em></em></div>`).join('')}</div>
@@ -418,8 +421,8 @@ function viewAsset(){
   $('#view').innerHTML = html;
   $('#view').querySelectorAll('.amid[data-mid]').forEach(b => b.onclick = () => openMidDetail(b.dataset.big, b.dataset.mid));   // 중분류를 누르면 상세 화면
   if (gl.length) mk('cGrow', {type:'bar', data:{labels:monthLabels(), datasets:[
-      {label:'저축', data: grow.map(g => g ? g.sv : null), backgroundColor: css('--saving'), maxBarThickness:22, borderRadius:2, stack:'g'},
-      {label:'투자·시세', data: grow.map(g => g ? g.ot : null), backgroundColor: css('--accent'), maxBarThickness:22, borderRadius:2, stack:'g'}]},
+      {label:'가계부 저축', data: grow.map(g => g ? g.sv : null), backgroundColor: css('--saving'), maxBarThickness:22, borderRadius:2, stack:'g'},
+      {label:'그 외 (투자·시세)', data: grow.map(g => g ? g.ot : null), backgroundColor: css('--accent'), maxBarThickness:22, borderRadius:2, stack:'g'}]},
     options:{interaction:{mode:'index', intersect:false}, plugins:{legend:{position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}}, tooltip:{...baseTip, ...tipWon}}, scales:{x:{...scaleX, stacked:true}, y:scaleWon({stacked:true})}}});
 
   const leg = {position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}};

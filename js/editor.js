@@ -163,6 +163,9 @@ function addBudgetItem(m, kind, fromCats){
 function loadPrevAsset(m){
   const y = S.year; if (!canEdit(y)) return toast(editNote(y));
   const pv = aMonth(m - 1); if (!pv.has) return toast(`${pv.m}월 자산 데이터가 없어요`);
+  // 1월: 작년 12월에 잔액이 있는데 올해 시트에 없는 항목(다음 해 시트가 생긴 뒤 만든 항목)은 먼저 올해에도 만들어요
+  if (m === 1 && S.years[y - 1]){ const add = S.years[y - 1].assets.filter(a => (a.v[11] || 0) && !isHidA(y - 1, a) && !findAsset(S.years[y], a.big, a.mid, a.small));
+    if (add.length) commit(add.map(a => ({t: 'addA', y, big: a.big, mid: a.mid, small: a.small, ny: 1})), true); }
   const list = S.years[y].assets;
   editAssetMonth.state = {y, m, val: new Map()};
   let n = 0; for (const a of list){ const p = pv.val(a); if (a.v[m - 1] == null && p != null && !isHidA(y, a)){ editAssetMonth.state.val.set(a, p); n++; } }

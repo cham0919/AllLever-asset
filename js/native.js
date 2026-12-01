@@ -200,7 +200,7 @@ function budgetSnap(ops){
     const d = o.tx?.d || (S.years?.[o.y]?.tx?.[o.m] || []).find(t => t.id === o.tx?.id)?.d || 1, lb = perLabel(D0(o.y, o.m, d)), k = lb.y + '-' + lb.m; if (out[k]) continue;
     if (!S.years?.[lb.y]) continue;
     const L = perItems(lb.y, lb.m).filter(i => EXP_KINDS.includes(i.kind));
-    out[k] = {bud: L.reduce((a, i) => a + (i.bud || 0), 0), exp: L.reduce((a, i) => a + toDate(lb.y, lb.m, i), 0)}; }   // 오늘까지 쓴 돈(미리 넣은 반복 거래 제외)
+    out[k] = {bud: L.reduce((a, i) => a + (i.bud || 0), 0), exp: L.reduce((a, i) => a + perAmt(lb.y, lb.m, i), 0)}; }   // 이 달 쓴 돈(미리 넣어 둔 앞날짜 거래 포함, 앱 예산 화면과 같게)(미리 넣은 반복 거래 제외)
   return out;
 }
 

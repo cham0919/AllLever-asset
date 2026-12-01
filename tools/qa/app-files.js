@@ -169,12 +169,13 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-files-'));
   }
 
   // ── 4) 예시 데이터로 바꾸기(이 기기 저장일 때 확인) → 처음 화면으로 ──
+  const rtBefore = await ev(() => JSON.stringify(LS.get('retire2', null)));   // 예시를 보기 전 은퇴 설계 입력 (12/1: 예시에서 나가면 이걸로 돌아와요)
   await openSet(); await click('#btnDemo'); { const d = await dlg(); if (!d) P('이 기기 저장인데 예시로 바꿀 때 확인이 없음'); else { OK('예시로 바꾸기 확인: ' + d); await dlgPress(true); await wait(1200); } }
   if ((await ev(() => S.meta.source)) !== 'demo') P('예시 데이터로 안 바뀜');
   { const st = await ev(() => document.querySelector('#status').textContent); if (!/내 데이터로 시작/.test(st)) P('예시 데이터일 때 위쪽 안내: ' + st); else OK('예시 데이터: ' + st); }
   await ev(() => { const x = rtxDevSample('couple'); RTX.save({done: true, st: x.st, dev: x.app}); });
   await openSet(); { const v = await visible('#btnRestart'); if (!v) P('예시 데이터에서 처음 화면으로 버튼이 안 보임'); else { await click('#btnRestart'); const d = await dlg(); OK('예시 데이터 → 처음 화면으로 확인: ' + d); if (!d || /구글 시트/.test(d) || !/은퇴 설계/.test(d)) P(`예시 데이터(은퇴 설계 있음) → 처음 화면으로 확인 창: «${d}»`); if (d) await dlgPress(true); await wait(600); } }
-  { const r = await ev(() => ({ob: document.body.classList.contains('onboarding'), ys: yearsList().length, rt: !!(RTX.load() || {}).done})); if (!r.ob || r.ys || r.rt) P('처음 화면으로 결과: ' + JSON.stringify(r)); else OK('처음 화면으로: 데이터·은퇴 설계 지움'); }
+  { const r = await ev(() => ({ob: document.body.classList.contains('onboarding'), ys: yearsList().length, rt: JSON.stringify(LS.get('retire2', null))})); if (!r.ob || r.ys || r.rt !== rtBefore) P('처음 화면으로 결과: ' + JSON.stringify({...r, rtBefore: rtBefore.slice(0, 60)})); else OK('처음 화면으로: 예시 데이터는 지우고 은퇴 설계는 예시 보기 전 입력으로'); }
   // 이 기기 저장에서 처음 화면으로: 확인 창 문구
   await click('#obSkip'); await wait(1200); await ev(() => { setYears({...S.years}, {source: 'local'}); finishOb(); render(); const x = rtxDevSample('couple'); RTX.save({done: true, st: x.st, dev: x.app}); }); await wait(300);
   await openSet(); await click('#btnRestart'); { const d = await dlg(); OK('이 기기 저장 → 처음 화면으로 확인: ' + d); if (d && !/은퇴/.test(d)) P(`처음 화면으로 확인 창이 은퇴 설계 입력도 지워진다는 말을 안 함: «${d}»`); await dlgPress(false); await wait(300); }

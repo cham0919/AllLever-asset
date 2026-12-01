@@ -79,6 +79,12 @@ async function restartOb(){
   if (S.queue?.length) return toast('아직 시트에 저장하지 못한 기록이 있어요. 저장된 뒤 다시 시도해 주세요');
   // 무엇이 지워지는지 그대로 말해요: 이 기기 저장 데이터·은퇴 설계 입력(구글 시트·백업 파일은 그대로)
   const src = S.meta.source, rt = !!RTX.load()?.st;
+  // 예시 데이터를 보기 전에 구글 시트를 쓰고 있었으면: 처음 화면이 아니라 그 시트(와 은퇴 설계 입력)로 돌아가요
+  const bak = src === 'demo' ? LS.get('demoBak', null) : null;
+  if (bak?.src === 'google' && bak.years && S.gfiles.length){
+    if (!(await ask('', {title: '내 구글 시트로 돌아갈까요?', ok: '돌아가기'}))) return;
+    closeSheet(); setYears(bak.years, bak.meta || {source: 'google'}); go('home'); syncGoogle(false); return;
+  }
   const local = src === 'local' && yearsList().length;
   const msg = local ? `이 기기에만 저장된 가계부·자산${rt ? ' 데이터와 은퇴 설계 입력이' : ' 데이터가'} 지워져요.`
     : src === 'google' ? (rt ? '구글 시트는 그대로 두고 이 기기의 은퇴 설계 입력만 지워져요.' : '연결한 구글 시트는 그대로 남아요.')
@@ -92,7 +98,7 @@ async function restartOb(){
   // 구글 시트 연결도 앱에서만 풀어요 (드라이브의 시트와 공유는 그대로). 연결이 남아 있으면 처음 화면 대신 '불러오지 못했어요'가 떠요.
   S.gfiles = []; gSave(); for (const k of ['sjoinedf', 'snames', 'sjoined', 'smates', 'pjoin']) LS.del(k);
   S.years = {}; S.meta = {}; LS.set('years', {}); LS.set('meta', {}); setYear(null);
-  rtClearAll();   // 은퇴 설계 입력값도 지워요
+  if (!(src === 'demo' && demoRestoreRt())) rtClearAll();   // 은퇴 설계 입력값도 지워요 (예시에서 나갈 때는 예시를 보기 전 입력으로 돌려놔요)
   S.ob = {step: 'intro', path: null}; saveOb(); closeSheet(); go('home');
 }
 

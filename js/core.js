@@ -51,7 +51,14 @@ const signed = n => (n>0?'+':'') + money(n);
 const pct = (x, d=1) => (x>0?'+':'') + (x*100).toFixed(d) + '%';
 const pctPlain = (x, d=1) => (x*100).toFixed(d) + '%';
 const dir = n => n>0 ? 'up' : n<0 ? 'down' : 'muted';
-const axisWon = v => { const a=Math.abs(v); return a>=1e8 ? (+(v/1e8).toFixed(2)).toString()+'억' : a>=1e4 ? Math.round(v/1e4).toLocaleString()+'만' : v; };
+// 그래프 축 숫자: 칸 간격에 맞춰 소수 자리를 정해서 이름이 겹치지 않게 해요 (15,000이 '2만'으로, 105,000·110,000이 둘 다 '11만'으로 보이던 문제)
+const axisWon = (v, i, ticks) => {
+  const a = Math.abs(v), st = ticks && ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : null;
+  const dg = (unit, def) => st == null ? def : st % unit === 0 ? 0 : st % (unit / 10) === 0 ? 1 : 2;
+  if (a >= 1e8) return (+(v / 1e8).toFixed(dg(1e8, 2))).toLocaleString('ko-KR') + '억';
+  if (a >= 1e4) return (+(v / 1e4).toFixed(dg(1e4, a >= 1e5 ? 0 : 1))).toLocaleString('ko-KR', {maximumFractionDigits: 2}) + '만';
+  return Math.round(v).toLocaleString('ko-KR');
+};
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 // 아이폰·안드로이드 앱(Capacitor) 안에서 실행 중인지
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());

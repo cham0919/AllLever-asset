@@ -74,6 +74,7 @@ function nyCarry(y){
     for (const a of tgtA) if (!srcA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'delA', y, big: a.big, mid: a.mid, small: a.small, idx: 0});
     for (const a of srcA) if (!tgtA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'addA', y, big: a.big, mid: a.mid, small: a.small});
   }
+  ops.forEach(o => o.ny = 1);   // 새 시트로 옮기는 변경은 그다음 해로 다시 따라가지 않게
   if (ops.length) commit(ops, true);
   return ops;
 }
@@ -140,4 +141,52 @@ async function nyJoined(ids, tok){
   LS.set('nyInv', inv.filter(x => !ids.includes(x.id)));
   const old = shareSheets().filter(f => isJoinedFile(f.id) && !ids.includes(f.id));
   await setProps(old, {['x.' + MY_TAG]: null}, tok);
+}
+
+/* ───────── 다음 해 시트가 이미 있을 때 올해 바꾼 구성을 다음 해에도 맞추기 ─────────
+   다음 해 시트는 10월에 미리 만들어져서, 11·12월에 바꾼 분류·반복 거래·자산 항목이 다음 해에 빠지는 일이 생겨요.
+   올해(y)에 구성을 바꾸면 다음 해(y+1)를 고칠 수 있을 때 같은 변경을 덧붙여요. 금액·거래 내역·예산 금액은 건드리지 않아요.
+   - 항목 추가·이름 바꾸기, 자산 항목 추가·이름 바꾸기: 다음 해에 없으면 추가, 옛 이름만 있으면 바꾸기
+   - 항목·자산 삭제: 다음 해에 기록(거래·잔액)이 없을 때만 지워요 (있으면 숨김 표시만 따라가요)
+   - 세부분류·반복 거래: 12월 기준으로 더해지거나 빠진 것만 다음 해 모든 달에 반영해요 */
+const NY_MIRROR = new Set(['addB', 'renB', 'delB', 'cat', 'reps', 'addA', 'renA', 'delA']);
+const nyNextOk = y => !!(y && S.years?.[y + 1] && canEdit(y + 1));
+const ny12 = Array.from({length: 12}, (_, i) => i + 1);
+function nyMirror1(op, A, B, y1){
+  const out = [], has = (m, k, n) => !!findBudget(B, m, k, n, 0), hasAny = (k, n) => ny12.some(m => has(m, k, n));
+  if (op.t === 'addB'){ if (!hasAny(op.kind, op.name)) out.push({t: 'addB', y: y1, kind: op.kind, name: op.name, months: ny12}); }
+  else if (op.t === 'renB'){ const ms = ny12.filter(m => has(m, op.kind, op.name) && !has(m, op.kind, op.to)); if (ms.length) out.push({t: 'renB', y: y1, kind: op.kind, name: op.name, to: op.to, months: ms}); }
+  else if (op.t === 'delB'){ const used = Object.values(B.tx || {}).some(L => (L || []).some(t => t.kind === op.kind && t.name === op.name)) || ny12.some(m => findBudget(B, m, op.kind, op.name, 0)?.filled);
+    const ms = ny12.filter(m => has(m, op.kind, op.name)); if (!used && ms.length) out.push({t: 'delB', y: y1, kind: op.kind, name: op.name, months: ms}); }
+  else if (op.t === 'cat' && op.m === 12){
+    const old = findBudget(A, 12, op.kind, op.name, 0)?.subs || [], add = op.subs.filter(s => !old.includes(s)), rm = old.filter(s => !op.subs.includes(s));
+    if (add.length || rm.length) for (const m of ny12){ const f = findBudget(B, m, op.kind, op.name, 0); if (!f) continue;
+      const cur = f.subs || [], s2 = [...cur.filter(s => !rm.includes(s)), ...add.filter(s => !cur.includes(s))];
+      if (s2.join('|') !== cur.join('|')) out.push({t: 'cat', y: y1, m, kind: op.kind, name: op.name, subs: s2, bud: f.bud ?? null}); } }
+  else if (op.t === 'reps' && op.m === 12){
+    const J = r => JSON.stringify([r.day, r.kind, r.name, r.sub || '', r.amt, r.pay || '', r.memo || '']);
+    const old = A.reps?.[12] || [], oJ = new Set(old.map(J)), nJ = new Set(op.reps.map(J));
+    const added = op.reps.filter(r => !oJ.has(J(r))), gone = new Set(old.filter(r => !nJ.has(J(r))).map(repId));
+    if (added.length || gone.size){ const now = new Date(), addIds = new Set(added.map(repId));
+      for (const m of ny12){ const L = B.reps?.[m] || [], L2 = [...L.filter(r => !gone.has(repId(r)) && !addIds.has(repId(r))), ...added.map(r => ({...r}))];
+        if (JSON.stringify(L2) !== JSON.stringify(L)) out.push({t: 'reps', y: y1, m, reps: L2});
+        // 바뀌거나 그만둔 반복으로 미리 넣어 둔 앞날짜 거래는 지워요 (바뀐 내용으로 다시 들어가요)
+        for (const t of B.tx?.[m] || []) if ((gone.has(t.id) || addIds.has(t.id)) && !t.skip && new Date(y1, m - 1, t.d) > now) out.push({t: 'tx', y: y1, m, act: 'del', tx: {id: t.id}}); } } }
+  else if (op.t === 'addA'){ if (!findAsset(B, op.big, op.mid, op.small)) out.push({t: 'addA', y: y1, big: op.big, mid: op.mid, small: op.small}); }
+  else if (op.t === 'renA'){ if (findAsset(B, op.big, op.mid, op.small, 0) && !findAsset(B, op.big, op.to.mid, op.to.small)) out.push({t: 'renA', y: y1, big: op.big, mid: op.mid, small: op.small, idx: 0, to: {...op.to}}); }
+  else if (op.t === 'delA'){ const a = findAsset(B, op.big, op.mid, op.small, 0); if (a && a.v.every(v => v == null || v === 0)) out.push({t: 'delA', y: y1, big: op.big, mid: op.mid, small: op.small, idx: 0}); }
+  return out;
+}
+// commit에서 불러요: 원래 변경 + 다음 해에 맞출 변경 (같은 변경 안에서 순서대로 계산하려고 복사본에 적용해 가며 만들어요)
+function nyMirrorOps(ops){
+  if (!ops.some(o => NY_MIRROR.has(o.t) && !o.ny && nyNextOk(o.y))) return ops;
+  const out = [], C = {}, cp = y => C[y] || (C[y] = S.years?.[y] ? JSON.parse(JSON.stringify(S.years[y])) : null);
+  for (const op of ops){
+    out.push(op);
+    if (op.ny || !NY_MIRROR.has(op.t) || !nyNextOk(op.y)){ if (C[op.y]) applyOp(C, op); continue; }
+    const A = cp(op.y), B = cp(op.y + 1), M = A && B ? nyMirror1(op, A, B, op.y + 1) : [];
+    applyOp(C, op);
+    for (const m of M){ m.ny = 1; applyOp(C, m); out.push(m); }
+  }
+  return out;
 }

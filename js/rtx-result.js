@@ -146,7 +146,11 @@ function rtxResultOpen(replace){
     document.addEventListener('keydown', onKey);
     $('reset2').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
     $('apply2').onclick = () => { if (!cur || cur.sum.stale) return; Object.assign(SAVED, C); saved = cur;
-      const d = RTX.load(); d.plan = Object.assign({}, SAVED); RTX.save(d); steppers(); renderAll(); closePlan(); rtxToast(ROOT, '이 계획으로 저장했어요'); };
+      const d = RTX.load(); d.plan = Object.assign({}, SAVED);
+      // 오른쪽 위 '설정'(확인 화면)에도 같은 값이 보이게 처음 설정의 생활비·매년 모으는 돈도 맞춰요
+      // (은퇴 나이는 퇴직금·국민연금 계산까지 바뀌어서 처음 설정은 그대로 두고, 확인 화면에서 계획 값을 보여 줘요. 수익률은 계좌마다 달라 계획 값으로만)
+      if (d.st){ d.st.spend = Math.round(SAVED.spend / 1e4); if (SAVED.saving !== B.plan0.saving) d.st.saving = Math.round(SAVED.saving / 1e4); }
+      RTX.save(d); steppers(); renderAll(); closePlan(); rtxToast(ROOT, '이 계획으로 저장했어요'); };
 
     function hero(){
       const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
@@ -156,7 +160,7 @@ function rtxResultOpen(replace){
       const tile = (id, v, v0, f) => { $(id).textContent = f(v); const dl = $(id + 'd'); dl.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; dl.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
       tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, v => v >= 4.99e7 ? '5,000만원 이상' : fmt(v));
       // 결과에 이미 넣은 행동(엔진이 고른 방법)을 첫 화면에 알림
-      const AP = {fillPension: '연금저축·IRP 연 900만원 납입', harvest: '해외주식 비과세 한도 매도·재매수', openIsa: 'ISA 연 2,000만원 납입', pensionEarly: '연금 연 1,500만원까지 인출', pensionLast: '연금계좌 마지막 인출', giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정'};
+      const AP = {fillPension: '연금저축·IRP 납입(연 900만원 한도)', harvest: '해외주식 비과세 한도 매도·재매수', openIsa: 'ISA 연 2,000만원 납입', pensionEarly: '연금 연 1,500만원까지 인출', pensionLast: '연금계좌 마지막 인출', giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정'};
       const ap = Object.keys(cur.opt || {}).filter(k => cur.opt[k] && AP[k]);
       $('aply').hidden = !ap.length;
       $('aplyT').innerHTML = ap.length ? `<b>${AP[ap[0]]}</b>${ap.length > 1 ? ` 외 ${ap.length - 1}가지` : ''}를 한다고 보고 계산했어요` : '';
@@ -203,14 +207,19 @@ function rtxResultOpen(replace){
       si = Math.min(si, S.length - 1);
       $('chips').innerHTML = S.map((s, i) => `<button type="button" data-i="${i}" aria-pressed="${i === si}" class="${i === si ? 'on' : ''}">${s.a1 >= 100 ? s.a0 + '세~' : s.a0 + '~' + s.a1 + '세'}</button>`).join('');
       $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { si = +b.dataset.i; monthly(); });
-      const s = S[si], rows = SRC.filter(([k]) => s.src[k] >= 5e3), gross = rows.reduce((t, [k]) => t + s.src[k], 0) || 1, tax = Object.values(s.tax).reduce((a, b) => a + b, 0);
-      $('mStack').innerHTML = rows.map(([k, , c]) => `<i style="width:${s.src[k] / gross * 100}%;background:${c}"></i>`).join('');
-      $('mRows').innerHTML = rows.map(([k, n, c]) => `<div class="rw"><span><i class="dot" style="background:${c}"></i>${n}</span><b class="num">${fmt(s.src[k])}</b></div>`).join('') + `<div class="rw" style="border-top:1px solid var(--line);margin-top:4px;font-weight:800"><span>꺼내는 돈</span><b class="num">${fmt(gross)}</b></div>`;
+      const s = S[si], tax = Object.values(s.tax).reduce((a, b) => a + b, 0), all = SRC.reduce((t, [k]) => t + (s.src[k] || 0), 0);
+      // 쓰고 남아 다시 투자하는 시기: ISA·현금에서 꺼냈다가 그대로 다시 넣는 몫은 서로 지워서 보여요
+      // (버는 돈만으로 생활비가 되는데 'ISA·현금 17만원 꺼내고 179만원 다시 투자'처럼 보이던 문제)
+      const paid0 = Math.min(s.debt, Math.max(0, all - tax)), extra0 = Math.max(0, all - tax - paid0 - s.net), cut = Math.min(extra0, s.src.cash || 0);
+      const src = {...s.src, cash: (s.src.cash || 0) - cut};
+      const rows = SRC.filter(([k]) => src[k] >= 5e3), gross = rows.reduce((t, [k]) => t + src[k], 0) || 1, onlyIn = rows.every(([k]) => ['nps', 'basic', 'work', 'rent'].includes(k));
+      $('mStack').innerHTML = rows.map(([k, , c]) => `<i style="width:${src[k] / gross * 100}%;background:${c}"></i>`).join('');
+      $('mRows').innerHTML = rows.map(([k, n, c]) => `<div class="rw"><span><i class="dot" style="background:${c}"></i>${n}</span><b class="num">${fmt(src[k])}</b></div>`).join('') + `<div class="rw" style="border-top:1px solid var(--line);margin-top:4px;font-weight:800"><span>${onlyIn ? '들어오는 돈' : '꺼내는 돈'}</span><b class="num">${fmt(gross)}</b></div>`;
       $('mTaxT').textContent = '−' + fmt(tax);
       // 꺼내는 돈 − 세금·건보료 − 남은 빚 − 다시 투자 = 손에 남는 돈(계산 내역 장부와 같은 등식)
       // 돈이 모자란 시기에는 낼 수 있는 만큼만 빚을 갚고, 생활비에서 모자라는 돈은 따로 보여 줘요(빼지 않음)
       const paid = Math.min(s.debt, Math.max(0, gross - tax)), extra = Math.max(0, gross - tax - paid - s.net);
-      $('mMore').innerHTML = (paid >= 1e4 ? `<div class="rw"><span>남은 빚 갚기</span><b class="num neg">−${fmt(paid)}</b></div>` : '') + (extra >= 1e4 ? `<div class="rw"><span>다시 투자 <small>쓰고 남은 돈</small></span><b class="num">−${fmt(extra)}</b></div>` : '');
+      $('mMore').innerHTML = (paid >= 1e4 ? `<div class="rw"><span>남은 빚 갚기</span><b class="num neg">−${fmt(paid)}</b></div>` : '') + (extra >= 1e4 ? `<div class="rw"><span>다시 투자 <small>쓰고 남아 투자 계좌에 넣는 돈</small></span><b class="num">−${fmt(extra)}</b></div>` : '');
       $('mNet').textContent = fmt(Math.min(s.net, Math.max(0, gross - tax - paid)));
       const gap = Math.max(0, C.spend - Math.min(s.net, Math.max(0, gross - tax - paid)));
       $('mGap').innerHTML = gap >= 1e4 ? `<div class="rw"><span>모자라는 돈 <small>생활비 ${fmt(C.spend)} 중</small></span><b class="num neg">${fmt(gap)}</b></div>` : '';

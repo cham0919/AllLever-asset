@@ -25,6 +25,12 @@ async function rtxImproveBuild(ROOT){
   const U = o => o, b = E.simulate(P, null, baseOpt), bU = b;
   const pm = v => { const a = Math.abs(v); if (a < 500) return '변화 없음'; return (v < 0 ? '−' : '+') + (a < 1e4 ? Math.round(a / 1e3) + '천원' : won(a)); }, pc = v => Math.round(v * 100) + '%';
   const unit = '월 생활비', val = x => x.m;
+  // 연금저축·IRP: 실제로 넣을 수 있는 돈(매년 모으는 돈까지, 한 사람 900만원)과 그때 받는 세액공제로 보여요
+  // (예전엔 '연 900만원 납입 · 연 119만~149만원'이 고정 문구라 매년 180만원 모으는 사람에게도 그렇게 보였어요)
+  const penN = [P, P.spouse].filter(q => q && (q.salary > 0 || q.biz > 0)).length || 1, penPut = Math.min(P.annualSaving || 0, 9e6 * penN), penFull = penPut >= 9e6 * penN;
+  const penName = () => penFull || !penPut ? '연금저축·IRP 개설 · 연 900만원 납입' : `매년 모으는 ${won(penPut)}을 연금저축·IRP로`;
+  const penRef = x => { try { const w = o => E.simulate(P, null, o).rows.filter(y => y.phase === 'work'), on = w(x.opt), off = x.offOpt ? w(x.offOpt) : [];
+    const sum = L => L.reduce((t, y) => t + (y.refund || 0) / y.infl, 0); return on.length ? (sum(on) - sum(off)) / on.length : 0; } catch (e) { return 0; } };
   const M = {
     giftToSpouse: {kind: 'new', name: '해외주식 배우자 증여',
       why: () => ['비과세 한도', '연 250만원', '부부 500만원'],
@@ -49,11 +55,11 @@ async function rtxImproveBuild(ROOT){
       extra: x => x.dm.convTax >= 1e4 ? [[`비중 교체 양도세 <small>${P.retireAge <= P.baseYear - P.birthYear ? (x.dm.n > 1 ? `올해부터 ${x.dm.n}년` : '올해') : `은퇴 전 ${x.dm.n}년`}</small>`, x.dm.convTax]] : [],
       caution: ['입력한 종목별 수익률·배당률로 계산했어요. 비중이 0%나 100%로 나오면 세금보다 입력한 수익률 차이가 결과를 크게 좌우한 거예요', '교체할 때 매도 이익에 양도세가 붙어요(해외주식은 1인당 연 250만원 넘는 이익에 22%, 국내상장 해외ETF는 이익 전체에 15.4%)', '실제 배당률·수익률은 달라질 수 있어요'],
       law: '소득세법 제14조(금융소득 종합과세), 제94조·제103조·제104조(해외주식 양도), 국민건강보험법 시행령 제41조'},
-    fillPension: {kind: 'new', name: '연금저축·IRP 개설 · 연 900만원 납입', nameAuto: '연금저축·IRP 세액공제 한도 납입',
-      why: () => ['세액공제', '0원', '연 119만~149만원'],
+    fillPension: {kind: 'new', get name(){ return penName(); }, nameAuto: '연금저축·IRP 세액공제 한도 납입',
+      why: x => { const r = x ? penRef(x) : 0; return ['세액공제 <small>은퇴 전 평균</small>', '0원', r >= 1e4 ? `연 ${won(r)}` : penFull ? '연 119만~149만원' : '연 1만원 미만']; },
       principle: () => ['연금저축·IRP에 넣은 돈은 연 900만원(연금저축은 600만원)까지 13.2%를 세액공제로 돌려받아요. 총급여 5,500만원 이하(사업소득이 있으면 종합소득금액 4,500만원 이하)면 16.5%예요.',
         '계좌 안에서는 배당·매매차익에 세금이 없고, 55세 이후 연금으로 받을 때 연 1,500만원까지 3.3~5.5%만 내요.'],
-      steps: x => [...(x.auto ? [] : [['지금', '증권사 앱에서 연금저축계좌 개설(근로·사업소득이 있으면 IRP도)']]), ['매년', '연금저축 600만원 + IRP 300만원까지 납입, 계좌 안에서 ETF 매수'],
+      steps: x => [...(x.auto ? [] : [['지금', '증권사 앱에서 연금저축계좌 개설(근로·사업소득이 있으면 IRP도)']]), ['매년', penFull || !penPut ? '연금저축 600만원 + IRP 300만원까지 납입, 계좌 안에서 ETF 매수' : `모으는 ${won(penPut)}을 연금저축에 먼저 납입(한도 연 900만원), 계좌 안에서 ETF 매수`],
         ['연말정산·종합소득세 신고', '세액공제 받기 · 환급금은 다시 투자'], ['55세 이후', '연 1,500만원 이내로 연금 수령']],
       extra: x => { const ref = E.simulate(P, null, x.opt).rows.filter(y => y.phase === 'work').reduce((t, y) => t + (y.refund || 0) / y.infl, 0) - (x.offOpt ? E.simulate(P, null, x.offOpt).rows.filter(y => y.phase === 'work').reduce((t, y) => t + (y.refund || 0) / y.infl, 0) : 0);
         return ref >= 1e4 ? [['은퇴 전 세액공제 환급 <small>합계</small>', -ref]] : []; },

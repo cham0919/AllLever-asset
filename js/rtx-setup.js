@@ -181,7 +181,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     saving: {
       html: () => `<h1 class="q">은퇴 전까지 1년에<br>얼마씩 모으나요?</h1><div class="field">${big('sav', S.saving, '만원')}</div>
         <div class="chips">${[1200, 2400, 3000, 5000].map(v => `<button type="button" data-v="${v}" class="${S.saving === v ? 'on' : ''}">${won(v)}</button>`).join('')}</div>
-        ${LEDGER.saving ? `<p class="hint">가계부 최근 12개월 저축은 <b>${won(LEDGER.saving)}</b>이에요.</p>` : ''}`,
+        ${LEDGER.saving ? `<p class="hint">가계부 저축 연평균은 <b>${won(LEDGER.saving)}</b>이에요.</p>` : ''}`,
       bind: () => { inp('sav', v => S.saving = v); chipsTo('sav', v => S.saving = v); }, ok: () => S.saving != null},
     acc: {
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), need = S.acc.filter(a => !a.k).length;
@@ -319,7 +319,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     review: {
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), P = people();
         const L = [['who', `${S.couple ? '배우자와 함께' : '혼자'} · <b>${S.by.me}년생</b>${S.couple ? `, 배우자 ${S.by.sp}년생` : ''}`],
-          ['retire', S.by.me + S.ra <= NOW ? `<b>${S.ra}세</b>에 은퇴했어요 (${S.by.me + S.ra}년)` : `<b>${S.ra}세</b>에 은퇴해요 (${S.by.me + S.ra}년)`],
+          ['retire', (ra => S.by.me + ra <= NOW ? `<b>${ra}세</b>에 은퇴했어요 (${S.by.me + ra}년)` : `<b>${ra}세</b>에 은퇴해요 (${S.by.me + ra}년)`)(RTX.load()?.plan?.ra ?? S.ra)],   // 계획 조절에서 바꾼 은퇴 나이
           ['mode', S.mode === 'direct' ? '은퇴할 때 자산을 <b>바로 넣어서</b> 계산' : S.by.me + S.ra <= NOW ? '<b>지금 자산</b>으로 계산' : '지금 자산에서 <b>불려서</b> 계산'],
           ['spend', `은퇴 후 한 달 <b>${won(S.spend)}</b>을 써요`],
           ['salary', P.map(w => `${S.couple ? WHO[w] + ' ' : ''}${[S.sal[w] ? `연봉 <b>${won(S.sal[w])}</b>` : '', S.biz[w] ? `사업 순수입 <b>${won(S.biz[w])}</b>` : ''].filter(Boolean).join(' + ') || '버는 돈 없음'}`).join(' · ')],

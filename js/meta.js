@@ -12,7 +12,9 @@ const metaOf = y => { const v = META[y] = META[y] || {}; v.hb = Array.isArray(v.
 const bHide = (kind, name) => mHash('b|' + kind + '|' + name), aHide = a => mHash('a|' + a.big + '|' + a.mid + '|' + a.small), mhKey = (big, mid) => mHash('m|' + big + '|' + mid);
 const isHidB = (y, kind, name) => !!META[y] && metaOf(y).hb.includes(bHide(kind, name));
 const isHidA = (y, a) => !!META[y] && metaOf(y).ha.includes(aHide(a));
-function setHid(y, type, h, on){
+function setHid(y, type, h, on, follow = true){
+  // 다음 해 시트가 이미 있으면 숨김·다시 보이기도 다음 해에 똑같이 해요 (분류·자산 항목을 다음 해에도 맞추는 것과 같이)
+  if (follow && S.years?.[y + 1] && canEdit(y + 1)) setHid(y + 1, type, h, on, false);
   const M = metaOf(y), L = M[type], has = L.includes(h);
   if (on === has) return false;
   M[type] = on ? [...L, h] : L.filter(x => x !== h);

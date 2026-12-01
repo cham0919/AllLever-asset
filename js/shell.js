@@ -167,7 +167,7 @@ function goalFields(){   // 설정 › 목표: 목록 → 항목별 화면 (바�
   // 목표 값 아래 '참고' 줄 카드
   const refRows = L => L.length ? `<div class="fgrp" style="margin:18px 4px 6px"><span>참고</span></div><div class="slist pl">${L.map(([k, v]) => `<div class="srow srow-info"><span>${k}</span><em style="color:var(--ink);font-weight:650">${v}</em></div>`).join('')}</div>` : '';
   $('#gnTarget').innerHTML = cur ? refRows([['지금 순자산', esc(money(cur.net))], ['진행', pctPlain(Math.max(0, cur.net / g.target), 0)]]) : '';
-  $('#gnRate').innerHTML = inp?.rateMonths ? refRows([[`내 실제 수익률 <small>저축 제외 · ${inp.rateMonths}개월</small>`, pct(inp.rate, 1).replace('+', '')]]) : '';
+  $('#gnRate').innerHTML = inp?.rateMonths ? refRows([[`내 실제 수익률 <small>가계부 저축 제외 · ${inp.rateMonths}개월</small>`, pct(inp.rate, 1).replace('+', '')]]) : '';
   $('#gnSave').innerHTML = '';
   $('#gnDiv').innerHTML = '';
   const ys = [...new Set([...yearsList(), new Date().getFullYear(), g.planYear])].sort((a, b) => a - b);
@@ -285,6 +285,7 @@ $('#syncBtn').onclick = () => S.gfiles.length ? syncNow(true) : openSheet('googl
 /* ───────── 데이터 반영 ───────── */
 function setYears(years, meta, keepView){
   const y = S.year, keep = {...S.month};
+  if (S.meta?.source === 'demo' && meta.source !== 'demo') demoRestoreRt();   // 예시를 보다가 내 데이터로 바뀌면 은퇴 설계 입력도 원래대로
   if (meta.source === 'google' && S.queue?.length) reapplyQueue(years);   // 아직 시트에 못 쓴 입력은 유지
   S.years = years; S.meta = {...meta, syncedAt: Date.now()};
   LS.set('years', years); LS.set('meta', S.meta);
@@ -292,11 +293,24 @@ function setYears(years, meta, keepView){
   if (keepView && S.year === y) S.month = keep;
   render();
 }
+// 예시 데이터를 보기 전 상태: 구글 시트로 쓰던 데이터·은퇴 설계 입력을 보관해 두고, 예시를 닫을 때 그대로 돌려놔요
+const demoRtKeys = [['retire', 'retire'], ['retire2', 'retire2'], ['dock', 'retire.hideDock']];
+function demoBackup(){
+  if (S.meta.source === 'demo') return;   // 예시를 보는 중에 다시 불러오면 처음 보관한 것을 그대로 둬요
+  const g = S.meta.source === 'google' && S.gfiles.length && S.years && Object.keys(S.years).length;
+  LS.set('demoBak', {src: S.meta.source || null, years: g ? S.years : null, meta: g ? S.meta : null, rt: Object.fromEntries(demoRtKeys.map(([k, l]) => [k, LS.get(l, null)]))});
+}
+function demoRestoreRt(){   // 예시에서 만든 은퇴 설계 입력은 지우고, 예시를 보기 전 입력을 돌려놔요
+  const bak = LS.get('demoBak', null); if (!bak) return false;
+  rtClearAll(); for (const [k, l] of demoRtKeys) if (bak.rt?.[k] != null) LS.set(l, bak.rt[k]);
+  LS.del('demoBak'); return true;
+}
 async function loadDemo(){
   try {
     const ys = {};
     await xlsxReady();
     for (const f of ['demo2025.xlsx', 'demo.xlsx']){ const r = await fetch(f); if (!r.ok) throw new Error(r.status); const md = parseWorkbook(await r.arrayBuffer()); ys[md.year] = md; }
+    demoBackup();
     setYears(ys, {source:'demo'}); toast('예시 데이터를 불러왔어요 (2025 · 2026년)');
   } catch(e){ toast('예시 파일을 불러오지 못했어요'); }
 }

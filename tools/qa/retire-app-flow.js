@@ -217,6 +217,9 @@ async function run(browser, sc){
     const applyDis = await p.evaluate(T => document.querySelector(T + ' #apply2').disabled, T);
     if (applyDis) issue('결과', '이대로 바꾸기 버튼이 꺼져 있음'); else { await p.click(T + ' #apply2'); await wait(400); }
     const plan = await p.evaluate(() => RTX.load().plan); if (!plan || plan.spend !== sp3 || plan.rate !== rate3) issue('C', '적용한 계획이 저장되지 않음 ' + JSON.stringify(plan));
+    // 12/1: 계획 조절 값이 처음 설정(확인 화면)에도 같이 보여야 해요
+    const st2 = await p.evaluate(() => { const d = RTX.load(); return {ra: d.plan.ra ?? d.st.ra, spend: d.st.spend}; });
+    if (st2.spend !== Math.round(sp3 / 1e4) || (sc.mode !== 'direct' && st2.ra !== (ra2 ?? N0.ra))) issue('C', '계획 조절 값이 확인 화면 설정에 반영 안 됨 ' + JSON.stringify(st2));
     await p.evaluate(T => { const c = document.querySelector(T + ' #closePlan'); if (document.querySelector(T + ' #plan.on')) c.click(); }, T); await wait(200);
     RN = await resNum();
     const N1 = await p.evaluate(async () => { const N = await rtxPlanNow(); return {last: N.r.lastAge, max: N.max, spend: N.p.spendMonthly, ra: N.p.retireAge}; }); R.N1 = N1;

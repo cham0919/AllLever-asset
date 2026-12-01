@@ -97,7 +97,7 @@
 | 고치는 곳 | 같이 확인할 것 | 돌릴 점검 |
 |---|---|---|
 | 화면 모양(css) | 라이트·다크, 폭 360~430 | `npm run qa -- visual`, 바뀐 화면은 눈으로 확인 |
-| `core.js` 계산(`aMonth`, `flowOf` 등) | 홈·목표·자산 숫자, 위젯 | `npm run qa` 전체 |
+| `core.js` 계산(`aMonth`, `flowOf` 등) | 홈·목표·자산 숫자, 위젯 | `numbers`(화면 숫자 = 원본 계산), 그다음 `npm run qa` 전체 |
 | `parseWorkbook`, `sync.js` 쓰기 | 공유·개인 시트, 양식 1/2, 옮기기 | `personal` `sheetup` `format-guard` `share` |
 | `personal.js` | 표시 기호가 시트로 새지 않는지 | `personal` |
 | 가계부(`ledger*.js`) | 반복 거래, 한 달 기준, 개인 시트 | `ledger` `period` `personal` `fix1201` |
@@ -114,6 +114,7 @@ npm run qa -- personal ledger   # 이름이 들어간 점검만
 node tools/qa/files-check.js    # 몇 초: 새 파일 등록·웹 저장본 이름
 ```
 
+- `numbers-checks`는 엑셀 원본을 openpyxl로 따로 읽어요(`pip install openpyxl`). 앱 계산 261개·화면 숫자 344개를 원본 계산과 맞춰 봐요.
 - 로컬 서버(8811)가 없으면 `run.js`가 직접 띄워요. playwright가 필요해요(`NODE_PATH=$(npm root -g)` 또는 `npm i -D playwright`).
 - 리팩토링처럼 화면이 그대로여야 하는 작업: 바꾸기 전 코드를 다른 폴더에서 8812로 띄우고 `node tools/qa/pixel-compare.js`(화면 48장 픽셀 비교).
 

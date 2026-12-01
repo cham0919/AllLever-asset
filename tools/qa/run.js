@@ -24,6 +24,7 @@ const SUITES = [
   ['ui1201-checks.js', '12/1 화면 정리'],
   ['fix1201-checks.js', '12/1 고친 것'],
   ['flow1201-checks.js', '12/1 흐름'],
+  ['numbers-checks.js', '화면 숫자 = 엑셀 원본 계산(홈·자산·레포트·예산)'],
   ['devtools-checks.js', '테스트 도구(진짜 저장값·외부 요청 안 건드림)'],
   ['retire-scenarios.js', '은퇴 엔진 시나리오 300개'],
   ['retire-app-content.js', '은퇴 화면 내용'],

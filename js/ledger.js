@@ -64,16 +64,12 @@ const repId = r => 'R' + hash36([r.kind, pOff(r.name), r.sub || '', r.memo || ''
 // 구글 시트를 쓰면 ID 끝에 넣은 사람 표시(.xxxxxx)를 붙여요 (공유: share.js). 시트 모양은 그대로예요.
 // 화면에는 아직 보여 주지 않아요(11/24 결정): 시트에서 직접 넣은 거래는 표시가 없어 헷갈릴 수 있어서. 기록만 남겨 두고 나중에 켤 수 있게.
 const newTxId = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (S.meta?.source === 'google' && typeof MY_TAG === 'string' && MY_TAG ? '.' + MY_TAG : '');
-const txOf = (m, y = S.year) => { [m, y] = wrapYM(m, y); return S.years?.[y]?.txMode ? (S.years[y].tx?.[m] || []).filter(t => !t.skip) : null; };
 // 달력 칸: 1만원 아래도 '만'으로 맞춰요(-5,000 → -0.5만). 칸이 좁아서 원 단위 설정과 관계없이 늘 만 단위예요
 const calAmt = n => { const a = Math.abs(n); return a >= 1e4 ? shortAmt(a) : (+(a / 1e4).toFixed(a < 1e3 ? 2 : 1)) + '만'; };
 const shortAmt = n => { const a = Math.abs(n); return a >= 1e5 ? Math.round(a / 1e4) + '만' : a >= 1e4 ? (+(a / 1e4).toFixed(1)) + '만' : a.toLocaleString('ko-KR'); };
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const PAY_OPTS = ['신용카드', '체크카드', '현금'];
 S.payOff = []; LS.del('payOff');   // 결제수단 끄기 설정은 없앴어요 (예전에 끈 값도 정리)
-const payChips = (id, cur) => `<div class="tline"></div><div class="trow mid"><div class="tlbl">결제수단</div><div class="tchips" id="${id}">${[...PAY_OPTS.filter(p => !S.payOff.includes(p) || p === cur), ...(cur && !PAY_OPTS.includes(cur) ? [cur] : [])].map(p => `<button data-p="${esc(p)}"${p === cur ? ' class="on"' : ''}>${esc(p)}</button>`).join('')}</div></div>`;
-const bindPay = (id, st) => document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { st.pay = st.pay === b.dataset.p ? '' : b.dataset.p;
-  document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x.dataset.p === st.pay)); });
 const groupKey = t => t.sub || t.name;
 const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
 
@@ -265,7 +261,6 @@ function budRef(y, m, i){
 }
 const budUp = v => v > 0 ? Math.ceil(v / 1e4) * 1e4 : null;
 const budSuggest = (i, R) => i.kind === '고정비' && R.repAmt ? R.repAmt : budUp(R.avgN >= 2 ? R.avg : R.last) || R.pbud || null;
-const budHint = (i, R) => [R.repAmt && i.kind === '고정비' ? `반복 · 매달 ${R.repDays.join('·')}일 ${shortAmt(R.repAmt)}` : '', R.last != null ? `지난달 ${shortAmt(R.last)}` : '', R.avgN >= 2 ? `${R.avgN}개월 평균 ${shortAmt(R.avg)}` : ''].filter(Boolean).join(' · ');
 const budAddable = (y, m) => (S.years[y]?.budget?.[m] || []).filter(i => EXP_KINDS.includes(i.kind) && !(i.bud > 0));
 function budOps(y, m, i, v){   // 이번 달~12월에 같은 예산
   const ops = [];
@@ -698,7 +693,6 @@ function editRep(ri, direct){
    왼쪽: 맨 위 '+ 항목', 항목(수입→고정비→변동비→저축 순서, 아래 작은 구분 글씨) · 오른쪽: 고른 항목의 세부분류와 이번 달 금액
    세부분류·이름은 그해 모든 달 시트에 같이 적용돼요. 이름을 바꾸면 지난 거래·반복 거래의 이름도 같이 바꿔요.
    항목·세부분류를 지우면 지난 거래는 그대로 두고 목록에서만 숨겨요. */
-const KIND_COL = {'수입': 'var(--income)', '고정비': 'var(--fixed)', '변동비': 'var(--expense)', '저축': 'var(--saving)'};
 let catSel = null;   // 분류 관리에서 고른 항목 {kind, name}
 const catMonths = () => Array.from({length: 12}, (_, i) => i + 1);
 const catTxCount = (Y, it, sub) => Object.values(Y.tx || {}).reduce((n, L) => n + (L || []).filter(t => !t.skip && t.kind === it.kind && t.name === it.name && (sub == null || t.sub === sub)).length, 0);
@@ -772,8 +766,6 @@ function openCats(kind, onBack){
   };
   draw();
 }
-// 예전 화면에서 부르던 이름 (항목 하나 고치기) → 분류 관리에서 그 항목을 골라 열어요
-function itemMenu(it){ catSel = {kind: it.kind, name: it.name}; openCats(); }
 
 /* 항목 하나: 이 달 거래 목록 (요약 카드 + 날짜 칸 있는 거래 카드) */
 function openItemTx(m, idx, onBack, sel){

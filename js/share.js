@@ -299,7 +299,6 @@ function joinLayer(){
   const top = joinTop(); if (top){ paint(top.el); return; }
   rtxOpen('setup', ROOT => { paint(ROOT); });
 }
-const jPaint = () => { const t = joinTop(); if (t) joinLayer(); };
 async function joinGo(repaint){
   if (!jn.ids.length) return;
   if (!(await leaveLocalOk())) return;

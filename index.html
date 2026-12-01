@@ -264,6 +264,11 @@ main{padding:4px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;m
 .scopeseg button{padding:4px 2px 9px;margin-bottom:-1px;font-size:14px;font-weight:600;color:var(--sub);border-bottom:2px solid transparent}
 .scopeseg button.on{color:var(--ink);font-weight:800;border-bottom-color:var(--accent)}
 .mvrow .eseg{margin:0 0 0 auto;padding:3px;gap:2px}.mvrow .eseg button{flex:none;padding:6px 16px;font-size:14px}.mvrow .eseg button.on{background:var(--accent);color:#fff;box-shadow:none}
+.dlg .eseg{background:none;padding:2px 0;gap:8px 20px;flex-wrap:wrap;justify-content:flex-start;border-radius:0;box-shadow:none}
+.dlg .eseg button{flex:none;display:flex;align-items:center;gap:8px;padding:6px 0;background:none;box-shadow:none;border-radius:0;color:var(--ink);font-weight:600}
+.dlg .eseg button::before{content:'';width:18px;height:18px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 2px var(--faint)}
+.dlg .eseg button.on{background:none;color:var(--ink);font-weight:750;box-shadow:none}.dlg .eseg button.on::before{box-shadow:inset 0 0 0 5.5px var(--accent)}
+.dlg .eseg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .mvon{margin-left:10px;font-size:13px;font-weight:700;color:var(--accent)}
 .mvline{display:flex;align-items:center;gap:10px;cursor:pointer}.mvline>:last-child{flex:1;min-width:0;pointer-events:none}
 .mvck{width:22px;height:22px;flex:none;border-radius:7px;border:2px solid var(--faint);display:grid;place-items:center}
@@ -1027,7 +1032,7 @@ button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;fo
       <div class="tline"></div>
       <div class="trow mid"><div class="tlbl">시트</div><div class="shv" id="shSheets"></div></div>
       <div class="tline" id="shPLine" hidden></div>
-      <button class="trow mid shrow" id="shPRow" hidden><span class="tlbl">나만 보는 시트</span><span class="shv" id="shP"></span></button>
+      <button class="trow mid shrow" id="shPRow" hidden><span class="tlbl">개인 시트</span><span class="shv" id="shP"></span></button>
     </div>
     <button class="btn" id="shInvite">초대하기</button>
     <button class="btn" id="shResend" hidden>초대 링크 다시 보내기</button>

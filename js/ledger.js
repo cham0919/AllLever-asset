@@ -537,7 +537,7 @@ function editTx(id, presetDay, at){
   const m0 = at ? at.m : sd.getMonth() + 1, Y = S.years[y], old = id ? (Y.tx[m0] || []).find(t => t.id === id) : null;
   if (id && !old) return;
   const U = usage(y);
-  // 개인 시트가 있으면 거래마다 공유/나만 쪽이 있어요. 고친 거래의 쪽을 바꾸면 '옮기기'로 저장해요 (personal.js)
+  // 개인 시트가 있으면 거래마다 공유/개인 쪽이 있어요. 고친 거래의 쪽을 바꾸면 '옮기기'로 저장해요 (personal.js)
   const hasPs = S.meta.source === 'google' && !!gfileOf(y, 'p'), side0 = old ? sideOf(old.name) : S.scope === 'p' ? 'p' : 's';
   const sideRow = hasPs && (!old || mvOk(y));
   const st = old ? {mode: kindMode(old.kind), amt: old.amt, kind: old.kind, name: old.name, sub: old.sub, m: m0, d: old.d, pay: old.pay, memo: old.memo === '반복' ? '' : old.memo}
@@ -559,7 +559,7 @@ function editTx(id, presetDay, at){
     openEd(`<h4>${old ? '거래 고치기' : '거래 추가'} <button class="ex" id="edX">취소</button></h4><div style="height:6px"></div>
       ${modeSeg('txKind', st.mode)}
       <div class="frm">${frowAmt('txAmt', '금액', amtV)}
-        ${sideRow ? `<div class="fr mvrow"><span class="fl">시트</span>${segH('txSide', [['s', '공유'], ['p', '나만']], st.side)}</div>` : ''}
+        ${sideRow ? `<div class="fr mvrow"><span class="fl">시트</span>${segH('txSide', [['s', '공유'], ['p', '개인']], st.side)}</div>` : ''}
         ${frowTap('txItemB', '항목', itemLabel(st.name, st.sub))}
         ${st.mode ? '' : frowTap('txPayB', '결제수단', st.pay ? esc(st.pay) : '<span class="ph">선택 안 함</span>')}
         <label class="fr"><span class="fl">날짜</span><input type="date" id="txDate" class="fin" min="${y}-01-01" max="${y}-12-31" value="${y}-${pad(st.m)}-${pad(st.d)}"></label>
@@ -577,7 +577,7 @@ function editTx(id, presetDay, at){
     $('#txKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); if (st.mode === +b.dataset.v) return; st.mode = +b.dataset.v; st.name = null; st.mk = false; st.pay = st.mode ? '' : (st.pay || favPay); draw(); });
     const openPick = () => itemPicker({y, m: st.m, mode: st.mode, side: st.side, cur: {kind: st.kind, name: st.name, sub: st.sub}, U, onPick: r => { st.mk = false; st.kind = r.kind; st.name = r.name; st.sub = r.sub; if (r.newSub) st.newSub = r.newSub; if (!r.keep) draw(); else $('#txItemB .fv').innerHTML = itemLabel(st.name, st.sub); }});
     $('#txItemB').onclick = () => { keep(); openPick(); };
-    // 시트(공유/나만) 바꾸기: 항목은 그대로 두고 그쪽의 같은 이름 항목으로 (없으면 저장할 때 만들어요). 새 거래는 그쪽 항목에서 골라요
+    // 시트(공유/개인) 바꾸기: 항목은 그대로 두고 그쪽의 같은 이름 항목으로 (없으면 저장할 때 만들어요). 새 거래는 그쪽 항목에서 골라요
     if ($('#txSide')) $('#txSide').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); if (st.side === b.dataset.v) return; st.side = b.dataset.v;
       const its = itemsFor(y, st.m, st.mode, st.side), base = pOff(st.name), hit = its.find(i => pOff(i.name) === base && i.kind === st.kind) || its.find(i => pOff(i.name) === base);
       if (hit){ st.mk = false; st.kind = hit.kind; st.name = hit.name; draw(); }
@@ -601,7 +601,7 @@ function editTx(id, presetDay, at){
     if (st.rep){ const rep = {day: st.d, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : st.pay, memo: st.memo};
       tx.id = repId(rep); if (!tx.memo) tx.memo = '반복';
       for (let mm = st.m; mm <= 12; mm++){ const L = (YA.reps[mm] || []).filter(r => repId(r) !== tx.id); ops.push({t: 'reps', y, m: mm, reps: [...L, rep]}); } }
-    // 공유 ↔ 나만으로 바꿨으면 옮기기: 들어갈 시트에 먼저 쓰고 원래 시트에서 지워요 (personal.js mvPair)
+    // 공유 ↔ 개인으로 바꿨으면 옮기기: 들어갈 시트에 먼저 쓰고 원래 시트에서 지워요 (personal.js mvPair)
     const moved = old && sideOf(old.name) !== sideOf(st.name);
     const to = sideOf(st.name), T = moved ? mvTarget(y, [st.m], st.kind, st.name, to) : null;
     if (moved){

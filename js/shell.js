@@ -6,7 +6,7 @@ const TAB_USE = {budget: 'ledger', asset: 'asset', analysis: 'asset'};
 const tabOn = t => !TAB_USE[t] || S.use[TAB_USE[t]];
 const isYearView = () => S.tab === 'budget' && effView() === 'rep' && S.rview === 'y';   // 가계부 › 리포트 › 올해 (예전 월별추이)
 function render(){
-  // '공유 · 나만' 보기는 가계부·자산 탭에서만. 다른 탭(홈·목표·설정)으로 가면 '함께'로 돌아가요 (personal.js)
+  // '공유 · 개인' 보기는 가계부·자산 탭에서만. 다른 탭(홈·목표·설정)으로 가면 '함께'로 돌아가요 (personal.js)
   if (S.scope !== 'all' && !['budget', 'asset'].includes(S.tab)){ S.scope = 'all'; LS.set('scope', 'all'); scopeRefresh(); }
   ghostClear(); killCharts(); if (typeof widgetPush === 'function') widgetPush();   // 홈 화면 위젯 숫자
   renderHead();

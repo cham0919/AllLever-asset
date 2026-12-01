@@ -56,7 +56,7 @@ async function nextYearAuto(){
       const mates = await nyShare(src, f, y, tok);
       toast(mates.length ? `${y}년 시트를 만들고 ${mates.join(', ')}님과 공유했어요` : `${y}년 시트를 만들었어요`);
     }
-    // 나만 보는 개인 시트도 다음 해 것을 만들어요(그해 공유 시트가 생긴 뒤). 내 다른 기기가 만들었으면 연결만
+    // 개인 시트도 다음 해 것을 만들어요(그해 공유 시트가 생긴 뒤). 내 다른 기기가 만들었으면 연결만
     for (const y of pyTargets()){
       if (Date.now() - (tries['p' + y] || 0) < NY_RETRY) continue;
       tries['p' + y] = Date.now(); LS.set('nyTry', tries);
@@ -73,7 +73,7 @@ async function nextYearAuto(){
   finally { nyBusy = false; }
 }
 // 작년 시트의 분류·예산·반복 거래(마지막 달 기준)와 자산 항목 이름을 새 시트로 옮겨요 (저장은 대기열로)
-function nyCarry(y, side = 's'){   // side 'p' = 나만 보는 개인 시트 쪽만 (personal.js)
+function nyCarry(y, side = 's'){   // side 'p' = 개인 시트 쪽만 (personal.js)
   const A = partModel(S.yAll[y - 1], side === 'p'), B = partModel(S.yAll[y], side === 'p');
   const lastM = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].find(m => (A.budget[m] || []).length) || 12;
   const src = (A.budget[lastM] || []).filter(i => !(typeof isHidB === 'function' && isHidB(y - 1, i.kind, i.name))), tgt = B.budget[1] || [], months = Array.from({length: 12}, (_, i) => i + 1);

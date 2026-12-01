@@ -306,10 +306,14 @@ async function midMenu(m, big, mid){
 // 자산 항목 고치기: 이름(항목명)·중분류 바꾸기, 삭제(잔액이 0원일 때만 숨기기). 시트의 '자산관리' 줄을 그대로 고쳐요 (월별 잔액은 유지)
 async function assetItemMenu(m, big, a){
   const y = S.year, Y = S.years[y], idx = occ(Y.assets, a, aKey), mids = assetMids(y, big).filter(x => Y.assets.some(b => b.big === big && b.mid === x));
-  const r = await popForm({title: '항목', ok: '저장', extra: '항목 삭제', body: pfLab('위치') + (mids.length > 1 ? segH('aiMid', mids.map(x => [x, x]), a.mid) : fixBox(a.mid)) + pfLab('항목명') + pfName('aiName', a.small),
-    onOk: el => { const small = pName(aClean(el.querySelector('#aiName').value), isP(a.small)), mid = mids.length > 1 ? segVal(el, 'aiMid') : a.mid; if (!pOff(small)) return toast('항목명을 넣어 주세요');
-      if ((small !== a.small || mid !== a.mid) && findAsset(Y, big, mid, small)) return toast('같은 항목이 이미 있어요'); return {small, mid}; }});
+  const canMv = mvOk(y);   // 개인 시트가 있으면 '시트: 공유 / 개인'으로 옮길 수 있어요 (personal.js assetMoveOps)
+  const r = await popForm({title: '항목', ok: '저장', extra: '항목 삭제', body: pfLab('위치') + (mids.length > 1 ? segH('aiMid', mids.map(x => [x, x]), a.mid) : fixBox(a.mid)) + pfLab('항목명') + pfName('aiName', pOff(a.small))
+      + (canMv ? pfLab('시트') + segH('aiSide', [['s', '공유'], ['p', '개인']], sideOf(a.small)) : ''),
+    onOk: el => { const side = canMv ? segVal(el, 'aiSide') : sideOf(a.small), mv = side !== sideOf(a.small);
+      const small = pName(aClean(el.querySelector('#aiName').value), isP(a.small)), mid = mids.length > 1 ? segVal(el, 'aiMid') : a.mid; if (!pOff(small)) return toast('항목명을 넣어 주세요');
+      if (!mv && (small !== a.small || mid !== a.mid) && findAsset(Y, big, mid, small)) return toast('같은 항목이 이미 있어요'); return {small, mid, mv, side}; }});
   if (!r) return;
+  if (r !== 'extra' && r.mv) return assetMove(m, big, a, r.side, {mid: r.mid, small: pOff(r.small)});
   if (r === 'extra'){
     if (!assetEmpty(a, m)) return toast('잔액을 0원으로 바꾼 뒤 삭제해 주세요.');
     if (!(await ask(assetNone(a) ? '' : '지난달 잔액은 그대로 남아요.', {title: `${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
@@ -320,6 +324,29 @@ async function assetItemMenu(m, big, a){
   commit([{t: 'renA', y, big, mid: a.mid, small: a.small, idx, to: {mid: r.mid, small: r.small}}]);
   if (hid) hideA(y, {big, mid: r.mid, small: r.small}, true);
   editAssetMonth(m, big);
+}
+
+// 자산 항목을 공유 ↔ 개인 시트로 옮겨요. 지난달까지 잔액이 있으면 어느 달부터 옮길지 물어요 (기본: 이번 달부터)
+async function assetMove(m, big, a, to, dest){
+  const y = S.year, st = editAssetMonth.state, jo = josa(dest.small, '을', '를');
+  if (st && ((st.val.has(a) && st.val.get(a) !== a.v[m - 1]) || (st.pval?.has(a) && st.pval.get(a) !== (a.p?.[m - 1] ?? null)))) return toast('입력한 잔액을 먼저 저장해 주세요');
+  const past = m > 1 && [...a.v.slice(0, m - 1), ...(a.p || []).slice(0, m - 1)].some(v => v != null);
+  let from = 1;
+  if (past){
+    const r = await popForm({title: to === 's' ? `${dest.small}${jo} 공유 시트로 옮길까요?` : `${dest.small}${jo} 어느 달부터 옮길까요?`, ok: '옮기기',
+      body: segH('mvFrom', [[String(m), `${m}월부터`], ['1', '1월부터']], String(m)), onOk: el => +segVal(el, 'mvFrom')});
+    if (!r) return; from = r;
+  } else if (to === 's' && !(await ask('', {title: `${dest.small}${jo} 공유 시트로 옮길까요?`, ok: '옮기기'}))) return;
+  const R = assetMoveOps(y, a, to, from, dest);
+  if (R.clash) return toast(`${sideName(to)}의 '${R.name}'에 ${R.clash[0]}월 잔액이 있어서 옮기지 않았어요`);
+  const wasHid = isHidA(y, a);
+  if (isHidA(y, R.T.target)) hideA(y, R.T.target, false);
+  commit(R.ops, true);
+  if (!R.all) hideA(y, a, true);   // 지난 잔액은 원래 시트에 남기고 목록에서만 빼요 (항목 삭제와 같은 방식)
+  else if (wasHid) hideA(y, a, false);
+  const fm = from > 1 ? `${from}월부터 ` : '';
+  toast(R.T.fresh ? `${sideName(to)}에 '${dest.small}' 항목을 추가하고 ${fm}옮겼어요` : `${fm}${sideName(to)}로 옮겼어요`);
+  render(); editAssetMonth(m, big);
 }
 
 /* 글자 입력칸을 누르면(키보드가 올라오면) 아래 탭 바와 + 버튼을 숨겨요

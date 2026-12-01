@@ -1,11 +1,12 @@
-// 나만 보는 개인 시트 점검 (personal.js) — 구글 API는 가짜(함수 바꿔 끼우기)
+// 개인 보는 개인 시트 점검 (personal.js) — 구글 API는 가짜(함수 바꿔 끼우기)
 //  1) 합치기: 공유 + 개인, 같은 이름도 따로 줄, 합계는 더함
 //  2) 저장 나누기: 개인 항목 작업은 개인 시트로, 표시를 떼고 · 반복 거래 목록은 시트마다
 //  3) 시트에 쓰는 값에 표시 기호가 섞이지 않음 · 개인 거래가 공유 시트에 한 글자도 안 쓰임
-//  4) 보기(함께·공유·나만), '나만' 표시, 다른 탭으로 가면 '함께'
-//  5) 새 항목 '공유 / 나만', 이름 바꾸기는 개인 쪽 그대로
+//  4) 보기(함께·공유·개인), '개인' 표시, 다른 탭으로 가면 '함께'
+//  5) 새 항목 '공유 / 개인', 이름 바꾸기는 개인 쪽 그대로
 //  6) 개인 시트가 공유돼 있으면 저장 멈춤 · 공유 목록에서 빠짐 · 숨김 표시는 개인 시트 속성으로
 //  7) 개인 시트 만들기 메뉴는 공유 중일 때만 · 다음 해 개인 시트로 구성 이어받기
+//  9) 자산 옮기기: 이번 달부터(지난 잔액은 원래 시트)·1월부터 전부, 저장 막히면 원래 쪽 그대로, 같은 달 양쪽 잔액이면 안 옮김
 //  8) 거래 옮기기: 1건·여러 건, 들어갈 시트 먼저 → 원래 시트 삭제, 저장 막히면 안 지움, 반복 거래 건너뜀, 개인 거래 삭제 위치
 // 실행: (서버) python3 -m http.server 8811 → node tools/qa/personal-checks.js
 'use strict';
@@ -48,7 +49,7 @@ const { chromium } = require('playwright');
     go('home'); await new Promise(r => setTimeout(r, 50)); const back = S.scope;
     return {all, s, pp, sb, pb, seg, badge, back, sum: Math.abs(all - (s + pp)) < 1}; });
   if (!sc.sum || sc.sb || !sc.pb || !sc.seg || !sc.badge || sc.back !== 'all') P('보기 ' + JSON.stringify(sc));
-  else OK(`보기: 함께 순자산 = 공유 + 나만(${sc.pp.toLocaleString()}원), 나만 보기엔 개인 항목만·'나만' 표시 ${sc.badge}개, 홈으로 가면 '함께'`);
+  else OK(`보기: 함께 순자산 = 공유 + 개인(${sc.pp.toLocaleString()}원), 개인 보기엔 개인 항목만·'개인' 표시 ${sc.badge}개, 홈으로 가면 '함께'`);
 
   // 2·3) 저장 나누기
   const sp = await ev(async () => {
@@ -84,14 +85,14 @@ const { chromium } = require('playwright');
   if (wr.pmk || wr.sharedHasPersonal || !wr.pGot || wr.pLeak || !wr.sGot || wr.left) P('시트 쓰기 ' + JSON.stringify(wr)); else OK(`시트 쓰기: 표시 기호가 시트로 나가지 않고, 개인 거래 5,000원은 개인 시트에만, 공유 거래 7,000원은 공유 시트에만 (쓰기 ${wr.n}번)`);
   await ev(() => { S.queue = []; saveQueue(); });
 
-  // 5) 새 항목 '공유 / 나만' · 이름 바꾸기
+  // 5) 새 항목 '공유 / 개인' · 이름 바꾸기
   const ni = await ev(async () => {
     S.tab = 'budget'; const pr = newItemPop(2026, ['고정비', '변동비'], '변동비'); await new Promise(r => setTimeout(r, 150));
     const seg = !!document.querySelector('.dlg #pSide'); document.querySelector('#pSide [data-v="p"]').click(); document.querySelector('#niName').value = '반려동물';
     document.querySelector('.dlg-bg .dlg-o').click(); await pr; await new Promise(r => setTimeout(r, 100));
     const it = S.yAll[2026].budget[3].find(i => pOff(i.name) === '반려동물');
     return {seg, p: isP(it?.name), q: S.queue.filter(o => o.t === 'addB').map(o => [o.fileId.slice(0, 6), o.name.includes(PMK)])}; });
-  if (!ni.seg || !ni.p || ni.q[0]?.[0] !== 'PERSON' || ni.q[0]?.[1]) P('새 항목 나만 ' + JSON.stringify(ni)); else OK("새 항목 팝업 '시트: 공유 / 나만' → 나만 고르면 개인 시트에 추가");
+  if (!ni.seg || !ni.p || ni.q[0]?.[0] !== 'PERSON' || ni.q[0]?.[1]) P('새 항목 개인 ' + JSON.stringify(ni)); else OK("새 항목 팝업 '시트: 공유 / 개인' → 개인 고르면 개인 시트에 추가");
   await ev(() => { S.queue = []; saveQueue(); });
   const rn = await ev(() => { const a = S.yAll[2026].assets.find(x => pOff(x.small) === '비상금' && isP(x.small)); const n2 = pName(aClean(a.small + '2'), isP(a.small)); return {off: pOff(n2), p: isP(n2)}; });
   if (!rn.p || rn.off !== '비상금2') P('이름 바꾸기 ' + JSON.stringify(rn)); else OK('개인 항목 이름을 바꿔도 개인 쪽 그대로');
@@ -117,7 +118,7 @@ const { chromium } = require('playwright');
     sh.mates = []; sh.step = 'list'; shPaint(); const hidden = $('#shPRow').hidden;
     sh.mates = [{email: 'b@x.com', tag: 'Ab12Cd', own: ['SHAREDxxxxxxxxxxxxxxxxx'], joined: []}]; shPaint(); const shown = !$('#shPRow').hidden, txt = $('#shP').textContent;
     S.gfiles.push(...pf); sh.mates = []; return {hidden, shown, txt}; });
-  if (!m7.hidden || !m7.shown || !/만들기/.test(m7.txt)) P('만들기 메뉴 ' + JSON.stringify(m7)); else OK("'나만 보는 시트 만들기'는 공유 중일 때만 보여요");
+  if (!m7.hidden || !m7.shown || !/만들기/.test(m7.txt)) P('만들기 메뉴 ' + JSON.stringify(m7)); else OK("'개인 시트 만들기'는 공유 중일 때만 보여요");
   const c7 = await ev(() => {
     const Y = S.yAll[2026], N = JSON.parse(JSON.stringify(partModel(Y, false)));   // 2027: 공유 구성만 있는 상태
     S.yAll[2027] = N; S.gfiles.push({id: 'P2027xxxxxxxxxxxxxxxxxx', name: '가계부_2027_개인', year: 2027, mime: MIME_SHEET, kind: 'p'}, {id: 'S2027xxxxxxxxxxxxxxxxxx', name: '가계부_2027', year: 2027, mime: MIME_SHEET});
@@ -129,7 +130,7 @@ const { chromium } = require('playwright');
   const sc2 = await ev(() => { const M = pScrub({budget: {3: [{name: '공과금' + PMK}]}, tx: {3: [{name: '공과금' + PMK}]}, reps: {}, assets: [{small: '통장' + PMK, v: []}]}); return [M.budget[3][0].name, M.tx[3][0].name, M.assets[0].small].some(isP); });
   if (sc2) P('공유 시트 표시 기호 지우기'); else OK('공유 시트에 표시 기호를 직접 적어도 개인 항목으로 오인하지 않아요');
 
-  // ───── 거래 옮기기 (공유 ↔ 나만, 고른 거래만) ─────
+  // ───── 거래 옮기기 (공유 ↔ 개인, 고른 거래만) ─────
   await ev(async () => {
     const load = async u => { const wb = XLSX.read(await (await fetch(u, {cache: 'no-store'})).arrayBuffer()); const o = {}; for (const n of wb.SheetNames) o[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: '', raw: true}); return o; };
     const store = {SHARED: await load('demo.xlsx'), PERSON: await load('template-personal.xlsx')};
@@ -146,7 +147,7 @@ const { chromium } = require('playwright');
     };
     S.queue = []; saveQueue();
   });
-  // A) 1건: 공유 거래 → 나만 (거래 고치기의 '시트' 줄)
+  // A) 1건: 공유 거래 → 개인 (거래 고치기의 '시트' 줄)
   const mA = await ev(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     S.tab = 'budget'; setScope('all'); const L = S.yAll[2026].tx[3], t = L.find(x => pOff(x.name) === '생활비' && !isP(x.name) && x.id.startsWith('T'));
@@ -163,9 +164,9 @@ const { chromium } = require('playwright');
     const newId = q.find(o => o.mv)?.id;
     return {row, label, q, once: now.length === 1 && isP(now[0].name), toastTxt, oldGone: sharedW.length > 0 && !sharedW.includes(t.id), newIn: pW.includes(newId), left: S.queue.length}; });
   const qa = mA.q;
-  if (!mA.row || !/나만/.test(mA.label) || qa.length < 2 || qa.find(o => o.mv)?.f !== 'PERSON' || qa.find(o => o.after)?.f !== 'SHARED' || qa.find(o => o.after)?.act !== 'del' || qa.some(o => o.pmk) || !mA.once || !mA.oldGone || !mA.newIn || mA.left)
+  if (!mA.row || !/개인/.test(mA.label) || qa.length < 2 || qa.find(o => o.mv)?.f !== 'PERSON' || qa.find(o => o.after)?.f !== 'SHARED' || qa.find(o => o.after)?.act !== 'del' || qa.some(o => o.pmk) || !mA.once || !mA.oldGone || !mA.newIn || mA.left)
     P('1건 옮기기 ' + JSON.stringify(mA));
-  else OK(`1건 옮기기(공유 → 나만): 나만 시트에 먼저 쓰고 공유 시트에서 지움, 화면엔 1건 · 알림 "${mA.toastTxt}"`);
+  else OK(`1건 옮기기(공유 → 개인): 개인 시트에 먼저 쓰고 공유 시트에서 지움, 화면엔 1건 · 알림 "${mA.toastTxt}"`);
 
   // B) 들어갈 시트에 못 쓰면(보기 전용) 원래 시트에서도 안 지움 → 거래가 사라지지 않음
   const mB = await ev(async () => {
@@ -181,7 +182,7 @@ const { chromium } = require('playwright');
   if (mB.sharedTouched || mB.held !== 1 || mB.failed !== 1 || mB.after || !mB.second) P('옮기기 실패 안전장치 ' + JSON.stringify(mB));
   else OK('들어갈 시트에 저장이 막히면 원래 시트에서도 안 지움 → 다시 저장되면 그때 지움');
 
-  // C) 나만 → 공유는 한 번 확인 · 반복 거래로 들어간 거래는 원래 쪽 '건너뜀'
+  // C) 개인 → 공유는 한 번 확인 · 반복 거래로 들어간 거래는 원래 쪽 '건너뜀'
   const mC = await ev(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms)); S.queue = []; saveQueue();
     const hb = S.yAll[2026].budget[3].find(i => isP(i.name) && i.kind === '변동비');
@@ -198,8 +199,8 @@ const { chromium } = require('playwright');
     const src = S.yAll[2026].tx[3].find(x => x.id === r.id);
     S.queue = []; saveQueue(); return {dlg, q, srcSkip: !!src?.skip && isP(src.name)}; });
   const qc = mC.q || [];
-  if (mC.noR || !/공유 시트로 옮길까요/.test(mC.dlg) || qc.find(o => o.mv)?.f !== 'SHARED' || !qc.find(o => o.after && o.f === 'PERSON' && o.skip && o.id.startsWith('R')) || !mC.srcSkip) P('나만 → 공유·반복 거래 ' + JSON.stringify(mC));
-  else OK("나만 → 공유는 '공유 시트로 옮길까요?' 확인 · 반복 거래로 들어간 건은 원래 쪽에 '건너뜀'으로 남아요");
+  if (mC.noR || !/공유 시트로 옮길까요/.test(mC.dlg) || qc.find(o => o.mv)?.f !== 'SHARED' || !qc.find(o => o.after && o.f === 'PERSON' && o.skip && o.id.startsWith('R')) || !mC.srcSkip) P('개인 → 공유·반복 거래 ' + JSON.stringify(mC));
+  else OK("개인 → 공유는 '공유 시트로 옮길까요?' 확인 · 반복 거래로 들어간 건은 원래 쪽에 '건너뜀'으로 남아요");
 
   // D) 여러 건: 항목별 거래 목록에서 2건 골라 옮기기
   const mD = await ev(async () => {
@@ -215,9 +216,9 @@ const { chromium } = require('playwright');
     const stillS = S.yAll[2026].tx[3].filter(x => ids.includes(x.id)).length;
     S.queue = []; saveQueue(); closeEd();
     return {btn, txt, first, q, stillS}; });
-  if (!mD.btn || !/2건 나만 보는 시트로 옮기기/.test(mD.txt) || !/생활비/.test(mD.first) || mD.q.filter(o => o.mv && o.f === 'PERSON').length !== 2 || mD.q.filter(o => o.after && o.f === 'SHARED').length !== 2 || mD.stillS)
+  if (!mD.btn || !/2건 개인 시트로 옮기기/.test(mD.txt) || !/생활비/.test(mD.first) || mD.q.filter(o => o.mv && o.f === 'PERSON').length !== 2 || mD.q.filter(o => o.after && o.f === 'SHARED').length !== 2 || mD.stillS)
     P('여러 건 옮기기 ' + JSON.stringify(mD));
-  else OK(`여러 건 옮기기: 2건 골라 '${mD.txt}' → 항목 그대로(나만 생활비) → 나만 시트에 2건 추가, 공유 시트에서 2건 삭제`);
+  else OK(`여러 건 옮기기: 2건 골라 '${mD.txt}' → 항목 그대로(개인 생활비) → 개인 시트에 2건 추가, 공유 시트에서 2건 삭제`);
 
   // E) 개인 거래 삭제는 개인 시트로 (예전엔 ID만 있어서 공유 시트로 갔어요)
   const mE = await ev(() => { S.queue = []; const it = S.yAll[2026].budget[3].find(i => isP(i.name) && i.kind === '변동비'); applyOp(S.yAll, {t: 'tx', y: 2026, m: 3, act: 'set', tx: {id: 'Tdel1', d: 3, kind: it.kind, name: it.name, sub: '', amt: 1000, pay: '', memo: '', skip: false}}); const t = {id: 'Tdel1'};
@@ -232,7 +233,7 @@ const { chromium } = require('playwright');
     const mv = !!document.querySelector('#mvOn'); closeEd(); pf.pshared = false; return {row, mv}; });
   if (mF.row || mF.mv) P('쓸 수 없는 개인 시트 ' + JSON.stringify(mF)); else OK('개인 시트가 공유돼 저장이 멈춘 상태면 옮기기 메뉴를 숨겨요');
 
-  // G) 반대쪽에 같은 항목이 없으면 같은 이름으로 만들고 알려요 (1건 · 여러 건 · 나만 → 공유 확인)
+  // G) 반대쪽에 같은 항목이 없으면 같은 이름으로 만들고 알려요 (1건 · 여러 건 · 개인 → 공유 확인)
   const mG = await ev(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms)); S.queue = []; saveQueue(); setScope('all');
     const t = S.yAll[2026].tx[3].find(x => !isP(x.name) && !x.skip && x.kind === '고정비' && !S.yAll[2026].budget[3].some(i => i.name === pOn(x.name)));
@@ -245,7 +246,7 @@ const { chromium } = require('playwright');
     const q1 = S.queue.map(o => o.t + ':' + o.fileId.slice(0, 6) + (o.name ? ':' + o.name : '')).join(',');
     const made = S.yAll[2026].budget[3].some(i => i.name === pOn(pOff(t.name)) && i.kind === t.kind);
     S.queue = []; saveQueue();
-    // 나만 → 공유: 공유 쪽에 없는 개인 항목
+    // 개인 → 공유: 공유 쪽에 없는 개인 항목
     const hb = S.yAll[2026].budget[3].find(i => isP(i.name) && i.name === pOn('취미'));
     applyOp(S.yAll, {t: 'tx', y: 2026, m: 3, act: 'set', tx: {id: 'Tg1', d: 4, kind: hb.kind, name: hb.name, sub: '', amt: 5000, pay: '', memo: '', skip: false}}); scopeRefresh();
     editTx('Tg1', null, {y: 2026, m: 3}); await sleep(200);
@@ -255,9 +256,82 @@ const { chromium } = require('playwright');
     const q2 = S.queue.filter(o => o.t === 'addB').map(o => o.fileId.slice(0, 6) + ':' + o.name).join(',');
     S.queue = []; saveQueue();
     return {label, pick, toast1, q1, made, dlg, q2}; });
-  if (mG.none || mG.pick || !/나만/.test(mG.label) || !/항목을 추가하고 옮겼어요/.test(mG.toast1) || !/^addB:PERSON/.test(mG.q1) || !mG.made || !/공유 시트에 '취미' 항목을 추가하고 옮길까요/.test(mG.dlg) || mG.q2 !== 'SHARED:취미')
+  if (mG.none || mG.pick || !/개인/.test(mG.label) || !/항목을 추가하고 옮겼어요/.test(mG.toast1) || !/^addB:PERSON/.test(mG.q1) || !mG.made || !/공유 시트에 '취미' 항목을 추가하고 옮길까요/.test(mG.dlg) || mG.q2 !== 'SHARED:취미')
     P('없는 항목 만들기 ' + JSON.stringify(mG));
-  else OK(`반대쪽에 항목이 없으면 같은 이름으로 만들어요 · "${mG.toast1.split('|').pop()}" · 나만 → 공유 확인 "${mG.dlg}"`);
+  else OK(`반대쪽에 항목이 없으면 같은 이름으로 만들어요 · "${mG.toast1.split('|').pop()}" · 개인 → 공유 확인 "${mG.dlg}"`);
+
+  // ───── 자산 옮기기 (항목 하나, 어느 달부터) ─────
+  await ev(async () => {
+    const load = async u => { const wb = XLSX.read(await (await fetch(u, {cache: 'no-store'})).arrayBuffer()); const o = {}; for (const n of wb.SheetNames) o[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: '', raw: true}); return o; };
+    globalThis.__astore = {SHARED: await load('demo.xlsx'), PERSON: await load('template-personal.xlsx')};
+    const col = c => [...c].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+    globalThis.__fakeFlush2 = async () => {
+      const keep = {readRanges, writeCells, insertRow, insertCells, sheetIdOf, gFetch}, writes = [], st = __astore;
+      try {
+        globalThis.sheetIdOf = async () => 1; globalThis.insertCells = async () => {};
+        globalThis.gFetch = async (u, o) => { const id = (u.match(/spreadsheets\/([^/:]+)/) || [])[1] || '';
+          for (const rq of JSON.parse(o?.body || '{}').requests || []) if (rq.deleteDimension){ const r = rq.deleteDimension.range; st[id.slice(0, 6)]['자산관리'].splice(r.startIndex, r.endIndex - r.startIndex); writes.push({id, data: 'delete ' + r.startIndex}); }
+          return {json: async () => ({replies: []}), ok: true}; };
+        globalThis.insertRow = async (id, title, rowNum) => { const S0 = st[id.slice(0, 6)][title]; S0.splice(rowNum - 1, 0, []); writes.push({id, data: 'insert ' + title + ' ' + rowNum}); };
+        globalThis.readRanges = async (id, R) => R.map(r => { const n = /^'?([^'!]+)'?!/.exec(r)?.[1]; return (st[id.slice(0, 6)]?.[n] || []).map(x => [...x]); });
+        globalThis.writeCells = async (id, data) => { for (const d of data){ const m = /^'?([^'!]+)'?!([A-Z]+)(\d+)/.exec(d.range); const Sh = st[id.slice(0, 6)][m[1]], c0 = col(m[2]), r0 = +m[3] - 1;
+          d.values.forEach((row, i) => { const R = Sh[r0 + i] = Sh[r0 + i] || []; row.forEach((v, j) => { while (R.length <= c0 + j) R.push(''); R[c0 + j] = v; }); }); }
+          writes.push({id, data: JSON.stringify(data)}); };
+        await __flush(false);
+      } finally { Object.assign(globalThis, keep); }
+      return writes;
+    };
+    globalThis.__sheetAsset = (who, small) => { const V = __astore[who]['자산관리'], L = locateAsset(V); const r = L.rows.find(x => x.small === small); return r ? V[r.row - 1].slice(3, 15).map(v => v === '' ? null : v) : null; };
+    S.queue = []; saveQueue();
+  });
+  const H = await ev(async () => {
+    const sleep = ms => new Promise(r => setTimeout(r, ms)); setScope('all'); S.tab = 'asset'; S.month.asset = 3; render();
+    const a = S.yAll[2026].assets.find(x => !isP(x.small) && x.big === '유동자산' && x.v[0] != null && x.v[2] != null && !x.p && !S.yAll[2026].assets.some(b => b.small === pOn(x.small)));
+    const before = [1, 2, 3].map(m => aMonth(m).net), shared2 = (() => { setScope('s'); const v = aMonth(2).net; setScope('all'); S.tab = 'asset'; return v; })();
+    const vals = a.v.slice();
+    editAssetMonth(3, '유동자산'); await sleep(200); assetItemMenu(3, '유동자산', a); await sleep(250);
+    const seg = !!document.querySelector('#aiSide'), radio = getComputedStyle(document.querySelector('#aiSide button.on'), '::before').content !== 'none';
+    document.querySelector('#aiSide [data-v="p"]').click(); document.querySelector('.dlg-bg .dlg-o').click(); await sleep(300);
+    const t2 = document.querySelector('.dlg-bg')?.textContent || ''; document.querySelector('.dlg-bg .dlg-o').click(); await sleep(300);
+    const toastT = [...document.querySelectorAll('.toast')].map(x => x.textContent).pop() || '';
+    const q = S.queue.map(o => o.t + ':' + o.fileId.slice(0, 6) + ':' + (o.m || '') + (o.mv ? ':mv' : '') + (o.after ? ':after' : '') + (JSON.stringify(o).includes(PMK) ? ':PMK' : ''));
+    closeEd(); await sleep(150);
+    const after = [1, 2, 3].map(m => aMonth(m).net); setScope('s'); const shared2b = aMonth(2).net; setScope('all'); S.tab = 'asset';
+    const src = S.yAll[2026].assets.find(x => x === a), tgt = S.yAll[2026].assets.find(x => x.small === pOn(a.small));
+    // 시트에 쓰기: 1번째 저장 → 들어갈 쪽, 2번째 → 원래 쪽 비우기
+    await __fakeFlush2(); await __fakeFlush2();
+    const sh = __sheetAsset('SHARED', pOff(a.small)), ps = __sheetAsset('PERSON', pOff(a.small));
+    return {name: pOff(a.small), seg, radio, t2, toastT, q, same: JSON.stringify(before) === JSON.stringify(after), shared2, shared2b,
+      srcPast: src && src.v[0] === vals[0] && src.v[1] === vals[1] && src.v[2] == null, srcHid: src && isHidA(2026, src), tgt3: tgt?.v[2] === vals[2], tgt1: tgt?.v[0],
+      sheetS: sh && sh[0] === vals[0] && sh[1] === vals[1] && sh[2] == null, sheetP: ps && ps[2] === vals[2] && ps[0] == null, left: S.queue.length, errs: S.queue.map(o => o.err)}; });
+  if (!H.seg || !H.radio || !/어느 달부터 옮길까요/.test(H.t2) || !/개인 시트에 '.+' 항목을 추가하고 3월부터 옮겼어요/.test(H.toastT) || !H.q.some(x => x.startsWith('addA:PERSON') && x.endsWith(':mv')) || !H.q.some(x => x.startsWith('a:SHARED:3') && x.endsWith(':after')) || H.q.some(x => x.includes('PMK'))
+      || !H.same || H.shared2 !== H.shared2b || !H.srcPast || !H.srcHid || !H.tgt3 || H.tgt1 != null || !H.sheetS || !H.sheetP || H.left)
+    P('자산 옮기기(이번 달부터) ' + JSON.stringify(H));
+  else OK(`자산 '${H.name}' 3월부터 개인으로: 함께 순자산 그대로, 2월 공유 순자산 그대로, 시트도 1~2월은 공유·3월부터는 개인 · "${H.toastT}"`);
+
+  // 1월부터 전부 · 저장 막히면 원래 쪽 그대로 · 같은 달 양쪽 잔액이면 안 옮김 · 지난 잔액 없으면 바로(개인 → 공유는 확인)
+  const I = await ev(async () => {
+    const sleep = ms => new Promise(r => setTimeout(r, ms)); S.queue = []; saveQueue();
+    const a = S.yAll[2026].assets.find(x => !isP(x.small) && x.v[0] != null && !x.p && !S.yAll[2026].assets.some(b => b.small === pOn(x.small)) && !isHidA(2026, x));
+    const R = assetMoveOps(2026, a, 'p', 1, {mid: a.mid, small: a.small});
+    const kinds = R.ops.map(o => o.t + (o.mv ? ':mv' : '') + (o.after ? ':after' : '')), srcVals = a.v.filter(v => v != null).length;
+    commit(R.ops, true);
+    const pf = S.gfiles.find(f => f.kind === 'p'); pf.ro = true; await __fakeFlush2(); pf.ro = false;
+    const stillS = !!__sheetAsset('SHARED', a.small), heldDel = S.queue.some(o => o.t === 'delA' && !o.err);
+    await __fakeFlush2(); await __fakeFlush2(); await __fakeFlush2();
+    const goneS = !__sheetAsset('SHARED', a.small), inP = !!__sheetAsset('PERSON', a.small), left = S.queue.length;
+    // 같은 달 양쪽 잔액
+    const b2 = S.yAll[2026].assets.find(x => !isP(x.small) && x.v[2] != null && !x.p && !isHidA(2026, x));
+    applyOp(S.yAll, {t: 'addA', y: 2026, big: b2.big, mid: b2.mid, small: pOn(b2.small)}); applyOp(S.yAll, {t: 'a', y: 2026, m: 3, big: b2.big, mid: b2.mid, small: pOn(b2.small), v: 1000});
+    const C = assetMoveOps(2026, b2, 'p', 3, {mid: b2.mid, small: b2.small});
+    // 개인 → 공유, 지난 잔액 없음: 확인 한 번
+    const pa = S.yAll[2026].assets.find(x => isP(x.small) && x.v.slice(0, 2).every(v => v == null) && x.v[2] != null);
+    let dlg = ''; if (pa){ assetMove(3, pa.big, pa, 's', {mid: pa.mid, small: pOff(pa.small)}); await sleep(250); dlg = document.querySelector('.dlg-bg')?.textContent || ''; document.querySelector('.dlg-bg .dlg-c')?.click(); await sleep(200); }
+    closeEd(); S.queue = []; saveQueue();
+    return {kinds, stillS, heldDel, goneS, inP, left, clash: C.clash, dlg, noPa: !pa}; });
+  if (!I.kinds.includes('delA:after') || !I.kinds.includes('a:mv:after') || !I.stillS || !I.heldDel || !I.goneS || !I.inP || I.left || !(I.clash || []).includes(3) || (!I.noPa && !/공유 시트로 옮길까요/.test(I.dlg)))
+    P('자산 옮기기(전부·안전장치·겹침) ' + JSON.stringify(I));
+  else OK('1월부터 옮기기 · 개인 시트 저장이 막히면 공유 시트 항목 그대로 · 같은 달 양쪽 잔액이면 안 옮김' + (I.noPa ? '' : ' · 개인 → 공유는 확인'));
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   console.log(OKS.map(m => '✓ ' + m).join('\n')); console.log(PR.length ? PR.map(m => '✗ ' + m).join('\n') : '\n문제 없음');
   await b.close(); process.exit(PR.length ? 1 : 0);

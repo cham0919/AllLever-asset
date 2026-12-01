@@ -430,7 +430,7 @@ function renderG(){
   $('#gUser').textContent = S.guser || (S.gfiles.length ? '로그인 필요' : '연결 안 됨');
   $('#gOut').hidden = !(S.guser || S.gfiles.length);
   const list = S.gfiles.slice().sort((a, b) => (a.year || 9999) - (b.year || 9999));
-  $('#gList').innerHTML = list.length ? list.map(f => `<div class="src"><span class="y">${f.year ? f.year + '년' : '확인 전'}${f.kind === 'p' ? ' · 나만' : ''}${f.gone ? ' · <b class="up">찾을 수 없음</b>' : f.newer ? ' · <b class="up">앱 업데이트 필요</b>' : f.ro ? ' · 보기 전용' : ''}</span>
+  $('#gList').innerHTML = list.length ? list.map(f => `<div class="src"><span class="y">${f.year ? f.year + '년' : '확인 전'}${f.kind === 'p' ? ' · 개인' : ''}${f.gone ? ' · <b class="up">찾을 수 없음</b>' : f.newer ? ' · <b class="up">앱 업데이트 필요</b>' : f.ro ? ' · 보기 전용' : ''}</span>
       <span class="u">${esc(f.name)}${f.path ? `<small>${esc(f.path)}</small>` : ''}</span><a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(f.id)}/edit" target="_blank" rel="noopener">열기</a><button data-i="${S.gfiles.indexOf(f)}">해제</button></div>`).join('')
     : '';
   $('#gList').querySelectorAll('button').forEach(b => b.onclick = () => gRemove(+b.dataset.i));
@@ -465,7 +465,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       try { return await syncGoogle(interactive, show); } finally { syncGoogle.moving = false; }
     }
     const old = S.meta.source === 'google' ? (S.yAll || {}) : {}, next = {}, dup = [], fail = [];
-    // 나만 보는 개인 시트(personal.js): 해마다 하나, 표시를 붙여 공유 시트 데이터와 합쳐요. 못 받은 해는 이전 데이터의 개인 몫을 써요
+    // 개인 시트(personal.js): 해마다 하나, 표시를 붙여 공유 시트 데이터와 합쳐요. 못 받은 해는 이전 데이터의 개인 몫을 써요
     const pnext = {};
     for (const r of res) if (r.m?.personal && r.f.kind !== 'p' && !isJoinedFile(r.f.id)){ r.f.kind = 'p'; gSave(); }   // 다른 기기에서 고른 개인 시트
     for (const r of res.filter(r => r.f.kind === 'p')){

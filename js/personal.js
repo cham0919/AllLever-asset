@@ -1,10 +1,10 @@
-/* ───────── 나만 보는 개인 시트 (공유 중일 때) ─────────
+/* ───────── 개인 시트 (공유 중일 때) ─────────
    - 공유 시트는 함께 쓰고, 개인 비상금·개인 계좌·개인 지출은 내 드라이브의 개인 시트('가계부_2026_개인')에 따로 적어요.
      개인 시트는 공유하지 않는 별도 파일이라 상대는 볼 수 없어요. 합치기는 이 앱 안에서만 해요.
    - 화면 데이터(S.yAll)는 공유 시트 + 개인 시트를 합친 것. 개인 시트에서 온 가계부 항목·거래·반복 거래 이름과 자산 항목 이름 끝에는
      보이지 않는 표시(PMK)를 붙여요 → 같은 이름이어도 공유 항목과 늘 따로예요(12/1 결정: 같은 이름도 따로 관리).
      시트에 쓸 때는 표시를 떼고 개인 시트로만 써요(대기열의 작업은 표시를 뗀 값 + src:'p').
-   - 보기(S.scope): 'all' 함께 · 's' 공유만 · 'p' 나만. S.years는 고른 보기만 담은 사본이에요(항목 객체는 같은 것).
+   - 보기(S.scope): 'all' 함께 · 's' 공유만 · 'p' 개인. S.years는 고른 보기만 담은 사본이에요(항목 객체는 같은 것).
      함께 보기거나 개인 시트가 없으면 S.years === S.yAll 이라 지금까지와 똑같이 움직여요.
    - 저장(LS 'years')은 늘 S.yAll(saveYears). 바꾸기(commit)는 S.yAll에 하고 보기 사본을 다시 만들어요(scopeRefresh). */
 const PMK = '⁣';   // 보이지 않는 구분 기호 (개인 시트 표시)
@@ -72,9 +72,9 @@ function scopeRefresh(){
 function setScope(sc){ if (!['all', 's', 'p'].includes(sc) || sc === S.scope) return; S.scope = sc; LS.set('scope', sc); scopeRefresh(); render(); }
 function saveYears(){ LS.set('years', S.yAll); }
 const scopeSeg = () => S.meta?.source === 'google' && hasPersonal(S.yAll?.[S.year])
-  ? `<div class="scopeseg" role="tablist">${[['all', '함께'], ['s', '공유'], ['p', '나만']].map(([v, l]) => `<button role="tab" aria-selected="${S.scope === v}" data-scope="${v}"${S.scope === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>` : '';
+  ? `<div class="scopeseg" role="tablist">${[['all', '함께'], ['s', '공유'], ['p', '개인']].map(([v, l]) => `<button role="tab" aria-selected="${S.scope === v}" data-scope="${v}"${S.scope === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>` : '';
 document.addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) setScope(b.dataset.scope); });
-const pBadge = n => isP(n) ? '<span class="pme">나만</span>' : '';
+const pBadge = n => isP(n) ? '<span class="pme">개인</span>' : '';
 
 // 대기열 작업: 어느 시트 쪽인지, 시트에 쓸 값(표시 떼기), 화면에 다시 반영할 값(표시 붙이기)
 function opSrc(op){
@@ -116,10 +116,10 @@ async function pCreate(){
   const y = S.year || new Date().getFullYear();
   if (gfileOf(y, 'p')) return toast(`${y}년 개인 시트가 이미 있어요`);
   if (!gfileOf(y)) return toast(`${y}년 공유 시트를 먼저 연결해 주세요`);
-  if (!(await ask('상대는 이 시트를 볼 수 없어요.', {title: `${y}년 나만 보는 시트를 만들까요?`, ok: '만들기'}))) return;
+  if (!(await ask('상대는 이 시트를 볼 수 없어요.', {title: `${y}년 개인 시트를 만들까요?`, ok: '만들기'}))) return;
   try {
     const tok = await gToken(true, 'pcreate:' + y); if (!tok) return;
-    busy('생성 중입니다', `${y}년 나만 보는 시트를 만들고 있어요`);
+    busy('생성 중입니다', `${y}년 개인 시트를 만들고 있어요`);
     const {f} = await gMakeSheet(y, tok, `가계부_${y}_개인`, 'template-personal.xlsx');
     gAdd([{id: f.id, name: f.name, mime: f.mimeType, kind: 'p'}]);
     busy('거의 다 됐어요', '만든 시트를 불러오고 있어요');
@@ -128,16 +128,16 @@ async function pCreate(){
   } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + e.message); }
 }
 document.addEventListener('click', e => { if (e.target.closest('#shPRow') && !S.gfiles.some(f => f.kind === 'p' && f.year === (S.year || new Date().getFullYear()))) pCreate(); });
-const nm = s => esc(s) + pBadge(s);   // 화면에 보이는 이름 + 개인 시트 '나만' 표시
-// 새 항목 팝업의 '공유 / 나만' (그해 개인 시트가 있을 때만). '나만' 보기에서 열면 '나만'이 먼저 골라져 있어요
-const pSegH = (y, side0) => gfileOf(y, 'p') && S.meta?.source === 'google' ? pfLab('시트') + segH('pSide', [['s', '공유'], ['p', '나만']], side0 || (S.scope === 'p' ? 'p' : 's')) : '';
+const nm = s => esc(s) + pBadge(s);   // 화면에 보이는 이름 + 개인 시트 '개인' 표시
+// 새 항목 팝업의 '공유 / 개인' (그해 개인 시트가 있을 때만). '개인' 보기에서 열면 '개인'이 먼저 골라져 있어요
+const pSegH = (y, side0) => gfileOf(y, 'p') && S.meta?.source === 'google' ? pfLab('시트') + segH('pSide', [['s', '공유'], ['p', '개인']], side0 || (S.scope === 'p' ? 'p' : 's')) : '';
 const pSide = (el, y) => !!gfileOf(y, 'p') && S.meta?.source === 'google' && segVal(el, 'pSide') === 'p';
 
-/* ───── 거래 옮기기 (공유 ↔ 나만, 고른 거래만) ─────
+/* ───── 거래 옮기기 (공유 ↔ 개인, 고른 거래만) ─────
    들어갈 시트에 먼저 쓰고(mv), 그게 저장된 뒤에만 원래 시트에서 지워요(after). 어디서 멈춰도 거래가 사라지지 않아요.
    반복 거래로 들어간 거래는 그 달 한 건만: 원래 쪽은 '건너뜀'으로 남기고 반복 규칙은 그대로예요. */
 const sideOf = n => isP(n) ? 'p' : 's';
-const sideName = sd => sd === 'p' ? '나만 보는 시트' : '공유 시트';
+const sideName = sd => sd === 'p' ? '개인 시트' : '공유 시트';
 // 두 시트가 다 있고 둘 다 쓸 수 있을 때만 옮길 수 있어요
 const mvOk = y => S.meta?.source === 'google' && ['s', 'p'].every(k => { const f = gfileOf(y, k); return f && !f.ro && !f.pshared && !f.newer && !f.gone; });
 // old: 원래 거래(m0월), tx: 들어갈 거래(tx.name = 대상 쪽 이름, toM월) → [추가, 원래 쪽 삭제]
@@ -164,6 +164,36 @@ function mvTarget(y, months, kind, name, toSide){
 }
 // 항목이 없거나 숨겨져 있으면 먼저 만들어요/다시 보여요 (거래보다 먼저 저장돼요)
 function mvEnsure(y, T){ hideB(y, T.kind, T.name, false); if (T.miss.length) commit([{t: 'addB', y, kind: T.kind, name: T.name, months: T.miss}], true); }
-// 확인 제목(나만 → 공유)과 알림 문구
+// 확인 제목(개인 → 공유)과 알림 문구
 const mvAsk = (T, n) => T.fresh ? `공유 시트에 '${T.base}' 항목을 추가하고 ${n > 1 ? n + '건을 ' : ''}옮길까요?` : `${n > 1 ? n + '건을 ' : ''}공유 시트로 옮길까요?`;
 const mvDone = (T, to, n) => T.fresh ? `${sideName(to)}에 '${T.base}' 항목을 추가하고 ${n > 1 ? n + '건을 ' : ''}옮겼어요` : `${n > 1 ? n + '건을 ' : ''}${sideName(to)}로 옮겼어요`;
+
+/* ───── 자산 옮기기 (항목 하나, 어느 달부터) ─────
+   기본은 이번 달부터: 지난달까지의 잔액은 원래 시트에 남고(목록에서는 빼요), 그 달부터의 잔액·원금만 반대쪽으로 가요.
+   '1월부터 전부'면 원래 쪽 항목을 지우고 1~12월을 모두 옮겨요. 저장 순서는 거래와 같아요(들어갈 쪽 먼저 → 원래 쪽). */
+// a: 옮길 항목(S.yAll의 객체), to: 'p'|'s', from: 옮기기 시작하는 달, dest: {mid, small(표시 없는 이름)} → {ops, T} 또는 {clash}
+function assetMoveOps(y, a, to, from, dest){
+  const YA = S.yAll[y], key = 'mv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const tn = pName(dest.small, to === 'p'), mid = dest.mid, ta = findAsset(YA, a.big, mid, tn, 0);
+  const months = Array.from({length: 13 - from}, (_, i) => from + i);
+  const vAt = (x, k) => x?.v?.[k - 1] ?? null, pAt = (x, k) => x?.p?.[k - 1] ?? null;
+  const clash = ta ? months.filter(k => (vAt(a, k) != null && vAt(ta, k) != null) || (pAt(a, k) != null && pAt(ta, k) != null)) : [];
+  if (clash.length) return {clash, name: dest.small};
+  const ops = [], src = {big: a.big, mid: a.mid, small: a.small, idx: occ(YA.assets, a, aKey)}, dst = {big: a.big, mid, small: tn, idx: 0};
+  if (!ta) ops.push({t: 'addA', y, big: a.big, mid, small: tn, mv: key});
+  for (const k of months){
+    if (vAt(a, k) != null) ops.push({t: 'a', y, m: k, ...dst, v: vAt(a, k), o: vAt(ta, k), mv: key});
+    if (pAt(a, k) != null) ops.push({t: 'p', y, m: k, ...dst, v: pAt(a, k), o: pAt(ta, k), mv: key});
+  }
+  // 원래 쪽: 옮긴 달의 잔액·원금을 비워요. '1월부터 전부'면 다 비운 뒤(key2) 줄을 지워요
+  // (잔액이 남은 줄은 시트에서 지우지 않고 숨기기만 해서, 비우기가 먼저여야 해요)
+  const all = from === 1, key2 = key + 'c';
+  for (const k of months){
+    if (vAt(a, k) != null) ops.push({t: 'a', y, m: k, ...src, v: null, o: vAt(a, k), after: key, ...(all ? {mv: key2} : {})});
+    if (pAt(a, k) != null) ops.push({t: 'p', y, m: k, ...src, v: null, o: pAt(a, k), after: key, ...(all ? {mv: key2} : {})});
+  }
+  if (all) ops.push({t: 'delA', y, ...src, after: ops.some(o => o.mv === key2) ? key2 : key});
+  // 옮길 값이 하나도 없으면(빈 항목) 들어갈 쪽 저장을 기다릴 것이 없어요
+  if (!ops.some(o => o.mv === key)) ops.forEach(o => { if (o.after === key) delete o.after; });
+  return {ops, all, T: {fresh: !ta, base: dest.small, target: {big: a.big, mid, small: tn}}};
+}

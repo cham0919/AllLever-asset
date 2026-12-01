@@ -9,7 +9,7 @@
 S.queue = LS.get('queue', []);
 const saveQueue = () => LS.set('queue', S.queue);
 const NEWER_ERR = '새 양식 시트라 앱을 업데이트해야 저장할 수 있어요';
-const gfileOf = (y, k) => S.gfiles.find(f => f.year === y && (f.kind === 'p') === (k === 'p'));   // k 'p' = 나만 보는 개인 시트 (personal.js)
+const gfileOf = (y, k) => S.gfiles.find(f => f.year === y && (f.kind === 'p') === (k === 'p'));   // k 'p' = 개인 시트 (personal.js)
 const canEdit = (y = S.year) => S.meta.source === 'local' ? !!S.years?.[y]
   : S.meta.source === 'google' && !!gfileOf(y) && (gfileOf(y).mime || MIME_SHEET) === MIME_SHEET && !gfileOf(y).ro && !gfileOf(y).gone && !gfileOf(y).newer;
 const editNote = y => S.meta.source === 'demo' ? '예시 데이터는 고칠 수 없어요' : S.meta.source !== 'google' ? '구글 시트를 연결하거나 "앱만 사용하기"로 시작하면 입력할 수 있어요'
@@ -75,7 +75,7 @@ function commit(ops, quiet){
     if (q.t === 'renA' || q.t === 'delA'){   // 아직 저장 안 된 같은 항목의 잔액 입력: 이름을 따라가거나(바꾸기) 버려요(삭제)
       const same = o => (o.t === 'a' || o.t === 'p') && o.fileId === q.fileId && o.y === q.y && o.big === q.big && o.mid === q.mid && o.small === q.small && (o.idx || 0) === (q.idx || 0);
       if (q.t === 'renA') S.queue.filter(same).forEach(o => { o.mid = q.to.mid; o.small = q.to.small; });
-      else S.queue = S.queue.filter(o => !same(o));
+      else if (!q.after) S.queue = S.queue.filter(o => !same(o));   // 옮기기의 지우기(after)는 앞서 넣은 비우기 작업을 그대로 둬요
     }
     applyOp(S.yAll, op); S.queue.push(q); }
   saveQueue(); saveYears(); scopeRefresh(); render();
@@ -170,8 +170,10 @@ async function flushQueue(interactive){
       for (const o of S.queue) if (o.fileId === id) o.err = NEWER_ERR;
       newerNotice();
     }
+    // 옮기기(personal.js): 들어갈 시트 쪽 작업(mv)이 모두 저장되기 전에는 원래 시트 쪽 지우기(after)를 하지 않아요
+    const held = o => o.after && S.queue.some(q => q.mv === o.after);
     // 1) 새 항목 행부터 (행이 밀리니 하나씩)
-    for (const op of S.queue.filter(o => !o.err && ['addB', 'addA', 'renB', 'delB', 'renA', 'delA'].includes(o.t))){ curFile = op.fileId;
+    for (const op of S.queue.filter(o => !o.err && !held(o) && ['addB', 'addA', 'renB', 'delB', 'renA', 'delA'].includes(o.t))){ curFile = op.fileId;
       if (op.t === 'renB' || op.t === 'delB'){
         for (const m of op.months){
           const title = m + '월', [V] = await readRanges(op.fileId, [`${qs(title)}!A1:Z2200`], tok), L = locateBudget(V);
@@ -233,7 +235,6 @@ async function flushQueue(interactive){
     const LT = ['tx', 'reps', 'cat'], byMon = {};
     for (const op of S.queue.filter(o => !o.err && LT.includes(o.t))) (byMon[op.fileId + '|' + op.m] = byMon[op.fileId + '|' + op.m] || []).push(op);
     // 거래 옮기기(personal.js mvPair): 들어갈 시트 쪽(mv)을 먼저 쓰고, 원래 시트에서 지우기(after)는 그게 저장된 뒤에만 해요
-    const held = o => o.after && S.queue.some(q => q.mv === o.after);
     const groups = Object.values(byMon).sort((a, z) => z.some(o => o.mv) - a.some(o => o.mv));
     for (const all of groups){
       const ops = all.filter(o => !held(o)); if (!ops.length) continue;
@@ -282,7 +283,8 @@ async function flushQueue(interactive){
     }
     // 3) 값 쓰기: 파일·시트별로 한 번 읽고, 이름으로 칸을 찾아 비교 후 쓰기
     const byFile = {}; for (const op of S.queue.filter(o => !o.err && (o.t === 'b' || o.t === 'a' || o.t === 'p'))) (byFile[op.fileId] = byFile[op.fileId] || []).push(op);
-    for (const [fileId, ops] of Object.entries(byFile)){ curFile = fileId;
+    for (const [fileId, all] of Object.entries(byFile).sort((a, z) => z[1].some(o => o.mv) - a[1].some(o => o.mv))){
+      const ops = all.filter(o => !held(o)); if (!ops.length) continue; curFile = fileId;
       const titles = [...new Set(ops.map(o => o.t === 'b' ? o.m + '월' : '자산관리'))];
       let Vs = await readRanges(fileId, titles.map(t => t === '자산관리' ? `'자산관리'!A1:Z600` : `${qs(t)}!A1:D400`), tok);
       // 원금: 원금 표에 그 항목 줄이 없으면(앱이나 시트에서 새로 만든 항목) 표 끝(▲) 위에 줄을 넣고 다시 읽어요
@@ -324,6 +326,7 @@ async function flushQueue(interactive){
       if (conflicts.length && interactive) await resolveConflicts(conflicts);
       else for (const c of conflicts) c.op.conflict = true;
     }
+    if (S.queue.some(o => o.after && !o.err && !held(o))) again = true;   // 옮기기: 이번에 들어갈 쪽이 저장됐으면 원래 쪽 지우기를 이어서 해요
     const stuck = S.queue.filter(o => o.err);
     if (stuck.length) toast(`${stuck.length}건을 저장하지 못했어요: ${stuck[0].err}`);
     else if (saved && interactive) toast(withNote(`구글 시트에 저장했어요${saved > 1 ? ` (${saved}건)` : ''}`));

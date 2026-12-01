@@ -219,8 +219,31 @@ function syncNativeSheet(){
   $('#ntDailyH').hidden = $('#nt-daily').parentElement.hidden = !U.ledger;   // 끈 기능의 알림은 숨기고 예약도 안 해요
   $('#ntTimeV').textContent = N.time.replace(/^(\d+):(\d+)$/, (_, h, m) => `${+h < 12 ? '오전' : '오후'} ${(+h % 12) || 12}:${m}`);
 }
+/* ───────── 안드로이드 뒤로 버튼 ─────────
+   맨 위에 열린 것부터 닫아요: 확인 창 → 아래에서 올라온 고르기 창 → 은퇴 설계(질문은 이전 질문으로) → 편집 화면 → 설정 하위 화면 → 처음 시작 화면의 이전 단계
+   → 다른 탭이면 홈으로 → 홈에서는 한 번 더 누르면 앱을 닫아요. (예전엔 메인 탭에서 아무 반응이 없었어요) */
+let backAt = 0;
+function backInit(App = nativePlugin('App')){   // App: 점검에서 흉내 낸 플러그인을 넣을 수 있게
+  if (!App?.addListener) return;
+  const vis = el => el && !el.hidden && el.offsetParent !== null;
+  App.addListener('backButton', () => {
+    if (document.documentElement.classList.contains('locked')) return App.exitApp?.();
+    const dlg = [...document.querySelectorAll('.dlg-bg:not(.out)')].pop(); if (dlg){ (dlg.querySelector('.dlg-c') || dlg).click(); return; }
+    const ps = [...document.querySelectorAll('.psh-bg:not(.out)')].pop(); if (ps){ ps.click(); return; }
+    const t = typeof RTX !== 'undefined' ? RTX.stack.at(-1) : null;
+    if (t){ const cp = t.el.querySelector('.plan.on #closePlan'), bk = t.el.querySelector('#back');
+      if (cp) return cp.click(); if (vis(bk) && t.page === 'setup') return bk.click(); return rtxBack(); }
+    if ($('#ed').classList.contains('on')) return edNoClose ? null : goBack();
+    if (S.tab === 'settings' && S.spage && S.spage !== 'main') return backAction();
+    if (document.body.classList.contains('onboarding')){ const ob = $('#obBack'); if (vis(ob)) return ob.click(); }
+    else if (S.tab !== 'home'){ go('home'); return; }
+    if (Date.now() - backAt < 2000) return App.exitApp?.();
+    backAt = Date.now(); toast('한 번 더 누르면 앱을 닫아요');
+  });
+}
 function nativeInit(){
   if (!NATIVE) return;
+  backInit();
   try { console.log('[alv] native plugins: ' + (window.Capacitor.PluginHeaders || []).map(h => h.name).join(',')); } catch(e){}
   document.documentElement.classList.add('native');
   lockInit();

@@ -19,10 +19,11 @@ const { chromium } = require('playwright');
   const left = await ev(() => [...document.querySelectorAll('.psh .pk2-l [data-k]')].map(b => b.textContent));
   await p.click('.psh [data-add]'); await wait(250);
   await p.fill('#niName', '반려동물'); await ev(() => document.querySelector('.dlg-bg #niKind [data-v="변동비"]').click()); await ev(() => document.querySelector('.dlg-bg .dlg-o').click()); await wait(400);
-  const sel = await ev(() => ({on: document.querySelector('.psh .pk2-l .on')?.textContent || '', label: document.querySelector('#txItemB .fv')?.textContent || '', inBud: (S.years[2026].budget[3] || []).some(i => i.kind === '변동비' && i.name === '반려동물')}));
+  // 12/1: 세부분류 없는 새 항목은 고르면서 창이 닫혀요
+  const sel = await ev(() => ({on: document.querySelector('.psh-bg:not(.out)') ? 'open' : '반려동물(닫힘)', label: document.querySelector('#txItemB .fv')?.textContent || '', inBud: (S.years[2026].budget[3] || []).some(i => i.kind === '변동비' && i.name === '반려동물')}));
   if (!left.length || !/반려동물/.test(sel.on) || !/반려동물/.test(sel.label) || !sel.inBud) P('새 항목 ' + JSON.stringify(sel)); else OK(`고르기 창 '+ 항목' → 새 항목이 바로 선택됨 (왼쪽 ${left.length}개)`);
   // 같은 이름은 막기
-  await p.click('.psh [data-add]'); await wait(250); await p.fill('#niName', '반려동물'); await ev(() => document.querySelector('.dlg-bg #niKind [data-v="변동비"]').click()); await ev(() => document.querySelector('.dlg-bg .dlg-o').click()); await wait(300);
+  await p.click('#txItemB'); await wait(300); await p.click('.psh [data-add]'); await wait(250); await p.fill('#niName', '반려동물'); await ev(() => document.querySelector('.dlg-bg #niKind [data-v="변동비"]').click()); await ev(() => document.querySelector('.dlg-bg .dlg-o').click()); await wait(300);
   const dup = await ev(() => ({open: !!document.querySelector('.dlg-bg:not(.out)'), toast: document.querySelector('.toast')?.textContent || ''}));
   if (!dup.open || !/이미 있어요/.test(dup.toast)) P('같은 이름 막기 ' + JSON.stringify(dup)); else OK('같은 이름 항목은 막음');
   await clean(); await wait(300);

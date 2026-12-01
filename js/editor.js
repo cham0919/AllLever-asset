@@ -3,8 +3,9 @@
 /* 입력·편집 화면 */
 // 입력·편집 화면: 오른쪽에서 밀려 들어오는 전체 화면 (위 '‹ 뒤로', 왼쪽 끝에서 오른쪽으로 밀어도 뒤로)
 let edNoClose = false;
+let edDirty = null;   // 저장하지 않은 입력이 있는지 (뒤로 갈 때 '저장하지 않고 나갈까요?')
 function openEd(html, opt = {}){
-  edNoClose = !!opt.noClose;
+  edNoClose = !!opt.noClose; edDirty = opt.dirty || null;
   const el = $('#ed'), was = el.classList.contains('on');
   el.className = 'sheet ed page on' + (opt.tall ? ' tall' : '') + (was ? ' swap' : '') + (was && edDir === 'back' ? ' back' : ''); edDir = null;
   el.innerHTML = `<div class="phead"><button class="pback" id="edBack"${edNoClose ? ' hidden' : ''}>‹ 뒤로</button><b id="edTitle"></b><span></span></div>` + html;
@@ -21,7 +22,11 @@ function closeEd(){
 }
 let edDir = null;   // 'back'이면 다음 화면 전환을 뒤로 가는 모양으로
 const edNested = () => ($('#edX')?.textContent || '').trim() === '뒤로';   // 편집 화면 안의 하위 화면 (뒤로 가면 상위 편집 화면)
-const edBackAction = () => { const x = $('#edX'); if (x){ if (edNested()) edDir = 'back'; x.click(); } else closeEd(); };
+const edBackAction = () => {
+  // 입력하다가 뒤로 가면(뒤로 버튼·안드로이드 뒤로·밀어서 뒤로) 버릴지 물어요. 저장 버튼은 이 길을 안 거쳐요
+  if (edDirty){ let d = false; try { d = edDirty(); } catch(e){}
+    if (d){ ask('', {title: '저장하지 않고 나갈까요?', ok: '나가기'}).then(ok => { if (!ok) return; const f = edDirty; edDirty = null; f.discard?.(); edBackAction(); if ($('#ed').classList.contains('on')) hPush(); }); return; } }
+  const x = $('#edX'); if (x){ if (edNested()) edDir = 'back'; x.click(); } else closeEd(); };
 /* 뒤로 가기: 화면을 열 때 브라우저 기록을 하나 쌓아서, 안드로이드 뒤로 버튼·사파리 뒤로 밀기·나중에 앱으로 감쌀 때도 같은 동작을 해요 */
 const H = {open: !!(history.state && history.state.alv), skip: false};   // 새로고침 전에 쌓인 기록이 남아 있으면 다음에 여는 화면이 그대로 써요
 function hPush(){ if (H.open) return; try { history.pushState({alv: 1}, ''); H.open = true; } catch(e){} }
@@ -192,7 +197,7 @@ function editAssetMonth(m, bigSel){
     ${mids.map(md => `<button type="button" class="fgrp mtag" data-mid="${esc(md)}"><span>${esc(md)}${big !== '부채' ? ` <small>· ${esc(homeTag(big, md))}</small>` : ''} <i>›</i></span><em class="num" data-sum="${esc(md)}"></em></button>
       <div class="frm">${its.filter(a => a.mid === md).map(rowH).join('')}</div>`).join('') || '<div class="frm"><div class="fr"><span class="fl">항목이 없어요</span></div></div>'}
     <div class="adds"><button type="button" id="adA">+ 항목</button><button type="button" id="adM">+ 중분류</button></div>
-    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">${S.meta.source === 'google' ? '시트에 저장' : '저장'}</button></div>`, {tall: true});
+    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">${S.meta.source === 'google' ? '시트에 저장' : '저장'}</button></div>`, {tall: true, dirty: Object.assign(() => changed() > 0, {discard: () => { editAssetMonth.state = null; }})});
   const upd = () => { const n = net(), d = pv.has ? n - pv.net : null;
     $('#ed').querySelectorAll('[data-sum]').forEach(e => { const s = its.filter(a => a.mid === e.dataset.sum).reduce((t, a) => t + (V.get(a) || 0), 0); e.textContent = s ? money(s) : ''; });
     $('#aNet').textContent = money(n); if ($('#aDiff')) $('#aDiff').innerHTML = d == null ? '-' : `<span class="${dir(d)}">${signed(d)}</span>`;
@@ -288,3 +293,16 @@ async function assetItemMenu(m, big, a){
   if (hid) hideA(y, {big, mid: r.mid, small: r.small}, true);
   editAssetMonth(m, big);
 }
+
+/* 글자 입력칸을 누르면(키보드가 올라오면) 아래 탭 바와 + 버튼을 숨겨요
+   안드로이드는 화면이 키보드 위로 줄어들어서 탭 바가 키보드 바로 위에 떠 입력칸·보내기 버튼을 가렸어요 (설정 › 문의하기 등) */
+(() => {
+  const typing = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|file|color|date)$/i.test(el.type)) || el.isContentEditable);
+  const set = () => document.documentElement.classList.toggle('kb', typing(document.activeElement));
+  document.addEventListener('focusin', set); document.addEventListener('focusout', () => setTimeout(set, 60));
+})();
+// 팝업 입력칸을 누르면 키보드가 올라온 뒤 아래 버튼(취소·저장)까지 보이게 스크롤
+document.addEventListener('focusin', e => {
+  const d = e.target.closest?.('.dlg'); if (!d || !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  setTimeout(() => { const b = d.querySelector('.dlg-b'); if (b) b.scrollIntoView({block: 'nearest'}); }, 320);
+});

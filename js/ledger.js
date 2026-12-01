@@ -362,7 +362,7 @@ function openBudItem(m, idx){
     if (v === it.bud) return closeEd();
     closeEd(); commit(budOps(y, m, it, v), true); toast(`${it.name} 예산을 ${money(v)}으로 바꿨어요`); };
   $('#biDrop').onclick = () => { closeEd(); budDrop(y, m, it); };
-  $('#biTx').onclick = () => openItemTx(m, idx);
+  $('#biTx').onclick = () => openItemTx(m, idx, () => openBudItem(m, idx));   // 거래 목록에서 뒤로 가면 이 화면으로
 }
 // 예산 편집: 위 카드(합계 · 지난달 실제 지출 · 빠르게 채우기), 고정비·변동비 줄(이름 + 작은 지난달·평균, 오른쪽 금액), 밀어서 빼기, '+ 예산 추가'
 function openBudEdit(){
@@ -511,7 +511,10 @@ function itemPicker({y, m, mode, cur, U, onPick, kinds}){
     P.body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const [k, ...n] = b.dataset.k.split('|'); act = {kind: k, name: n.join('|')};
       const i2 = its.find(i => i.kind === act.kind && i.name === act.name); if (!(i2?.subs || []).length){ pick(act.kind, act.name, ''); return; } draw(); });
     P.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => pick(act.kind, act.name, b.dataset.s === curSub ? '' : b.dataset.s));
-    P.body.querySelector('[data-add]').onclick = async () => { const r = await newItemPop(y, kinds || (mode === 1 ? ['수입'] : mode === 2 ? ['저축'] : ['고정비', '변동비']), act.kind); if (!r) return; act = {kind: r.kind, name: r.name}; cur = {...cur, ...act, sub: ''}; onPick({...act, sub: '', keep: true}); draw(); };
+    P.body.querySelector('[data-add]').onclick = async () => { const r = await newItemPop(y, kinds || (mode === 1 ? ['수입'] : mode === 2 ? ['저축'] : ['고정비', '변동비']), act.kind); if (!r) return; act = {kind: r.kind, name: r.name}; cur = {...cur, ...act, sub: ''};
+      // 세부분류가 없는 새 항목은 바로 고르고 창을 닫아요 (다시 살린 항목처럼 세부분류가 있으면 열어 둬서 고를 수 있게)
+      const i3 = itemsFor(y, m, mode).find(i => i.kind === act.kind && i.name === act.name); if (!(i3?.subs || []).length) return pick(act.kind, act.name, '');
+      onPick({...act, sub: '', keep: true}); draw(); };
     const sa = P.body.querySelector('[data-sadd]'); if (sa) sa.onclick = async () => { const s = await newSubPop(act.kind, act.name, subs); if (s) pick(act.kind, act.name, s, true); };
   };
   const pick = (kind, name, sub, isNew) => { picked = true; P.close(); onPick({kind, name, sub, newSub: isNew ? sub : null}); };
@@ -538,8 +541,12 @@ function editTx(id, presetDay, at){
   const pad = n => String(n).padStart(2, '0');
   const defItem = () => { const its = itemsFor(y, st.m, st.mode).slice().sort((a, z) => (U[z.kind + '|' + z.name] || 0) - (U[a.kind + '|' + a.name] || 0));
     if (!st.name || !(S.years[y].budget[st.m] || []).some(i => i.kind === st.kind && i.name === st.name) || kindMode(st.kind) !== st.mode){ const f = its[0]; st.kind = f?.kind; st.name = f?.name; st.sub = ''; } };
+  // 처음 연 때와 달라졌는지 (뒤로 가면 '저장하지 않고 나갈까요?')
+  const snapTx = () => JSON.stringify([st.mode, st.amt ?? null, st.kind, st.name, st.sub || '', st.m, st.d, st.pay || '', st.memo || '', !!st.rep]);
+  let keepNow = () => {}, init = null;
+  const dirtyTx = () => { keepNow(); return init != null && snapTx() !== init; };
   const draw = () => {
-    defItem();
+    defItem(); if (init == null) init = snapTx();
     const amtV = st.amtTxt ?? (st.amt ? fmtWon(st.amt) : '');
     openEd(`<h4>${old ? '거래 고치기' : '거래 추가'} <button class="ex" id="edX">취소</button></h4><div style="height:6px"></div>
       ${modeSeg('txKind', st.mode)}
@@ -550,18 +557,19 @@ function editTx(id, presetDay, at){
         ${frowIn('txMemo', '메모', st.memo)}
         ${old ? '' : `<label class="fr"><span class="fl">매달 반복<span class="fsub" id="txRepNote">${repSpan(y, st.m, st.d)}</span></span><input type="checkbox" class="tgl" id="txRep"${st.rep ? ' checked' : ''}></label>`}</div>
       <div class="fhint" id="txHint"></div>
-      ${old ? '<button class="dtxt" id="txDel">거래 삭제</button>' : ''}<button class="btn" id="edSave">저장</button>`);
+      ${old ? '<button class="dtxt" id="txDel">거래 삭제</button>' : ''}<button class="btn" id="edSave">저장</button>`, {dirty: dirtyTx});
     const inp = $('#txAmt'), hint = v => $('#txHint').textContent = v == null ? '' : isNaN(v) ? '숫자만 넣어 주세요 (예: 1.2만)' : fmtWon(v) === inp.value.replace(/\s/g, '') ? '' : '= ' + fmtWon(v) + '원';
     bindWon(inp, hint); hint(parseWon(inp.value));
     if (!old && !st.drawn) setTimeout(() => inp.focus({preventScroll: true}), 340);
     st.drawn = true;
     const keep = () => { st.amtTxt = inp.value; st.amt = parseWon(inp.value); st.memo = $('#txMemo').value.trim(); if ($('#txRep')) st.rep = $('#txRep').checked;
       const dv = $('#txDate').value.split('-'); if (dv.length === 3 && +dv[0] === y){ st.m = +dv[1]; st.d = +dv[2]; } };
+    keepNow = () => { if ($('#txAmt') === inp) keep(); };
     $('#txKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); if (st.mode === +b.dataset.v) return; st.mode = +b.dataset.v; st.name = null; st.pay = st.mode ? '' : (st.pay || favPay); draw(); });
     $('#txItemB').onclick = () => { keep(); itemPicker({y, m: st.m, mode: st.mode, cur: {kind: st.kind, name: st.name, sub: st.sub}, U, onPick: r => { st.kind = r.kind; st.name = r.name; st.sub = r.sub; if (r.newSub) st.newSub = r.newSub; if (!r.keep) draw(); else $('#txItemB .fv').innerHTML = itemLabel(st.name, st.sub); }}); };
     if ($('#txPayB')) $('#txPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
     $('#txDate').onchange = () => { const pm = st.m; keep(); if (st.m !== pm) draw(); else if ($('#txRepNote')) $('#txRepNote').textContent = repSpan(y, st.m, st.d); };
-    $('#edX').onclick = closeEd;
+    if (at?.onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = at.onBack; } else $('#edX').onclick = closeEd;   // 검색·항목 거래 목록에서 열었으면 뒤로 가면 그 화면으로
     $('#edSave').onclick = () => { keep(); saveTx(); };
     if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 지울까요?', ok: '지우기'}))) return; closeEd();
       commit([old.id.startsWith('R') ? {t: 'tx', y, m: m0, act: 'set', tx: {...old, amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}]); };
@@ -667,12 +675,13 @@ const KIND_COL = {'수입': 'var(--income)', '고정비': 'var(--fixed)', '변�
 let catSel = null;   // 분류 관리에서 고른 항목 {kind, name}
 const catMonths = () => Array.from({length: 12}, (_, i) => i + 1);
 const catTxCount = (Y, it, sub) => Object.values(Y.tx || {}).reduce((n, L) => n + (L || []).filter(t => !t.skip && t.kind === it.kind && t.name === it.name && (sub == null || t.sub === sub)).length, 0);
-function openCats(kind){
+function openCats(kind, onBack){
   const y = S.year, m = S.month.budget, Y = S.years[y]; if (!canEdit(y)) return toast(editNote(y));
   const items = () => KINDS.flatMap(k => (Y.budget[m] || []).filter(i => i.kind === k && !isHidB(y, i.kind, i.name)));
   if (KINDS.includes(kind)){ const f = items().find(i => i.kind === kind); if (f) catSel = {kind: f.kind, name: f.name}; }
   const amtOf = (it, s) => perTx(y, m).filter(t => t.kind === it.kind && t.name === it.name && t.sub === s).reduce((a, t) => a + t.amt, 0);
   const draw = () => {
+    const lsc = $('#ed .pk2-l')?.scrollTop || 0;   // 다시 그려도 왼쪽 목록 스크롤 유지
     const L = items(); let it = L.find(i => catSel && i.kind === catSel.kind && i.name === catSel.name) || L[0]; catSel = it ? {kind: it.kind, name: it.name} : null;
     const subs = it ? [...(findBudget(Y, m, it.kind, it.name, 0)?.subs || it.subs || [])] : [];
     openEd(`<h4>분류 관리 <button class="ex" id="edX">닫기</button></h4>
@@ -680,7 +689,8 @@ function openCats(kind){
         <div class="pk2-r">${it ? `<div class="pr-h"><b>${esc(it.name)}</b><button type="button" id="ciRen">이름 바꾸기</button></div>
           ${subs.map((s, j) => { const a = amtOf(it, s); return `<button type="button" data-sj="${j}"><span>${esc(s)}</span><span class="num">${a ? shortWon(a) : '-'}</span></button>`; }).join('')}
           <button type="button" class="add" id="csAdd">+ 세부분류</button><button type="button" class="dl" id="ciDel">항목 삭제</button>` : '<div class="em">항목이 없어요</div>'}</div></div></div>`, {tall: true});
-    $('#edX').onclick = closeEd;
+    { const pl = $('#ed .pk2-l'); if (pl){ pl.scrollTop = lsc; pl.querySelector('.on')?.scrollIntoView({block: 'nearest'}); } }   // 고른 항목(새로 만든 항목 포함)이 보이게
+    if (onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = onBack; } else $('#edX').onclick = closeEd;
     $('#ed').querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { const [k, ...n] = b.dataset.ci.split('|'); catSel = {kind: k, name: n.join('|')}; haptic(); draw(); });
     $('#ciAdd').onclick = async () => { const r = await newItemPop(y, KINDS, it?.kind || '변동비'); if (r){ catSel = {kind: r.kind, name: r.name}; draw(); } };
     if (!it) return;
@@ -739,8 +749,8 @@ function openCats(kind){
 function itemMenu(it){ catSel = {kind: it.kind, name: it.name}; openCats(); }
 
 /* 항목 하나: 이 달 거래 목록 (요약 카드 + 날짜 칸 있는 거래 카드) */
-function openItemTx(m, idx){
-  const y = S.year, Y = S.years[y], it = (Y.budget[m] || [])[idx]; if (!it) return;
+function openItemTx(m, idx, onBack){
+  const y = S.year, Y = S.years[y], it = (Y.budget[m] || [])[idx]; if (!it) return closeEd();
   const R = perRange(y, m), T = perTx(y, m).filter(t => t.kind === it.kind && t.name === it.name).sort((a, z) => z._dt - a._dt), ed = canEdit(y), tot = T.reduce((a, t) => a + t.amt, 0);
   const by = {}; for (const t of T) by[t.sub || '(세부분류 없음)'] = (by[t.sub || '(세부분류 없음)'] || 0) + t.amt;
   const so = Object.entries(by).sort((a, z) => z[1] - a[1]), mx = so.length ? so[0][1] : 1;
@@ -753,24 +763,24 @@ function openItemTx(m, idx){
     <section class="card" style="padding-top:12px"><div class="mhead"><b>${m}월 거래</b><span class="num">${T.length}건 · ${money(tot)}</span></div>
       ${T.map(t => txRow2(t, t._y, t._m, `data-tx="${esc(t.id)}"${txAttr(t)}`)).join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</section>
     ${ed ? `<div class="frm">${frowIn('itMemo', '이 달 메모', it.memo || '', '입력', 80)}${frowTap('itCat', '세부분류 관리', '')}</div>` : ''}`, {tall: T.length > 6});
-  $('#edX').onclick = closeEd;
-  $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, a); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
-  if (ed){ $('#itCat').onclick = () => { catSel = {kind: it.kind, name: it.name}; openCats(); };
+  if (onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = onBack; } else $('#edX').onclick = closeEd;
+  $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, {...a, onBack: () => openItemTx(m, idx, onBack)}); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
+  if (ed){ $('#itCat').onclick = () => { catSel = {kind: it.kind, name: it.name}; openCats(null, () => openItemTx(m, idx, onBack)); };
     $('#itMemo').onchange = () => { const v = $('#itMemo').value.trim(); if (v !== str(it.memo)){ commit([{t: 'b', y, m, kind: it.kind, name: it.name, idx: occ(Y.budget[m], it, bKey), f: 'memo', v, o: str(it.memo)}]); toast('메모를 저장했어요'); } }; }
 }
 
 /* ───────── 거래 검색 (가계부 탭 · 월 이동 줄 오른쪽 돋보기) ─────────
    모든 연도의 거래에서 메모·항목·세부분류·결제수단(숫자면 금액)으로 찾아요. 누르면 그 날짜로 가서 거래를 고쳐요. */
 const SICO = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
-function openSearch(){
-  const st = {q: '', kind: ''};
+function openSearch(init){   // init: 거래를 고치고 뒤로 왔을 때 검색어·구분·스크롤 그대로
+  const st = {q: init?.q || '', kind: init?.kind || ''};
   const all = []; for (const y of yearsList()){ const Y = S.years[y]; if (!Y.txMode) continue;
     for (let m = 1; m <= 12; m++) for (const t of Y.tx?.[m] || []) if (!t.skip){ const lb = perActive() ? perLabel(D0(y, m, t.d)) : {y, m}; all.push({t, y, m, ly: lb.y, lm: lb.m}); } }
   const label = t => t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name);
   const sign = t => t.kind === '수입' ? t.amt : -t.amt;
   const isKind = (t, k) => !k || (k === '지출' ? EXP_KINDS.includes(t.kind) : t.kind === k);
   const multiYear = new Set(all.map(x => x.y)).size > 1;
-  openEd(`<h4>거래 검색</h4><div class="sfield card">${SICO}<input id="sq" type="search" enterkeyhint="search" placeholder="메모, 항목, 세부분류" autocomplete="off" autofocus><button id="sx" aria-label="지우기" hidden>✕</button></div><div id="sres" class="sres"></div>`);
+  openEd(`<h4>거래 검색</h4><div class="sfield card">${SICO}<input id="sq" type="search" enterkeyhint="search" placeholder="메모, 항목, 세부분류" autocomplete="off"${init ? '' : ' autofocus'}><button id="sx" aria-label="지우기" hidden>✕</button></div><div id="sres" class="sres"></div>`);
   const draw = () => {
     const q = st.q.trim().toLowerCase(), el = $('#sres'); $('#sx').hidden = !q;
     if (!q){   // 검색어 전: 자주 쓴 기록
@@ -793,11 +803,13 @@ function openSearch(){
     el.querySelectorAll('[data-sid]').forEach(r => r.onclick = () => {   // 그 날짜의 달력으로 가서, 고칠 수 있으면 거래 수정 화면
       const y = +r.dataset.sy, m = +r.dataset.sm, d = +r.dataset.sd, lb = perLabel(D0(y, m, d));
       setYear(lb.y); S.month.budget = lb.m; S.sel = {y, m, d}; S.bview = 'cal'; LS.set('bview', 'cal'); render();
-      if (canEdit(y)) editTx(r.dataset.sid, null, {y, m}); else closeEd();   // 검색 화면에서 바로 수정 화면으로 (뒤로 가기 기록이 꼬이지 않게 닫지 않고 바꿔요)
+      const back = {q: st.q, kind: st.kind, sc: $('#ed').scrollTop};
+      if (canEdit(y)) editTx(r.dataset.sid, null, {y, m, onBack: () => openSearch(back)}); else closeEd();   // 검색 화면에서 바로 수정 화면으로 (뒤로 가기 기록이 꼬이지 않게 닫지 않고 바꿔요)
     });
   };
   let t0; $('#sq').oninput = e => { clearTimeout(t0); t0 = setTimeout(() => { st.q = e.target.value; draw(); }, 120); };
   $('#sx').onclick = () => { st.q = ''; $('#sq').value = ''; $('#sq').focus(); draw(); };
-  draw();
+  if (init) $('#sq').value = st.q;
+  draw(); if (init?.sc) $('#ed').scrollTop = init.sc;
 }
 $('#searchBtn').onclick = () => openSearch();

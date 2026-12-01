@@ -371,6 +371,10 @@ nav.tabs button.on{color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:60;background:#191F28;color:#fff;
   padding:11px 16px;border-radius:14px;font-size:14px;opacity:0;transition:.25s;width:max-content;max-width:88vw;box-sizing:border-box;text-align:center;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* 키보드가 올라와 있는 동안 탭 바·+ 버튼 숨김 (입력칸을 가리지 않게) */
+html.kb nav.tabs, html.kb .fab{display:none}
+/* + 버튼이 있는 화면은 맨 아래까지 올렸을 때 마지막 내용(분류 관리 버튼·마지막 거래 금액)이 + 버튼 위로 올라오게 아래 여백을 더 둬요 */
+main:has(.fab){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .demo-badge{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:middle}
 .busy{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s}
 .busy.on{opacity:1;pointer-events:auto}
@@ -707,6 +711,9 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 .dlg.pf{max-width:340px;padding:20px 0 14px}
 .dlg.pf .dlg-t{padding:0 18px 4px}
 .dlg.pf .dlg-b{padding:0 18px;margin-top:16px}
+/* 키보드가 올라와 화면이 줄어도 팝업 버튼이 가려지지 않게: 팝업이 화면보다 크면 팝업 안에서 스크롤 */
+.dlg-bg{overflow-y:auto}
+.dlg{max-height:calc(100% - 8px);overflow-y:auto}
 .pf-b{padding:0 18px}
 .pf-l{font-size:13px;color:var(--sub);font-weight:600;margin:12px 0 6px}
 .pf-fix{padding:11px 14px;border-radius:13px;background:var(--chip);font-weight:650;color:var(--sub);font-size:15px}
@@ -843,7 +850,7 @@ button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;fo
 .rtx.rtx.rtx[data-p="detail"] .ln.hd.tx b,.rtx.rtx.rtx[data-p="detail"] .total b,.rtx.rtx.rtx[data-p="detail"] .big{color:var(--ink)}
 .rtx.rtx.rtx[data-p="improve"] .big{color:var(--ink)}
 /* 분류 관리 두 칸 */
-.frm.cat2 .pk2{border-top:0;height:calc(92vh - 150px)}
+.frm.cat2 .pk2{border-top:0;height:calc(92vh - 150px);height:calc(100dvh - 130px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}   /* 분류 관리: 화면 아래까지 써서 왼쪽 항목 목록이 좁은 칸에 갇히지 않게 */
 /* 검색 */
 .sfield.card{padding:0 6px 0 14px}
 #sres .eseg{margin:4px 0 10px}

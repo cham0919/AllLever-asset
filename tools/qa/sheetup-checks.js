@@ -62,7 +62,7 @@ const { chromium } = require('playwright');
       globalThis.readRanges = async (id, R) => R.map(() => A.map(r => [...r]));
       globalThis.insertRow = async (id, t, row) => { inserts.push(row); A.splice(row - 1, 0, []); };
       globalThis.writeCells = async (id, data, tok, input) => { for (const d of data){ writes.push({...d, input}); const m = /!([A-Z])(\d+)/.exec(d.range), c = m[1].charCodeAt(0) - 65, r = +m[2] - 1;
-        d.values[0].forEach((v, j) => { const mm = /^=IF\(\$([A-C])(\d+)=/.exec(String(v)); A[r][c + j] = mm ? A[+mm[2] - 1][mm[1].charCodeAt(0) - 65] : v; }); } };
+        d.values[0].forEach((v, j) => { const mm = /^=(?:IFERROR\()?IF\(\$([A-D])(\d+)=/.exec(String(v)); A[r][c + j] = mm ? A[+mm[2] - 1][mm[1].charCodeAt(0) - 65] : v; }); } };
       S.queue = [{t: 'p', y: 2026, m: 2, big: '유동자산', mid: '투자', small: '주식계좌1', idx: 0, v: 9500, o: null, fileId: S.gfiles[0].id},
                  {t: 'p', y: 2026, m: 3, big: '유동자산', mid: '투자', small: '새계좌', idx: 0, v: 300, o: null, fileId: S.gfiles[0].id}];
       await __flush(false);
@@ -72,7 +72,7 @@ const { chromium } = require('playwright');
   });
   const pr = c3.rows;
   if (c3.q || !c3.inserts.length || pr[0][4] !== 9500 || pr[1]?.[2] !== '새계좌' || pr[1]?.[5] !== 300 || !String(pr[2]?.[0]).startsWith('▲')
-      || !c3.writes.some(w => w.input === 'USER_ENTERED' && /=IF\(\$A5=/.test(JSON.stringify(w.values)))) P('원금 저장 ' + JSON.stringify(c3));
+      || !c3.writes.some(w => w.input === 'USER_ENTERED' && /IF\(\$A5=/.test(JSON.stringify(w.values)))) P('원금 저장 ' + JSON.stringify(c3));
   else OK('원금 저장: 주식계좌1 2월 칸에 9,500 · 표에 없던 새계좌는 ▲ 위에 수식 줄(=IF($A5…))을 넣고 3월 칸에 300');
   const c3b = await ev(async () => {
     const keep = {gToken, readRanges, writeCells};
@@ -94,7 +94,7 @@ const { chromium } = require('playwright');
       A: [['자산관리'], [], ['대분류', '중분류', '소분류', ...mo], ['유동자산', '저축', '현금', 100], ['유동자산', '투자', '주식계좌1', 200], ['▲ 항목 추가 시 이 행 위에 행 삽입'], [], ['요약', '', '', ...mo], ['유동자산 합계'], ['비유동자산 합계'],
         [], ['대분류', '중분류', '', ...mo], ['유동자산', '저축', '', 100], ['유동자산', '투자', '', 200], ['중분류를 새로 만들었다면 이 표에도 한 줄 추가하세요 (대분류·중분류만 적으면 자동 합산).']]});
     store['OLD2026xxxxxxxxxxxxxxxx'] = v1();
-    const evalF = (sh, v) => { const mm = /^=IF\(\$([A-C])(\d+)=/.exec(String(v)); return mm ? (sh[+mm[2] - 1] || [])[mm[1].charCodeAt(0) - 65] : v; };
+    const evalF = (sh, v) => { const mm = /^=(?:IFERROR\()?IF\(\$([A-D])(\d+)=/.exec(String(v)); return mm ? (sh[+mm[2] - 1] || [])[mm[1].charCodeAt(0) - 65] : v; };
     try {
       S.meta.source = 'google'; S.queue = [];
       const M = S.years[2026]; M.fmt = 1; delete M.movedTo; M.assets = [{big: '유동자산', mid: '저축', small: '현금', v: [100, ...Array(11).fill(null)]}, {big: '유동자산', mid: '투자', small: '주식계좌1', v: [200, ...Array(11).fill(null)]}];
@@ -220,10 +220,10 @@ const { chromium } = require('playwright');
     A2[32] = [UP3_SUM.save]; A2[33] = [UP3_SUM.gain]; A2[34] = [UP3_SUM.rate];
     const again = up3Requests({sheets: [{properties: {sheetId: sid, title: '자산관리', gridProperties: {rowCount: 1000, columnCount: 52, frozenColumnCount: 4}}, merges: [], charts: []}]}, [], A2, {home}).map(q => Object.keys(q)[0]).filter(x => x !== 'addChart' && x !== 'updateCells' && x !== 'updateDimensionProperties' && x !== 'deleteDimension');
     const againHome = up3Requests({sheets: [{properties: {sheetId: sid, title: '자산관리', gridProperties: {rowCount: 1000, columnCount: 52}}, merges: [], charts: []}]}, [], A2, {home}).filter(q => (q.updateCells?.start?.columnIndex === 3) || q.updateCells?.rows?.[0]?.values?.length === 16 || q.updateCells?.rows?.[0]?.values?.length === 26).length;
-    return {first: k.slice(0, 2).join(), D, sumOk, helpOk, drops, merged: [...new Set(merged)].join(), anchors: anchors.join(), h6: at(5, 8)[0], note: at(2, 0)[0], prinD: at(47, 3)[0], ins: again.includes('insertDimension'), againHome};
+    return {first: k.slice(0, 2).join(), D, sumOk, helpOk, drops, merged: [...new Set(merged)].join(), anchors: anchors.join(), h6: at(5, 8)[0], note: at(2, 0)[0], prinD: (R.find(q => q.updateCells?.start?.rowIndex === 47 && q.updateCells.start.columnIndex === 0)?.updateCells.rows[0].values || []).map(v => v.userEnteredValue?.formulaValue).join('|'), ins: again.includes('insertDimension'), againHome};
   });
-  if (hm.first !== 'insertDimension,updateSheetProperties' || hm.D !== '현금,현금,현금,금융투자,없음,부동산,금융투자,현금,,,' || hm.prinD !== '=IF($D9="","",$D9)' || hm.merged !== '4' || hm.anchors !== '17,17' || hm.h6 !== UP3_TXT_H6 || !hm.note) P('홈 분류 칸 넣기 ' + JSON.stringify(hm));
-  else OK("홈 분류 칸: D열을 먼저 넣고(고정 열 A~D) 항목마다 지금 앱의 홈 분류로 채움(부채는 비움) · 원금 표 D열은 위 표를 따라감 · 이름 칸 병합 A~D · 그래프는 한 칸 오른쪽(R열) · 안내 글 (테스트 시트에서 실제로 통과)");
+  if (hm.first !== 'insertDimension,updateSheetProperties' || hm.D !== '현금,현금,현금,금융투자,없음,부동산,금융투자,현금,,,' || hm.prinD !== ['A', 'B', 'C', 'D'].map(c => `=IFERROR(IF($${c}9="","",$${c}9),"")`).join('|') || hm.merged !== '4' || hm.anchors !== '17,17' || hm.h6 !== UP3_TXT_H6 || !hm.note) P('홈 분류 칸 넣기 ' + JSON.stringify(hm));
+  else OK("홈 분류 칸: D열을 먼저 넣고(고정 열 A~D) 항목마다 지금 앱의 홈 분류로 채움(부채는 비움) · 원금 표 A~D열은 위 표를 따라감(위 줄을 지워도 오류 대신 빈 칸) · 이름 칸 병합 A~D · 그래프는 한 칸 오른쪽(R열) · 안내 글 (테스트 시트에서 실제로 통과)");
   if (!hm.sumOk || !hm.helpOk || hm.drops.join() !== '36-45,31-32,29-30,28-29') P('요약 10줄 ' + JSON.stringify(hm));
   else OK("요약: 가계부 저축 3줄 → '├ 저축 (원금 기준)·└ 투자 수익·시세·투자 수익률 (저축 제외)'(템플릿과 같은 수식) · 원금 계산 칸 11줄 · 중분류 표 지운 뒤 겹치는 3줄(총자산 증감·증감률·순자산 증감률)을 아래부터 지움 (테스트 시트에서 저축 2,500,000·1,700,000 = 앱 계산)");
   if (hm.ins || hm.againHome) P('홈 분류 두 번 ' + JSON.stringify(hm)); else OK('이미 바꾼 시트: 열을 다시 넣거나 홈 분류·요약·원금 계산 칸을 다시 쓰지 않아요');

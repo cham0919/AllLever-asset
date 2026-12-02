@@ -125,7 +125,7 @@ function locatePrin(V){
   return end && col[1] != null ? {rows, col, end, home: homeColOf(V[h]), help: str((V[h] || [])[PRIN_HELP]) !== ''} : null;
 }
 // 원금 줄의 대분류·중분류·소분류(·홈 분류) 수식 (위 표 topRow 줄을 따라가요)
-const prinRefs = (top, home = false) => (home ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C']).map(c => `=IF($${c}${top}="","",$${c}${top})`);
+const prinRefs = (top, home = false) => (home ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C']).map(c => `=IFERROR(IF($${c}${top}="","",$${c}${top}),"")`);   // 위 표 줄을 지워도 오류 대신 빈 칸
 /* 원금 표 숨긴 계산 칸(양식 3 · 12/2): 요약의 '저축 (원금 기준)'이 써요. tools/build_template.py prin_help 와 똑같아요
    AA = 금융투자 항목이면 1(홈 분류 칸, 비었으면 중분류 이름) · AO~AZ = 그 달까지 마지막으로 적은 원금 · AB~AM = 그 달 원금이 늘어난 만큼(지난달까지 원금이 있을 때만)
    r: 원금 줄 번호(1부터), c0: 1월 열(0부터) */

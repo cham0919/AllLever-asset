@@ -154,7 +154,7 @@ const { chromium } = require('playwright');
   else OK('요약 저축(원금 기준): 시트 수식 결과 = 앱 계산 (2월 2,500,000 · 3월 1,700,000 · 투자 수익·시세 11,500,000 / -4,000,000 · 현금·없음·금융투자 원금·부동산·부채 섞어서)');
   if (!/^입출금통장:cash,.*주식계좌:invest,코인:none,집:estate,퇴직연금:invest,청약:cash,주택담보대출:-/.test(hm.homes) || !/invest,-,estate,invest/.test(hm.groups)) P('홈 분류 읽기 ' + JSON.stringify(hm));
   else OK("'홈 분류' 칸 읽기: 항목마다(코인을 '없음'으로 바꾸면 그 항목만 묶음 없음) · 부채는 비움");
-  if (hm.bad.length || hm.hdr.join('|') !== '홈 분류|1월|=IF($D9="","",$D9)|저축 계산용 (앱이 관리해요)') P('템플릿 수식 = 옮기기 수식 ' + JSON.stringify([hm.bad, hm.hdr]));
+  if (hm.bad.length || hm.hdr.join('|') !== '홈 분류|1월|=IFERROR(IF($D9="","",$D9),"")|저축 계산용 (앱이 관리해요)') P('템플릿 수식 = 옮기기 수식 ' + JSON.stringify([hm.bad, hm.hdr]));
   else OK('템플릿의 요약 3줄(2~12월)·원금 계산 칸 수식이 앱이 예전 시트를 옮길 때 쓰는 수식과 같아요');
 
   // 11) 앱에서 홈 분류 바꾸기·항목 추가 → 시트 D열 (구글 요청은 가짜로)

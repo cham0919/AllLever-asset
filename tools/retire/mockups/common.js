@@ -17,19 +17,19 @@ const T = (key, label) => `<button type="button" class="term" data-t="${key}">${
 
 const CSS = `
 :root{
-  --bg:#F1F1EE; --card:#F9F9F6; --ink:#1E2027; --sub:#62656C; --faint:#A3A6AB; --line:#E3E3DD; --chip:#EBEBE6;
+  --bg:#F1F1EE; --card:#F9F9F6; --ink:#1E2027; --sub:#62656C; --faint:#7E8187; --line:#E3E3DD; --chip:#EBEBE6; --lt-ink:#fff; --hatch:rgba(255,255,255,.55);
   --accent:#4A5FC1; --accent-soft:#E6E9F7; --bad:#D9363E; --bad-soft:#FFEBEE;
   --c-stock:#F08A3C; --c-pen:#2A9D74; --c-cash:#8E9196; --c-nps:#7C5CFC; --c-basic:#B7A6FD; --c-rent:#2F8FD8; --c-work:#C2779B; --c-live:#4A5FC1;
   --c-put:#5B6470; --c-grow:#B9BFC8; --repbg:#4A5FC1;
   --f-body:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0E1013; --card:#1A1D22; --ink:#ECEEF1; --sub:#A7AEB8; --faint:#5E6670; --line:#2A2E35; --chip:#23272E;
+  --bg:#0E1013; --card:#1A1D22; --ink:#ECEEF1; --sub:#A7AEB8; --faint:#717984; --line:#2A2E35; --chip:#23272E; --lt-ink:#0E1013; --hatch:rgba(255,255,255,.2);
   --accent:#7D8EE8; --accent-soft:#232A47; --bad:#FF6B6F; --bad-soft:#3A1A1F;
   --c-stock:#FDA15A; --c-pen:#2FC48D; --c-cash:#8F959C; --c-nps:#9B86FF; --c-basic:#C9BDFF; --c-rent:#5AAEF0; --c-work:#E39BBE; --c-live:#7D8EE8;
   --c-put:#8A93A0; --c-grow:#47505B; --repbg:#28316B; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0E1013; --card:#1A1D22; --ink:#ECEEF1; --sub:#A7AEB8; --faint:#5E6670; --line:#2A2E35; --chip:#23272E;
+  --bg:#0E1013; --card:#1A1D22; --ink:#ECEEF1; --sub:#A7AEB8; --faint:#717984; --line:#2A2E35; --chip:#23272E; --lt-ink:#0E1013; --hatch:rgba(255,255,255,.2);
   --accent:#7D8EE8; --accent-soft:#232A47; --bad:#FF6B6F; --bad-soft:#3A1A1F;
   --c-stock:#FDA15A; --c-pen:#2FC48D; --c-cash:#8F959C; --c-nps:#9B86FF; --c-basic:#C9BDFF; --c-rent:#5AAEF0; --c-work:#E39BBE; --c-live:#7D8EE8;
   --c-put:#8A93A0; --c-grow:#47505B; --repbg:#28316B; color-scheme:dark}
@@ -53,7 +53,8 @@ button{font:inherit;color:inherit}
 .kv small{display:block;font-size:13px;color:var(--sub);margin-top:2px;line-height:1.4}
 .kv > span{min-width:0}
 .fine{font-size:14px;line-height:1.6;color:var(--sub);margin:12px 2px 0}
-.term{border:0;background:none;padding:0;color:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1.5px;cursor:help}
+.term{position:relative;border:0;background:none;padding:0;color:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1.5px;cursor:help}
+.term::after{content:"";position:absolute;inset:-10px -4px}
 .term:focus-visible,.jump:focus-visible,.seg button:focus-visible,details summary:focus-visible,.again:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 /* 용어 풀이 시트 */
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:20px max(20px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(110%);transition:transform .25s,visibility .25s}

@@ -11,7 +11,7 @@
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
 .cal .w{font-size:11px;color:var(--sub);padding:2px 0 6px}.cal .w.sun{color:var(--expense)}.cal .w.sat{color:var(--income)}
 .cal .d{min-height:52px;border-radius:10px;padding:4px 0 2px;font-size:12.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:1px;overflow:hidden}
-.cal .d small{font-size:9.5px;font-weight:700;line-height:1.2;letter-spacing:-.03em;white-space:nowrap}
+.cal .d small{font-size:10.5px;max-width:100%;font-weight:700;line-height:1.2;letter-spacing:-.03em;white-space:nowrap}
 .cal .d.sel{background:var(--accent-soft)}
 .cal .d.today span{background:var(--accent);color:#fff;border-radius:99px;padding:0 6px}
 .cal .d.fut{color:var(--faint)}

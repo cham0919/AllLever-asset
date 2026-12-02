@@ -136,4 +136,9 @@ function viewCal(){
   ${ed ? `<div class="ltools"><button data-act="addRep">+ 반복 거래 추가</button><button data-act="cats">분류 관리</button></div>
   <button class="fab" data-act="addTx" aria-label="거래 추가">+</button><div style="height:64px"></div>` : `<p class="note" style="text-align:center">${esc(editNote(y))}</p>`}`;
   $('#view').querySelectorAll('[data-day]').forEach(el => el.onclick = () => { const [sy, sm, sd] = el.dataset.day.split('-').map(Number); S.sel = {y: sy, m: sm, d: sd}; render(); });
+  calFit();
 }
+// 12/2: 달력 금액은 10.5px — 칸보다 길면(예: -1,234만) 그 금액만 글씨를 줄여 칸 안에 맞춰요(최소 8px)
+function calFit(){ for (const el of document.querySelectorAll('.cal .d small')){ el.style.fontSize = ''; const w = el.parentElement.clientWidth - 2, s = el.scrollWidth;
+  if (w > 0 && s > w) el.style.fontSize = Math.max(8, parseFloat(getComputedStyle(el).fontSize) * w / s).toFixed(1) + 'px'; } }
+

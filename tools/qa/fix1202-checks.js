@@ -56,6 +56,28 @@ const { chromium } = require('playwright');
     P('금액 서식 ' + JSON.stringify(sh.fm));
   else OK('시트 금액 칸 서식: 거래 블록을 쓴 줄의 금액 열에 #,##0 서식만 다시 넣음(값은 안 건드림)');
 
+  // 7) 화면 점검 남은 것(12/2 2차): 달력 금액 10.5px·긴 금액은 칸에 맞춤 · 다크 오늘/체크 대비 · 한 글자 이름 버튼 폭
+  const ui = await p.evaluate(async () => {
+    const lum = c => { const v = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const cr = (a, b) => { const L1 = lum(a), L2 = lum(b); return (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05); };
+    const Y = S.years[2026], m = 3; Y.tx[m].push({id: 'Tbig', d: 10, kind: '지출', name: '생활비', sub: '', amt: 123456789, pay: '', memo: ''}); recalcMonth(Y, m);
+    S.month.budget = m; S.bview = 'cal'; go('budget'); render(); await new Promise(r => setTimeout(r, 300));
+    const sm = [...document.querySelectorAll('.cal .d small')], fz = sm.map(e => parseFloat(getComputedStyle(e).fontSize));
+    const over = sm.filter(e => e.scrollWidth > e.parentElement.clientWidth).length, big = sm.find(e => e.textContent.replace(/\D/g, '').length >= 5), bigFz = big ? parseFloat(getComputedStyle(big).fontSize) : null, bigT = big?.textContent;
+    document.documentElement.dataset.theme = 'dark'; await new Promise(r => setTimeout(r, 50));
+    const t0 = new Date(); S.year = t0.getFullYear(); S.month.budget = t0.getMonth() + 1; render(); await new Promise(r => setTimeout(r, 300));
+    const td = document.querySelector('.cal .d.today span'), tc = td ? cr(getComputedStyle(td).color, getComputedStyle(td).backgroundColor) : 0;
+    go('analysis'); render(); await new Promise(r => setTimeout(r, 500));
+    const ck = document.querySelector('.ms.done .ck'), kc = ck ? cr(getComputedStyle(ck).color, getComputedStyle(ck).backgroundColor) : 0;
+    document.documentElement.dataset.theme = 'light';
+    document.body.insertAdjacentHTML('beforeend', '<div id="qaAn"><div class="fr" style="display:flex"><button class="an">집 <i>›</i></button></div><div class="frow" style="display:flex"><button class="an">집</button></div></div>');
+    const an = [...document.querySelectorAll('.fr .an,.frow .an')].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect().width);
+    $('#qaAn').remove();
+    return {max: Math.max(...fz), bigFz, over, tc, kc, anMin: Math.min(...an), big: bigT}; });
+  if (ui.max !== 10.5 || !(ui.bigFz < 10.5 && ui.bigFz >= 8) || ui.over) P('달력 금액 ' + JSON.stringify(ui)); else OK(`달력 금액 10.5px, 긴 금액(${ui.big})은 ${ui.bigFz}px로 줄여 칸 안에 맞춤`);
+  if (ui.tc < 4.5 || ui.kc < 4.5) P('다크 대비 ' + JSON.stringify(ui)); else OK(`다크 모드 대비: 오늘 날짜 ${ui.tc.toFixed(1)}:1 · 목표 체크 ${ui.kc.toFixed(1)}:1`);
+  if (!(ui.anMin >= 44)) P('이름 버튼 폭 ' + ui.anMin); else OK(`자산 이름 버튼 최소 폭 ${Math.round(ui.anMin)}px`);
+
   console.log('── 확인됨 ──\n' + OKS.map(x => ' ✓ ' + x).join('\n') + '\n── 문제 ──\n' + (PR.length ? PR.map(x => ' ✗ ' + x).join('\n') : ' 없음') + '\n── 오류 ──\n' + (errs.join('\n') || ' 없음'));
   await b.close(); process.exit(PR.length || errs.length ? 1 : 0);
 })();

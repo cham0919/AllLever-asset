@@ -55,7 +55,7 @@ body.planning .hero .big{font-size:21px;margin:2px 0 10px}body.planning .hero .b
 body.planning .hero{padding-top:14px;padding-bottom:14px}body.planning .tiles div{padding:9px 10px}body.planning .tiles b{margin-top:3px}
 .calc{display:none;font-size:13px;color:var(--accent);font-weight:700}.calc.on{display:inline}
 svg.ch{display:block;width:100%;height:auto;touch-action:pan-y;cursor:pointer}svg.ch text{font-size:11px;fill:var(--sub);font-family:var(--f-body)}
-.rng{width:100%;margin:6px 0 2px;accent-color:var(--accent)}
+.rng{display:block;width:100%;height:44px;margin:-8px 0 -10px;accent-color:var(--accent)}
 .sel{margin-top:10px;padding:14px 16px;border-radius:14px;background:var(--bg)}.sel .t{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.sel .t b{font-size:20px}.sel .t span{font-size:14px;color:var(--sub)}.sel .tot{font-size:24px;font-weight:800;margin:4px 0 8px}
 .rw{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;font-size:16px}.rw b{white-space:nowrap}.rw.sub{min-height:28px;font-size:14px;color:var(--sub);padding-left:18px}.rw.sub b{font-weight:600}
 .neg{color:var(--bad)}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}

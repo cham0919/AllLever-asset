@@ -276,10 +276,10 @@ const page = `<title>은퇴 계산 레포트</title>
 .sth{margin:0 0 14px;font-size:18px}
 .lanes{display:flex;flex-direction:column;gap:10px}.ln{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:8px}.ln > span{font-size:14px;font-weight:700}
 .lt{position:relative;height:30px;border-radius:8px;background:var(--bg)}.lt i{position:absolute;top:0;bottom:0;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.lt i.nar{overflow:visible;justify-content:flex-start}.lt i.nar em{position:absolute;left:calc(100% + 4px);color:var(--ink)}.lt i em{font-style:normal;font-size:12px;font-weight:800;color:#fff;white-space:nowrap;padding:0 4px}
-.lt .over{position:absolute;top:0;bottom:0;border-radius:0 8px 8px 0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 4px,transparent 4px 8px);pointer-events:none}
+.lt i.nar{overflow:visible;justify-content:flex-start}.lt i.nar em{position:absolute;left:calc(100% + 4px);color:var(--ink)}.lt i em{position:relative;z-index:1;font-style:normal;font-size:12px;font-weight:800;color:var(--lt-ink);white-space:nowrap;padding:0 4px}.lt i[style*="c-basic"] em{color:#3D2E8C}
+.lt .over{position:absolute;top:0;bottom:0;border-radius:0 8px 8px 0;background:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px);pointer-events:none}
 .ln.ax .lt{height:18px;background:none}.ln.ax s{position:absolute;top:0;transform:translateX(-50%);text-decoration:none;font-size:12px;color:var(--sub);white-space:nowrap}.ln.ax s:first-child{transform:none}.ln.ax s:last-child{transform:translateX(-100%)}
-.lnote{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;color:var(--sub)}.lnote i{width:22px;height:12px;border-radius:3px;background:var(--c-pen) repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 4px,transparent 4px 8px)}
+.lnote{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;color:var(--sub)}.lnote i{width:22px;height:12px;border-radius:3px;background:var(--c-pen) repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px)}
 .rcs{display:grid;grid-template-columns:1fr;gap:10px}
 .rc{padding:16px;border-radius:16px;background:var(--bg)}.rch{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--sub)}.rch i{width:12px;height:12px;border-radius:4px}
 .rule{margin:6px 0 0;font-size:19px;font-weight:800;line-height:1.4;letter-spacing:-.01em;text-wrap:balance}
@@ -302,7 +302,7 @@ details{margin-top:10px;border-top:1px solid var(--line)}summary{min-height:46px
 .mk-stage{position:relative;width:300px;max-width:100%;height:276px;margin:0 auto}
 .mk-col,.mk-chunk,.mk-lv,.mk-tax{position:absolute;display:block}
 .mk-col{border-radius:6px 6px 0 0}.mk-col .gl{position:absolute;left:0;right:0;border-top:2px dashed rgba(255,255,255,.8)}
-.mk-col em{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(255,255,255,.9);font-style:normal;font-size:13px;letter-spacing:2px}
+.mk-col em{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:rgba(0,0,0,.6);font-style:normal;font-size:13px;letter-spacing:2px}
 .mk-col.none{background:var(--chip)!important}.mk-col.none em{display:none}
 .mk-chunk{opacity:0;will-change:transform}.mk-lv{background:var(--c-live);border-radius:6px 6px 0 0}.mk-tax{background:var(--bad);border-radius:6px 6px 0 0;opacity:0}
 .mk-slot{position:absolute;border:2px dashed var(--line);border-bottom:0;border-radius:8px 8px 0 0}

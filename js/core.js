@@ -77,7 +77,7 @@ const KINDS = ['수입','고정비','변동비','저축'], BIGS = ['유동자산
 // 시트 양식 버전: 이 앱이 고칠 수 있는 양식은 SHEET_FMT까지예요. 더 새 양식이면 읽기만 하고 시트는 고치지 않아요(앱 업데이트 안내).
 //  - 새 양식은 '설정' 시트에 '양식 버전' 칸이 있어요. 그 칸을 지웠어도 '자산관리' A열에 '투자 원금' 표가 있으면 새 양식(2)으로 봐요.
 //  - 양식 2(1.0.63~): '자산관리' 아래 '투자 원금' 표(위 표의 같은 줄을 수식으로 따라가요). 이 앱은 양식 1 시트를 새 파일(양식 2)로 옮겨요(sheetup.js)
-//  - 양식 3(12/2): 2 + 맨 앞 '사용 방법' 시트, '설정'의 '자산 분류' 표 없음, '자산관리' '중분류 합계' 표 없음. 양식 1은 새 파일로, 양식 2는 같은 파일에서 3으로 바꿔요(sheetup.js)
+//  - 양식 3(12/2): 2 + 맨 앞 '사용 방법' 시트, '설정'의 '자산 분류' 표 없음, '자산관리' '중분류 합계' 표 없음, '자산관리' D열 '홈 분류'(1월 = E열)·요약 10줄(저축 원금 기준)·원금 표 숨긴 계산 칸(AA~AZ). 양식 1은 새 파일로, 양식 2는 같은 파일에서 3으로 바꿔요(sheetup.js)
 const SHEET_FMT = 3;
 // 새 양식으로 옮긴 예전 파일: '설정'에 '새 양식 파일' = 새 시트 id를 적어 두면, 다른 기기의 새 앱도 새 파일로 연결을 바꿔요
 const FILE_ID_RE = /^[\w-]{20,200}$/;
@@ -164,16 +164,20 @@ function parseWorkbook(buf){
   if (h < 0) throw new Error("'자산관리' 시트에서 '대분류' 머리글을 찾지 못했어요");
   const monthCol = {};
   A[h].forEach((c,i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) monthCol[+mm[1]] = i; });
+  const hc = homeColOf(A[h]);   // 양식 3: '홈 분류' 칸(있으면 항목마다 home: 'invest'·'cash'·'estate'·'none', 빈 칸은 '')
   for (let i=h+1; i<A.length; i++){
     const r = A[i], b = str(r[0]);
     if (b.startsWith('▲') || b === '요약') break;
     if (!BIGS.includes(b)) continue;
     const v = []; for (let m=1; m<=12; m++) v.push(monthCol[m]!=null ? toNum(r[monthCol[m]]) : null);
-    assets.push({big:b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', v});
+    const a = {big:b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', v};
+    if (hc >= 0) a.home = b === '부채' ? '' : (HOME_FROM[str(r[hc]).replace(/\s/g, '')] || '');
+    assets.push(a);
   }
   attachPrin(assets, readPrin(A));
   const Y = {year, budget, assets, fmt: sheetFmt(st, A)}, moved = sheetMoved(st); if (moved) Y.movedTo = moved;
   if (sheetPersonal(st)) Y.personal = true;
+  if (hc >= 0) Y.homeCol = true;
   if (txMode){ Object.assign(Y, {txMode, tx, reps}); for (let m = 1; m <= 12; m++) recalcMonth(Y, m); }
   return Y;
 }
@@ -191,11 +195,24 @@ const MIDS = {
 const HOME_KEYS = {invest: '금융투자', cash: '현금', estate: '부동산'};
 let MID_HOME = LS.get('midHome', {});   // {'유동자산|주식': 'invest', …} (이 기기에 저장)
 function setMidHome(big, mid, g){ if (g) MID_HOME[big + '|' + mid] = g; else delete MID_HOME[big + '|' + mid]; LS.set('midHome', MID_HOME); }
+// 양식 3 시트의 '자산관리' D열 '홈 분류' (12/2): 항목마다 적어요. 시트가 기준이고, 앱에서 중분류의 홈 분류를 바꾸면 그 중분류 줄을 모두 고쳐요(sync.js homeA)
+const HOME_FROM = {'금융투자': 'invest', '현금': 'cash', '부동산': 'estate', '없음': 'none'};
+const HOME_LAB = {invest: '금융투자', cash: '현금', estate: '부동산', none: '없음'};
+const homeColOf = hr => (hr || []).findIndex(c => str(c).replace(/\s/g, '') === '홈분류');
+// 홈 분류: 시트 칸(a.home)이 있으면 그 값 → 빈 칸이면 중분류 이름(시트 요약 수식과 같게) → 칸이 없는 시트·이 기기 저장은 사용자가 정한 값(MID_HOME) → 중분류 이름
 function homeGroupOf(a){
   if (a.big === '부채') return null;
-  const g = MID_HOME[a.big + '|' + a.mid]; if (g === 'none') return null; if (g && HOME_KEYS[g]) return g;   // 'none' = 묶음 선택 안 함
+  if (a.home === undefined && !a.v){   // 화면에서 중분류만 넘긴 경우: 올해 그 중분류 항목의 시트 칸을 따라요
+    const t = (S.years?.[S.year]?.assets || []).find(x => x.big === a.big && x.mid === a.mid && x.home !== undefined); if (t) return homeGroupOf(t); }
+  const g = a.home !== undefined ? a.home : MID_HOME[a.big + '|' + a.mid]; if (g === 'none') return null; if (g && HOME_KEYS[g]) return g;   // 'none' = 묶음 선택 안 함
   for (const k of Object.keys(HOME_KEYS)) if (MIDS[k].includes(a.mid)) return k;
   return null;
+}
+// 새 항목·옮긴 항목의 홈 분류(시트 칸 값): 같은 중분류의 다른 항목 → 앱에서 정한 값 → 빈 칸
+function midHomeOf(Y, big, mid, skip){
+  if (big === '부채') return '';
+  const t = (Y?.assets || []).find(x => x !== skip && x.big === big && x.mid === mid && x.home);
+  return t ? t.home : (MID_HOME[big + '|' + mid] || '');
 }
 const HOME_GROUPS = {
   invest: {label:'금융투자', note:'중분류 ' + MIDS.invest.join(' · '), match: a => homeGroupOf(a) === 'invest'},

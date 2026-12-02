@@ -176,8 +176,8 @@ function exportYear(y){   // → {name, wb}
     }
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), `${m}월`);
   }
-  const ar = [['자산관리'], [], ['대분류', '중분류', '소분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)]];
-  for (const a of M.assets) ar.push([a.big, a.mid, a.small, ...a.v.map(v => v ?? null)]);
+  const ar = [['자산관리'], [], ['대분류', '중분류', '소분류', '홈 분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)]];   // 홈 분류(양식 3): 지금 앱의 묶음
+  for (const a of M.assets) ar.push([a.big, a.mid, a.small, a.big === '부채' ? null : (g => g ? HOME_LAB[g] : '없음')(homeGroupOf(a)), ...a.v.map(v => v ?? null)]);
   ar.push(['▲ 항목 추가 시 이 행 위에 행 삽입']);
   // 투자 원금 (양식 2): 위 표와 같은 순서·이름으로 값만 적어요
   ar.push([], ['투자 원금'], ['대분류', '중분류', '소분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)]);

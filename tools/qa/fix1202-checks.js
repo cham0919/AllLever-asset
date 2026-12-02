@@ -131,6 +131,61 @@ const { chromium } = require('playwright');
   if (bg.marker !== null || bg.lins !== 7 || bg.ins.join() !== '6' || bg.wr[0] !== "'3월'!A7:B7=변동비,여행" || bg.left) P('가계부 ▲ 없음 ' + JSON.stringify(bg));
   else OK("가계부 시트의 '▲' 글자가 지워져 있어도: 마지막 항목(생활비, 6행) 바로 아래 7행에 '변동비·여행'을 넣고 저장 대기에서 빠짐");
 
+  // 10) 홈 분류 칸(D열)·요약 저축(원금 기준) (12/2): 시트 수식 결과(LibreOffice로 계산한 fixtures/home3.xlsx) = 앱 계산 · 템플릿 수식 = 앱이 옮길 때 쓰는 수식
+  const hm = await p.evaluate(async () => {
+    await xlsxReady();
+    const buf = await (await fetch('tools/qa/fixtures/home3.xlsx', {cache: 'no-store'})).arrayBuffer(), Y = parseWorkbook(buf);
+    const ys0 = S.years; S.years = {...S.years, 2026: Y}; const y0 = S.year; S.year = 2026;
+    const f2 = flowOf(2, 2026), f3 = flowOf(3, 2026);
+    const ws = XLSX.read(buf, {type: 'array'}).Sheets['자산관리'], v = a => ws[a]?.v ?? null;
+    const sheet = [v('F30'), v('G30'), v('F31'), v('G31')];
+    const homes = Y.assets.map(a => a.small + ':' + (a.home || '-')).join(',');
+    const groups = Y.assets.map(a => homeGroupOf(a) || '-').join(',');
+    S.years = ys0; S.year = y0;
+    // 템플릿 수식 = up3SumF · prinHelp
+    const T = XLSX.read(await (await fetch('template.xlsx', {cache: 'no-store'})).arrayBuffer(), {type: 'array', cellFormula: true, sheetStubs: true}).Sheets['자산관리'], fo = a => T[a]?.f != null ? '=' + T[a].f : (T[a]?.v ?? '');
+    const g = {a0: 9, a1: 20, p0: 36, p1: 47, dNet: 29, save: 30, gain: 31, net: 27}, bad = [];
+    for (let m = 2; m <= 12; m++){ const c = colL(3 + m), p = colL(2 + m);
+      for (const [k, r] of [['save', 30], ['gain', 31], ['rate', 32]]) if (fo(c + r) !== up3SumF(k, c, p, m, g)) bad.push(c + r); }
+    const ph = prinHelp(36, 4); ph.forEach((x, i) => { if (i !== 13 && String(fo(colL(26 + i) + 36)) !== String(x)) bad.push(colL(26 + i) + 36); });
+    return {f2: f2.save, f3: f3.save, g2: f2.gain, sheet, homes, groups, bad, hdr: [fo('D8'), fo('E8'), fo('D36'), fo('AA35')]};
+  });
+  if (hm.f2 !== 2500000 || hm.f3 !== 1700000 || hm.sheet.join() !== '2500000,1700000,11500000,-4000000' || hm.g2 !== 11500000) P('저축 원금 기준 앱 = 시트 ' + JSON.stringify(hm));
+  else OK('요약 저축(원금 기준): 시트 수식 결과 = 앱 계산 (2월 2,500,000 · 3월 1,700,000 · 투자 수익·시세 11,500,000 / -4,000,000 · 현금·없음·금융투자 원금·부동산·부채 섞어서)');
+  if (!/^입출금통장:cash,.*주식계좌:invest,코인:none,집:estate,퇴직연금:invest,청약:cash,주택담보대출:-/.test(hm.homes) || !/invest,-,estate,invest/.test(hm.groups)) P('홈 분류 읽기 ' + JSON.stringify(hm));
+  else OK("'홈 분류' 칸 읽기: 항목마다(코인을 '없음'으로 바꾸면 그 항목만 묶음 없음) · 부채는 비움");
+  if (hm.bad.length || hm.hdr.join('|') !== '홈 분류|1월|=IF($D9="","",$D9)|저축 계산용 (앱이 관리해요)') P('템플릿 수식 = 옮기기 수식 ' + JSON.stringify([hm.bad, hm.hdr]));
+  else OK('템플릿의 요약 3줄(2~12월)·원금 계산 칸 수식이 앱이 예전 시트를 옮길 때 쓰는 수식과 같아요');
+
+  // 11) 앱에서 홈 분류 바꾸기·항목 추가 → 시트 D열 (구글 요청은 가짜로)
+  const hw = await p.evaluate(async () => {
+    const V = [['2026년 자산관리'], [], [], [], [], [], [], ['대분류', '중분류', '소분류', '홈 분류', '1월'], ['유동자산', '투자', '주식A', '금융투자', 1], ['유동자산', '투자', '주식B', '금융투자', 2], ['유동자산', '저축', '통장', '현금', 3], ['▲ 항목 추가 시 이 행 위에 행 삽입']];
+    const calls = [], g0 = window.gFetch, t0 = window.gToken, q0 = S.queue, f0 = S.gfiles, s0 = window.toast, src0 = S.meta.source, ys0 = S.yAll;
+    window.toast = () => {}; window.gToken = async () => 'tok';
+    window.gFetch = async (url, opt = {}) => { calls.push({url, body: opt.body ? JSON.parse(opt.body) : null});
+      if (url.includes('values:batchGet')){ const n = new URL(url).searchParams.getAll('ranges').length; return {json: async () => ({valueRanges: Array.from({length: n}, () => ({values: V}))})}; }
+      if (url.includes('fields=sheets.properties')) return {json: async () => ({sheets: [{properties: {title: '자산관리', sheetId: 9}}]})};
+      return {json: async () => ({})}; };
+    const Y = {year: 2026, fmt: 3, homeCol: true, budget: {}, assets: [{big: '유동자산', mid: '투자', small: '주식A', home: 'invest', v: Array(12).fill(null)}, {big: '유동자산', mid: '투자', small: '주식B', home: 'invest', v: Array(12).fill(null)}, {big: '유동자산', mid: '저축', small: '통장', home: 'cash', v: Array(12).fill(null)}]};
+    sheetIds = {}; S.gfiles = [{id: 'HOMExxxxxxxxxxxxxxxx', year: 2026, mime: MIME_SHEET}]; S.meta.source = 'google'; S.years = {2026: Y}; S.queue = [];
+    const out = {};
+    try {
+      setHome('유동자산', '투자', 'none');
+      out.local = Y.assets.map(a => a.home).join();
+      out.q = S.queue.map(o => o.t + ':' + o.g).join();
+      const idle = async () => { for (let i = 0; i < 60 && (flushing || S.queue.length); i++){ if (!flushing && S.queue.length) await flushQueue(true); await new Promise(r => setTimeout(r, 50)); } };
+      await idle(); 
+      out.w1 = calls.filter(c => c.url.includes('values:batchUpdate')).flatMap(c => c.body.data.map(d => d.range + '=' + d.values[0].join()));
+      calls.length = 0;
+      commit([{t: 'addA', y: 2026, big: '유동자산', mid: '저축', small: '파킹'}], true); await idle();
+      out.addHome = findAsset(Y, '유동자산', '저축', '파킹')?.home;
+      out.w2 = calls.filter(c => c.url.includes('values:batchUpdate')).flatMap(c => c.body.data.map(d => d.range + '=' + d.values[0].join()));
+      out.left = S.queue.length;
+    } finally { window.gFetch = g0; window.gToken = t0; window.toast = s0; S.queue = q0; S.gfiles = f0; S.meta.source = src0; S.years = ys0; }
+    return out; });
+  if (hw.local !== 'none,none,cash' || hw.q !== 'homeA:none' || hw.w1.join('|') !== "'자산관리'!D9=없음|'자산관리'!D10=없음" || hw.addHome !== 'cash' || !hw.w2.includes("'자산관리'!D12=현금") || hw.left) P('홈 분류 시트 쓰기 ' + JSON.stringify(hw));
+  else OK("앱에서 중분류 '투자'를 '없음'으로 → 그 중분류 두 줄 D열을 '없음'으로 · 새 항목(저축 중분류)은 D열에 '현금'(같은 중분류를 따라요)");
+
   console.log('── 확인됨 ──\n' + OKS.map(x => ' ✓ ' + x).join('\n') + '\n── 문제 ──\n' + (PR.length ? PR.map(x => ' ✗ ' + x).join('\n') : ' 없음') + '\n── 오류 ──\n' + (errs.join('\n') || ' 없음'));
   await b.close(); process.exit(PR.length || errs.length ? 1 : 0);
 })();

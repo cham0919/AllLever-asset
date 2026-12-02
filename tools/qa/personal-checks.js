@@ -281,7 +281,7 @@ const { chromium } = require('playwright');
       } finally { Object.assign(globalThis, keep); }
       return writes;
     };
-    globalThis.__sheetAsset = (who, small) => { const V = __astore[who]['자산관리'], L = locateAsset(V); const r = L.rows.find(x => x.small === small); return r ? V[r.row - 1].slice(3, 15).map(v => v === '' ? null : v) : null; };
+    globalThis.__sheetAsset = (who, small) => { const V = __astore[who]['자산관리'], L = locateAsset(V); const r = L.rows.find(x => x.small === small); return r ? Array.from({length: 12}, (_, k) => V[r.row - 1][L.col[k + 1]]).map(v => v === '' || v === undefined ? null : v) : null; };   // 1월 열부터(양식 3은 E열)
     S.queue = []; saveQueue();
   });
   const H = await ev(async () => {

@@ -237,7 +237,16 @@ function editAssetMonth(m, bigSel){
 const assetMids = (y, big) => [...new Set([...(big === '부채' ? ['대출'] : big === '유동자산' ? ['저축', '투자', '코인'] : ['부동산', '퇴직금', '청약']),
   ...S.years[y].assets.filter(a => a.big === big).map(a => a.mid)])];
 const homeSeg = (big, mid) => segH('hmSeg', [['invest', '금융투자'], ['cash', '현금'], ['estate', '부동산'], ['none', '없음']], homeGroupOf({big, mid}) || 'none', 'g');
-const setHome = (big, mid, g) => { setMidHome(big, mid, g || 'none'); if (typeof metaMidHome === 'function') metaMidHome(big, mid, g || 'none'); };
+// 홈 분류 바꾸기: 앱 표시(MID_HOME·시트 속성) + 양식 3 시트의 '홈 분류' 칸(그 중분류 줄 모두 · 공유/개인 시트 각각)
+function setHome(big, mid, g){
+  g = g || 'none'; setMidHome(big, mid, g); if (typeof metaMidHome === 'function') metaMidHome(big, mid, g);
+  const ops = [];   // 항목마다 홈 분류가 적힌 해(양식 3 시트·그 시트를 가져온 이 기기 저장)만
+  for (const y of yearsList()){ const Y = S.yAll?.[y]; if (!Y || !canEdit(y)) continue;
+    const its = (Y.assets || []).filter(a => a.big === big && a.mid === mid && a.home !== undefined && a.home !== g); if (!its.length) continue;
+    if (S.meta.source !== 'google'){ ops.push({t: 'homeA', y, big, mid, g}); continue; }
+    for (const src of ['s', 'p']) if (its.some(a => (isP(a.small) ? 'p' : 's') === src) && gfileOf(y, src)) ops.push({t: 'homeA', y, big, mid, g, src}); }
+  if (ops.length) commit(ops, true);
+}
 const aClean = s => pClean(String(s || '')).trim().replace(/\|/g, ' ').slice(0, 30);
 // 아직 저장 안 한 잔액이 0원(또는 빈칸)인지: 이번 달과 그 뒤 달 모두
 // 12/1: 어느 달에도 잔액이 없는 항목(잘못 만든 항목 등)은 실제로 지우고, 지난 잔액이 있으면 이번 달부터 목록에서만 빼요.

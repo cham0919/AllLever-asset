@@ -262,24 +262,47 @@ aw = wb.create_sheet("자산관리", 14)
 title(aw, None)
 aw["A1"] = '=설정!$B$4&"년 자산관리"'; aw["A1"].font = f(True, 16)
 aw["A2"] = "매월 말 기준 잔액을 노란 칸에 입력하세요. 부채는 양수로 입력합니다."; aw["A2"].font = f(False, 9, SUB)
-MC = 4  # 1월 = D열
+# 양식 3 (12/2): D열 '홈 분류'(머니머슬 앱 홈 화면의 자산 묶음 · 요약의 저축 계산에도 써요) → 1월 = E열
+MC = 5
+HOME_COL = 4
+HOME_OF = {"저축": "현금", "청약": "현금", "투자": "금융투자", "코인": "금융투자", "퇴직금": "금융투자", "부동산": "부동산"}
+HOME_NOTE = "홈 분류(D열): 머니머슬 앱 홈 화면에서 자산을 묶는 기준이에요. 요약의 저축 계산에도 쓰여요."
 assert A0 == HDR + 1
-for i, h in enumerate(["대분류", "중분류", "소분류"] + [f"{m}월" for m in range(1, 13)]): head(aw.cell(HDR, 1 + i, h))
+for i, h in enumerate(["대분류", "중분류", "소분류", "홈 분류"] + [f"{m}월" for m in range(1, 13)]): head(aw.cell(HDR, 1 + i, h))
 for i, (a, b, c) in enumerate(ASSETS):
     r = A0 + i
     for j, v in enumerate((a, b, c)): body(aw.cell(r, 1 + j, v), inp=True)
+    body(aw.cell(r, HOME_COL, HOME_OF.get(b) if a != "부채" else None), inp=True)
     for m in range(1, 13):
-        v = None
-        body(aw.cell(r, MC + m - 1, v), WON, inp=True)
+        body(aw.cell(r, MC + m - 1, None), WON, inp=True)
 aw.cell(A_END, 1, "▲ 항목 추가 시 이 행 위에 행 삽입").font = f(False, 9, SUB)
-aw.merge_cells(start_row=A_END, start_column=1, end_row=A_END, end_column=3)
+aw.merge_cells(start_row=A_END, start_column=1, end_row=A_END, end_column=HOME_COL)
+aw.cell(3, 1, HOME_NOTE).font = f(False, 9, SUB)
 dvA = DataValidation(type="list", formula1='"유동자산,비유동자산,부채"', allow_blank=True)
 aw.add_data_validation(dvA); dvA.add(f"A{A0}:A{max(A0, A_END - 1)}")
+dvH = DataValidation(type="list", formula1='"현금,금융투자,부동산,없음"', allow_blank=True)
+aw.add_data_validation(dvH); dvH.add(f"D{A0}:D{max(A0, A_END - 1)}")
 
-rA = f"$A${A0}:$A${A_END}"; rB = f"$B${A0}:$B${A_END}"
+rA = f"$A${A0}:$A${A_END}"; rB = f"$B${A0}:$B${A_END}"; rD = f"$D${A0}:$D${A_END}"
 assert S0 == A_END + 2 and DEBT_ROW == S0 + 4
-for i, h in enumerate(["요약", "", ""] + [f"{m}월" for m in range(1, 13)]): head(aw.cell(S0, 1 + i, h))
-aw.merge_cells(start_row=S0, start_column=1, end_row=S0, end_column=3)
+for i, h in enumerate(["요약", "", "", ""] + [f"{m}월" for m in range(1, 13)]): head(aw.cell(S0, 1 + i, h))
+aw.merge_cells(start_row=S0, start_column=1, end_row=S0, end_column=HOME_COL)
+# 요약 10줄(12/2): 순자산 증감 = 저축(원금 기준) + 투자 수익·시세. 저축은 앱 '자산' 탭과 같은 방식이에요
+#   현금·없음 항목: 늘어난 만큼 / 금융투자 항목: 원금이 늘어난 만큼(아래 원금 표의 숨긴 계산 칸) / 부동산: 0 / 부채: 줄어든 만큼
+#   홈 분류가 빈 칸이면 중분류 이름으로 봐요(투자·퇴직금·코인 = 금융투자, 부동산 = 부동산, 그 밖 = 현금)
+SUM_N = 10
+SUM_END = S0 + SUM_N
+PT = SUM_END + 2; PR0 = PT + 2; PR_END = PR0 + len(ASSETS)
+HELP = 27                          # 원금 표 숨긴 계산 칸: AA = 금융투자 여부, AB~AM = 달마다 원금이 늘어난 만큼, AO~AZ = 그 달까지 마지막 원금
+KC = lambda m: L(HELP + m)         # 원금 증가분(m월)
+QC = lambda m: L(HELP + 13 + m)    # 마지막 원금(m월)
+INV = f'(({rD}="금융투자")+({rD}="")*(({rB}="투자")+({rB}="퇴직금")+({rB}="코인")))'
+EST = f'(({rD}="부동산")+({rD}="")*({rB}="부동산"))'
+def save_f(c, p, m):
+    if p is None: return ""
+    d = f"({c}${A0}:{c}${A_END}-{p}${A0}:{p}${A_END})"
+    return (f'=IF({c}{S0+7}="","",SUMPRODUCT((({rA}="유동자산")+({rA}="비유동자산"))*(1-{INV}-{EST})*{d})'
+            f'-SUMPRODUCT(({rA}="부채")*{d})+SUM(${KC(m)}${PR0}:${KC(m)}${PR_END}))')
 SUM_ROWS = [  # (라벨, 수식 생성 함수, 서식, 굵게)
     ("유동자산 합계", lambda c, p, m: f'=SUMIF({rA},"유동자산",{c}${A0}:{c}${A_END})', WON, False),
     ("비유동자산 합계", lambda c, p, m: f'=SUMIF({rA},"비유동자산",{c}${A0}:{c}${A_END})', WON, False),
@@ -287,69 +310,76 @@ SUM_ROWS = [  # (라벨, 수식 생성 함수, 서식, 굵게)
     ("부채 합계", lambda c, p, m: f'=SUMIF({rA},"부채",{c}${A0}:{c}${A_END})', WON, False),
     ("순자산", lambda c, p, m: f"={c}{S0+3}-{c}{S0+4}", WON, True),
     ("부채비율 (부채/총자산)", lambda c, p, m: f"=IF({c}{S0+3}=0,0,{c}{S0+4}/{c}{S0+3})", PCT, False),
-    ("전월 대비 총자산 증감", lambda c, p, m: "" if p is None else f'=IF(OR(COUNT({c}${A0}:{c}${A_END})=0,COUNT({p}${A0}:{p}${A_END})=0),"",{c}{S0+3}-{p}{S0+3})', WON, False),
-    ("총자산 증감률", lambda c, p, m: "" if p is None else f'=IF(OR({c}{S0+7}="",{p}{S0+3}=0),"",{c}{S0+7}/{p}{S0+3})', PCT, False),
     ("전월 대비 순자산 증감", lambda c, p, m: "" if p is None else f'=IF(OR(COUNT({c}${A0}:{c}${A_END})=0,COUNT({p}${A0}:{p}${A_END})=0),"",{c}{S0+5}-{p}{S0+5})', WON, True),
-    ("순자산 증감률 (수익률)", lambda c, p, m: "" if p is None else f'=IF(OR({c}{S0+9}="",{p}{S0+5}=0),"",{c}{S0+9}/{p}{S0+5})', PCT, True),
-    ("이번 달 저축 (가계부)", lambda c, p, m: f"='{m}월'!$E$6", WON, True),
-    ("저축 외 자산 변동 (투자손익 등)", lambda c, p, m: "" if p is None else f'=IF({c}{S0+9}="","",{c}{S0+9}-{c}{S0+11})', WON, False),
-    ("저축 제외 수익률", lambda c, p, m: "" if p is None else f'=IF(OR({c}{S0+12}="",{p}{S0+5}=0),"",{c}{S0+12}/{p}{S0+5})', PCT, False),
+    ("├ 저축 (원금 기준)", save_f, WON, False),
+    ("└ 투자 수익·시세", lambda c, p, m: "" if p is None else f'=IF({c}{S0+7}="","",{c}{S0+7}-{c}{S0+8})', WON, False),
+    ("투자 수익률 (저축 제외)", lambda c, p, m: "" if p is None else f'=IF(OR({c}{S0+9}="",{p}{S0+5}=0),"",{c}{S0+9}/{p}{S0+5})', PCT, True),
 ]
+assert len(SUM_ROWS) == SUM_N
 for i, (lab, fn, fmt, b) in enumerate(SUM_ROWS):
     r = S0 + 1 + i
     body(aw.cell(r, 1, lab), bold=b)
-    aw.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
+    aw.merge_cells(start_row=r, start_column=1, end_row=r, end_column=HOME_COL)
     for m in range(1, 13):
         c = L(MC + m - 1); p = L(MC + m - 2) if m > 1 else None
         v = fn(c, p, m)
-        hl = ACC if "수익률" in lab else ("008000" if lab.startswith("이번 달") and "합계" not in lab else INK)
+        hl = ACC if "수익률" in lab else ("008000" if "저축" in lab else INK)
         body(aw.cell(r, MC + m - 1, v if v != "" else None), fmt, bold=b, color=hl)
-SUM_END = S0 + len(SUM_ROWS)
 
 # ── 상단: 1월 대비 현재(가장 최근 입력월) 총자산·순자산 증가율 ──
 T_ROW, N_ROW, D_ROW = S0 + 3, S0 + 5, S0 + 4          # 총자산 / 순자산 / 부채 요약 행
-rng = lambda r: f"$D${r}:$O${r}"
-IDX = f"(COLUMN({rng(T_ROW)})-COLUMN($D${T_ROW})+1)"
+rng = lambda r: f"$E${r}:$P${r}"
+IDX = f"(COLUMN({rng(T_ROW)})-COLUMN($E${T_ROW})+1)"
 HASV = f"((({rng(T_ROW)}<>0)+({rng(D_ROW)}<>0))>0)"
 aw["A4"] = "1월 대비 현재"; aw["A4"].font = f(True, 12)
-aw["D4"] = "오늘 기준월"; aw["D4"].font = f(False, 9, SUB)
+aw["E4"] = "오늘 기준월"; aw["E4"].font = f(False, 9, SUB)
 # 오늘 날짜의 월 (설정 연도보다 지난 해면 12월, 아직 오지 않은 해면 0)
-aw["E4"] = "=IF(YEAR(TODAY())>설정!$B$4,12,IF(YEAR(TODAY())<설정!$B$4,0,MONTH(TODAY())))"
-aw["E4"].number_format = '0"월";;"-"'; aw["E4"].font = f(True, 10, ACC)
-aw["F4"] = "표시월"; aw["F4"].font = f(False, 9, SUB)
+aw["F4"] = "=IF(YEAR(TODAY())>설정!$B$4,12,IF(YEAR(TODAY())<설정!$B$4,0,MONTH(TODAY())))"
+aw["F4"].number_format = '0"월";;"-"'; aw["F4"].font = f(True, 10, ACC)
+aw["G4"] = "표시월"; aw["G4"].font = f(False, 9, SUB)
 # 기준월 이하에서 값이 입력된 가장 최근 달 (이번 달 미입력이면 직전 입력월)
-aw["G4"] = f"=SUMPRODUCT(MAX({HASV}*{IDX}*({IDX}<=$E$4)))"
-aw["G4"].number_format = '0"월";;"-"'; aw["G4"].font = f(True, 10, ACC)
-for i, h in enumerate(["구분", "", "", "1월", '="현재 ("&$G$4&"월)"', "증감액", "증가율"]):
+aw["H4"] = f"=SUMPRODUCT(MAX({HASV}*{IDX}*({IDX}<=$F$4)))"
+aw["H4"].number_format = '0"월";;"-"'; aw["H4"].font = f(True, 10, ACC)
+for i, h in enumerate(["구분", "", "", "", "1월", '="현재 ("&$H$4&"월)"', "증감액", "증가율"]):
     head(aw.cell(5, 1 + i, h if h else None))
-aw.merge_cells("A5:C5")
+aw.merge_cells("A5:D5")
 for k, (lab, src) in enumerate([("총자산", T_ROW), ("순자산", N_ROW)]):
     r = 6 + k
-    body(aw.cell(r, 1, lab), bold=True); aw.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
-    body(aw.cell(r, 4, f"=$D${src}"), WON)
-    body(aw.cell(r, 5, f'=IF($G$4=0,0,INDEX({rng(src)},$G$4))'), WON, bold=True)
-    body(aw.cell(r, 6, f'=IF(OR($G$4<2,D{r}=0),"",E{r}-D{r})'), WON)
-    body(aw.cell(r, 7, f'=IF(OR($G$4<2,D{r}=0),"",(E{r}-D{r})/ABS(D{r}))'), PCT, bold=True, color=ACC)
-aw["H5"] = '=IF(AND($E$4>0,$G$4<$E$4),$E$4&"월 자산 미입력 → "&$G$4&"월 기준으로 표시","")'
-aw["H5"].font = f(False, 9, "D97706")
-aw["H6"] = TXT_H6; aw["H6"].font = f(False, 9, SUB)
+    body(aw.cell(r, 1, lab), bold=True); aw.merge_cells(start_row=r, start_column=1, end_row=r, end_column=HOME_COL)
+    body(aw.cell(r, 5, f"=$E${src}"), WON)
+    body(aw.cell(r, 6, f'=IF($H$4=0,0,INDEX({rng(src)},$H$4))'), WON, bold=True)
+    body(aw.cell(r, 7, f'=IF(OR($H$4<2,E{r}=0),"",F{r}-E{r})'), WON)
+    body(aw.cell(r, 8, f'=IF(OR($H$4<2,E{r}=0),"",(F{r}-E{r})/ABS(E{r}))'), PCT, bold=True, color=ACC)
+aw["I5"] = '=IF(AND($F$4>0,$H$4<$F$4),$F$4&"월 자산 미입력 → "&$H$4&"월 기준으로 표시","")'
+aw["I5"].font = f(False, 9, "D97706")
+aw["I6"] = TXT_H6; aw["I6"].font = f(False, 9, SUB)
 
-# ── 투자 원금 (양식 2): 위 표의 같은 줄을 따라와요(대분류·중분류·소분류는 수식). 앱이 홈 분류 '금융투자' 항목의 원금을 적어요.
-#    빈 달은 지난달 원금을 써요. 위 표에 항목을 추가하면 앱이 이 표에도 줄을 넣어요(직접 추가할 땐 아래 ▲ 행 위에 행을 넣고 수식을 복사)
-PT = SUM_END + 2; PR0 = PT + 2; PR_END = PR0 + len(ASSETS)
+# ── 투자 원금 (양식 2): 위 표의 같은 줄을 따라와요(대분류·중분류·소분류·홈 분류는 수식). 앱이 홈 분류 '금융투자' 항목의 원금을 적어요.
+#    빈 달은 지난달 원금을 써요. 위 표에 항목을 추가하면 앱이 이 표에도 줄을 넣어요(직접 추가할 땐 위 줄을 통째로 복사해 ▲ 행 위에 붙여 넣어요)
+#    숨긴 계산 칸(AA~AZ)은 js/sheetup.js prinHelp 와 똑같이 맞춰 두세요(tools/qa/sheetup-checks.js가 비교해요)
 aw.cell(PT, 1, "투자 원금").font = f(True, 12)
-aw.cell(PT, 4, "증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.").font = f(False, 9, SUB)
+aw.cell(PT, MC, "증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.").font = f(False, 9, SUB)
 PRIN = "EEF2FF"; AUTO = "F3F4F6"
-for i, h in enumerate(["대분류", "중분류", "소분류"] + [f"{m}월" for m in range(1, 13)]):
+for i, h in enumerate(["대분류", "중분류", "소분류", "홈 분류"] + [f"{m}월" for m in range(1, 13)]):
     c = aw.cell(PT + 1, 1 + i, h); head(c)
+aw.cell(PT + 1, HELP, "저축 계산용 (앱이 관리해요)")
+def prin_help(r):   # AA~AZ (AN은 비워요)
+    M = lambda m: L(MC + m - 1)
+    out = {HELP: f'=IF(OR($D{r}="금융투자",AND($D{r}="",OR($B{r}="투자",$B{r}="퇴직금",$B{r}="코인"))),1,0)'}
+    for m in range(1, 13):
+        out[HELP + 13 + m] = f'=IF(ISNUMBER({M(1)}{r}),{M(1)}{r},"")' if m == 1 else f'=IF(ISNUMBER({M(m)}{r}),{M(m)}{r},{QC(m - 1)}{r})'
+        out[HELP + m] = 0 if m == 1 else f'=IF(AND(ISNUMBER({M(m)}{r}),ISNUMBER({QC(m - 1)}{r})),({M(m)}{r}-{QC(m - 1)}{r})*$AA{r},0)'
+    return out
 for k in range(len(ASSETS)):
     r = PR0 + k; src = A0 + k
-    for j in range(3):
+    for j in range(4):
         c = aw.cell(r, 1 + j, f'=IF(${L(1 + j)}{src}="","",${L(1 + j)}{src})'); body(c, color=SUB); c.fill = PatternFill("solid", fgColor=AUTO)
     for m in range(1, 13):
         c = aw.cell(r, MC + m - 1); body(c, WON, inp=True); c.fill = PatternFill("solid", fgColor=PRIN)
+    for col, v in prin_help(r).items(): aw.cell(r, col, v)
 aw.cell(PR_END, 1, "▲ 원금 표 끝 (앱이 관리해요)").font = f(False, 9, SUB)
-aw.merge_cells(start_row=PR_END, start_column=1, end_row=PR_END, end_column=3)
+aw.merge_cells(start_row=PR_END, start_column=1, end_row=PR_END, end_column=HOME_COL)
+aw.column_dimensions.group(L(HELP), L(HELP + 25), hidden=True)
 
 # 그래프: 요약 표를 직접 참조 (입력 없는 달은 막대가 비어 보임)
 cats = Reference(aw, min_col=MC, max_col=MC + 11, min_row=HDR)
@@ -361,7 +391,7 @@ for i, (lab, r) in enumerate([("총자산", S0 + 3), ("순자산", S0 + 5), ("�
 lc.set_categories(cats)
 lc.y_axis.delete = False; lc.x_axis.delete = False
 lc.height = 9; lc.width = 20
-aw.add_chart(lc, f"Q{HDR}")
+aw.add_chart(lc, f"R{HDR}")
 
 sc = BarChart(); sc.type = "col"; sc.grouping = "stacked"; sc.overlap = 100
 sc.title = "자산 구성 변화"; sc.y_axis.numFmt = "#,##0"   # 요약 표의 유동자산·비유동자산 합계 (양식 3: 중분류 합계 표 없음)
@@ -371,11 +401,11 @@ for i, (lab, r) in enumerate([("유동자산", S0 + 1), ("비유동자산", S0 +
 sc.set_categories(cats)
 sc.y_axis.delete = False; sc.x_axis.delete = False
 sc.height = 9; sc.width = 20
-aw.add_chart(sc, f"Q{HDR+20}")
+aw.add_chart(sc, f"R{HDR+20}")
 
-aw.column_dimensions["A"].width = 12; aw.column_dimensions["B"].width = 10; aw.column_dimensions["C"].width = 16
+aw.column_dimensions["A"].width = 12; aw.column_dimensions["B"].width = 10; aw.column_dimensions["C"].width = 16; aw.column_dimensions["D"].width = 10
 for m in range(12): aw.column_dimensions[L(MC + m)].width = 15
-aw.freeze_panes = f"D{A0}"
+aw.freeze_panes = f"E{A0}"
 
 # ───────────────── 사용 방법 (맨 앞, 양식 3) ─────────────────
 # 앱이 예전 시트를 옮길 때도 같은 글을 써요 → js/sheetup.js UP3_GUIDE 와 똑같이 맞춰 두세요 (tools/qa/sheetup-checks.js가 확인해요)
@@ -391,8 +421,10 @@ GUIDE = [
     ("항목 삭제: 그 행을 통째로 삭제해요.", ""),
     ("세부분류: 거래 내역 '세부분류' 칸에 자유롭게 적어요. 합계에는 쓰이지 않아요.", ""),
     ("자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ""),
-    ("자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요. 삭제는 그 행을 통째로 삭제해요.", ""),
-    ("투자 원금: '자산관리' 아래 '투자 원금' 표에 증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.", ""),
+    ("자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류·홈 분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요. 삭제는 그 행을 통째로 삭제해요.", ""),
+    ("홈 분류: 머니머슬 앱 홈 화면에서 자산을 현금·금융투자·부동산으로 묶는 기준이에요. 요약의 저축 계산에도 쓰여요(금융투자는 원금이 늘어난 만큼만 저축). 비워 두면 중분류 이름으로 정해요.", ""),
+    ("투자 원금: '자산관리' 아래 '투자 원금' 표에 증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요. 줄을 더할 땐 위 줄을 통째로 복사해 '▲' 줄 위에 붙여 넣어요.", ""),
+    ("요약의 '전월 대비 순자산 증감'은 저축(원금 기준)과 투자 수익·시세로 나뉘어요.", ""),
     ("머니머슬 앱과 함께 쓸 때", "head"),
     ("앱에서 입력한 내용은 이 시트에 저장되고, 시트에서 고친 내용은 앱에서 새로고침하면 반영돼요.", ""),
     ("'반복 거래' 표의 거래는 앱을 열 때 그 날짜에 맞춰 거래 내역으로 입력돼요.", ""),

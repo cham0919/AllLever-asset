@@ -158,19 +158,30 @@ const { chromium } = require('playwright');
     // 이미 양식 3이면 아무 요청 없음
     const meta3 = {sheets: [{properties: {sheetId: 9, title: '사용 방법'}}, ...meta.sheets]}, A3 = A.slice(0, 19).concat(A.slice(24)), St3 = [['설정'], [], [], ['기준 연도', 2026, '양식 버전', 3], [], ['가계부 항목', '', UP3_NOTE], ['구분(1차)', '항목(2차)']];
     const dom = {domains: [{domain: {sourceRange: {sources: [{sheetId: sid, startRowIndex: 7, endRowIndex: 8, startColumnIndex: 3, endColumnIndex: 15}]}}}]};
-    const goodCharts = [{chartId: 21, spec: {title: '총자산 · 순자산 · 부채 추이', basicChart: {...dom, series: [ser(15), ser(17), ser(16)]}}}, {chartId: 22, spec: {title: '자산 구성 변화 (유동자산 · 비유동자산)', basicChart: {...dom, series: [ser(13), ser(14)]}}}];
+    // 이미 양식 3: 보조 칸(AA 이름 · AB~AM 1~12월)이 있고 그래프가 보조 칸을 봄
+    const H = r => ({series: {sourceRange: {sources: [{sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: 26, endColumnIndex: 39}]}}});
+    const hd = {domains: [{domain: {sourceRange: {sources: [{sheetId: sid, startRowIndex: 12, endRowIndex: 13, startColumnIndex: 26, endColumnIndex: 39}]}}}], headerCount: 1};
+    const put = (r, v) => { A3[r] = [...(A3[r] || [])]; while (A3[r].length < 26) A3[r].push(''); A3[r].splice(26, 13, ...v); };
+    put(12, ['그래프용 (앱이 관리해요)', ...mo]); [[13, '유동자산'], [14, '비유동자산'], [15, '총자산'], [16, '부채'], [17, '순자산']].forEach(([r, n]) => put(r, [n, ...Array(12).fill(0)]));
+    const goodCharts = [{chartId: 21, spec: {title: '총자산 · 순자산 · 부채 추이', hiddenDimensionStrategy: 'SHOW_ALL', basicChart: {...hd, series: [H(15), H(17), H(16)]}}}, {chartId: 22, spec: {title: '자산 구성 변화', hiddenDimensionStrategy: 'SHOW_ALL', basicChart: {...hd, series: [H(13), H(14)]}}}];
     const again = up3Requests({sheets: meta3.sheets.map(x => x.properties.title === '자산관리' ? {...x, charts: goodCharts} : x)}, St3, A3);
     // 템플릿과 같은 글인지
     await xlsxReady(); const wb = XLSX.read(await (await fetch('template.xlsx', {cache: 'no-store'})).arrayBuffer(), {type: 'array'});
     const g = XLSX.utils.sheet_to_json(wb.Sheets['사용 방법'], {header: 1, defval: null}).map(r => r[0]).filter(Boolean);
     const note = XLSX.utils.sheet_to_json(wb.Sheets['설정'], {header: 1, defval: null})[5]?.[2];
-    return {k, del, rm, tot: ads[0]?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), totPos: ads[0]?.position.overlayPosition.anchorCell.rowIndex, chSeries: ch?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), chPos: ch?.position.overlayPosition.anchorCell.rowIndex, again: again.length,
+    const hl = R.filter(q => q.updateCells?.start?.columnIndex === 26).map(q => [q.updateCells.start.rowIndex, q.updateCells.rows[0].values[0].userEnteredValue.stringValue, q.updateCells.rows[0].values[1].userEnteredValue.formulaValue || q.updateCells.rows[0].values[1].userEnteredValue.stringValue]);
+    const hide = R.find(q => q.updateDimensionProperties?.properties?.hiddenByUser)?.updateDimensionProperties.range, app = R.find(q => q.appendDimension)?.appendDimension.length;
+    const dm = ads[0]?.spec.basicChart.domains[0].domain.sourceRange.sources[0];
+    return {hl, hide: hide && [hide.startIndex, hide.endIndex], app, dm: dm && [dm.startRowIndex, dm.startColumnIndex, dm.endColumnIndex], hc: ads.map(a => a.spec.basicChart.headerCount + a.spec.hiddenDimensionStrategy), k, del, rm, tot: ads[0]?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), totPos: ads[0]?.position.overlayPosition.anchorCell.rowIndex, chSeries: ch?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), chPos: ch?.position.overlayPosition.anchorCell.rowIndex, again: again.length,
       first: wb.SheetNames[0], sameGuide: JSON.stringify(g) === JSON.stringify(UP3_GUIDE.map(x => x[0])), note: note === UP3_NOTE};
   });
-  if (u3.k.join() !== 'addSheet,updateDimensionProperties,updateCells,unmergeCells,updateCells,updateCells,deleteEmbeddedObject,deleteEmbeddedObject,deleteDimension,addChart,addChart' || u3.del.startIndex !== 19 || u3.del.endIndex !== 24
+  if (u3.k.join() !== 'addSheet,updateDimensionProperties,updateCells,unmergeCells,updateCells,updateCells,deleteEmbeddedObject,deleteEmbeddedObject,appendDimension,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateDimensionProperties,deleteDimension,addChart,addChart' || u3.del.startIndex !== 19 || u3.del.endIndex !== 24
       || u3.rm.join() !== '11,12' || u3.chSeries.join() !== '13,14' || u3.chPos !== 29) P('양식 3 요청 ' + JSON.stringify(u3));
   else OK("양식 3 요청: 그래프 지우기 → 중분류 표 20~24행(머리글~안내·빈 줄) 지우기 → 같은 자리에 요약 표(유동·비유동 합계)로 다시 그리기 (테스트 시트에서 실제로 통과)");
   if (u3.tot?.join() !== '15,17,16' || u3.totPos !== 7) P('총자산 그래프 ' + JSON.stringify(u3)); else OK("엉킨 '총자산 · 순자산 · 부채 추이' 그래프(자산 항목 줄까지 그림)는 같은 자리에 총자산·순자산·부채 합계 3줄로만 다시 그려요 (테스트 시트에서 실제로 통과)");
+  if (JSON.stringify(u3.hl) !== JSON.stringify([[15, '총자산', '=D16'], [17, '순자산', '=D18'], [16, '부채', '=D17'], [12, '그래프용 (앱이 관리해요)', '1월'], [13, '유동자산', '=D14'], [14, '비유동자산', '=D15']])
+      || u3.hide?.join() !== '26,39' || u3.app !== 10 || u3.dm?.join() !== '12,26,39' || u3.hc.join() !== '1SHOW_ALL,1SHOW_ALL') P('그래프 범례 보조 칸 ' + JSON.stringify(u3));
+  else OK("그래프 범례 이름: 숨긴 보조 칸(AA 이름 · AB~AM 1~12월은 요약 줄을 따라가는 수식, 가로축은 '요약' 줄 오른쪽)을 그래프가 봐요 · 열이 모자라면 늘림 (테스트 시트에서 실제로 범례 이름 확인 중)");
   if (u3.again !== 0) P('양식 3 두 번 ' + u3.again); else OK('이미 양식 3이고 그래프가 맞게 그려진 시트에는 요청을 보내지 않아요(여러 번 해도 같은 결과)');
   if (u3.first !== '사용 방법' || !u3.sameGuide || !u3.note) P('템플릿 글 ' + JSON.stringify(u3)); else OK("템플릿과 옮긴 시트의 '사용 방법' 글·설정 안내 문구가 같아요");
   // 양식 2 → 3: 같은 파일에서 (복사 없음)

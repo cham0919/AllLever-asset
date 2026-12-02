@@ -29,6 +29,7 @@ function upFreeCells(St, vals){
 /* ───────── 양식 3 (12/2): 맨 앞 '사용 방법' 시트 · '설정'의 '자산 분류' 표(와 오른쪽 사용 방법 글) 없앰 · '자산관리' '중분류 합계' 표 없앰
    데이터 칸(가계부·거래·잔액·원금)은 건드리지 않아요. 구글 시트 batchUpdate 한 번(전부 되거나 전부 안 되거나) + 양식 버전 쓰기.
    여러 번 해도 같은 결과예요(이미 있으면 건너뜀). 글은 tools/build_template.py 의 GUIDE·BUD_NOTE 와 같아요. */
+const UP3_HELPER = 26;   // 자산관리 그래프용 숨긴 보조 칸 시작(AA열)
 const UP3_SHEET = '사용 방법', UP3_NOTE = '새 항목은 표 맨 아래 빈 칸에 추가하세요.';
 const UP3_GUIDE = [
   ['사용 방법', 'title'],
@@ -88,37 +89,54 @@ function up3Requests(meta, St, A){
     //    이미 맞게 그려져 있으면 그대로 두고, 아니면 지우고 같은 자리에 다시 그려요. 요약 표 줄을 못 찾으면 건드리지 않아요
     const c0 = L?.col?.[1], c1 = L?.col?.[12] != null ? L.col[12] + 1 : null;
     const W = [
-      {re: /총자산/, title: '총자산 · 순자산 · 부채 추이', rows: [lab('총자산'), lab('순자산'), lab('부채합계')], stack: false, row: hdr},
-      {re: /자산\s*구성|중분류/, title: '자산 구성 변화 (유동자산 · 비유동자산)', rows: [lab('유동자산합계'), lab('비유동자산합계')], stack: true, row: hdr + 21},
+      {re: /총자산/, title: '총자산 · 순자산 · 부채 추이', rows: [lab('총자산'), lab('순자산'), lab('부채합계')], names: ['총자산', '순자산', '부채'], stack: false, row: hdr},
+      {re: /자산\s*구성|중분류/, title: '자산 구성 변화', rows: [lab('유동자산합계'), lab('비유동자산합계')], names: ['유동자산', '비유동자산'], stack: true, row: hdr + 21},
     ];
-    const one = r => ({sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: c0, endColumnIndex: c1});
+    // 범례 이름(12/2): 요약 표는 이름 칸(A~C 병합)과 1월 칸(D)이 떨어져 있어 구글이 계열 이름을 못 읽어요.
+    //  → 오른쪽 숨긴 보조 칸(AA열 = 이름, AB~AM열 = 그 줄 1~12월을 따라가는 수식)을 그래프가 봐요. 앱은 A~Z열만 읽어요
+    const HC0 = UP3_HELPER, HC1 = UP3_HELPER + 13, helper = r => ({sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: HC0, endColumnIndex: HC1});
+    const dom = () => helper(s0);   // 가로축(1월~12월)도 보조 칸에: '요약' 줄 오른쪽 AB~AM (구글은 가로축과 계열이 같은 열이어야 계열을 받아요)
+    const helps = [];
+    const MON = Array.from({length: 12}, (_, k) => `${k + 1}월`);
+    const hdrOk = s0 >= 0 && MON.every((m, k) => str(((A || [])[s0] || [])[HC0 + 1 + k]) === m);
     const same = (a, b) => a && a.startRowIndex === b.startRowIndex && a.endRowIndex === b.endRowIndex && a.startColumnIndex === b.startColumnIndex && a.endColumnIndex === b.endColumnIndex;
     for (const w of W){
       const mine = charts.filter(c => !gone.has(c.chartId) && (w.re.test(c.spec?.title || '') || (w.stack && srcs(c).some(inMid))));
       const okRows = hdr >= 0 && c0 != null && c1 != null && w.rows.every(r => r > s0 && (!T || r < T.h));
       if (!okRows){ for (const c of mine) if (srcs(c).some(inMid)){ gone.add(c.chartId); dels.push({deleteEmbeddedObject: {objectId: c.chartId}}); } continue; }   // 줄을 못 찾으면: 지워질 표를 쓰는 그래프만 지워요
-      const good = mine.length === 1 && (() => { const b = mine[0].spec?.basicChart; if (!b || (b.series || []).length !== w.rows.length || (b.domains || []).length !== 1) return false;
-        return same(b.domains[0].domain?.sourceRange?.sources?.[0], one(hdr)) && b.series.every((x, i) => (x.series?.sourceRange?.sources || []).length === 1 && same(x.series.sourceRange.sources[0], one(w.rows[i]))); })();
+      w.rows.forEach((r, i) => { if (str(((A || [])[r] || [])[HC0]) !== w.names[i]) helps.push({r, name: w.names[i]}); });
+      if (!hdrOk && !helps.some(h => h.r === s0)) helps.push({r: s0, head: true});
+      const good = mine.length === 1 && (() => { const c = mine[0], b = c.spec?.basicChart; if (!b || (b.series || []).length !== w.rows.length || (b.domains || []).length !== 1 || b.headerCount !== 1 || c.spec.hiddenDimensionStrategy !== 'SHOW_ALL') return false;
+        return same(b.domains[0].domain?.sourceRange?.sources?.[0], dom()) && b.series.every((x, i) => (x.series?.sourceRange?.sources || []).length === 1 && same(x.series.sourceRange.sources[0], helper(w.rows[i]))); })();
       if (good) continue;
       for (const c of mine){ gone.add(c.chartId); dels.push({deleteEmbeddedObject: {objectId: c.chartId}}); }
       const op = mine[0]?.position?.overlayPosition;
       const pos = {overlayPosition: op ? {anchorCell: op.anchorCell, ...(op.widthPixels ? {widthPixels: op.widthPixels} : {}), ...(op.heightPixels ? {heightPixels: op.heightPixels} : {})} : {anchorCell: {sheetId: sid, rowIndex: Math.max(0, w.row), columnIndex: 16}, widthPixels: 755, heightPixels: 340}};
-      // 구글은 범위를 이어 붙인 계열을 받지 않아요 → 월 칸만 (예전 그래프와 같은 방식: 오른쪽 범례)
-      adds.push({addChart: {chart: {position: pos, spec: {title: w.title, basicChart: {chartType: 'COLUMN', ...(w.stack ? {stackedType: 'STACKED'} : {}), legendPosition: 'RIGHT_LEGEND', headerCount: 0,
+      adds.push({addChart: {chart: {position: pos, spec: {title: w.title, hiddenDimensionStrategy: 'SHOW_ALL', basicChart: {chartType: 'COLUMN', ...(w.stack ? {stackedType: 'STACKED'} : {}), legendPosition: 'RIGHT_LEGEND', headerCount: 1,
         axis: [{position: 'BOTTOM_AXIS'}, {position: 'LEFT_AXIS'}],
-        domains: [{domain: {sourceRange: {sources: [one(hdr)]}}}],
-        series: w.rows.map(r => ({series: {sourceRange: {sources: [one(r)]}}, targetAxis: 'LEFT_AXIS'}))}}}}});
+        domains: [{domain: {sourceRange: {sources: [dom()]}}}],
+        series: w.rows.map(r => ({series: {sourceRange: {sources: [helper(r)]}}, targetAxis: 'LEFT_AXIS'}))}}}}});
+    }
+    // 보조 칸 쓰기(없거나 이름이 다를 때만) + 숨기기
+    const hreq = [];
+    if (helps.length){
+      const cc = as.properties.gridProperties?.columnCount || 26;
+      if (cc < HC1) hreq.push({appendDimension: {sheetId: sid, dimension: 'COLUMNS', length: HC1 - cc}});
+      for (const {r, name, head} of helps) hreq.push({updateCells: {start: {sheetId: sid, rowIndex: r, columnIndex: HC0}, fields: 'userEnteredValue',
+        rows: [{values: head ? [{userEnteredValue: {stringValue: '그래프용 (앱이 관리해요)'}}, ...MON.map(m => ({userEnteredValue: {stringValue: m}}))]
+          : [{userEnteredValue: {stringValue: name}}, ...Array.from({length: 12}, (_, k) => ({userEnteredValue: {formulaValue: `=${colL(c0 + k)}${r + 1}`}}))]}]}});
+      hreq.push({updateDimensionProperties: {range: {sheetId: sid, dimension: 'COLUMNS', startIndex: HC0, endIndex: HC1}, properties: {hiddenByUser: true}, fields: 'hiddenByUser'}});
     }
     // 순서: 그래프 지우기 → 중분류 합계 표 지우기 → 그래프 다시 그리기 (요약 표는 중분류 표 위라 줄 번호가 그대로예요)
-    reqs.push(...dels);
+    reqs.push(...dels, ...hreq);
     if (T) reqs.push({deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: T.h, endIndex: T.end}}});
     reqs.push(...adds);
   }
   return reqs;
 }
 async function up3Apply(id, tok){
-  const meta = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=${encodeURIComponent('sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount)),charts(chartId,spec(title,basicChart(domains,series)),position))')}`, {cache: 'no-store'}, tok)).json();
-  const [St, A] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:O600`], tok);
+  const meta = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=${encodeURIComponent('sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount)),charts(chartId,spec(title,hiddenDimensionStrategy,basicChart(domains,series,headerCount)),position))')}`, {cache: 'no-store'}, tok)).json();
+  const [St, A] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:AM600`], tok);
   const reqs = up3Requests(meta, St, A);
   if (reqs.length) await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests: reqs})}, tok);
   delete sheetIds[id];   // 시트 목록이 바뀌었어요(새로 읽게)

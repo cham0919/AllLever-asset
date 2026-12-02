@@ -204,6 +204,8 @@ async function gMakeSheet(y, tok, base = `가계부_${y}`, file = 'template.xlsx
   if (!f.id) throw new Error('시트를 만들지 못했어요');
   await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${f.id}/values/${encodeURIComponent('설정!B4')}?valueInputOption=USER_ENTERED`,   // 기준 연도
     {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({values: [[y]]})}, tok);
+  // 자산관리 그래프: 엑셀 템플릿을 구글 시트로 바꾸면 범례 이름이 빠져요 → 앱이 범례 이름이 나오는 그래프로 다시 그려요(sheetup.js up3Apply · 실패해도 시트는 그대로 써요)
+  if (typeof up3Apply === 'function') try { await up3Apply(f.id, tok); } catch(e){ console.warn('new sheet charts', e?.message); }
   return {f, folder};
 }
 async function gCreate(year){

@@ -36,38 +36,30 @@ def title(ws, text, sub=None):
 
 wb = Workbook()
 # 시트 안내 문구 — 앱이 예전 시트를 옮길 때도 같은 글로 바꿔요(js/sheetup.js UP3_TXT, 점검이 비교해요)
-TXT_ST = "노란 칸이 직접 입력하는 칸이에요. 가계부 항목 목록은 월 시트 '항목별 합계' 표의 고르기 목록에 쓰여요."
+TXT_ST = "이 파일의 기준 연도예요. 양식 버전 칸은 지우지 마세요."
 TXT_MON = "오른쪽 '거래 내역'에 적으면 요약·달력·항목별 합계가 자동으로 계산돼요."
 TXT_H6 = "오늘 날짜 기준으로 자동으로 바뀌어요."
 
 # ───────────────── 설정 ─────────────────
 st = wb.active; st.title = "설정"
-title(st, "설정 · 항목 관리", TXT_ST)
+title(st, "설정", TXT_ST)
 st["A4"] = "기준 연도"; body(st["A4"], bold=True)
 st["B4"] = 2026; body(st["B4"], "0", inp=True)
 # 양식 버전: 앱이 이 값을 보고 자기가 고칠 수 있는 양식인지 판단해요 (옛 앱은 읽기만 해요). 지우지 마세요.
 # 2 = 자산관리 아래 '투자 원금' 표가 있는 양식 (앱 1.0.63~)
-# 3 = 2 + 맨 앞 '사용 방법' 시트, 설정의 '자산 분류' 표 없음, 자산관리 '중분류 합계' 표 없음 (12/2)
+# 3 = 2 + 맨 앞 '사용 방법' 시트, 설정의 '자산 분류'·'가계부 항목' 목록 없음, 자산관리 '중분류 합계' 표 없음 (12/2)
 st["C4"] = "양식 버전"; st["C4"].font = f(False, 8, "C0C4CC"); st["C4"].alignment = Alignment(horizontal="right")
 st["D4"] = 3; st["D4"].font = f(False, 8, "C0C4CC")
 if PERSONAL:
     st["E4"] = "시트 종류"; st["E4"].font = f(False, 8, "C0C4CC"); st["E4"].alignment = Alignment(horizontal="right")
     st["F4"] = "개인"; st["F4"].font = f(False, 8, "C0C4CC")
 
-BUD_NOTE = "새 항목은 표 맨 아래 빈 칸에 추가하세요."   # 앱이 옮기기 때도 같은 문구를 써요(sheetup.js UP3_NOTE)
 BUDGET = [("수입", "월급"), ("수입", "기타수입"),
           ("고정비", "주거비"), ("고정비", "용돈"), ("고정비", "관리비"), ("고정비", "통신"),
           ("변동비", "할부금"), ("변동비", "생활비"), ("변동비", "초과금"), ("변동비", "의료비"), ("변동비", "기타"),
           ("저축", "적금"), ("저축", "투자")]
 if PERSONAL: BUDGET = []
-st["A6"] = "가계부 항목"; st["A6"].font = f(True, 12)
-st["C6"] = BUD_NOTE; st["C6"].font = f(False, 9, SUB)
-for i, h in enumerate(["구분(1차)", "항목(2차)"]): head(st.cell(7, 1 + i, h))
-for r, (a, b) in enumerate(BUDGET, start=8):
-    body(st.cell(r, 1, a), inp=True); body(st.cell(r, 2, b), inp=True)
-BUD_END = 8 + len(BUDGET) + 15   # 여유 칸 포함 목록 범위
-for r in range(8 + len(BUDGET), BUD_END + 1):
-    body(st.cell(r, 1), inp=True); body(st.cell(r, 2), inp=True)
+# 가계부 항목은 달마다 '항목별 합계' 표에서만 관리해요(양식 3 · 12/2: 설정의 '가계부 항목' 목록 없앰)
 
 ASSETS = [("유동자산", "저축", "입출금통장"), ("유동자산", "저축", "예적금"), ("유동자산", "저축", "비상금"),
           ("유동자산", "투자", "주식계좌"), ("유동자산", "코인", "코인"),
@@ -188,10 +180,6 @@ for m in range(1, 13):
     dvp = DataValidation(type="list", formula1='"신용카드,체크카드,현금"', allow_blank=True, showErrorMessage=True, errorStyle="information",
                          error="신용카드·체크카드·현금 중에서 고르는 걸 권해요. 그대로 쓰려면 '예'를 누르세요.")
     ws.add_data_validation(dvp); dvp.add(f"{cl(5)}{TX0}:{cl(5)}{TX_END - 1}"); dvp.add(REPR(5))
-    dv2 = DataValidation(type="list", formula1=f"=설정!$B$8:$B${BUD_END}", allow_blank=True,
-                         showErrorMessage=True, errorStyle="information",
-                         error="설정 시트 목록에 없는 항목입니다. 그대로 사용하려면 '예'를 누르세요.")
-    ws.add_data_validation(dv2); dv2.add(f"B{T0}:B{max(T0, T_END - 1)}")
 
     # ── 수입 배분 그래프 (왼쪽, 달력 아래) · 그래프가 쓰는 값은 그래프 뒤에 가려진 칸(B27:C30)에 둬요
     GR = CHART_ROW + 2
@@ -396,7 +384,6 @@ GUIDE = [
     ("저축은 가계부에 '저축' 구분으로 적어요. 남은 돈 = 수입 − 지출 − 저축.", ""),
     ("가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ""),
     ("항목은 달마다 따로 있어요. 다른 달에도 쓰려면 그 달 시트에도 같은 방법으로 넣어요.", ""),
-    ("새 가계부 항목은 '설정' 시트 '가계부 항목' 표 맨 아래 빈 칸에도 적어 두면 고르기 목록에 나와요.", ""),
     ("항목 삭제: 그 행을 통째로 삭제해요.", ""),
     ("세부분류: 거래 내역 '세부분류' 칸에 자유롭게 적어요. 합계에는 쓰이지 않아요.", ""),
     ("자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ""),

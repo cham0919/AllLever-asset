@@ -30,7 +30,7 @@ function upFreeCells(St, vals){
    데이터 칸(가계부·거래·잔액·원금)은 건드리지 않아요. 구글 시트 batchUpdate 한 번(전부 되거나 전부 안 되거나) + 양식 버전 쓰기.
    여러 번 해도 같은 결과예요(이미 있으면 건너뜀). 글은 tools/build_template.py 의 GUIDE·BUD_NOTE 와 같아요. */
 const UP3_HELPER = 26;   // 자산관리 그래프용 숨긴 보조 칸 시작(AA열)
-const UP3_SHEET = '사용 방법', UP3_NOTE = '새 항목은 표 맨 아래 빈 칸에 추가하세요.';
+const UP3_SHEET = '사용 방법';
 const UP3_GUIDE = [
   ["사용 방법", 'title'],
   ["엑셀(시트)로 쓸 때", 'head'],
@@ -40,7 +40,6 @@ const UP3_GUIDE = [
   ["저축은 가계부에 '저축' 구분으로 적어요. 남은 돈 = 수입 − 지출 − 저축.", ''],
   ["가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ''],
   ["항목은 달마다 따로 있어요. 다른 달에도 쓰려면 그 달 시트에도 같은 방법으로 넣어요.", ''],
-  ["새 가계부 항목은 '설정' 시트 '가계부 항목' 표 맨 아래 빈 칸에도 적어 두면 고르기 목록에 나와요.", ''],
   ["항목 삭제: 그 행을 통째로 삭제해요.", ''],
   ["세부분류: 거래 내역 '세부분류' 칸에 자유롭게 적어요. 합계에는 쓰이지 않아요.", ''],
   ["자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ''],
@@ -53,7 +52,7 @@ const UP3_GUIDE = [
   ["'설정' 시트의 '양식 버전' 칸은 지우지 마세요.", ''],
 ];
 // 예전 안내 문구 → 새 문구 (예전 글 그대로일 때만 바꿔요. 사용자가 고친 글은 그대로)
-const UP3_TXT = {"st": ["파란 글씨·노란 칸이 직접 입력하는 칸입니다. 항목을 추가·삭제하면 각 시트의 드롭다운 목록에 반영됩니다.", "노란 칸이 직접 입력하는 칸이에요. 가계부 항목 목록은 월 시트 '항목별 합계' 표의 고르기 목록에 쓰여요."], "mon": ["오른쪽 '거래 내역'에 적으면 요약·달력·항목별 금액이 자동으로 계산돼요. 저축은 '저축' 구분으로 직접 입력, 남은 돈 = 수입 − 지출 − 저축", "오른쪽 '거래 내역'에 적으면 요약·달력·항목별 합계가 자동으로 계산돼요."], "h6": ["매일 오늘 날짜 기준으로 자동 갱신 · 1월 값이 없거나 2월 이후 입력이 없으면 비워 둡니다", "오늘 날짜 기준으로 자동으로 바뀌어요."]};
+const UP3_TXT = {"stt": ["설정 · 항목 관리", "설정"], "st": ["파란 글씨·노란 칸이 직접 입력하는 칸입니다. 항목을 추가·삭제하면 각 시트의 드롭다운 목록에 반영됩니다.", "이 파일의 기준 연도예요. 양식 버전 칸은 지우지 마세요."], "mon": ["오른쪽 '거래 내역'에 적으면 요약·달력·항목별 금액이 자동으로 계산돼요. 저축은 '저축' 구분으로 직접 입력, 남은 돈 = 수입 − 지출 − 저축", "오른쪽 '거래 내역'에 적으면 요약·달력·항목별 합계가 자동으로 계산돼요."], "h6": ["매일 오늘 날짜 기준으로 자동 갱신 · 1월 값이 없거나 2월 이후 입력이 없으면 비워 둡니다", "오늘 날짜 기준으로 자동으로 바뀌어요."]};
 // '자산관리'의 중분류 합계 표: 머리글(대분류·중분류·빈칸·1월…) 줄부터 대분류 줄들, 안내 한 줄('중분류를 새로…'), 그 뒤 빈 줄까지 (0부터 센 행)
 function up3MidTable(A){
   const h = (A || []).findIndex(r => str((r || [])[0]) === '대분류' && str((r || [])[1]) === '중분류' && str((r || [])[2]) === '' && /^1월$/.test(str((r || [])[3]))); if (h < 0) return null;
@@ -76,6 +75,7 @@ function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 
   }
   // 예전 안내 문구 → 새 문구 (예전 글 그대로일 때만)
   const swap = (sheet, r, c, cur, key) => { if (sheet && str(cur) === UP3_TXT[key][0]) reqs.push({updateCells: {start: {sheetId: sheet.properties.sheetId, rowIndex: r, columnIndex: c}, rows: [{values: [{userEnteredValue: {stringValue: UP3_TXT[key][1]}}]}], fields: 'userEnteredValue'}}); };
+  swap(sh['설정'], 0, 0, ((St || [])[0] || [])[0], 'stt');
   swap(sh['설정'], 1, 0, ((St || [])[1] || [])[0], 'st');
   swap(sh['자산관리'], 5, 7, ((A || [])[5] || [])[7], 'h6');
   for (let m = 1; m <= 12; m++) swap(sh[m + '월'], 1, 0, (X.mon || {})[m], 'mon');
@@ -89,13 +89,13 @@ function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 
   const ss = sh['설정'];
   if (ss){
     const g = ss.properties.gridProperties || {}, sid = ss.properties.sheetId, rc = g.rowCount || 1000, cc = g.columnCount || 26;
-    const r0 = Math.max(5, (St || []).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === '가계부항목'));   // '가계부 항목' 줄부터 (보통 6행)
-    if (cc > 4 && (St || []).slice(r0).some(r => (r || []).slice(4).some(c => str(c) !== ''))){   // E열부터 오른쪽(자산 분류 표·사용 방법 글)을 비워요. 4행(양식 버전 등)은 그대로
-      reqs.push({unmergeCells: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: rc, startColumnIndex: 4, endColumnIndex: cc}}});
-      reqs.push({updateCells: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: rc, startColumnIndex: 4, endColumnIndex: cc}, fields: 'userEnteredValue,userEnteredFormat,dataValidation,note'}});
+    // 6행부터 아래(가계부 항목 목록·자산 분류 표·사용 방법 글)를 모두 비워요. 1~4행(제목·기준 연도·양식 버전 등)은 그대로 (12/2: 가계부 항목은 달마다 '항목별 합계' 표에서만 관리)
+    if ((St || []).slice(5).some(r => (r || []).some(c => str(c) !== ''))){
+      reqs.push({unmergeCells: {range: {sheetId: sid, startRowIndex: 5, endRowIndex: rc, startColumnIndex: 0, endColumnIndex: cc}}});
+      reqs.push({updateCells: {range: {sheetId: sid, startRowIndex: 5, endRowIndex: rc, startColumnIndex: 0, endColumnIndex: cc}, fields: 'userEnteredValue,userEnteredFormat,dataValidation,note'}});
+      // 월 시트 '항목별 합계' 항목 칸의 고르기 목록이 설정 목록을 보고 있었어요 → 같이 없애요 (B열에는 다른 고르기 목록이 없어요)
+      for (let m = 1; m <= 12; m++){ const ms = sh[m + '월']; if (ms) reqs.push({setDataValidation: {range: {sheetId: ms.properties.sheetId, startRowIndex: 0, endRowIndex: ms.properties.gridProperties?.rowCount || 1000, startColumnIndex: 1, endColumnIndex: 2}}}); }
     }
-    if (r0 >= 0 && str(((St || [])[r0] || [])[2]) === '')
-      reqs.push({updateCells: {start: {sheetId: sid, rowIndex: r0, columnIndex: 2}, rows: [{values: [{userEnteredValue: {stringValue: UP3_NOTE}, userEnteredFormat: {textFormat: {fontSize: 9, foregroundColor: {red: 0.42, green: 0.45, blue: 0.5}}}}]}], fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
   }
   const as = sh['자산관리'], T = up3MidTable(A);
   if (as){

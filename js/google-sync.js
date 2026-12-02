@@ -86,7 +86,9 @@ async function newerNotice(){
   if (!NATIVE) return toast('새 양식 시트라 앱을 업데이트해야 입력할 수 있어요');
   if (await ask('새 양식 시트라 앱을 업데이트해야 입력할 수 있어요', {ok: '업데이트', cancel: '닫기'})) openExternal(STORE_URL());
 }
-function syncNow(interactive){ if (S.gfiles.length) return syncGoogle(interactive); if (interactive){ toast('설정에서 구글 시트를 연결하세요'); openSheet('google'); } }
+function syncNow(interactive){
+  if (S.gfiles.length){ if (!interactive) return syncGoogle(false);   // 사용자가 직접 누른 새로고침: 수정 시각과 상관없이 새로 받아요
+    syncGoogle.fresh = true; return Promise.resolve(syncGoogle(true)).finally(() => { syncGoogle.fresh = false; }); } if (interactive){ toast('설정에서 구글 시트를 연결하세요'); openSheet('google'); } }
 $('#gPick').onclick = gPick; $('#gCreate').onclick = () => gCreate(); $('#gOut').onclick = gSignOut;
 
 // 화면 안 버튼 동작 (CSP 때문에 onclick 속성 대신 위임)

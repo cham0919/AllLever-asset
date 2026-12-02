@@ -275,7 +275,11 @@ for i, (a, b, c) in enumerate(ASSETS):
     body(aw.cell(r, HOME_COL, HOME_OF.get(b) if a != "부채" else None), inp=True)
     for m in range(1, 13):
         body(aw.cell(r, MC + m - 1, None), WON, inp=True)
-aw.cell(A_END, 1, "▲ 항목 추가 시 이 행 위에 행 삽입").font = f(False, 9, SUB)
+aw.cell(A_END, 1, "▲ 항목 추가 시 이 행 위에 행 삽입").font = f(False, 10, SUB)
+# '▲' 줄도 표와 같은 글꼴·크기·숫자 서식·테두리(12/3): 그 위에 행을 넣으면 이 서식을 이어받아요. 색은 아래 조건부 서식이 맞춰요
+for col in range(1, MC + 12):
+    c = aw.cell(A_END, col); c.border = BOX
+    if col >= MC: c.font = f(False, 10, "0000FF"); c.number_format = WON
 aw.merge_cells(start_row=A_END, start_column=1, end_row=A_END, end_column=HOME_COL)
 aw.cell(3, 1, HOME_NOTE).font = f(False, 9, SUB)
 dvA = DataValidation(type="list", formula1='"유동자산,비유동자산,부채"', allow_blank=True)
@@ -377,7 +381,22 @@ for k in range(len(ASSETS)):
     for m in range(1, 13):
         c = aw.cell(r, MC + m - 1); body(c, WON, inp=True); c.fill = PatternFill("solid", fgColor=PRIN)
     for col, v in prin_help(r).items(): aw.cell(r, col, v)
-aw.cell(PR_END, 1, "▲ 원금 표 끝 (앱이 관리해요)").font = f(False, 9, SUB)
+aw.cell(PR_END, 1, "▲ 원금 표 끝 (앱이 관리해요)").font = f(False, 10, SUB)
+for col in range(1, MC + 12):
+    c = aw.cell(PR_END, col); c.border = BOX
+    if col >= MC: c.font = f(False, 10, "0000FF"); c.number_format = WON
+# 조건부 서식(12/3 · js/sheetup.js up3FmtReqs 와 같아요): 이름이 적힌 줄은 입력 칸 색으로 — 새로 넣은 줄도 다른 줄과 같아 보여요
+def cf_row(rng, r0, bg, color):
+    aw.conditional_formatting.add(rng, FormulaRule(formula=[f'AND($C{r0}<>"",LEFT($A{r0},1)<>"▲")'],
+        fill=PatternFill("solid", fgColor=bg, bgColor=bg), font=Font(color=color)))
+cf_row(f"A{A0}:{L(MC + 11)}{A_END}", A0, INPUT, "0000FF")
+cf_row(f"A{PR0}:D{PR_END}", PR0, AUTO, SUB)
+cf_row(f"{L(MC)}{PR0}:{L(MC + 11)}{PR_END}", PR0, PRIN, "0000FF")
+# 잔액·원금 칸은 숫자만(글자를 넣으면 요약 저축이 #VALUE!로 깨져요 · 12/3). js/sheetup.js UP3_NUM_RULE 과 같아요
+dvN = DataValidation(type="decimal", operator="between", formula1="-999999999999999", formula2="999999999999999", allow_blank=True,
+                     showErrorMessage=True, errorStyle="stop", error="숫자만 적어요.", showInputMessage=False)
+aw.add_data_validation(dvN)
+dvN.add(f"{L(MC)}{A0}:{L(MC + 11)}{A_END}"); dvN.add(f"{L(MC)}{PR0}:{L(MC + 11)}{PR_END}")   # ▲ 줄까지(그 위에 넣은 행이 이어받아요)
 aw.merge_cells(start_row=PR_END, start_column=1, end_row=PR_END, end_column=HOME_COL)
 aw.column_dimensions.group(L(HELP), L(HELP + 25), hidden=True)
 
@@ -443,6 +462,7 @@ GUIDE = [
     ("witem", "시트·머리글", "시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류'·'1월~12월' 머리글은 바꾸지 마세요."),
     ("witem", "'▲' 줄", "'▲' 줄은 지우지 말고, 새 행은 꼭 그 위에 넣어요. 표 밖에 적은 줄은 합계에 들어가지 않아요."),
     ("witem", "금액", "금액 칸에는 숫자만 적어요. '원'이나 글자를 함께 적으면 계산이 안 돼요."),
+    ("witem", "붙여넣기", "다른 시트에서 복사해 올 땐 '값만 붙여넣기'(Ctrl+Shift+V)를 써요. 그래야 글씨 모양이 표와 같아요."),
     ("witem", "자동 칸", "회색 글씨 칸, '앱이 관리해요' 표시, 숨긴 열(AA~AZ)은 수식이라 고치지 마세요."),
     ("witem", "거래 ID", "'거래 내역'의 ID 칸은 앱이 거래를 찾는 번호예요. 지우거나 바꾸지 마세요."),
     ("witem", "설정", "'설정' 시트의 기준 연도와 양식 버전은 지우지 마세요."),

@@ -19,7 +19,9 @@ const editNote = y => S.meta.source === 'demo' ? '예시 데이터는 고칠 수
 const colL = i => { let s = ''; i++; while (i){ const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
 const qs = s => `'${String(s).replace(/'/g, "''")}'`;   // 시트 이름 따옴표
 const parseWon = s => { s = String(s ?? '').replace(/[,\s원]/g, ''); if (!s) return null;
-  const m = /^(-?\d+(?:\.\d+)?)(억|만)?$/.exec(s); if (!m) return NaN; return Math.round(+m[1] * (m[2] === '억' ? 1e8 : m[2] === '만' ? 1e4 : 1)); };
+  const m = /^(-?\d+(?:\.\d+)?)(억|만)?$/.exec(s); if (!m) return NaN; const v = Math.round(+m[1] * (m[2] === '억' ? 1e8 : m[2] === '만' ? 1e4 : 1));
+  return Math.abs(v) >= MAX_WON ? NaN : v; };   // 1조 원 이상은 받지 않아요 (그보다 크면 자릿수가 틀어져 시트와 앱 값이 달라져요)
+const MAX_WON = 1e12;
 const fmtWon = n => n == null || isNaN(n) ? '' : Math.round(n).toLocaleString('ko-KR');
 const sameVal = (a, b, memo) => memo ? str(a) === str(b) : (toNum(a) ?? null) === (toNum(b) ?? null);
 
@@ -147,10 +149,13 @@ async function sheetIdOf(fileId, title, tok){
   }
   return sheetIds[fileId][title];
 }
-async function insertRow(fileId, title, rowNum, tok){   // rowNum(1부터) 위치에 빈 행 넣기 (위 행 서식·드롭다운 이어받음)
+async function insertRow(fileId, title, rowNum, tok, fmtFrom){   // rowNum(1부터) 위치에 빈 행 넣기 (위 행 서식·드롭다운 이어받음)
   const sid = await sheetIdOf(fileId, title, tok); if (sid == null) throw new Error(`'${title}' 시트를 찾지 못했어요`);
-  await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({requests: [{insertDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: rowNum - 1, endIndex: rowNum}, inheritFromBefore: true}}]})}, tok);
+  const requests = [{insertDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: rowNum - 1, endIndex: rowNum}, inheritFromBefore: true}}];
+  // fmtFrom(넣은 뒤 기준 1부터): 이 줄 서식을 새 줄에 복사해요 — 위가 머리글이라 머리글 서식(굵게·회색)을 이어받는 걸 막아요 (12/3)
+  if (fmtFrom && fmtFrom !== rowNum) requests.push({copyPaste: {source: {sheetId: sid, startRowIndex: fmtFrom - 1, endRowIndex: fmtFrom, startColumnIndex: 0, endColumnIndex: 16},
+    destination: {sheetId: sid, startRowIndex: rowNum - 1, endRowIndex: rowNum, startColumnIndex: 0, endColumnIndex: 16}, pasteType: 'PASTE_FORMAT'}});
+  await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests})}, tok);
 }
 // rowNum(1부터) 위치의 c0~c1 열(0부터, c1 미포함)에만 n칸을 넣고 아래를 밀어요. fmtRow(1부터) 행의 서식·드롭다운을 새 칸에 복사.
 async function insertCells(fileId, title, rowNum, c0, c1, n, tok, fmtRow = rowNum - 1){
@@ -263,7 +268,7 @@ async function flushQueue(interactive){
         const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z600`], tok), L = locateAsset(V);
         if (!L) throw new Error("'자산관리' 시트에서 '대분류' 머리글을 찾지 못했어요");
         if (!L.rows.some(r => r.big === op.big && r.mid === op.mid && r.small === op.small)){
-          await insertRow(op.fileId, '자산관리', L.ins, tok);
+          await insertRow(op.fileId, '자산관리', L.ins, tok, L.rows.length ? L.rows[0].row : 0);   // 첫 자산 줄 서식으로(위 줄이 다른 서식이어도 맞춰요)
           await writeCells(op.fileId, [{range: `'자산관리'!A${L.ins}:C${L.ins}`, values: [[op.big, op.mid, op.small]]},
             ...(L.home >= 0 ? [{range: `'자산관리'!${colL(L.home)}${L.ins}`, values: [[homeLabOf(op, op.mid, op.small)]]}] : [])], tok);
         }
@@ -342,7 +347,7 @@ async function flushQueue(interactive){
           const have = P0.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small).length > (op.idx || 0);
           if (!top || have || added.has(top.row)) continue;
           const P = added.size ? locatePrin((await readRanges(fileId, [`'자산관리'!A1:AZ600`], tok))[0]) : P0, hm = P.home === 3;
-          await insertRow(fileId, '자산관리', P.end, tok);
+          await insertRow(fileId, '자산관리', P.end, tok, P.rows.length ? P.rows[0].row : top.row);   // 첫 원금 줄 서식으로. 원금 줄이 없으면(위 줄 = 머리글) 자산 줄 서식 + 조건부 서식이 원금 표 색으로
           await writeCells(fileId, [{range: `'자산관리'!A${P.end}:${hm ? 'D' : 'C'}${P.end}`, values: [prinRefs(top.row, hm)]},
             ...(P.help ? [{range: `'자산관리'!AA${P.end}:AZ${P.end}`, values: [prinHelp(P.end, P.col[1])]}] : [])], tok, 'USER_ENTERED');   // 양식 3: 저축 계산 칸도
           added.add(top.row);

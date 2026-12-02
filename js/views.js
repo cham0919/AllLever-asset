@@ -47,8 +47,9 @@ function homeGoal(pts){
   if (pts.length < 2) return '';
   const g = S.goal, cur = pts.at(-1), T = g.target, done = Math.min(1, Math.max(0, cur.net / T));
   const inp = analysisInputs(pts), proj = project(cur.net, inp.rate, inp.save, T), hit = proj.months != null ? ymIdx(cur.y, cur.m) + proj.months : null;
+  const gotT = pts.find(x => x.net >= T);   // 이미 목표를 넘은 달이 있으면 '달성 예상' 대신 그 달을 보여 줘요 (목표 탭 중간 목표 목록과 같은 기준)
   return `<section class="card hgoal" data-act="homeGoal" role="button" tabindex="0"><div class="hl-top"><span class="label">목표 ${T / 1e8}억까지</span><span class="go">›</span></div>
-    <div class="hg-row"><b class="num">${pctPlain(done, 0)}</b><span>${hit != null ? `지금 속도면 ${ymText(hit)} 달성` : '지금 속도로는 60년 이상'}</span></div>
+    <div class="hg-row"><b class="num">${pctPlain(done, 0)}</b><span>${gotT ? `${gotT.y}년 ${gotT.m}월 달성` : hit != null ? `지금 속도면 ${ymText(hit)} 달성` : '지금 속도로는 60년 이상'}</span></div>
     <div class="prog"><i style="width:${done * 100}%"></i></div></section>`;
 }
 function viewHome(){

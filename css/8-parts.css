@@ -210,3 +210,9 @@ button.fgrp{padding:8px 0;margin-top:8px;margin-bottom:-2px}button.fgrp:first-ch
 /* 12/2: 새 양식으로 바꾸는 중 로딩창 — 3단계 막대 · 앱을 끄지 마세요 */
 .busy .up-bar{display:flex;gap:4px;margin:16px auto 0;width:180px}.busy .up-bar i{flex:1;height:4px;border-radius:2px;background:var(--line)}.busy .up-bar i.on{background:#4A5FC1}
 .busy .up-warn{margin-top:14px;font-size:13px;font-weight:600;color:var(--ink)}
+/* 12/3: 잔액 입력 — 긴 항목명은 한 줄 말줄임(금액과 겹치지 않게), 위 순자산 카드는 한 줄 고정(입력 중 칸 위치가 움직이지 않게) */
+.fr.bre .an{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr.bre .fsub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btop2 .r>div:first-child{min-width:0;flex:1}
+.btop2 .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btop2 .p{flex:none;white-space:nowrap}

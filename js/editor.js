@@ -60,7 +60,9 @@ window.addEventListener('popstate', () => { if (H.skip){ H.skip = false; return;
 })();
 function bindWon(inp, onChange){
   inp.addEventListener('input', () => {
-    const raw = inp.value, n = parseWon(raw);
+    let raw = inp.value; const dg = raw.replace(/\D/g, '');
+    if (dg.length > 12 && /^\s*-?[\d,\s]*$/.test(raw)){ raw = (/^\s*-/.test(raw) ? '-' : '') + dg.slice(0, 12); inp.value = fmtWon(+raw); toast('금액은 1조 원보다 작게 넣어 주세요.'); }   // 12자리까지만
+    const n = parseWon(raw);
     if (/^[\d,]*$/.test(raw.replace(/\s/g, ''))){ const pos = raw.length - inp.selectionStart; inp.value = fmtWon(n); try { inp.setSelectionRange(inp.value.length - pos, inp.value.length - pos); } catch(e){} }
     onChange && onChange(parseWon(inp.value));
   });

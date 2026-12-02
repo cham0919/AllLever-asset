@@ -8,13 +8,15 @@ async function pShareCheck(f, tok){
 }
 async function gDownload(f, tok){
   try {   // 편집 권한 (보기 전용 공유 시트는 앱에서 입력을 막아요) · 휴지통
-    const c = await (await gFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?fields=capabilities(canEdit),trashed,modifiedTime', {cache: 'no-store'}, tok)).json();
+    const c = await (await gFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?fields=capabilities(canEdit),trashed,modifiedTime,name', {cache: 'no-store'}, tok)).json();
     if (c.trashed) throw Object.assign(new Error('시트가 휴지통에 있어요'), {gone: true, status: 404});
     f.ro = c.capabilities?.canEdit === false;
+    if (typeof c.name === 'string' && c.name && c.name !== f.name){ f.name = c.name; gSave(); }   // 드라이브에서 바뀐 이름(새 양식으로 옮긴 파일·직접 바꾼 이름)을 목록·공유 화면에 반영
     if (f.kind === 'p') await pShareCheck(f, tok);   // 개인 시트: 내려받기 생략할 때도 공유 여부는 늘 확인
     // 마지막으로 받은 뒤 시트가 바뀌지 않았고 저장 대기 중인 입력도 없으면, 기기에 있는 데이터를 그대로 써요 (엑셀 변환·내려받기 생략)
     const have = S.meta.source === 'google' && f.year && S.yAll?.[f.year];
-    if (c.modifiedTime && f.mod === c.modifiedTime && have && !S.queue.some(o => o.fileId === f.id)){
+    // 새로고침·'지금 불러오기'를 직접 누르면 늘 새로 받아요: 구글 시트는 고친 뒤 수정 시각이 몇 분 늦게 바뀌어서 예전 값을 보여 줄 수 있어요
+    if (c.modifiedTime && f.mod === c.modifiedTime && have && !syncGoogle.fresh && !S.queue.some(o => o.fileId === f.id)){
       const Y = S.yAll[f.year];   // 개인 시트가 있는 해는 합친 데이터에서 이 파일 몫만 꺼내요 (personal.js)
       if (f.kind === 'p') return Object.assign(unmarkModel(partModel(Y, true)), {__cached: true});
       return Object.assign(hasPersonal(Y) ? partModel(Y, false) : Y, {__cached: true});
@@ -232,10 +234,10 @@ async function gCreate(year){
   } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + e.message); }
 }
 async function gRemove(i){
-  const f = S.gfiles[i]; if (!(await ask('구글 드라이브의 파일은 지워지지 않아요.', {title: `${f.year ? f.year + '년 ' : ''}'${f.name}' 연결을 해제할까요?`, ok: '해제', danger: true}))) return;
+  const f = S.gfiles[i]; if (!(await ask(`'${f.name}' 연결을 해제할까요?`, {ok: '해제', danger: true}))) return;   // 확인 창은 한 문장(디자인 규칙) · 드라이브 파일은 그대로라는 건 해제 뒤 알려 줘요
   S.gfiles.splice(i, 1); gSave();
   if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; saveYears(); scopeRefresh(); setYear(S.year); render(); }
-  syncSheet();
+  syncSheet(); toast('연결을 해제했어요. 드라이브 파일은 그대로예요.');
 }
 async function gSignOut(dry){   // dry === true: 테스트 도구(dev-tools.js) — 확인·진행·완료 화면만, 세션·서버는 건드리지 않아요
   dry = dry === true;

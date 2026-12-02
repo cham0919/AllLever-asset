@@ -61,6 +61,7 @@ function viewAnalysis(){
   const projHit = proj.months != null ? curI + proj.months : null;
   const planNow = plan.at(curI), gap = planNow != null ? cur.net - planNow : null;   // 계획상 지금 순자산과 차이
   const pctDone = Math.min(1, Math.max(0, cur.net / T));
+  const gotT = pts.find(x => x.net >= T);   // 이미 달성한 목표: 달성한 달을 보여 줘요
 
   // 마일스톤
   const nice = v => { const u = v >= 1e9 ? 1e8 : v >= 1e8 ? 5e7 : 1e7; return Math.max(u, Math.round(v / u) * u); };
@@ -87,14 +88,14 @@ function viewAnalysis(){
   <section class="card hero"><div class="label">목표 ${T / 1e8}억까지</div>
     <div class="gtop"><b class="num">${pctPlain(pctDone, 0)}</b><span class="num"><b>${money(cur.net)}</b> / ${S.unit === 'full' ? money(T) : T / 1e8 + '억'}</span></div>
     <div class="prog"><i style="width:${pctDone * 100}%"></i></div>
-    <div class="gwhen"><b>${projHit != null ? `${ymText(projHit)} 달성 예상` : '60년 안에 달성하기 어려워요'}</b></div>
+    <div class="gwhen"><b>${gotT ? `${gotT.y}년 ${gotT.m}월 달성` : projHit != null ? `${ymText(projHit)} 달성 예상` : '60년 안에 달성하기 어려워요'}</b></div>
     <div class="kv grate"><span>연평균 수익률 <small>${inp.prin ? '저축 제외' : '가계부 저축 제외'} · ${inp.rateMonths}개월</small></span><b class="num ${dir(inp.rate)}">${pct(inp.rate, 1)}</b></div>
   </section>
 
   ${gap != null ? `<section class="card gplan"><h3>계획 대비 <small>연 ${+(g.planRate * 100).toFixed(2)}% · 매년 ${money(g.planSave)}</small></h3>
     <div class="gbig num ${gap >= 0 ? 'down' : 'up'}">${money(Math.abs(gap))} ${gap >= 0 ? '앞서요' : '부족해요'}</div>
     <div class="kv"><span>계획상 지금</span><b class="num">${money(planNow)}</b></div>
-    ${plan.hitYear ? `<div class="kv"><span>${T / 1e8}억 달성</span><b class="num">계획 ${plan.hitYear}년 → 예상 ${projHit != null ? idxYM(projHit)[0] + '년' : '-'}</b></div>` : ''}
+    ${plan.hitYear ? `<div class="kv"><span>${T / 1e8}억 달성</span><b class="num">계획 ${plan.hitYear}년 → ${gotT ? `${gotT.y}년 달성` : `예상 ${projHit != null ? idxYM(projHit)[0] + '년' : '-'}`}</b></div>` : ''}
   </section>` : ''}
 
   <section class="card"><h3>순자산 경로</h3>

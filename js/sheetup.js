@@ -34,7 +34,32 @@ const UP3_SHEET = '사용 방법';
 // '사용 방법' 시트 (12/2 개편): B열 짧은 제목 · C열 설명, 묶음마다 색 띠. tools/build_template.py 의 GUIDE 와 글이 같아요(tools/qa/sheetup-checks.js가 비교해요)
 //   [종류, B열, C열, 강조할 글(파란 굵은 글씨)]  종류: title·sub·sp(빈 줄)·head(파란 띠)·warn(주황 띠)·item·witem(주의)·app(앱 이름+소개 · 아이콘 그림은 템플릿에만)·links
 //   A1의 UP3_GUIDE_VER: 이 글·모양으로 쓴 시트인지 표시(글자는 흰색). 다르면 앱이 시트를 통째로 다시 써요(앱이 관리하는 시트)
-const UP3_GUIDE_VER = '안내 3';
+const UP3_GUIDE_VER = '안내 4';   // 12/3: 주의사항 '붙여넣기' 줄 추가
+// 잔액·원금 칸 입력 규칙: 숫자만(빈 칸은 괜찮아요). 템플릿 tools/build_template.py 의 dvN 과 같아요
+const UP3_NUM_RULE = {condition: {type: 'NUMBER_BETWEEN', values: [{userEnteredValue: '-999999999999999'}, {userEnteredValue: '999999999999999'}]}, inputMessage: '숫자만 적어요.', strict: true};
+/* 자산관리 서식 맞추기 (12/3 · tools/build_template.py 와 같은 모양)
+   a0~a1: 자산 줄(0부터, a1 = '▲' 줄) · p0~p1: 원금 줄(p1 = '▲ 원금 표 끝' 줄)
+   - 자산 줄: 첫 줄 서식을 나머지 줄에 복사(예전에 '▲' 서식을 이어받은 줄·다른 글꼴 줄을 맞춰요)
+   - 원금 줄: 템플릿과 같은 글꼴·색·테두리(이전 양식에서 만든 원금 표는 기본 글꼴이었어요)
+   - '▲' 줄: 글꼴·크기·숫자 서식을 줄과 같게(그 위에 행을 넣으면 이 서식을 이어받아요)
+   - 조건부 서식: 이름이 적힌 줄은 입력 칸 색(노랑·파랑 글씨 / 원금 표는 회색·연파랑)으로 */
+const UP3_FONT = 'Malgun Gothic';
+const UP3_RGB = h => ({red: parseInt(h.slice(0, 2), 16) / 255, green: parseInt(h.slice(2, 4), 16) / 255, blue: parseInt(h.slice(4, 6), 16) / 255});
+function up3FmtReqs(sid, a0, a1, p0, p1){
+  const R = [], gr = (r0, r1, c0, c1) => ({sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1});
+  const line = {style: 'SOLID', colorStyle: {rgbColor: UP3_RGB('E5E7EB')}}, box = {top: line, bottom: line, left: line, right: line};
+  const fmt = (range, color, bg, num) => R.push({repeatCell: {range, cell: {userEnteredFormat: {textFormat: {fontFamily: UP3_FONT, fontSize: 10, bold: false, foregroundColorStyle: {rgbColor: UP3_RGB(color)}},
+    ...(bg ? {backgroundColorStyle: {rgbColor: UP3_RGB(bg)}} : {}), borders: box, ...(num ? {numberFormat: {type: 'NUMBER', pattern: '#,##0;-#,##0;"-"'}, horizontalAlignment: 'RIGHT'} : {})}},
+    fields: ['textFormat', 'borders', ...(bg ? ['backgroundColorStyle'] : []), ...(num ? ['numberFormat', 'horizontalAlignment'] : [])].map(k => 'userEnteredFormat.' + k).join(',')}});   // 괄호 묶음(userEnteredFormat(a,b))은 API가 받지 않아요
+  if (a1 - a0 > 1) R.push({copyPaste: {source: gr(a0, a0 + 1, 0, 16), destination: gr(a0 + 1, a1, 0, 16), pasteType: 'PASTE_FORMAT'}});
+  if (p1 > p0){ fmt(gr(p0, p1, 0, 4), '6B7280', 'F3F4F6'); fmt(gr(p0, p1, 4, 16), '0000FF', 'EEF2FF', true); }
+  for (const r of [a1, p1]){ fmt(gr(r, r + 1, 0, 4), '6B7280', 'FFFFFF'); fmt(gr(r, r + 1, 4, 16), '0000FF', 'FFFFFF', true); }
+  const cf = (r0, r1, c0, c1, bg, color) => R.push({addConditionalFormatRule: {index: 0, rule: {ranges: [gr(r0, r1, c0, c1)],
+    booleanRule: {condition: {type: 'CUSTOM_FORMULA', values: [{userEnteredValue: `=AND($C${r0 + 1}<>"",LEFT($A${r0 + 1},1)<>"▲")`}]}, format: {backgroundColorStyle: {rgbColor: UP3_RGB(bg)}, textFormat: {foregroundColorStyle: {rgbColor: UP3_RGB(color)}}}}}}});
+  cf(a0, a1 + 1, 0, 16, 'FFFBEB', '0000FF');
+  cf(p0, p1 + 1, 0, 4, 'F3F4F6', '6B7280'); cf(p0, p1 + 1, 4, 16, 'EEF2FF', '0000FF');
+  return R;
+}
 const UP3_LINKS = [['앱 사이트', 'https://alllever.app'], ['App Store', 'https://apps.apple.com/app/id6829369619'], ['Google Play', 'https://play.google.com/store/apps/details?id=com.alllever.asset']];
 const UP3_GUIDE = [
   ['title', '사용 방법'],
@@ -68,6 +93,7 @@ const UP3_GUIDE = [
   ['witem', '시트·머리글', "시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류'·'1월~12월' 머리글은 바꾸지 마세요."],
   ['witem', "'▲' 줄", "'▲' 줄은 지우지 말고, 새 행은 꼭 그 위에 넣어요. 표 밖에 적은 줄은 합계에 들어가지 않아요."],
   ['witem', '금액', "금액 칸에는 숫자만 적어요. '원'이나 글자를 함께 적으면 계산이 안 돼요."],
+  ['witem', '붙여넣기', "다른 시트에서 복사해 올 땐 '값만 붙여넣기'(Ctrl+Shift+V)를 써요. 그래야 글씨 모양이 표와 같아요."],
   ['witem', '자동 칸', "회색 글씨 칸, '앱이 관리해요' 표시, 숨긴 열(AA~AZ)은 수식이라 고치지 마세요."],
   ['witem', '거래 ID', "'거래 내역'의 ID 칸은 앱이 거래를 찾는 번호예요. 지우거나 바꾸지 마세요."],
   ['witem', '설정', "'설정' 시트의 기준 연도와 양식 버전은 지우지 마세요."],
@@ -308,6 +334,17 @@ function up3HomeReqs(sid, A, L, X, needCol, merges){
       for (const p of P.rows) R.push(rowCells(p.row - 1, PRIN_HELP, prinHelp(p.row, 4)));
     }
   }
+  // 잔액·원금 칸(1~12월): 숫자만 받고(글자를 넣으면 요약 저축이 #VALUE!로 깨져요 · 12/3) 쉼표 서식을 맞춰요
+  const numRange = (r0, r1) => { if (!(r1 > r0)) return;
+    const range = {sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: 4, endColumnIndex: 16};
+    R.push({setDataValidation: {range, rule: UP3_NUM_RULE}},
+      {repeatCell: {range, cell: {userEnteredFormat: {numberFormat: {type: 'NUMBER', pattern: '#,##0;-#,##0;"-"'}}}, fields: 'userEnteredFormat.numberFormat'}}); };
+  // 템플릿으로 만든 시트(홈 분류 칸이 이미 있음)는 템플릿에 이미 있어요 → 옮길 때(needCol)만. 두 번 넣으면 조건부 서식이 겹쳐요
+  // '▲' 줄까지 넣어요: 그 위에 새 행을 넣으면 '▲' 줄 규칙·서식을 이어받아요
+  if (needCol && L.col[1] === 4) numRange(hdr + 1, L.ins);
+  if (needCol && P && P.col[1] === 4) numRange(P.rows.length ? P.rows[0].row - 1 : P.end - 1, P.end);
+  // 서식 맞추기(12/3): 엑셀·시트에서 '▲' 위에 행을 넣거나 앱이 줄을 더해도 다른 줄과 같은 글씨·색으로 보이게
+  if (needCol && L.col[1] === 4 && P && P.col[1] === 4) R.push(...up3FmtReqs(sid, hdr + 1, L.ins - 1, P.rows.length ? P.rows[0].row - 1 : P.end - 1, P.end - 1));
   // 요약 10줄
   const s0 = (A || []).findIndex(r => str((r || [])[0]) === '요약');
   const lab = t2 => { if (s0 < 0) return -1; const k = A.slice(s0 + 1).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === t2); return k < 0 ? -1 : s0 + 1 + k; };

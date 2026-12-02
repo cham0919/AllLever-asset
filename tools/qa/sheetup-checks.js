@@ -94,6 +94,7 @@ const { chromium } = require('playwright');
       S.meta.source = 'google'; S.queue = [];
       const M = S.years[2026]; M.fmt = 1; delete M.movedTo; M.assets = [{big: '유동자산', mid: '저축', small: '현금', v: [100, ...Array(11).fill(null)]}, {big: '유동자산', mid: '투자', small: '주식계좌1', v: [200, ...Array(11).fill(null)]}];
       S.gfiles = [{id: 'OLD2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}];
+      const B0 = JSON.parse(JSON.stringify(M));   // 시트(예전 파일)에 있는 데이터
       globalThis.gToken = async () => 'tok';
       globalThis.upDrive = async (path, opt = {}) => { calls.push([path, opt.method || 'GET', opt.body || '']);
         const id = decodeURIComponent(path.split(/[/?]/)[0]);
@@ -101,15 +102,17 @@ const { chromium } = require('playwright');
         if (/\/permissions\?fields/.test(path)) return json({permissions: mode === 'shared' ? [{role: 'owner', type: 'user', emailAddress: 'me@x.com'}, {role: 'writer', type: 'user', emailAddress: 'b@x.com'}] : mode === 'link' ? [{role: 'owner', type: 'user'}, {role: 'reader', type: 'anyone'}] : [{role: 'owner', type: 'user'}]});
         if (/\/permissions\?/.test(path)) return json({id: 'perm1'});
         if (/\/copy/.test(path)){ const nid = 'NEW2026xxxxxxxxxxxxxxxx'; store[nid] = JSON.parse(JSON.stringify(store[id])); return json({id: nid, name: JSON.parse(opt.body).name, mimeType: MIME_SHEET}); }
-        if (/appProperties/.test(path)) return json({name: '가계부_2026', parents: ['FOLDERxxxxxxxx'], appProperties: {ha0: 'abc123', 'x.zzz': 'nope', 'n.Ab12Cd': '민지', 'i.codeAAAAAAAAAAAAAAAA': 'tag'}});
+        if (/fields=modifiedTime$/.test(path)) return json(mode === 'moved' ? {modifiedTime: '2026-12-02T06:00:01Z'} : {modifiedTime: '2026-12-02T06:00:00Z'});
+        if (/appProperties/.test(path)) return json({modifiedTime: '2026-12-02T06:00:00Z', name: '가계부_2026', parents: ['FOLDERxxxxxxxx'], appProperties: {ha0: 'abc123', 'x.zzz': 'nope', 'n.Ab12Cd': '민지', 'i.codeAAAAAAAAAAAAAAAA': 'tag'}});
         return json({});
       };
       globalThis.setProps = async (files, props) => { calls.push(['props', files.map(f => f.id).join(), JSON.stringify(props)]); };
       globalThis.nyProps = async () => null;
       globalThis.readRanges = async (id, R) => R.map(r => /설정/.test(r) ? store[id].St : store[id].A).map(x => x.map(r => [...r]));
-      globalThis.writeCells = async (id, data) => { for (const d of data){ const sh = /설정/.test(d.range) ? store[id].St : store[id].A, m = /!([A-Z])(\d+)/.exec(d.range), c = m[1].charCodeAt(0) - 65, r0 = +m[2] - 1;
+      globalThis.writeCells = async (id, data) => { if (mode === 'edit') M.assets[0].v[0] = 555;   // 옮기는 중 사용자가 앱에서 잔액을 고침(화면 데이터만 바뀌고 저장은 대기)
+        for (const d of data){ const sh = /설정/.test(d.range) ? store[id].St : store[id].A, m = /!([A-Z])(\d+)/.exec(d.range), c = m[1].charCodeAt(0) - 65, r0 = +m[2] - 1;
         d.values.forEach((row, i) => { while (sh.length <= r0 + i) sh.push([]); row.forEach((v, j) => { sh[r0 + i][c + j] = evalF(sh, v); }); }); } };
-      globalThis.gDownload = async f => { const s = store[f.id], N = JSON.parse(JSON.stringify(M)); N.fmt = sheetFmt(s.St, s.A); if (mode === 'diff') N.assets[0].v[0] = 999; return N; };
+      globalThis.gDownload = async f => { const s = store[f.id], N = JSON.parse(JSON.stringify(B0)); N.fmt = sheetFmt(s.St, s.A); if (mode === 'diff') N.assets[0].v[0] = 999; return N; };
       const f = S.gfiles[0]; let err = null, r = null;
       try { r = await sheetUp(f, 'tok'); } catch(e){ err = e.message; }
       const nw = store['NEW2026xxxxxxxxxxxxxxxx'], old = store['OLD2026xxxxxxxxxxxxxxxx'];
@@ -135,6 +138,11 @@ const { chromium } = require('playwright');
   if (!/n\.Ab12Cd/.test(ok4.props[0] || '') === false) P('혼자 쓰는 시트에 이름표를 옮김 ' + ok4.props[0]); else OK('혼자 쓰는 시트는 숨김·홈 분류 표시만 옮겨요');
   const ln = await run4('link');
   if (ln.r || ln.copied || ln.fid !== 'OLD2026xxxxxxxxxxxxxxxx') P('링크 공개 시트 ' + JSON.stringify(ln)); else OK('링크 공개·도메인 공유가 있는 시트는 옮기지 않아요(공유 범위를 넓히지 않게)');
+
+  const ed = await run4('edit');
+  if (ed.err || ed.fid !== 'NEW2026xxxxxxxxxxxxxxxx' || ed.trashed) P('옮기는 중 앱에서 수정 ' + JSON.stringify(ed)); else OK('옮기는 중에 앱에서 고쳐도: 시작할 때 데이터로 비교해 옮기기는 그대로 끝나요(고친 값은 저장 대기 → 새 파일로)');
+  const mv = await run4('moved');
+  if (!mv.err || mv.fid !== 'OLD2026xxxxxxxxxxxxxxxx' || !mv.trashed || mv.renamed) P('옮기는 중 예전 파일이 바뀜 ' + JSON.stringify(mv)); else OK('옮기는 중에 예전 파일이 바뀌면(다른 기기·시트 직접 수정): 복사본은 휴지통, 예전 파일 그대로, 다음에 다시 (' + mv.err + ')');
 
   // ── 5) 다른 기기: 새 파일로 따라가기 ──
   const c5 = await ev(async () => {

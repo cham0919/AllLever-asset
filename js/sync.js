@@ -450,6 +450,7 @@ function openPending(){
 // 앱을 연 뒤: 내 시트(공유받은 시트 말고)의 '중분류 표'에 빠진 중분류를 채워요. 파일마다 하루 한 번만 확인해요 (12/1)
 async function midFixAuto(){
   if (S.meta.source !== 'google' || !navigator.onLine) return;
+  if ((typeof upBusy !== 'undefined' && upBusy) || (typeof upLock !== 'undefined' && upLock.size)) return;   // 시트를 새 양식으로 옮기는 중엔 예전 파일을 건드리지 않아요
   const seen = LS.get('midFix', {}) || {}, now = Date.now();
   const files = S.gfiles.filter(f => f.year && (f.mime || MIME_SHEET) === MIME_SHEET && !f.ro && !f.gone && !f.newer && !(typeof isJoinedFile === 'function' && isJoinedFile(f.id)) && now - (seen[f.id] || 0) > 864e5);
   if (!files.length) return;

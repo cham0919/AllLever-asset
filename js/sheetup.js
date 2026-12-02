@@ -39,12 +39,13 @@ function upSame(M, N){
   return true;
 }
 async function sheetUp(f, tok){
-  const M = S.years[f.year];
+  // 옮기는 동안 앱에서 고친 값이 비교에 섞이지 않게, 시작할 때의 데이터를 따로 떠 둬요 (12/2 · 예전에는 그때마다 옮기기가 실패했어요)
+  const M = JSON.parse(JSON.stringify(S.years[f.year]));
   // 공유: 사람(user)에게 준 권한만 새 파일에 그대로 다시 줘요. 링크 공개·도메인·그룹 공유는 옮기지 않아요(범위를 넓히지 않게)
   const pj = await (await upDrive(`${upEnc(f.id)}/permissions?fields=permissions(type,role,emailAddress)`, {cache: 'no-store'}, tok)).json();
   const others = (pj.permissions || []).filter(p => p.role !== 'owner');
   if (others.some(p => p.type !== 'user' || !p.emailAddress || !['writer', 'reader', 'commenter'].includes(p.role))) return null;
-  const meta = await (await upDrive(`${upEnc(f.id)}?fields=name,parents,appProperties`, {cache: 'no-store'}, tok)).json();
+  const meta = await (await upDrive(`${upEnc(f.id)}?fields=name,parents,appProperties,modifiedTime`, {cache: 'no-store'}, tok)).json();
   const name = String(meta.name || f.name || `가계부_${f.year}`).slice(0, 180);
   upLock.add(f.id);
   let nf = null, switched = false;
@@ -79,6 +80,9 @@ async function sheetUp(f, tok){
       const q = new URLSearchParams({sendNotificationEmail: 'false', fields: 'id'});
       await upDrive(`${upEnc(nf.id)}/permissions?` + q, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({type: 'user', role: p.role, emailAddress: p.emailAddress})}, tok);
     }
+    // 4-3) 복사한 뒤 예전 파일이 바뀌었으면(다른 기기·공유한 사람·시트에서 직접 고침) 그 내용이 새 파일에 없어요 → 옮기지 않고 다음에 다시 (12/2)
+    const now = await (await upDrive(`${upEnc(f.id)}?fields=modifiedTime`, {cache: 'no-store'}, tok)).json();
+    if ((now.modifiedTime || null) !== (meta.modifiedTime || null)) throw new Error('옮기는 동안 예전 시트가 바뀌었어요. 다음에 다시 옮겨요');
     // 5) 연결 바꾸기 (저장 대기 중인 입력도 새 파일로)
     const old = {id: f.id, name};
     f.id = nf.id; f.name = nf.name || name; delete f.mod; delete f.path; gSave(); switched = true;

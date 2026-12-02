@@ -5,8 +5,8 @@ const { chromium } = require('playwright'); const fs = require('fs');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({viewport: {width: 390, height: 800}});
   const errs = [], PR = [], OKS = [], P = m => PR.push(m), OK = m => OKS.push(m); p.on('pageerror', e => errs.push(e.message));
-  // 12/1: 이 앱은 양식 2까지 고쳐요. '더 새 양식'은 양식 3 시트(tools/qa/fixtures/sheet-v3.xlsx = 템플릿의 양식 버전만 3)로 흉내 내요
-  const v2 = fs.readFileSync(process.argv[2] || 'tools/qa/fixtures/sheet-v3.xlsx'), v1 = fs.readFileSync('demo.xlsx');
+  // 12/2: 이 앱은 양식 3까지 고쳐요. '더 새 양식'은 양식 4 시트(tools/qa/fixtures/sheet-v4.xlsx = 템플릿의 양식 버전만 4)로 흉내 내요
+  const v2 = fs.readFileSync(process.argv[2] || 'tools/qa/fixtures/sheet-v4.xlsx'), v1 = fs.readFileSync('demo.xlsx');
   let mode = 'v2'; const writes = [];
   await p.route('https://www.googleapis.com/**', r => {
     const u = r.request().url();
@@ -18,7 +18,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
     const u = r.request().url(), m = r.request().method();
     if (m !== 'GET'){ writes.push(u); return r.fulfill({status: 200, contentType: 'application/json', body: '{}'}); }
     if (u.includes('values:batchGet') && decodeURIComponent(u).includes("'설정'!A1:H20"))
-      return r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({valueRanges: [{values: [['기준 연도', 2026, '양식 버전', mode === 'v2' ? 3 : 2]]}, {values: [['대분류']]}]})});
+      return r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({valueRanges: [{values: [['기준 연도', 2026, '양식 버전', mode === 'v2' ? 4 : 3]]}, {values: [['대분류']]}]})});
     return r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({valueRanges: [{values: []}]})});
   });
   await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(600);
@@ -26,9 +26,9 @@ const { chromium } = require('playwright'); const fs = require('fs');
   // 1) 양식 판단
   const f = await p.evaluate(async () => { await xlsxReady();
     const get = async u => parseWorkbook(await (await fetch(u)).arrayBuffer()).fmt;
-    return {demo: await get('demo.xlsx'), tpl: await get('template.xlsx'), v2: await get('tools/qa/fixtures/sheet-v3.xlsx'),
+    return {demo: await get('demo.xlsx'), tpl: await get('template.xlsx'), v2: await get('tools/qa/fixtures/sheet-v4.xlsx'),
       noMark: sheetFmt([['기준 연도', 2026]], [['대분류'], ['투자 원금']]), v1rows: sheetFmt([['기준 연도', 2026]], [['대분류'], ['요약']]), max: SHEET_FMT}; });
-  if (f.demo !== 2 || f.tpl !== 2 || f.v2 !== 3 || f.noMark !== 2 || f.v1rows !== 1 || f.max !== 2) P('양식 판단 ' + JSON.stringify(f)); else OK('양식 판단: 지금 템플릿·예시 = 2, 더 새 양식 = 3, 양식 버전 칸을 지워도 투자 원금 표로 2');
+  if (f.demo !== 2 || f.tpl !== 3 || f.v2 !== 4 || f.noMark !== 2 || f.v1rows !== 1 || f.max !== 3) P('양식 판단 ' + JSON.stringify(f)); else OK('양식 판단: 지금 템플릿 = 3, 예시 = 2, 더 새 양식 = 4, 양식 버전 칸을 지워도 투자 원금 표로 2');
   // 2) 새 양식 시트를 받으면: 입력 막힘 + 안내 + 목록 표시
   await p.evaluate(async () => { S.gfiles = [{id: 'f1', name: 'v2', mime: MIME_SHEET}]; gSave(); gToken = async () => 'tok'; S.guser = 'qa@example.com'; await syncGoogle(false); });
   await p.waitForTimeout(800);

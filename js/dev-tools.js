@@ -30,7 +30,7 @@ function devSandbox(){
   wrap('serverToken', async () => { throw DEV_BLOCK(); });
   wrap('gToken', async () => { if (DEV.tok) return DEV.tok; throw DEV_BLOCK(); });
   wrap('gDownload', async f => { if (DEV.dl) return DEV.dl(f); throw DEV_BLOCK(); });
-  for (const n of ['syncGoogle', 'flushQueue', 'nextYearAuto', 'nyFillAuto', 'midFixAuto', 'sheetUpAuto', 'shareWatch', 'metaFlush', 'metaLoad', 'noticeFetch',
+  for (const n of ['syncGoogle', 'flushQueue', 'nextYearAuto', 'nyFillAuto', 'sheetUpAuto', 'shareWatch', 'metaFlush', 'metaLoad', 'noticeFetch',
     'persistNow', 'persistSoon', 'sidSet', 'sidDel', 'notiSchedule', 'notiSoon', 'widgetPush']) wrap(n, async () => {});
   wrap('sidGet', async () => null);
   devBanner();

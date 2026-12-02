@@ -17,7 +17,7 @@ const upLock = new Set();
 const upEnc = id => encodeURIComponent(id);
 function upDrive(path, opt, tok){ return drive(path, opt, tok); }   // 드라이브 API (점검에서 바꿔 끼워요)
 const upTargets = () => S.gfiles.filter(f => f.year && (f.mime || MIME_SHEET) === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id) && f.kind !== 'p'
-  && S.years?.[f.year] && (S.years[f.year].fmt || 1) < 2 && !S.years[f.year].movedTo);
+  && S.years?.[f.year] && (S.years[f.year].fmt || 1) < SHEET_FMT && !S.years[f.year].movedTo);
 // '설정'에서 '기준 연도' 줄의 C열부터 vals를 적을 빈칸을 찾아요(없으면 1~10행 중 C열부터 빈 줄)
 function upFreeCells(St, vals){
   const col = i => String.fromCharCode(67 + i), empty = r => vals.every((_, i) => str((St[r] || [])[2 + i]) === '');
@@ -25,6 +25,104 @@ function upFreeCells(St, vals){
   const cand = [yr, ...Array.from({length: 10}, (_, i) => i)].filter(r => r >= 0);
   const r = cand.find(empty); if (r == null) return null;
   return {range: `'설정'!C${r + 1}:${col(vals.length - 1)}${r + 1}`, values: [vals]};
+}
+/* ───────── 양식 3 (12/2): 맨 앞 '사용 방법' 시트 · '설정'의 '자산 분류' 표(와 오른쪽 사용 방법 글) 없앰 · '자산관리' '중분류 합계' 표 없앰
+   데이터 칸(가계부·거래·잔액·원금)은 건드리지 않아요. 구글 시트 batchUpdate 한 번(전부 되거나 전부 안 되거나) + 양식 버전 쓰기.
+   여러 번 해도 같은 결과예요(이미 있으면 건너뜀). 글은 tools/build_template.py 의 GUIDE·BUD_NOTE 와 같아요. */
+const UP3_SHEET = '사용 방법', UP3_NOTE = '새 항목은 표 맨 아래 빈 칸에 추가하세요.';
+const UP3_GUIDE = [
+  ['사용 방법', 'title'],
+  ['엑셀(시트)로 쓸 때', 'head'],
+  ["가계부: 'N월' 시트 오른쪽 '거래 내역'에 날짜(일)·구분·항목·금액을 적으면 요약·달력·항목별 합계가 자동으로 계산돼요.", ''],
+  ["가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ''],
+  ["새 가계부 항목은 '설정' 시트 '가계부 항목' 표 맨 아래 빈 칸에도 적어 두면 드롭다운에 나와요.", ''],
+  ["저축은 가계부에 '저축' 구분으로 적어요. 남은 돈 = 수입 − 지출 − 저축.", ''],
+  ["자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ''],
+  ["자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요.", ''],
+  ["투자 원금: '자산관리' 아래 '투자 원금' 표에 증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.", ''],
+  ['머니머슬 앱과 함께 쓸 때', 'head'],
+  ['앱에서 입력한 내용은 이 시트에 저장되고, 시트에서 고친 내용은 앱에서 새로고침하면 반영돼요.', ''],
+  ["앱은 시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류' 머리글, '▲' 줄을 기준으로 읽어요. 이름과 머리글은 바꾸지 마세요.", ''],
+  ["'설정' 시트의 '양식 버전' 칸은 지우지 마세요.", ''],
+];
+// '자산관리'의 중분류 합계 표: 머리글(대분류·중분류·빈칸·1월…) 줄부터 대분류 줄들, 안내 한 줄('중분류를 새로…'), 그 뒤 빈 줄까지 (0부터 센 행)
+function up3MidTable(A){
+  const h = (A || []).findIndex(r => str((r || [])[0]) === '대분류' && str((r || [])[1]) === '중분류' && str((r || [])[2]) === '' && /^1월$/.test(str((r || [])[3]))); if (h < 0) return null;
+  let i = h + 1; while (i < A.length && BIGS.includes(str((A[i] || [])[0]))) i++;
+  const last = i - 1;
+  if (i < A.length && str((A[i] || [])[0]).startsWith('중분류를 새로')) i++;
+  if (i < A.length && !(A[i] || []).some(c => str(c) !== '') && str((A[i + 1] || [])[0]) !== '') i++;   // 다음 표 앞 빈 줄 하나 (두 줄 띄움 → 한 줄)
+  return {h, last, end: i};
+}
+// 요청 목록 만들기 (점검에서 확인할 수 있게 따로)
+function up3Requests(meta, St, A){
+  const sh = Object.fromEntries((meta.sheets || []).map(x => [x.properties.title, x])), reqs = [];
+  const col = t => ({...t, textFormat: {...(t.textFormat || {})}});
+  if (!sh[UP3_SHEET]){
+    const used = new Set((meta.sheets || []).map(x => x.properties.sheetId)); let gid = 7300001; while (used.has(gid)) gid++;
+    reqs.push({addSheet: {properties: {sheetId: gid, title: UP3_SHEET, index: 0, gridProperties: {rowCount: 40, columnCount: 4, hideGridlines: true}}}});
+    reqs.push({updateDimensionProperties: {range: {sheetId: gid, dimension: 'COLUMNS', startIndex: 0, endIndex: 1}, properties: {pixelSize: 900}, fields: 'pixelSize'}});
+    const rows = []; for (const [t, k] of UP3_GUIDE){ if (k === 'head') rows.push({values: [{}]});
+      rows.push({values: [{userEnteredValue: {stringValue: t}, userEnteredFormat: col({textFormat: {bold: k !== '', fontSize: k === 'title' ? 16 : k === 'head' ? 12 : 10}})}]}); }
+    reqs.push({updateCells: {start: {sheetId: gid, rowIndex: 0, columnIndex: 0}, rows, fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
+  }
+  const ss = sh['설정'];
+  if (ss){
+    const g = ss.properties.gridProperties || {}, sid = ss.properties.sheetId, rc = g.rowCount || 1000, cc = g.columnCount || 26;
+    const r0 = Math.max(5, (St || []).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === '가계부항목'));   // '가계부 항목' 줄부터 (보통 6행)
+    if (cc > 4 && (St || []).slice(r0).some(r => (r || []).slice(4).some(c => str(c) !== ''))){   // E열부터 오른쪽(자산 분류 표·사용 방법 글)을 비워요. 4행(양식 버전 등)은 그대로
+      reqs.push({unmergeCells: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: rc, startColumnIndex: 4, endColumnIndex: cc}}});
+      reqs.push({updateCells: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: rc, startColumnIndex: 4, endColumnIndex: cc}, fields: 'userEnteredValue,userEnteredFormat,dataValidation,note'}});
+    }
+    if (r0 >= 0 && str(((St || [])[r0] || [])[2]) === '')
+      reqs.push({updateCells: {start: {sheetId: sid, rowIndex: r0, columnIndex: 2}, rows: [{values: [{userEnteredValue: {stringValue: UP3_NOTE}, userEnteredFormat: {textFormat: {fontSize: 9, foregroundColor: {red: 0.42, green: 0.45, blue: 0.5}}}}]}], fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
+  }
+  const as = sh['자산관리'], T = up3MidTable(A);
+  if (as && T){
+    const sid = as.properties.sheetId, hit = src => (src.sheetId == null || src.sheetId === sid) && src.startRowIndex <= T.last && (src.endRowIndex ?? src.startRowIndex + 1) > T.h;
+    const old = (as.charts || []).filter(c => { const b = c.spec?.basicChart; if (!b) return /중분류/.test(c.spec?.title || '');
+      return [...(b.series || []).map(x => x.series), ...(b.domains || []).map(x => x.domain)].some(d => (d?.sourceRange?.sources || []).some(hit)) || /중분류/.test(c.spec?.title || ''); });
+    for (const c of old) reqs.push({deleteEmbeddedObject: {objectId: c.chartId}});
+    reqs.push({deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: T.h, endIndex: T.end}}});
+    // '자산 구성 변화' 그래프를 요약 표의 유동자산·비유동자산 합계로 다시 (지운 그래프 자리에)
+    const L = locateAsset(A), lab = t => A.findIndex(r => str((r || [])[0]).replace(/\s/g, '') === t);
+    const r1 = lab('유동자산합계'), r2 = lab('비유동자산합계'), mc = L ? Object.keys(L.col).map(Number) : [];
+    if (old.length && L && r1 >= 0 && r2 >= 0 && r1 < T.h && r2 < T.h && mc.length === 12){
+      const c0 = L.col[1], c1 = L.col[12] + 1, hdr = A.findIndex(r => str((r || [])[0]) === '대분류');
+      const src = r => ({sourceRange: {sources: [{sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: c0, endColumnIndex: c1}]}});   // 구글은 범위를 이어 붙인 계열을 받지 않아요 → 월 칸만 (다른 그래프와 같은 방식)
+      const pos = old[0].position?.overlayPosition ? {overlayPosition: old[0].position.overlayPosition} : {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: hdr + 20, columnIndex: 16}}};
+      reqs.push({addChart: {chart: {position: pos, spec: {title: '자산 구성 변화 (유동자산 · 비유동자산)', basicChart: {chartType: 'COLUMN', stackedType: 'STACKED', legendPosition: 'NO_LEGEND', headerCount: 0,
+        axis: [{position: 'BOTTOM_AXIS'}, {position: 'LEFT_AXIS'}],
+        domains: [{domain: {sourceRange: {sources: [{sheetId: sid, startRowIndex: hdr, endRowIndex: hdr + 1, startColumnIndex: c0, endColumnIndex: c1}]}}}],
+        series: [{series: src(r1), targetAxis: 'LEFT_AXIS'}, {series: src(r2), targetAxis: 'LEFT_AXIS'}]}}}}});
+    }
+  }
+  return reqs;
+}
+async function up3Apply(id, tok){
+  const meta = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=${encodeURIComponent('sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount)),charts(chartId,spec(title,basicChart(domains,series)),position))')}`, {cache: 'no-store'}, tok)).json();
+  const [St, A] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:O600`], tok);
+  const reqs = up3Requests(meta, St, A);
+  if (reqs.length) await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests: reqs})}, tok);
+  delete sheetIds[id];   // 시트 목록이 바뀌었어요(새로 읽게)
+  // 양식 버전: 이미 있는 칸이면 그 옆 값을, 없으면 빈칸에
+  const vr = (St || []).findIndex(r => (r || []).some(c => str(c).replace(/\s/g, '') === '양식버전'));
+  if (vr >= 0){ const ci = St[vr].findIndex(c => str(c).replace(/\s/g, '') === '양식버전') + 1;
+    if (toNum(St[vr][ci]) !== SHEET_FMT) await writeCells(id, [{range: `'설정'!${colL(ci)}${vr + 1}`, values: [[SHEET_FMT]]}], tok); }
+  else { const ver = upFreeCells(St, ['양식 버전', SHEET_FMT]); if (!ver) throw new Error("'설정' 시트에 양식 버전을 적을 칸이 없어요"); await writeCells(id, [ver], tok); }
+}
+// 양식 2 → 3: 같은 파일에서 바꿔요(데이터 칸은 그대로라 복사하지 않아요). 공유 중인 시트도 그대로(권한 변화 없음)
+async function sheetUpInPlace(f, tok, step = () => {}){
+  const M = JSON.parse(JSON.stringify(S.years[f.year]));
+  upLock.add(f.id);
+  try {
+    step(1); await up3Apply(f.id, tok);
+    step(2); const N = await gDownload({id: f.id, mime: MIME_SHEET, name: f.name}, tok);
+    if ((N.fmt || 1) !== SHEET_FMT) throw new Error('새 양식으로 바뀌지 않았어요');
+    if (!upSame(M, N)) console.warn('sheet up3: 데이터가 그새 바뀌었어요(다른 기기·시트에서 고침)');
+    step(3);
+    return {y: f.year, name: f.name, inPlace: true};
+  } finally { upLock.delete(f.id); }
 }
 // 예전 데이터(M)와 복사본(N)이 같은지: 자산 이름·잔액, 달마다 가계부 항목·예산·세부분류, 거래, 반복 거래
 function upSame(M, N){
@@ -48,7 +146,8 @@ async function sheetUp(f, tok, step = () => {}){
   if (others.some(p => p.type !== 'user' || !p.emailAddress || !['writer', 'reader', 'commenter'].includes(p.role))) return null;
   const meta = await (await upDrive(`${upEnc(f.id)}?fields=name,parents,appProperties,modifiedTime`, {cache: 'no-store'}, tok)).json();
   const name = String(meta.name || f.name || `가계부_${f.year}`).slice(0, 180);
-  upLock.add(f.id);
+  const oldId = f.id;   // 옮기면 f.id가 새 파일로 바뀌어요 → 잠금은 처음 id로 풀어야 해요 (12/2: 예전에는 예전 파일 잠금이 남아 앱을 다시 켤 때까지 저장이 멈췄어요)
+  upLock.add(oldId);
   let nf = null, switched = false;
   try {
     step(1);
@@ -67,6 +166,7 @@ async function sheetUp(f, tok, step = () => {}){
     const rows = [['투자 원금', '', '', '증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.'], ['대분류', '중분류', '소분류', ...months],
       ...L.rows.map(r => prinRefs(r.row)), ['▲ 원금 표 끝 (앱이 관리해요)']];
     await writeCells(nf.id, [ver, {range: `'자산관리'!A${PT}:O${PT + rows.length - 1}`, values: rows.map(r => [...r, ...Array(15 - r.length).fill('')])}], tok, 'USER_ENTERED');
+    await up3Apply(nf.id, tok);   // 양식 3: 사용 방법 시트 · 설정 정리 · 중분류 합계 표 없앰
     // 3) 앱 표시(숨긴 항목·홈 분류)
     // 공유한 시트면 이름표(n.)·연결 표시(j.)·다음 해 초대(x.)도 옮겨요. 일회용 초대 코드(i.)는 예전 파일에만 두어요(그 링크로 들어오면 예전 파일 → 새 파일로 따라와요)
     const keep = others.length ? /^((hb|ha|mh)\d|[nj]\.[A-Za-z0-9]{6}|x\.[A-Za-z0-9]{6}|nx\.\d{4})$/ : /^(hb|ha|mh)\d$/;
@@ -100,7 +200,7 @@ async function sheetUp(f, tok, step = () => {}){
   } catch(e){
     if (nf?.id && !switched) try { await upDrive(upEnc(nf.id), {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({trashed: true})}, tok); LS.set('upJob', null); } catch(_){}
     throw e;
-  } finally { upLock.delete(f.id); if (nf?.id) upLock.delete(nf.id); }
+  } finally { upLock.delete(oldId); if (nf?.id) upLock.delete(nf.id); }
 }
 // 예전 파일 표시: '설정'에 양식 버전 2·새 양식 파일, 이름 끝 '(이전 양식)', 작년 시트의 '다음 해 시트' 표시도 새 파일로. 다 됐으면 true
 async function upMarkOld(oldId, nfId, name, year, tok){
@@ -127,8 +227,10 @@ async function upRecover(tok){
 }
 // 로딩창(12/2): 앱을 열자마자 띄워요. 최신 내용 받기 → 복사 → 확인 → 연결, '앱을 끄지 마세요'
 const UP_STEPS = ['최신 내용을 받는 중', '시트를 복사하는 중', '옮긴 내용을 확인하는 중', '새 시트로 연결하는 중'];
-function upBusyShow(n){
-  busy('시트를 새 양식으로 바꾸는 중이에요', `${UP_STEPS[n - 1]} (${n}/${UP_STEPS.length})`);
+const UP_STEPS_IN = ['최신 내용을 받는 중', '시트 구성을 바꾸는 중', '바뀐 내용을 확인하는 중', '마무리하는 중'];   // 양식 2 → 3 (같은 파일)
+function upBusyShow(n, inPlace = false){
+  const L = inPlace ? UP_STEPS_IN : UP_STEPS;
+  busy('시트를 새 양식으로 바꾸는 중이에요', `${L[n - 1]} (${n}/${L.length})`);
   const box = $('#busy .box'); if (!box) return;
   let bar = box.querySelector('.up-bar');
   if (!bar){ box.insertAdjacentHTML('beforeend', `<div class="up-bar" aria-hidden="true">${'<i></i>'.repeat(UP_STEPS.length)}</div><div class="up-warn">끝날 때까지 앱을 끄지 마세요</div>`); bar = box.querySelector('.up-bar'); }
@@ -163,7 +265,8 @@ async function sheetUpAuto(launch = false){
       if (S.queue.some(o => o.fileId === f.id)) continue;   // 저장 대기 중인 입력이 있으면 저장된 뒤에
       upTried.add(f.id);
       let shown = false;
-      try { const r = await sheetUp(f, tok, n => { shown = true; upBusyShow(n + 1); }); if (r) done.push(r); }
+      const inPlace = (S.years[f.year]?.fmt || 1) >= 2, run = inPlace ? sheetUpInPlace : sheetUp;
+      try { const r = await run(f, tok, n => { shown = true; upBusyShow(n + 1, inPlace); }); if (r) done.push(r); }
       catch(e){ console.warn('sheet up', f.year, e?.message); if (shown) failed++; }
       finally { if (shown && !launch) upBusyHide(); }
     }

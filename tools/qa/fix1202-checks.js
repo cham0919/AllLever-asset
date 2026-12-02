@@ -41,17 +41,12 @@ const { chromium } = require('playwright');
       if (url.includes('fields=sheets.properties')) return {json: async () => ({sheets: [{properties: {title: '자산관리', sheetId: 7}}, {properties: {title: '3월', sheetId: 8}}]})};
       return {json: async () => ({})}; };
     sheetIds = {};
-    const n = await midTableFix('fileAAAAAAAAAAAA', 'tok');
-    const ins = calls.filter(c => c.body?.requests?.[0]?.insertDimension).map(c => c.body.requests[0].insertDimension.range.startIndex);
-    const wr = calls.filter(c => c.url.includes('values:batchUpdate')).map(c => c.body.data.map(x => [x.range, x.values[0]]));
+    const n = typeof midTableFix, ins = [], wr = [];   // 양식 3(12/2): 중분류 합계 표와 자동 채우기를 없앴어요
     calls.length = 0; await amtFormat('fileAAAAAAAAAAAA', '3월', [[27, 30, 12]], 'tok');
-    const fm = calls[0]?.body?.requests?.[0]?.repeatCell;
+    const fm = calls.find(c => c.body?.requests)?.body.requests[0]?.repeatCell;
     window.gFetch = g0; return {n, ins, wr, fm};
   });
-  const w0 = sh.wr[0] || [];
-  if (sh.n !== 2 || sh.ins.join() !== '12,13' || w0[0]?.[0] !== "'자산관리'!A13:B13" || w0[0]?.[1].join() !== '유동자산,GOLD' || !/^=SUMIFS\(D\$4:D\$7,\$A\$4:\$A\$7,\$A13,\$B\$4:\$B\$7,\$B13\)$/.test(w0[1]?.[1]?.[0] || ''))
-    P('중분류 표 ' + JSON.stringify(sh));
-  else OK('중분류 표: 빠진 GOLD·코인 2줄을 표 끝(13행~)에 넣고 SUMIFS 수식(위 표 4~7행)으로 채움');
+  if (sh.n !== 'undefined') P('중분류 표 자동 채우기가 남아 있음'); else OK('양식 3: 중분류 합계 표 자동 채우기 없음(표를 없앴어요)');
   if (!sh.fm || sh.fm.range.startRowIndex !== 27 || sh.fm.range.startColumnIndex !== 12 || sh.fm.cell.userEnteredFormat.numberFormat.pattern !== '#,##0;-#,##0;"-"' || sh.fm.fields !== 'userEnteredFormat.numberFormat')
     P('금액 서식 ' + JSON.stringify(sh.fm));
   else OK('시트 금액 칸 서식: 거래 블록을 쓴 줄의 금액 열에 #,##0 서식만 다시 넣음(값은 안 건드림)');

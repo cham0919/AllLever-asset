@@ -119,32 +119,6 @@ function locatePrin(V){
     rows.push({row: i + 1, big: b, mid: str(r[1]), small: str(r[2]), r}); }
   return end && col[1] != null ? {rows, col, end} : null;
 }
-// 시트 '자산관리'의 '중분류 표'(요약 아래, 대분류·중분류·(빈칸)·1월~12월 SUMIFS): 위 표에 있는 중분류가 빠져 있으면 표 끝에 줄을 넣어요 (12/1)
-// 표를 못 찾으면(직접 지운 시트 등) 아무것도 안 해요. 실패해도 저장에는 영향 없어요.
-function locateMidTable(V){
-  const h = (V || []).findIndex(r => str((r || [])[0]) === '대분류' && str((r || [])[1]) === '중분류' && str((r || [])[2]) === ''); if (h < 0) return null;
-  const col = {}; (V[h] || []).forEach((c, i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) col[+mm[1]] = i; });
-  const rows = []; let i = h + 1;
-  for (; i < V.length; i++){ const r = V[i] || [], b = str(r[0]); if (!BIGS.includes(b)) break; rows.push({row: i + 1, big: b, mid: str(r[1])}); }
-  return col[1] != null ? {h: h + 1, rows, end: i + 1, col} : null;
-}
-async function midTableFix(fileId, tok){
-  try {
-    const [V] = await readRanges(fileId, [`'자산관리'!A1:O600`], tok), L = locateAsset(V), T = locateMidTable(V); if (!L || !L.ins || !T) return 0;
-    const want = []; for (const r of L.rows) if (!want.some(w => w.big === r.big && w.mid === r.mid)) want.push({big: r.big, mid: r.mid});
-    const miss = want.filter(w => !T.rows.some(t => t.big === w.big && t.mid === w.mid)); if (!miss.length) return 0;
-    const top = L.rows.length ? L.rows[0].row : L.ins, end = L.ins; let at = T.end;
-    for (const w of miss){
-      await insertRow(fileId, '자산관리', at, tok);
-      const f = Object.entries(T.col).sort((a, z) => a[0] - z[0]).map(([, c]) => { const C = colL(c);
-        return `=SUMIFS(${C}$${top}:${C}$${end},$A$${top}:$A$${end},$A${at},$B$${top}:$B$${end},$B${at})`; });
-      const c0 = colL(Math.min(...Object.values(T.col))), c1 = colL(Math.max(...Object.values(T.col)));
-      await writeCells(fileId, [{range: `'자산관리'!A${at}:B${at}`, values: [[w.big, w.mid]]}, {range: `'자산관리'!${c0}${at}:${c1}${at}`, values: [f]}], tok, 'USER_ENTERED');
-      at++;
-    }
-    return miss.length;
-  } catch(e){ console.warn('mid table', e?.message); return 0; }
-}
 // 원금 줄의 대분류·중분류·소분류 수식 (위 표 topRow 줄을 따라가요)
 const prinRefs = top => ['A', 'B', 'C'].map(c => `=IF($${c}${top}="","",$${c}${top})`);
 let sheetIds = {};   // fileId → {시트이름: sheetId}
@@ -268,7 +242,6 @@ async function flushQueue(interactive){
         if (!L.rows.some(r => r.big === op.big && r.mid === op.mid && r.small === op.small)){
           await insertRow(op.fileId, '자산관리', L.ins, tok);
           await writeCells(op.fileId, [{range: `'자산관리'!A${L.ins}:C${L.ins}`, values: [[op.big, op.mid, op.small]]}], tok);
-          if (!L.rows.some(r => r.big === op.big && r.mid === op.mid)) await midTableFix(op.fileId, tok);   // 새 중분류면 시트 '중분류 표'에도 한 줄
         }
       }
       } catch(e){   // 이 입력만 실패로 표시하고 다음 입력은 계속 (연결·권한·로그인 문제는 아래에서 한꺼번에) (12/2)
@@ -448,15 +421,4 @@ function openPending(){
     });
   };
   draw();
-}
-// 앱을 연 뒤: 내 시트(공유받은 시트 말고)의 '중분류 표'에 빠진 중분류를 채워요. 파일마다 하루 한 번만 확인해요 (12/1)
-async function midFixAuto(){
-  if (S.meta.source !== 'google' || !navigator.onLine) return;
-  if ((typeof upBusy !== 'undefined' && upBusy) || (typeof upLock !== 'undefined' && upLock.size)) return;   // 시트를 새 양식으로 옮기는 중엔 예전 파일을 건드리지 않아요
-  const seen = LS.get('midFix', {}) || {}, now = Date.now();
-  const files = S.gfiles.filter(f => f.year && (f.mime || MIME_SHEET) === MIME_SHEET && !f.ro && !f.gone && !f.newer && !(typeof isJoinedFile === 'function' && isJoinedFile(f.id)) && now - (seen[f.id] || 0) > 864e5);
-  if (!files.length) return;
-  let tok; try { tok = await gToken(false); } catch(e){ return; } if (!tok) return;
-  for (const f of files){ seen[f.id] = now; await midTableFix(f.id, tok); }
-  LS.set('midFix', seen);
 }

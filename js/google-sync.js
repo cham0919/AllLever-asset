@@ -76,7 +76,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
       toast(`${y}년 시트는 이미 연결돼 있어서 '${d.name}'${dup.length > 1 ? ` 외 ${dup.length - 1}개` : ''}는 연결하지 않았어요`); }
     else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${fail[0].e.message}`);
     else if (interactive) toast('최신 데이터로 업데이트했어요');
-  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof sheetUpAuto === 'function') setTimeout(sheetUpAuto, 0); if (typeof nyFillAuto === 'function') setTimeout(nyFillAuto, 4000); if (typeof midFixAuto === 'function') setTimeout(midFixAuto, 6000); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
+  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof sheetUpAuto === 'function') setTimeout(sheetUpAuto, 0); if (typeof nyFillAuto === 'function') setTimeout(nyFillAuto, 4000); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
 }
 // 새 양식 시트를 처음 봤을 때 한 번 알려요 (시트마다 한 번)
 const STORE_URL = () => window.Capacitor?.getPlatform?.() === 'android' ? 'https://play.google.com/store/apps/details?id=com.alllever.asset' : 'https://apps.apple.com/app/id6829369619';

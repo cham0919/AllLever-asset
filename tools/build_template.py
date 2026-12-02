@@ -43,18 +43,21 @@ st["A4"] = "기준 연도"; body(st["A4"], bold=True)
 st["B4"] = 2026; body(st["B4"], "0", inp=True)
 # 양식 버전: 앱이 이 값을 보고 자기가 고칠 수 있는 양식인지 판단해요 (옛 앱은 읽기만 해요). 지우지 마세요.
 # 2 = 자산관리 아래 '투자 원금' 표가 있는 양식 (앱 1.0.63~)
+# 3 = 2 + 맨 앞 '사용 방법' 시트, 설정의 '자산 분류' 표 없음, 자산관리 '중분류 합계' 표 없음 (12/2)
 st["C4"] = "양식 버전"; st["C4"].font = f(False, 8, "C0C4CC"); st["C4"].alignment = Alignment(horizontal="right")
-st["D4"] = 2; st["D4"].font = f(False, 8, "C0C4CC")
+st["D4"] = 3; st["D4"].font = f(False, 8, "C0C4CC")
 if PERSONAL:
     st["E4"] = "시트 종류"; st["E4"].font = f(False, 8, "C0C4CC"); st["E4"].alignment = Alignment(horizontal="right")
     st["F4"] = "개인"; st["F4"].font = f(False, 8, "C0C4CC")
 
+BUD_NOTE = "새 항목은 표 맨 아래 빈 칸에 추가하세요."   # 앱이 옮기기 때도 같은 문구를 써요(sheetup.js UP3_NOTE)
 BUDGET = [("수입", "월급"), ("수입", "기타수입"),
           ("고정비", "주거비"), ("고정비", "용돈"), ("고정비", "관리비"), ("고정비", "통신"),
           ("변동비", "할부금"), ("변동비", "생활비"), ("변동비", "초과금"), ("변동비", "의료비"), ("변동비", "기타"),
           ("저축", "적금"), ("저축", "투자")]
 if PERSONAL: BUDGET = []
 st["A6"] = "가계부 항목"; st["A6"].font = f(True, 12)
+st["C6"] = BUD_NOTE; st["C6"].font = f(False, 9, SUB)
 for i, h in enumerate(["구분(1차)", "항목(2차)"]): head(st.cell(7, 1 + i, h))
 for r, (a, b) in enumerate(BUDGET, start=8):
     body(st.cell(r, 1, a), inp=True); body(st.cell(r, 2, b), inp=True)
@@ -68,28 +71,7 @@ ASSETS = [("유동자산", "저축", "입출금통장"), ("유동자산", "저�
           ("비유동자산", "청약", "청약"),
           ("부채", "대출", "주택담보대출"), ("부채", "대출", "신용대출"), ("부채", "대출", "기타대출")]
 if PERSONAL: ASSETS = []
-st["E6"] = "자산 분류"; st["E6"].font = f(True, 12)
-for i, h in enumerate(["대분류", "중분류", "소분류"]): head(st.cell(7, 5 + i, h))
-for r, row in enumerate(ASSETS, start=8):
-    for j, v in enumerate(row): body(st.cell(r, 5 + j, v), inp=True)
-AS_END = 8 + len(ASSETS) + 15
-for r in range(8 + len(ASSETS), AS_END + 1):
-    for j in range(3): body(st.cell(r, 5 + j), inp=True)
-
-st["I6"] = "사용 방법"; st["I6"].font = f(True, 12)
-guide = ["1) 매달 'N월' 시트 오른쪽 '거래 내역'에 날짜(일)·구분·항목·금액을 적으면 왼쪽 요약·달력(날짜별 지출)·구분별 금액이 자동으로 계산됩니다.",
-         "   월 예산·반복 거래도 달마다 그 시트에 있어요. 세부분류 목록은 숨긴 H열에 있어요(앱에서 관리).",
-         "2) 가계부 항목 추가: 해당 월 시트의 '▲ 이 행 위에 삽입' 행 위에 행을 넣고 구분/항목/금액 입력.",
-         "   항목 삭제: 그 행을 통째로 삭제. 구분은 반드시 수입·고정비·변동비·저축 중 하나.",
-         "3) 자산 항목 추가/삭제도 '자산관리' 시트의 '▲ 이 행 위에 삽입' 행 기준으로 동일하게 합니다.",
-         "   대분류는 반드시 유동자산·비유동자산·부채 중 하나.",
-         "4) 부채는 양수로 입력하세요 (예: 대출 잔액 300,000,000).",
-         "   저축은 가계부에 '저축' 구분으로 직접 입력해요 (적금·투자 이체 등). 남은 돈 = 수입 − 지출 − 저축.",
-         "5) 이 설정 시트의 목록은 드롭다운 후보입니다. 새 항목은 여기에도 적어두면 편합니다.",
-         "6) 자산 묶음은 중분류 기준입니다: 투자·퇴직금·코인 = 금융투자, 저축·청약 = 현금, 부동산 = 부동산. 소분류 이름은 자유롭게 바꾸세요.",
-         "7) 앱은 시트 이름(1월~12월, 자산관리)과 '구분'/'대분류' 머리글을 기준으로 읽습니다. 이름은 바꾸지 마세요."]
-for i, g in enumerate(guide): st.cell(7 + i, 9, g).font = f(False, 10, SUB)
-for col, w in zip("ABCDEFGHI", [14, 14, 3, 3, 12, 12, 14, 3, 90]): st.column_dimensions[col].width = w
+for col, w in zip("AB", [14, 14]): st.column_dimensions[col].width = w
 
 # ───────────────── 월별 가계부 ─────────────────
 EX = {  # 예시 값 (1~3월)
@@ -356,23 +338,9 @@ aw["H5"] = '=IF(AND($E$4>0,$G$4<$E$4),$E$4&"월 자산 미입력 → "&$G$4&"월
 aw["H5"].font = f(False, 9, "D97706")
 aw["H6"] = "매일 오늘 날짜 기준으로 자동 갱신 · 1월 값이 없거나 2월 이후 입력이 없으면 비워 둡니다"; aw["H6"].font = f(False, 9, SUB)
 
-# 중분류 합계
-M0 = SUM_END + 2
-for i, h in enumerate(["대분류", "중분류", ""] + [f"{m}월" for m in range(1, 13)]): head(aw.cell(M0, 1 + i, h))
-MIDS = [("유동자산", "저축"), ("유동자산", "투자"), ("비유동자산", "부동산"), ("비유동자산", "퇴직금"),
-        ("비유동자산", "청약"), ("부채", "대출")]
-for i, (a, b) in enumerate(MIDS):
-    r = M0 + 1 + i
-    body(aw.cell(r, 1, a)); body(aw.cell(r, 2, b)); body(aw.cell(r, 3))
-    for m in range(1, 13):
-        c = L(MC + m - 1)
-        body(aw.cell(r, MC + m - 1, f"=SUMIFS({c}${A0}:{c}${A_END},{rA},$A{r},{rB},$B{r})"), WON)
-MID_END = M0 + len(MIDS)
-aw.cell(MID_END + 1, 1, "중분류를 새로 만들었다면 이 표에도 한 줄 추가하세요 (대분류·중분류만 적으면 자동 합산).").font = f(False, 9, SUB)
-
 # ── 투자 원금 (양식 2): 위 표의 같은 줄을 따라와요(대분류·중분류·소분류는 수식). 앱이 홈 분류 '금융투자' 항목의 원금을 적어요.
 #    빈 달은 지난달 원금을 써요. 위 표에 항목을 추가하면 앱이 이 표에도 줄을 넣어요(직접 추가할 땐 아래 ▲ 행 위에 행을 넣고 수식을 복사)
-PT = MID_END + 3; PR0 = PT + 2; PR_END = PR0 + len(ASSETS)
+PT = SUM_END + 2; PR0 = PT + 2; PR_END = PR0 + len(ASSETS)
 aw.cell(PT, 1, "투자 원금").font = f(True, 12)
 aw.cell(PT, 4, "증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.").font = f(False, 9, SUB)
 PRIN = "EEF2FF"; AUTO = "F3F4F6"
@@ -387,7 +355,7 @@ for k in range(len(ASSETS)):
 aw.cell(PR_END, 1, "▲ 원금 표 끝 (앱이 관리해요)").font = f(False, 9, SUB)
 aw.merge_cells(start_row=PR_END, start_column=1, end_row=PR_END, end_column=3)
 
-# 그래프: 요약/중분류 표를 직접 참조 (입력 없는 달은 막대가 비어 보임)
+# 그래프: 요약 표를 직접 참조 (입력 없는 달은 막대가 비어 보임)
 cats = Reference(aw, min_col=MC, max_col=MC + 11, min_row=HDR)
 lc = BarChart(); lc.type = "col"; lc.grouping = "clustered"
 lc.title = "총자산 · 순자산 · 부채 추이"; lc.y_axis.numFmt = "#,##0"
@@ -400,10 +368,10 @@ lc.height = 9; lc.width = 20
 aw.add_chart(lc, f"Q{HDR}")
 
 sc = BarChart(); sc.type = "col"; sc.grouping = "stacked"; sc.overlap = 100
-sc.title = "자산 구성 변화 (중분류)"; sc.y_axis.numFmt = "#,##0"
-for i in range(5):
-    sc.add_data(Reference(aw, min_col=MC, max_col=MC + 11, min_row=M0 + 1 + i), from_rows=True, titles_from_data=False)
-    sc.series[i].tx = SeriesLabel(v=MIDS[i][1])
+sc.title = "자산 구성 변화"; sc.y_axis.numFmt = "#,##0"   # 요약 표의 유동자산·비유동자산 합계 (양식 3: 중분류 합계 표 없음)
+for i, (lab, r) in enumerate([("유동자산", S0 + 1), ("비유동자산", S0 + 2)]):
+    sc.add_data(Reference(aw, min_col=MC, max_col=MC + 11, min_row=r), from_rows=True, titles_from_data=False)
+    sc.series[i].tx = SeriesLabel(v=lab)
 sc.set_categories(cats)
 sc.y_axis.delete = False; sc.x_axis.delete = False
 sc.height = 9; sc.width = 20
@@ -413,8 +381,33 @@ aw.column_dimensions["A"].width = 12; aw.column_dimensions["B"].width = 10; aw.c
 for m in range(12): aw.column_dimensions[L(MC + m)].width = 15
 aw.freeze_panes = f"D{A0}"
 
-# 시트 순서: 설정, 월별추이, 자산관리, 1~12월
-wb._sheets = [wb["월별추이"], wb["자산관리"]] + [wb[f"{m}월"] for m in range(1, 13)] + [wb["설정"]]
+# ───────────────── 사용 방법 (맨 앞, 양식 3) ─────────────────
+# 앱이 예전 시트를 옮길 때도 같은 글을 써요 → js/sheetup.js UP3_GUIDE 와 똑같이 맞춰 두세요 (tools/qa/sheetup-checks.js가 확인해요)
+GUIDE = [
+    ("사용 방법", "title"),
+    ("엑셀(시트)로 쓸 때", "head"),
+    ("가계부: 'N월' 시트 오른쪽 '거래 내역'에 날짜(일)·구분·항목·금액을 적으면 요약·달력·항목별 합계가 자동으로 계산돼요.", ""),
+    ("가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ""),
+    ("새 가계부 항목은 '설정' 시트 '가계부 항목' 표 맨 아래 빈 칸에도 적어 두면 드롭다운에 나와요.", ""),
+    ("저축은 가계부에 '저축' 구분으로 적어요. 남은 돈 = 수입 − 지출 − 저축.", ""),
+    ("자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ""),
+    ("자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요.", ""),
+    ("투자 원금: '자산관리' 아래 '투자 원금' 표에 증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.", ""),
+    ("머니머슬 앱과 함께 쓸 때", "head"),
+    ("앱에서 입력한 내용은 이 시트에 저장되고, 시트에서 고친 내용은 앱에서 새로고침하면 반영돼요.", ""),
+    ("앱은 시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류' 머리글, '▲' 줄을 기준으로 읽어요. 이름과 머리글은 바꾸지 마세요.", ""),
+    ("'설정' 시트의 '양식 버전' 칸은 지우지 마세요.", ""),
+]
+gw = wb.create_sheet("사용 방법"); gw.sheet_view.showGridLines = False
+r = 1
+for text, kind in GUIDE:
+    if kind == "head": r += 1
+    c = gw.cell(r, 1, text); c.font = f(True, 16) if kind == "title" else f(True, 12) if kind == "head" else f(False, 10)
+    r += 1
+gw.column_dimensions["A"].width = 120
+
+# 시트 순서: 사용 방법, 월별추이, 자산관리, 1~12월, 설정
+wb._sheets = [wb["사용 방법"], wb["월별추이"], wb["자산관리"]] + [wb[f"{m}월"] for m in range(1, 13)] + [wb["설정"]]
 wb.active = 0
 wb.save(OUT)
 
@@ -429,4 +422,4 @@ with zipfile.ZipFile(OUT) as zi, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED)
             data = _re.sub(rb"(</f>)<v\s*/?>(</v>)?", rb"\1", data)
         zo.writestr(it, data)
 shutil.move(tmp, OUT)
-print("rows", A0, A_END, S0, SUM_END, M0, PT, PR_END)
+print("rows", A0, A_END, S0, SUM_END, PT, PR_END)

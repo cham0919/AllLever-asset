@@ -154,7 +154,7 @@ const { chromium } = require('playwright');
       charts: [{chartId: 11, spec: {title: '총자산 · 순자산 · 부채 추이', basicChart: {series: [ser(8), ser(9), ser(15)]}}, position: {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: 7, columnIndex: 16}}}},   // 엉킨 그래프(항목 줄까지)
                {chartId: 12, spec: {title: '자산 구성 변화 (중분류)', basicChart: {series: [ser(20), ser(21)]}}, position: {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: 29, columnIndex: 16}}}}]}]};
     const St = [['설정'], [], [], ['기준 연도', 2026, '양식 버전', 2], [], ['가계부 항목', '', '', '', '자산 분류'], ['구분(1차)', '항목(2차)', '', '', '대분류']];
-    const R = up3Requests(meta, St, A), k = R.map(q => Object.keys(q)[0]);
+    const R = up3Requests(meta, St, A), k = R.filter(q => !(!q.addSheet && JSON.stringify(q).includes('"sheetId":7300001'))).map(q => Object.keys(q)[0]);
     const del = R.find(q => q.deleteDimension)?.deleteDimension.range, ads = R.filter(q => q.addChart).map(q => q.addChart.chart), ch = ads[1], rm = R.filter(q => q.deleteEmbeddedObject).map(q => q.deleteEmbeddedObject.objectId);
     // 이미 양식 3이면 아무 요청 없음
     const meta3 = {sheets: [{properties: {sheetId: 9, title: '사용 방법'}}, ...meta.sheets]}, A3 = A.slice(0, 19).concat(A.slice(24)).map(r => { const x = [...r]; if (x.length > 3) x.splice(3, 0, ''); return x; }), St3 = [['설정'], [], [], ['기준 연도', 2026, '양식 버전', 3]];
@@ -169,7 +169,7 @@ const { chromium } = require('playwright');
     const again = up3Requests({sheets: meta3.sheets.map(x => x.properties.title === '자산관리' ? {...x, charts: goodCharts} : x)}, St3, A3);
     // 템플릿과 같은 글인지
     await xlsxReady(); const wb = XLSX.read(await (await fetch('template.xlsx', {cache: 'no-store'})).arrayBuffer(), {type: 'array'});
-    const g = XLSX.utils.sheet_to_json(wb.Sheets['사용 방법'], {header: 1, defval: null}).map(r => r[0]).filter(Boolean);
+    const g = XLSX.utils.sheet_to_json(wb.Sheets['사용 방법'], {header: 1, defval: null, range: 'A1:C80'}).filter(r => r[1] || r[2]).map(r => [r[1] || '', r[2] || '']);   // B·C열 글
     const UP3_NOTE0 = 'empty';
     const note = !XLSX.utils.sheet_to_json(wb.Sheets['설정'], {header: 1, defval: null}).slice(5).some(r => (r || []).some(c => c != null && c !== '')) ? UP3_NOTE0 : null;
     const rowsOf = n => XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: null}), txOk = rowsOf('설정')[1]?.[0] === UP3_TXT.st[1] && rowsOf('1월')[1]?.[0] === UP3_TXT.mon[1] && rowsOf('자산관리')[5]?.[8] === UP3_TXT.h6[1];
@@ -177,9 +177,9 @@ const { chromium } = require('playwright');
     const hide = R.find(q => q.updateDimensionProperties?.properties?.hiddenByUser)?.updateDimensionProperties.range, app = R.find(q => q.appendDimension)?.appendDimension.length;
     const dm = ads[0]?.spec.basicChart.domains[0].domain.sourceRange.sources[0];
     return {hl, hide: hide && [hide.startIndex, hide.endIndex], app, dm: dm && [dm.startRowIndex, dm.startColumnIndex, dm.endColumnIndex], hc: ads.map(a => a.spec.basicChart.headerCount + a.spec.hiddenDimensionStrategy), k, del, rm, tot: ads[0]?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), totPos: ads[0]?.position.overlayPosition.anchorCell.rowIndex, chSeries: ch?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), chPos: ch?.position.overlayPosition.anchorCell.rowIndex, again: again.length,
-      first: wb.SheetNames[0], sameGuide: JSON.stringify(g) === JSON.stringify(UP3_GUIDE.map(x => x[0])), note: note === UP3_NOTE0 && txOk};
+      first: wb.SheetNames[0], sameGuide: JSON.stringify(g) === JSON.stringify(up3GuideText()), note: note === UP3_NOTE0 && txOk};
   });
-  if (u3.k.join() !== 'insertDimension,addSheet,updateDimensionProperties,updateCells,unmergeCells,updateCells,deleteEmbeddedObject,deleteEmbeddedObject,appendDimension,updateCells,setDataValidation,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateDimensionProperties,deleteDimension,addChart,addChart' || u3.del.startIndex !== 19 || u3.del.endIndex !== 24
+  if (u3.k.join() !== 'insertDimension,addSheet,unmergeCells,updateCells,deleteEmbeddedObject,deleteEmbeddedObject,appendDimension,updateCells,setDataValidation,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateDimensionProperties,deleteDimension,addChart,addChart' || u3.del.startIndex !== 19 || u3.del.endIndex !== 24
       || u3.rm.join() !== '11,12' || u3.chSeries.join() !== '13,14' || u3.chPos !== 29) P('양식 3 요청 ' + JSON.stringify(u3));
   else OK("양식 3 요청: 그래프 지우기 → 중분류 표 20~24행(머리글~안내·빈 줄) 지우기 → 같은 자리에 요약 표(유동·비유동 합계)로 다시 그리기 (테스트 시트에서 실제로 통과)");
   if (u3.tot?.join() !== '15,17,16' || u3.totPos !== 7) P('총자산 그래프 ' + JSON.stringify(u3)); else OK("엉킨 '총자산 · 순자산 · 부채 추이' 그래프(자산 항목 줄까지 그림)는 같은 자리에 총자산·순자산·부채 합계 3줄로만 다시 그려요 (테스트 시트에서 실제로 통과)");
@@ -212,7 +212,7 @@ const { chromium } = require('playwright');
     const help = R.filter(q => q.updateCells?.start?.columnIndex === 26 && q.updateCells.rows[0].values.length === 26);
     const helpOk = help.length === 11 && help.every((q, i) => JSON.stringify(q.updateCells.rows[0].values.map(x => x.userEnteredValue ? (x.userEnteredValue.formulaValue ?? x.userEnteredValue.numberValue) : '')) === JSON.stringify(prinHelp(48 + i, 4)));
     const drops = R.filter(q => q.deleteDimension).map(q => q.deleteDimension.range.startIndex + '-' + q.deleteDimension.range.endIndex);
-    const merged = R.filter(q => q.mergeCells).map(q => q.mergeCells.range.endColumnIndex);
+    const merged = R.filter(q => q.mergeCells && q.mergeCells.range.sheetId === sid).map(q => q.mergeCells.range.endColumnIndex);
     const anchors = R.filter(q => q.addChart).map(q => q.addChart.chart.position.overlayPosition.anchorCell.columnIndex);
     // 한 번 더(이미 바꾼 시트): 홈 분류·요약·원금 계산 칸은 다시 쓰지 않아요
     const A2 = A.map(r => { const x = [...r]; if (x.length > 3) x.splice(3, 0, ''); return x; }); A2[7][3] = '홈 분류'; A2[46][3] = '홈 분류'; while (A2[46].length < 27) A2[46].push(''); A2[46][26] = UP3_PRIN_HELP;
@@ -232,18 +232,19 @@ const { chromium } = require('playwright');
   const tx = await ev(() => {
     const meta = {sheets: [{properties: {sheetId: 5, title: '사용 방법', gridProperties: {rowCount: 40}}}, {properties: {sheetId: 1, title: '설정'}}, {properties: {sheetId: 2, title: '자산관리'}}, {properties: {sheetId: 31, title: '1월'}}, {properties: {sheetId: 32, title: '2월'}}]};
     const St = [['설정 · 항목 관리'], [UP3_TXT.st[0]]], A = [[], [], [], [], [], ['총자산', '', '', '', '', '', '', '', UP3_TXT.h6[0]]];
-    const R = up3Requests(meta, St, A, {guide: ['사용 방법', '예전 글'], mon: {1: UP3_TXT.mon[0], 2: '내가 고친 글'}});
+    const R = up3Requests(meta, St, A, {guide: [['', '사용 방법'], ['', '예전 글']], mon: {1: UP3_TXT.mon[0], 2: '내가 고친 글'}});
     const vals = R.filter(q => q.updateCells?.rows?.length === 1 && q.updateCells.start).map(q => [q.updateCells.start.sheetId, q.updateCells.start.rowIndex, q.updateCells.start.columnIndex, q.updateCells.rows[0].values[0].userEnteredValue?.stringValue]);
-    const g = R.filter(q => q.updateCells && q.updateCells.range?.sheetId === 5 || q.updateCells?.start?.sheetId === 5).length;
-    const same = up3Requests(meta, [['설정'], [UP3_TXT.st[1]]], [[], [], [], [], [], ['', '', '', '', '', '', '', '', UP3_TXT.h6[1]]], {guide: UP3_GUIDE.map(x => x[0]), mon: {1: UP3_TXT.mon[1]}}).length;
-    const dv = up3Requests(meta, [['설정'], [UP3_TXT.st[1]], [], [], [], ['가계부 항목'], ['구분(1차)', '항목(2차)'], ['수입', '월급']], [], {guide: UP3_GUIDE.map(x => x[0])})
+    const g = R.filter(q => q.updateCells && q.updateCells.range?.sheetId === 5 || q.updateCells?.start?.sheetId === 5).length, gRe = R.some(q => q.unmergeCells?.range?.sheetId === 5) && R.some(q => q.updateCells?.start?.sheetId === 5 && q.updateCells.rows[0].values[0].userEnteredValue?.stringValue === UP3_GUIDE_VER)
+      && (j => !j.includes('=IMAGE(') && UP3_LINKS.every(([, u]) => j.includes(u)))(JSON.stringify(R));   // 내려받기 링크 3개 · 외부 그림 수식 없음(구글이 허용 전까지 #REF!)
+    const same = up3Requests(meta, [['설정'], [UP3_TXT.st[1]]], [[], [], [], [], [], ['', '', '', '', '', '', '', '', UP3_TXT.h6[1]]], {guide: [[UP3_GUIDE_VER]], mon: {1: UP3_TXT.mon[1]}}).length;
+    const dv = up3Requests(meta, [['설정'], [UP3_TXT.st[1]], [], [], [], ['가계부 항목'], ['구분(1차)', '항목(2차)'], ['수입', '월급']], [], {guide: [[UP3_GUIDE_VER]]})
       .filter(q => q.setDataValidation).map(q => [q.setDataValidation.range.sheetId, q.setDataValidation.range.startColumnIndex, q.setDataValidation.rule ? 'rule' : 'clear']);
-    return {vals, g, same, dv};
+    return {vals: vals.filter(v => v[0] !== 5), g, gRe, same, dv};
   });
   const wantTx = [[1, 0, 0, '설정'], [1, 1, 0, UP3_TXT_ST], [2, 5, 8, UP3_TXT_H6], [31, 1, 0, UP3_TXT_MON]];
   if (JSON.stringify(tx.dv) !== '[[31,1,"clear"],[32,1,"clear"]]') P('설정 목록 없앨 때 월 시트 고르기 목록 ' + JSON.stringify(tx.dv)); else OK("설정의 '가계부 항목' 목록을 없앨 때 월 시트 '항목별 합계' 항목 칸의 고르기 목록(설정 목록을 보던 것)도 같이 없애요");
-  if (JSON.stringify(tx.vals) !== JSON.stringify(wantTx) || tx.g !== 2 || tx.same !== 0) P('안내 문구 바꾸기 ' + JSON.stringify(tx));
-  else OK('안내 문구: 설정 A2·자산관리 H6·월 시트 A2는 예전 글 그대로일 때만 새 글로(직접 고친 2월 글은 그대로) · 사용 방법 글이 다르면 새 글로 · 이미 새 글이면 요청 없음');
+  if (JSON.stringify(tx.vals) !== JSON.stringify(wantTx) || tx.g !== 2 || !tx.gRe || tx.same !== 0) P('안내 문구 바꾸기 ' + JSON.stringify(tx));
+  else OK('안내 문구: 설정 A2·자산관리 H6·월 시트 A2는 예전 글 그대로일 때만 새 글로(직접 고친 2월 글은 그대로) · 사용 방법 시트는 판 표시가 다르면 통째로 다시(내려받기 링크 3개) · 이미 새 글이면 요청 없음');
 
   // 거래 내역·반복 거래 '항목' 칸 고르기 목록 = 그 달 '항목별 합계' 표(▲ 행까지)
   const pick = await ev(async () => {

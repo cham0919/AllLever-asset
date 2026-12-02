@@ -31,28 +31,111 @@ function upFreeCells(St, vals){
    여러 번 해도 같은 결과예요(이미 있으면 건너뜀). 글은 tools/build_template.py 의 GUIDE·BUD_NOTE 와 같아요. */
 const UP3_HELPER = 26;   // 자산관리 그래프용 숨긴 보조 칸 시작(AA열)
 const UP3_SHEET = '사용 방법';
+// '사용 방법' 시트 (12/2 개편): B열 짧은 제목 · C열 설명, 묶음마다 색 띠. tools/build_template.py 의 GUIDE 와 글이 같아요(tools/qa/sheetup-checks.js가 비교해요)
+//   [종류, B열, C열, 강조할 글(파란 굵은 글씨)]  종류: title·sub·sp(빈 줄)·head(파란 띠)·warn(주황 띠)·item·witem(주의)·app(앱 이름+소개 · 아이콘 그림은 템플릿에만)·links
+//   A1의 UP3_GUIDE_VER: 이 글·모양으로 쓴 시트인지 표시(글자는 흰색). 다르면 앱이 시트를 통째로 다시 써요(앱이 관리하는 시트)
+const UP3_GUIDE_VER = '안내 2';
+const UP3_LINKS = [['앱 사이트', 'https://alllever.app'], ['App Store', 'https://apps.apple.com/app/id6829369619'], ['Google Play', 'https://play.google.com/store/apps/details?id=com.alllever.asset']];
 const UP3_GUIDE = [
-  ["사용 방법", 'title'],
-  ["엑셀(시트)로 쓸 때", 'head'],
-  ["가계부: 'N월' 시트 오른쪽 '거래 내역'에 날짜(일)·구분·항목·금액을 적으면 요약·달력·항목별 합계가 자동으로 계산돼요.", ''],
-  ["거래 내역의 항목은 그 달 '항목별 합계' 표에 있는 이름과 똑같이 적어야 합계에 들어가요.", ''],
-  ["거래가 100건을 넘으면 거래 내역 끝 '▲' 줄 위에 행을 넣어요.", ''],
-  ["저축은 가계부에 '저축' 구분으로 적어요. 남은 돈 = 수입 − 지출 − 저축.", ''],
-  ["가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ''],
-  ["항목은 달마다 따로 있어요. 다른 달에도 쓰려면 그 달 시트에도 같은 방법으로 넣어요.", ''],
-  ["항목 삭제: 그 행을 통째로 삭제해요.", ''],
-  ["세부분류: 거래 내역 '세부분류' 칸에 자유롭게 적어요. 합계에는 쓰이지 않아요.", ''],
-  ["자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ''],
-  ["자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류·홈 분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요. 삭제는 그 행을 통째로 삭제하고, '투자 원금' 표의 같은 항목 줄도 삭제해요.", ''],
-  ["홈 분류: 머니머슬 앱 홈 화면에서 자산을 현금·금융투자·부동산으로 묶는 기준이에요. 요약의 저축 계산에도 쓰여요(금융투자는 원금이 늘어난 만큼만 저축). 비워 두면 중분류 이름으로 정해요.", ''],
-  ["투자 원금: '자산관리' 아래 '투자 원금' 표에 증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요. 줄을 더할 땐 위 줄을 통째로 복사해 '▲' 줄 위에 붙여 넣어요.", ''],
-  ["요약의 '전월 대비 순자산 증감'은 저축(원금 기준)과 투자 수익·시세로 나뉘어요.", ''],
-  ["머니머슬 앱과 함께 쓸 때", 'head'],
-  ["앱에서 입력한 내용은 이 시트에 저장되고, 시트에서 고친 내용은 앱에서 새로고침하면 반영돼요.", ''],
-  ["'반복 거래' 표의 거래는 앱을 열 때 그 날짜에 맞춰 거래 내역으로 입력돼요.", ''],
-  ["앱은 시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류' 머리글, '▲' 줄을 기준으로 읽어요. 이름과 머리글은 바꾸지 마세요.", ''],
-  ["'설정' 시트의 '양식 버전' 칸은 지우지 마세요.", ''],
+  ['title', '사용 방법'],
+  ['sub', '머니머슬 가계부 시트 안내예요. 엑셀만 써도, 앱과 함께 써도 돼요.'],
+  ['sp'],
+  ['head', '① 시트 구성'],
+  ['item', '월별추이', '1~12월 수입·지출·저축을 자동으로 모아 보여 줘요. 적을 칸이 없어요.'],
+  ['item', '자산관리', '매월 말 자산 잔액과 투자 원금을 적어요.'],
+  ['item', '1월 ~ 12월', "그 달 가계부예요. 오른쪽 '거래 내역'에 적으면 나머지는 자동으로 계산돼요."],
+  ['item', '설정', '기준 연도와 양식 버전이 있어요. 지우지 마세요.'],
+  ['sp'],
+  ['head', '② 가계부 쓰기'],
+  ['item', '거래 적기', "'N월' 시트 오른쪽 '거래 내역'에 일·구분·항목·금액을 적어요. 요약·달력·항목별 합계가 자동으로 채워져요."],
+  ['item', '항목 고르기', "항목 칸을 누르면 그 달 '항목별 합계' 표의 이름이 나와요. 목록에 없는 이름은 합계에 들어가지 않아요."],
+  ['item', '저축', "구분을 '저축'으로 적어요. 남은 돈 = 수입 − 지출 − 저축", '남은 돈 = 수입 − 지출 − 저축'],
+  ['item', '항목 추가', "'▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 항목은 달마다 따로라 다른 달에도 각각 넣어요."],
+  ['item', '항목 삭제', '그 행을 통째로 삭제해요.'],
+  ['item', '거래 100건 이상', "거래 내역 끝 '▲' 줄 위에 행을 넣어요."],
+  ['item', '세부분류', '자유롭게 적어요. 합계에는 쓰이지 않아요.'],
+  ['sp'],
+  ['head', '③ 자산 쓰기'],
+  ['item', '잔액', "'자산관리' 노란 칸에 매월 말 잔액을 적어요. 부채도 양수로 적어요."],
+  ['item', '항목 추가', "표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류·홈 분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요."],
+  ['item', '항목 삭제', "그 행을 통째로 삭제하고, '투자 원금' 표의 같은 항목 줄도 삭제해요."],
+  ['item', '홈 분류', '앱 홈 화면에서 자산을 묶는 기준이에요(현금·금융투자·부동산·없음). 요약의 저축 계산에도 쓰여요. 비워 두면 중분류 이름으로 정해요.'],
+  ['item', '투자 원금', "아래 '투자 원금' 표에 증권사 앱의 매입금액을 매월 말 적어요. 빈 달은 지난달 원금을 써요."],
+  ['item', '원금 줄 추가', "원금 표 마지막 줄을 복사해 '▲' 줄 위에 붙여 넣고 금액만 적어요."],
+  ['item', '요약 보기', '전월 대비 순자산 증감 = 저축(원금 기준) + 투자 수익·시세', '전월 대비 순자산 증감 = 저축(원금 기준) + 투자 수익·시세'],
+  ['sp'],
+  ['warn', '④ 주의사항'],
+  ['witem', '시트·머리글', "시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류'·'1월~12월' 머리글은 바꾸지 마세요."],
+  ['witem', "'▲' 줄", "'▲' 줄은 지우지 말고, 새 행은 꼭 그 위에 넣어요. 표 밖에 적은 줄은 합계에 들어가지 않아요."],
+  ['witem', '금액', "금액 칸에는 숫자만 적어요. '원'이나 글자를 함께 적으면 계산이 안 돼요."],
+  ['witem', '자동 칸', "회색 글씨 칸, '앱이 관리해요' 표시, 숨긴 열(AA~AZ)은 수식이라 고치지 마세요."],
+  ['witem', '거래 ID', "'거래 내역'의 ID 칸은 앱이 거래를 찾는 번호예요. 지우거나 바꾸지 마세요."],
+  ['witem', '설정', "'설정' 시트의 기준 연도와 양식 버전은 지우지 마세요."],
+  ['sp'],
+  ['head', '⑤ 머니머슬 앱'],
+  ['app', '머니머슬', '이 시트를 휴대폰에서 쉽게 쓰게 해 주는 가계부·자산관리 앱이에요.'],
+  ['item', '가계부', '휴대폰에서 거래를 바로 적으면 이 시트에 저장돼요. 반복 거래는 날짜에 맞춰 자동으로 들어가요.'],
+  ['item', '자산', '매월 잔액을 적으면 저축과 투자 수익·시세를 나눠 그래프로 보여 줘요.'],
+  ['item', '목표', '목표 순자산에 언제 닿는지, 은퇴 후 생활비가 충분한지 계산해요.'],
+  ['item', '함께 쓰기', '가족과 같은 시트를 함께 쓸 수 있어요.'],
+  ['links', '내려받기', UP3_LINKS.map(x => x[0]).join(' · ')],
 ];
+// 시트에 보이는 글(B·C열)만 — 템플릿과 비교할 때
+const up3GuideText = () => UP3_GUIDE.filter(g => g[0] !== 'sp').map(g => g[0] === 'app' ? ['', `${g[1]}\n${g[2]}`] : [g[1] || '', g[2] || '']);   // app 줄 B열은 아이콘
+const UP3_C = {acc: {red: 0.29, green: 0.373, blue: 0.757}, warn: {red: 0.761, green: 0.255, blue: 0.047}, white: {red: 1, green: 1, blue: 1}, ink: {red: 0.122, green: 0.161, blue: 0.216},
+  lab: {red: 0.216, green: 0.255, blue: 0.318}, wlab: {red: 0.604, green: 0.204, blue: 0.071}, sub: {red: 0.42, green: 0.447, blue: 0.502}, z: {red: 0.969, green: 0.973, blue: 0.988},
+  wz: {red: 1, green: 0.969, blue: 0.929}, line: {red: 0.898, green: 0.906, blue: 0.922}, link: {red: 0.102, green: 0.451, blue: 0.91}};
+// 요청 만들기: gid 시트에 처음부터 써요(rc·cc: 지금 시트 크기, 없으면 새 시트)
+function up3GuideReqs(gid, rc, cc){
+  const R = [], n = UP3_GUIDE.length + 2, C = UP3_C;
+  if (rc != null){   // 있던 시트: 병합·값·서식·고르기 목록을 모두 지우고 다시
+    R.push({unmergeCells: {range: {sheetId: gid}}});
+    R.push({updateCells: {range: {sheetId: gid}, fields: 'userEnteredValue,userEnteredFormat,dataValidation,note,textFormatRuns'}});
+    R.push({updateSheetProperties: {properties: {sheetId: gid, gridProperties: {hideGridlines: true, rowCount: Math.max(rc, n), columnCount: Math.max(cc || 0, 4), frozenRowCount: 0, frozenColumnCount: 0}}, fields: ['hideGridlines', 'rowCount', 'columnCount', 'frozenRowCount', 'frozenColumnCount'].map(k => 'gridProperties.' + k).join(',')}});
+  }
+  const dim = (d, s, e, px) => R.push({updateDimensionProperties: {range: {sheetId: gid, dimension: d, startIndex: s, endIndex: e}, properties: {pixelSize: px}, fields: 'pixelSize'}});
+  dim('COLUMNS', 0, 1, 18); dim('COLUMNS', 1, 2, 150); dim('COLUMNS', 2, 3, 620);
+  const fmt = (o = {}) => ({verticalAlignment: 'MIDDLE', wrapStrategy: 'WRAP', ...o});
+  const tf = (o = {}) => ({fontSize: 10, foregroundColor: C.ink, ...o});
+  const txt = (s, f, runs) => ({userEnteredValue: {stringValue: s}, userEnteredFormat: f, ...(runs ? {textFormatRuns: runs} : {})});
+  const rows = [], merges = [], lines = [], hs = [];
+  let zi = 0;
+  UP3_GUIDE.forEach((g, i) => {
+    const [k, b = '', c = '', em] = g, r = i;
+    const A = i === 0 ? txt(UP3_GUIDE_VER, {textFormat: {fontSize: 6, foregroundColor: C.white}}) : {};
+    let h = 30, vals;
+    if (k === 'sp'){ vals = [A]; h = 12; }
+    else if (k === 'title'){ vals = [A, txt(b, fmt({textFormat: tf({fontSize: 20, bold: true})}))]; merges.push(r); h = 50; }
+    else if (k === 'sub'){ vals = [A, txt(b, fmt({textFormat: tf({fontSize: 10, foregroundColor: C.sub})}))]; merges.push(r); h = 26; }
+    else if (k === 'head' || k === 'warn'){ const bg = k === 'warn' ? C.warn : C.acc;
+      vals = [A, txt(b, fmt({backgroundColor: bg, textFormat: tf({fontSize: 12, bold: true, foregroundColor: C.white}), padding: {left: 10}})), {userEnteredFormat: {backgroundColor: bg}}]; merges.push(r); h = 34; zi = 0; }
+    else if (k === 'app'){
+      const s = `${b}\n${c}`;
+      // 아이콘: 템플릿으로 만든 새 시트는 템플릿에 넣은 그림이 이 칸 위에 떠 있어요. =IMAGE(외부 주소)는 구글이 '외부 데이터 허용'을 받기 전까지 #REF!라 쓰지 않아요(12/2 테스트 시트 확인)
+      vals = [A, {userEnteredValue: {stringValue: ''}, userEnteredFormat: fmt()},
+        txt(s, fmt({textFormat: tf({fontSize: 10, foregroundColor: C.sub})}), [{startIndex: 0, format: {bold: true, fontSize: 15, foregroundColor: C.ink}}, {startIndex: b.length, format: {fontSize: 10, foregroundColor: C.sub}}])];
+      h = 84; lines.push(r); zi = 0;
+    } else {   // item·witem·links
+      const w = k === 'witem', z = zi++ % 2 === 1, bg = z ? (w ? C.wz : C.z) : C.white;
+      let runs = null;
+      if (k === 'links'){ runs = []; let p = 0; UP3_LINKS.forEach(([t, u], j) => { if (j){ runs.push({startIndex: p, format: {foregroundColor: C.sub, underline: false}}); p += 3; }
+          runs.push({startIndex: p, format: {link: {uri: u}, foregroundColor: C.link, underline: true}}); p += t.length; }); }
+      else if (em && c.includes(em)){ const s0 = c.indexOf(em); runs = [...(s0 ? [{startIndex: 0, format: {}}] : []), {startIndex: s0, format: {bold: true, foregroundColor: C.acc}}, ...(s0 + em.length < c.length ? [{startIndex: s0 + em.length, format: {}}] : [])]; }
+      vals = [A, txt(b, fmt({backgroundColor: bg, verticalAlignment: 'TOP', textFormat: tf({bold: true, foregroundColor: w ? C.wlab : C.lab}), padding: {top: 6, left: 10}})),
+        txt(c, fmt({backgroundColor: bg, textFormat: tf(), padding: {top: 6, bottom: 6, left: 6}}), runs)];
+      h = Math.max(32, 14 + 20 * Math.ceil([...c].length / 46));
+      lines.push(r);
+    }
+    rows.push({values: vals}); hs.push(h);
+  });
+  for (let i = 0; i < hs.length;){ let j = i; while (j + 1 < hs.length && hs[j + 1] === hs[i]) j++; dim('ROWS', i, j + 1, hs[i]); i = j + 1; }   // 같은 높이 줄은 한 번에
+  R.push({updateCells: {start: {sheetId: gid, rowIndex: 0, columnIndex: 0}, rows, fields: 'userEnteredValue,userEnteredFormat,textFormatRuns'}});
+  for (const r of merges) R.push({mergeCells: {range: {sheetId: gid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: 1, endColumnIndex: 3}, mergeType: 'MERGE_ALL'}});
+  const ln = {style: 'SOLID', width: 1, colorStyle: {rgbColor: C.line}};   // 이어진 줄들은 한 번에(아래 선 + 사이 선)
+  for (let i = 0; i < lines.length;){ let j = i; while (j + 1 < lines.length && lines[j + 1] === lines[j] + 1) j++;
+    R.push({updateBorders: {range: {sheetId: gid, startRowIndex: lines[i], endRowIndex: lines[j] + 1, startColumnIndex: 1, endColumnIndex: 3}, bottom: ln, innerHorizontal: ln}}); i = j + 1; }
+  return R;
+}
 // 예전 안내 문구 → 새 문구 (예전 글 그대로일 때만 바꿔요. 사용자가 고친 글은 그대로)
 const UP3_TXT = {"stt": ["설정 · 항목 관리", "설정"], "st": ["파란 글씨·노란 칸이 직접 입력하는 칸입니다. 항목을 추가·삭제하면 각 시트의 드롭다운 목록에 반영됩니다.", "이 파일의 기준 연도예요. 양식 버전 칸은 지우지 마세요."], "mon": ["오른쪽 '거래 내역'에 적으면 요약·달력·항목별 금액이 자동으로 계산돼요. 저축은 '저축' 구분으로 직접 입력, 남은 돈 = 수입 − 지출 − 저축", "오른쪽 '거래 내역'에 적으면 요약·달력·항목별 합계가 자동으로 계산돼요."], "h6": ["매일 오늘 날짜 기준으로 자동 갱신 · 1월 값이 없거나 2월 이후 입력이 없으면 비워 둡니다", "오늘 날짜 기준으로 자동으로 바뀌어요."]};
 // '자산관리'의 중분류 합계 표: 머리글(대분류·중분류·빈칸·1월…) 줄부터 대분류 줄들, 안내 한 줄('중분류를 새로…'), 그 뒤 빈 줄까지 (0부터 센 행)
@@ -97,13 +180,9 @@ function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 
     const fz = sh['자산관리'].properties.gridProperties?.frozenColumnCount || 0;
     if (fz > 0 && fz <= 3) reqs.push({updateSheetProperties: {properties: {sheetId: sh['자산관리'].properties.sheetId, gridProperties: {frozenColumnCount: 4}}, fields: 'gridProperties.frozenColumnCount'}});
   }
-  const col = t => ({...t, textFormat: {...(t.textFormat || {})}});
-  const guideRows = () => { const rows = []; for (const [t, k] of UP3_GUIDE){ if (k === 'head') rows.push({values: [{}]});
-    rows.push({values: [{userEnteredValue: {stringValue: t}, userEnteredFormat: col({textFormat: {bold: k !== '', fontSize: k === 'title' ? 16 : k === 'head' ? 12 : 10}})}]}); } return rows; };
-  if (sh[UP3_SHEET] && X.guide && JSON.stringify(X.guide.filter(t => str(t))) !== JSON.stringify(UP3_GUIDE.map(x => x[0]))){   // 안내 글이 바뀌었으면 새 글로 (앱이 관리하는 시트)
-    const gid = sh[UP3_SHEET].properties.sheetId, rc = sh[UP3_SHEET].properties.gridProperties?.rowCount || 40;
-    reqs.push({updateCells: {range: {sheetId: gid, startRowIndex: 0, endRowIndex: rc, startColumnIndex: 0, endColumnIndex: 1}, fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
-    reqs.push({updateCells: {start: {sheetId: gid, rowIndex: 0, columnIndex: 0}, rows: guideRows(), fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
+  // 사용 방법 시트: 표시(A1)가 지금 판과 다르면 통째로 다시 써요 (앱이 관리하는 시트 · 템플릿으로 만든 새 시트도 여기서 꾸며요)
+  if (sh[UP3_SHEET] && X.guide && str(((X.guide[0] || [])[0])) !== UP3_GUIDE_VER){
+    const p = sh[UP3_SHEET].properties; reqs.push(...up3GuideReqs(p.sheetId, p.gridProperties?.rowCount || 40, p.gridProperties?.columnCount || 4));
   }
   // 예전 안내 문구 → 새 문구 (예전 글 그대로일 때만)
   const swap = (sheet, r, c, cur, key) => { if (sheet && str(cur) === UP3_TXT[key][0]) reqs.push({updateCells: {start: {sheetId: sheet.properties.sheetId, rowIndex: r, columnIndex: c}, rows: [{values: [{userEnteredValue: {stringValue: UP3_TXT[key][1]}}]}], fields: 'userEnteredValue'}}); };
@@ -122,10 +201,8 @@ function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 
   }
   if (!sh[UP3_SHEET]){
     const used = new Set((meta.sheets || []).map(x => x.properties.sheetId)); let gid = 7300001; while (used.has(gid)) gid++;
-    reqs.push({addSheet: {properties: {sheetId: gid, title: UP3_SHEET, index: 0, gridProperties: {rowCount: 40, columnCount: 4, hideGridlines: true}}}});
-    reqs.push({updateDimensionProperties: {range: {sheetId: gid, dimension: 'COLUMNS', startIndex: 0, endIndex: 1}, properties: {pixelSize: 900}, fields: 'pixelSize'}});
-    const rows = guideRows();
-    reqs.push({updateCells: {start: {sheetId: gid, rowIndex: 0, columnIndex: 0}, rows, fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
+    reqs.push({addSheet: {properties: {sheetId: gid, title: UP3_SHEET, index: 0, gridProperties: {rowCount: UP3_GUIDE.length + 2, columnCount: 4, hideGridlines: true}}}});
+    reqs.push(...up3GuideReqs(gid));
   }
   const ss = sh['설정'];
   if (ss){
@@ -249,10 +326,10 @@ function up3HomeReqs(sid, A, L, X, needCol, merges){
 async function up3Apply(id, tok, full = false){   // full: 옮길 때(월 시트 항목 고르기 목록까지). 새 시트(템플릿)는 이미 있어요
   const meta = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=${encodeURIComponent('sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount,frozenColumnCount)),merges,charts(chartId,spec(title,hiddenDimensionStrategy,basicChart(domains,series,headerCount)),position))')}`, {cache: 'no-store'}, tok)).json();
   const names = new Set((meta.sheets || []).map(x => x.properties.title)), ms = Array.from({length: 12}, (_, i) => i + 1).filter(m => names.has(m + '월'));
-  const [St, A, ...rest] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:AZ600`, ...(names.has(UP3_SHEET) ? [`'${UP3_SHEET}'!A1:A60`] : []), ...ms.map(m => full ? `'${m}월'!A1:Q1200` : `'${m}월'!A1:A2`)], tok);
+  const [St, A, ...rest] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:AZ600`, ...(names.has(UP3_SHEET) ? [`'${UP3_SHEET}'!A1:C80`] : []), ...ms.map(m => full ? `'${m}월'!A1:Q1200` : `'${m}월'!A1:A2`)], tok);
   const G = names.has(UP3_SHEET) ? rest.shift() : null, mon = Object.fromEntries(ms.map((m, i) => [m, ((rest[i] || [])[1] || [])[0]]));
   const home = (big, mid) => { const g = homeGroupOf({big, mid, v: []}); return g ? HOME_LAB[g] : '없음'; };   // 홈 분류 칸이 없던 시트: 지금 앱의 홈 분류로 채워요
-  const reqs = up3Requests(meta, St, A, {guide: G ? G.map(r => (r || [])[0]) : null, mon, home, ...(full ? {monV: Object.fromEntries(ms.map((m, i) => [m, rest[i] || []]))} : {})});
+  const reqs = up3Requests(meta, St, A, {guide: G, mon, home, ...(full ? {monV: Object.fromEntries(ms.map((m, i) => [m, rest[i] || []]))} : {})});
   if (reqs.length) await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests: reqs})}, tok);
   delete sheetIds[id];   // 시트 목록이 바뀌었어요(새로 읽게)
   // 양식 버전: 이미 있는 칸이면 그 옆 값을, 없으면 빈칸에

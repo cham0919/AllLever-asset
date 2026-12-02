@@ -1,4 +1,4 @@
-import sys
+import sys, os
 OUT = sys.argv[1] if len(sys.argv) > 1 else "template.xlsx"
 PERSONAL = len(sys.argv) > 2 and sys.argv[2] == "personal"   # 나만 보는 개인 시트용: 기본 항목 없이, 설정에 '시트 종류' = '개인'
 from openpyxl import Workbook
@@ -407,37 +407,100 @@ aw.column_dimensions["A"].width = 12; aw.column_dimensions["B"].width = 10; aw.c
 for m in range(12): aw.column_dimensions[L(MC + m)].width = 15
 aw.freeze_panes = f"E{A0}"
 
-# ───────────────── 사용 방법 (맨 앞, 양식 3) ─────────────────
-# 앱이 예전 시트를 옮길 때도 같은 글을 써요 → js/sheetup.js UP3_GUIDE 와 똑같이 맞춰 두세요 (tools/qa/sheetup-checks.js가 확인해요)
+# ───────────────── 사용 방법 (맨 앞, 양식 3 · 12/2 개편) ─────────────────
+# 글은 js/sheetup.js UP3_GUIDE 와 똑같이 맞춰 두세요 (tools/qa/sheetup-checks.js가 비교해요).
+# 구글 시트로 만들 때 앱이 이 시트를 같은 글로 다시 꾸며요(아이콘·여러 링크는 앱이 넣어요 · A1에 판 표시가 없으면 다시 써요)
+LINKS = [("앱 사이트", "https://alllever.app"), ("App Store", "https://apps.apple.com/app/id6829369619"), ("Google Play", "https://play.google.com/store/apps/details?id=com.alllever.asset")]
 GUIDE = [
-    ("사용 방법", "title"),
-    ("엑셀(시트)로 쓸 때", "head"),
-    ("가계부: 'N월' 시트 오른쪽 '거래 내역'에 날짜(일)·구분·항목·금액을 적으면 요약·달력·항목별 합계가 자동으로 계산돼요.", ""),
-    ("거래 내역의 항목은 그 달 '항목별 합계' 표에 있는 이름과 똑같이 적어야 합계에 들어가요.", ""),
-    ("거래가 100건을 넘으면 거래 내역 끝 '▲' 줄 위에 행을 넣어요.", ""),
-    ("저축은 가계부에 '저축' 구분으로 적어요. 남은 돈 = 수입 − 지출 − 저축.", ""),
-    ("가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ""),
-    ("항목은 달마다 따로 있어요. 다른 달에도 쓰려면 그 달 시트에도 같은 방법으로 넣어요.", ""),
-    ("항목 삭제: 그 행을 통째로 삭제해요.", ""),
-    ("세부분류: 거래 내역 '세부분류' 칸에 자유롭게 적어요. 합계에는 쓰이지 않아요.", ""),
-    ("자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ""),
-    ("자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류·홈 분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요. 삭제는 그 행을 통째로 삭제하고, '투자 원금' 표의 같은 항목 줄도 삭제해요.", ""),
-    ("홈 분류: 머니머슬 앱 홈 화면에서 자산을 현금·금융투자·부동산으로 묶는 기준이에요. 요약의 저축 계산에도 쓰여요(금융투자는 원금이 늘어난 만큼만 저축). 비워 두면 중분류 이름으로 정해요.", ""),
-    ("투자 원금: '자산관리' 아래 '투자 원금' 표에 증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요. 줄을 더할 땐 위 줄을 통째로 복사해 '▲' 줄 위에 붙여 넣어요.", ""),
-    ("요약의 '전월 대비 순자산 증감'은 저축(원금 기준)과 투자 수익·시세로 나뉘어요.", ""),
-    ("머니머슬 앱과 함께 쓸 때", "head"),
-    ("앱에서 입력한 내용은 이 시트에 저장되고, 시트에서 고친 내용은 앱에서 새로고침하면 반영돼요.", ""),
-    ("'반복 거래' 표의 거래는 앱을 열 때 그 날짜에 맞춰 거래 내역으로 입력돼요.", ""),
-    ("앱은 시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류' 머리글, '▲' 줄을 기준으로 읽어요. 이름과 머리글은 바꾸지 마세요.", ""),
-    ("'설정' 시트의 '양식 버전' 칸은 지우지 마세요.", ""),
+    ("title", "사용 방법"),
+    ("sub", "머니머슬 가계부 시트 안내예요. 엑셀만 써도, 앱과 함께 써도 돼요."),
+    ("sp",),
+    ("head", "① 시트 구성"),
+    ("item", "월별추이", "1~12월 수입·지출·저축을 자동으로 모아 보여 줘요. 적을 칸이 없어요."),
+    ("item", "자산관리", "매월 말 자산 잔액과 투자 원금을 적어요."),
+    ("item", "1월 ~ 12월", "그 달 가계부예요. 오른쪽 '거래 내역'에 적으면 나머지는 자동으로 계산돼요."),
+    ("item", "설정", "기준 연도와 양식 버전이 있어요. 지우지 마세요."),
+    ("sp",),
+    ("head", "② 가계부 쓰기"),
+    ("item", "거래 적기", "'N월' 시트 오른쪽 '거래 내역'에 일·구분·항목·금액을 적어요. 요약·달력·항목별 합계가 자동으로 채워져요."),
+    ("item", "항목 고르기", "항목 칸을 누르면 그 달 '항목별 합계' 표의 이름이 나와요. 목록에 없는 이름은 합계에 들어가지 않아요."),
+    ("item", "저축", "구분을 '저축'으로 적어요. 남은 돈 = 수입 − 지출 − 저축", "남은 돈 = 수입 − 지출 − 저축"),
+    ("item", "항목 추가", "'▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 항목은 달마다 따로라 다른 달에도 각각 넣어요."),
+    ("item", "항목 삭제", "그 행을 통째로 삭제해요."),
+    ("item", "거래 100건 이상", "거래 내역 끝 '▲' 줄 위에 행을 넣어요."),
+    ("item", "세부분류", "자유롭게 적어요. 합계에는 쓰이지 않아요."),
+    ("sp",),
+    ("head", "③ 자산 쓰기"),
+    ("item", "잔액", "'자산관리' 노란 칸에 매월 말 잔액을 적어요. 부채도 양수로 적어요."),
+    ("item", "항목 추가", "표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류·홈 분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요."),
+    ("item", "항목 삭제", "그 행을 통째로 삭제하고, '투자 원금' 표의 같은 항목 줄도 삭제해요."),
+    ("item", "홈 분류", "앱 홈 화면에서 자산을 묶는 기준이에요(현금·금융투자·부동산·없음). 요약의 저축 계산에도 쓰여요. 비워 두면 중분류 이름으로 정해요."),
+    ("item", "투자 원금", "아래 '투자 원금' 표에 증권사 앱의 매입금액을 매월 말 적어요. 빈 달은 지난달 원금을 써요."),
+    ("item", "원금 줄 추가", "원금 표 마지막 줄을 복사해 '▲' 줄 위에 붙여 넣고 금액만 적어요."),
+    ("item", "요약 보기", "전월 대비 순자산 증감 = 저축(원금 기준) + 투자 수익·시세", "전월 대비 순자산 증감 = 저축(원금 기준) + 투자 수익·시세"),
+    ("sp",),
+    ("warn", "④ 주의사항"),
+    ("witem", "시트·머리글", "시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류'·'1월~12월' 머리글은 바꾸지 마세요."),
+    ("witem", "'▲' 줄", "'▲' 줄은 지우지 말고, 새 행은 꼭 그 위에 넣어요. 표 밖에 적은 줄은 합계에 들어가지 않아요."),
+    ("witem", "금액", "금액 칸에는 숫자만 적어요. '원'이나 글자를 함께 적으면 계산이 안 돼요."),
+    ("witem", "자동 칸", "회색 글씨 칸, '앱이 관리해요' 표시, 숨긴 열(AA~AZ)은 수식이라 고치지 마세요."),
+    ("witem", "거래 ID", "'거래 내역'의 ID 칸은 앱이 거래를 찾는 번호예요. 지우거나 바꾸지 마세요."),
+    ("witem", "설정", "'설정' 시트의 기준 연도와 양식 버전은 지우지 마세요."),
+    ("sp",),
+    ("head", "⑤ 머니머슬 앱"),
+    ("app", "머니머슬", "이 시트를 휴대폰에서 쉽게 쓰게 해 주는 가계부·자산관리 앱이에요."),
+    ("item", "가계부", "휴대폰에서 거래를 바로 적으면 이 시트에 저장돼요. 반복 거래는 날짜에 맞춰 자동으로 들어가요."),
+    ("item", "자산", "매월 잔액을 적으면 저축과 투자 수익·시세를 나눠 그래프로 보여 줘요."),
+    ("item", "목표", "목표 순자산에 언제 닿는지, 은퇴 후 생활비가 충분한지 계산해요."),
+    ("item", "함께 쓰기", "가족과 같은 시트를 함께 쓸 수 있어요."),
+    ("links", "내려받기", " · ".join(t for t, _ in LINKS)),
 ]
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
+G_ACC = "4A5FC1"; G_WARN = "C2410C"; G_Z = "F7F8FC"; G_WZ = "FFF7ED"; G_LINE = Side(style="thin", color="E5E7EB")
 gw = wb.create_sheet("사용 방법"); gw.sheet_view.showGridLines = False
-r = 1
-for text, kind in GUIDE:
-    if kind == "head": r += 1
-    c = gw.cell(r, 1, text); c.font = f(True, 16) if kind == "title" else f(True, 12) if kind == "head" else f(False, 10)
-    r += 1
-gw.column_dimensions["A"].width = 120
+gw.column_dimensions["A"].width = 2.5; gw.column_dimensions["B"].width = 20; gw.column_dimensions["C"].width = 86
+zi = 0
+for r, g in enumerate(GUIDE, 1):
+    k = g[0]; b = g[1] if len(g) > 1 else ""; c = g[2] if len(g) > 2 else ""; em = g[3] if len(g) > 3 else None
+    top = Alignment(vertical="top", wrap_text=True, indent=1); mid = Alignment(vertical="center", wrap_text=True, indent=1)
+    if k == "sp": gw.row_dimensions[r].height = 9; continue
+    if k in ("title", "sub", "head", "warn"):
+        x = gw.cell(r, 2, b); gw.merge_cells(start_row=r, start_column=2, end_row=r, end_column=3); x.alignment = mid
+        if k == "title": x.font = f(True, 20); gw.row_dimensions[r].height = 38
+        elif k == "sub": x.font = f(False, 10, SUB); gw.row_dimensions[r].height = 20
+        else:
+            x.font = Font(name=FONT, bold=True, size=12, color="FFFFFF"); x.fill = PatternFill("solid", fgColor=G_WARN if k == "warn" else G_ACC)
+            gw.row_dimensions[r].height = 26; zi = 0
+        continue
+    if k == "app":
+        # 앱 아이콘 그림(구글 시트로 바꿔도 그림이 그대로 떠 있어요 · 외부 주소를 쓰지 않아요)
+        from openpyxl.drawing.image import Image as XImage
+        from openpyxl.drawing.spreadsheet_drawing import OneCellAnchor, AnchorMarker
+        from openpyxl.drawing.xdr import XDRPositiveSize2D
+        from openpyxl.utils.units import pixels_to_EMU
+        ic = XImage(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "icon-180.png")); ic.width = ic.height = 64
+        ic.anchor = OneCellAnchor(_from=AnchorMarker(col=1, colOff=pixels_to_EMU(12), row=r - 1, rowOff=pixels_to_EMU(10)), ext=XDRPositiveSize2D(pixels_to_EMU(64), pixels_to_EMU(64)))
+        gw.add_image(ic)
+        x = gw.cell(r, 3, CellRichText(TextBlock(InlineFont(rFont=FONT, b=True, sz=15), b + "\n"), TextBlock(InlineFont(rFont=FONT, sz=10, color=SUB), c)))
+        x.alignment = mid; gw.row_dimensions[r].height = 63; zi = 0
+        for col in (2, 3): gw.cell(r, col).border = Border(bottom=G_LINE)
+        continue
+    w = k == "witem"; z = zi % 2 == 1; zi += 1
+    lab = gw.cell(r, 2, b); lab.font = f(True, 10, "9A3412" if w else "374151"); lab.alignment = top
+    if em and em in c:
+        i0 = c.index(em); parts = [TextBlock(InlineFont(rFont=FONT, sz=10, color=INK), c[:i0])] if i0 else []
+        parts.append(TextBlock(InlineFont(rFont=FONT, sz=10, b=True, color=G_ACC), em))
+        if i0 + len(em) < len(c): parts.append(TextBlock(InlineFont(rFont=FONT, sz=10, color=INK), c[i0 + len(em):]))
+        val = gw.cell(r, 3, CellRichText(*parts))
+    else:
+        val = gw.cell(r, 3, c); val.font = f(False, 10, "1A73E8" if k == "links" else INK)
+    if k == "links": val.hyperlink = LINKS[0][1]
+    val.alignment = top
+    for x in (lab, val):
+        x.border = Border(bottom=G_LINE)
+        if z: x.fill = PatternFill("solid", fgColor=G_WZ if w else G_Z)
+    gw.row_dimensions[r].height = max(24, 10 + 15 * -(-len(c) // 46))
 
 # 시트 순서: 사용 방법, 월별추이, 자산관리, 1~12월, 설정
 wb._sheets = [wb["사용 방법"], wb["월별추이"], wb["자산관리"]] + [wb[f"{m}월"] for m in range(1, 13)] + [wb["설정"]]

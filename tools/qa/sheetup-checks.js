@@ -146,29 +146,32 @@ const { chromium } = require('playwright');
   // 양식 3 요청: 실제 시트 모양(테스트 시트 12/2 확인)으로 · 그래프 교체 · 다시 해도 같은 결과 · 템플릿과 같은 글
   const u3 = await ev(async () => {
     const mo = Array.from({length: 12}, (_, i) => `${i + 1}월`), sid = 77;
-    const A = [['2026년 자산관리'], [], [], [], [], [], [], ['대분류', '중분류', '소분류', ...mo], ['유동자산', '저축', '통장'], ['비유동자산', '부동산', '집'], ['▲ 항목 추가 시 이 행 위에 행 삽입'], [], ['요약', '', '', ...mo], ['유동자산 합계'], ['비유동자산 합계'], ['총자산'],
+    const A = [['2026년 자산관리'], [], [], [], [], [], [], ['대분류', '중분류', '소분류', ...mo], ['유동자산', '저축', '통장'], ['비유동자산', '부동산', '집'], ['▲ 항목 추가 시 이 행 위에 행 삽입'], [], ['요약', '', '', ...mo], ['유동자산 합계'], ['비유동자산 합계'], ['총자산'], ['부채 합계'], ['순자산'],
       [], ['대분류', '중분류', '', ...mo], ['유동자산', '저축', ''], ['비유동자산', '부동산', ''], ['중분류를 새로 만들었다면 이 표에도 한 줄 추가하세요 (대분류·중분류만 적으면 자동 합산).'], [], ['투자 원금'], ['대분류', '중분류', '소분류', ...mo], ['▲ 원금 표 끝']];
     const ser = r => ({series: {sourceRange: {sources: [{sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: 3, endColumnIndex: 15}]}}});
     const meta = {sheets: [{properties: {sheetId: 1, title: '설정', gridProperties: {rowCount: 1000, columnCount: 26}}}, {properties: {sheetId: sid, title: '자산관리', gridProperties: {rowCount: 1000, columnCount: 29}},
-      charts: [{chartId: 11, spec: {title: '총자산 · 순자산 · 부채 추이', basicChart: {series: [ser(15)]}}, position: {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: 7, columnIndex: 16}}}},
-               {chartId: 12, spec: {title: '자산 구성 변화 (중분류)', basicChart: {series: [ser(18), ser(19)]}}, position: {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: 29, columnIndex: 16}}}}]}]};
+      charts: [{chartId: 11, spec: {title: '총자산 · 순자산 · 부채 추이', basicChart: {series: [ser(8), ser(9), ser(15)]}}, position: {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: 7, columnIndex: 16}}}},   // 엉킨 그래프(항목 줄까지)
+               {chartId: 12, spec: {title: '자산 구성 변화 (중분류)', basicChart: {series: [ser(20), ser(21)]}}, position: {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: 29, columnIndex: 16}}}}]}]};
     const St = [['설정'], [], [], ['기준 연도', 2026, '양식 버전', 2], [], ['가계부 항목', '', '', '', '자산 분류'], ['구분(1차)', '항목(2차)', '', '', '대분류']];
     const R = up3Requests(meta, St, A), k = R.map(q => Object.keys(q)[0]);
-    const del = R.find(q => q.deleteDimension)?.deleteDimension.range, ch = R.find(q => q.addChart)?.addChart.chart, rm = R.filter(q => q.deleteEmbeddedObject).map(q => q.deleteEmbeddedObject.objectId);
+    const del = R.find(q => q.deleteDimension)?.deleteDimension.range, ads = R.filter(q => q.addChart).map(q => q.addChart.chart), ch = ads[1], rm = R.filter(q => q.deleteEmbeddedObject).map(q => q.deleteEmbeddedObject.objectId);
     // 이미 양식 3이면 아무 요청 없음
-    const meta3 = {sheets: [{properties: {sheetId: 9, title: '사용 방법'}}, ...meta.sheets]}, A3 = A.slice(0, 17).concat(A.slice(22)), St3 = [['설정'], [], [], ['기준 연도', 2026, '양식 버전', 3], [], ['가계부 항목', '', UP3_NOTE], ['구분(1차)', '항목(2차)']];
-    const again = up3Requests({sheets: meta3.sheets.map(x => x.properties.title === '자산관리' ? {...x, charts: [meta.sheets[1].charts[0]]} : x)}, St3, A3);
+    const meta3 = {sheets: [{properties: {sheetId: 9, title: '사용 방법'}}, ...meta.sheets]}, A3 = A.slice(0, 19).concat(A.slice(24)), St3 = [['설정'], [], [], ['기준 연도', 2026, '양식 버전', 3], [], ['가계부 항목', '', UP3_NOTE], ['구분(1차)', '항목(2차)']];
+    const dom = {domains: [{domain: {sourceRange: {sources: [{sheetId: sid, startRowIndex: 7, endRowIndex: 8, startColumnIndex: 3, endColumnIndex: 15}]}}}]};
+    const goodCharts = [{chartId: 21, spec: {title: '총자산 · 순자산 · 부채 추이', basicChart: {...dom, series: [ser(15), ser(17), ser(16)]}}}, {chartId: 22, spec: {title: '자산 구성 변화 (유동자산 · 비유동자산)', basicChart: {...dom, series: [ser(13), ser(14)]}}}];
+    const again = up3Requests({sheets: meta3.sheets.map(x => x.properties.title === '자산관리' ? {...x, charts: goodCharts} : x)}, St3, A3);
     // 템플릿과 같은 글인지
     await xlsxReady(); const wb = XLSX.read(await (await fetch('template.xlsx', {cache: 'no-store'})).arrayBuffer(), {type: 'array'});
     const g = XLSX.utils.sheet_to_json(wb.Sheets['사용 방법'], {header: 1, defval: null}).map(r => r[0]).filter(Boolean);
     const note = XLSX.utils.sheet_to_json(wb.Sheets['설정'], {header: 1, defval: null})[5]?.[2];
-    return {k, del, rm, chSeries: ch?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), chPos: ch?.position.overlayPosition.anchorCell.rowIndex, again: again.length,
+    return {k, del, rm, tot: ads[0]?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), totPos: ads[0]?.position.overlayPosition.anchorCell.rowIndex, chSeries: ch?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), chPos: ch?.position.overlayPosition.anchorCell.rowIndex, again: again.length,
       first: wb.SheetNames[0], sameGuide: JSON.stringify(g) === JSON.stringify(UP3_GUIDE.map(x => x[0])), note: note === UP3_NOTE};
   });
-  if (u3.k.join() !== 'addSheet,updateDimensionProperties,updateCells,unmergeCells,updateCells,updateCells,deleteEmbeddedObject,deleteDimension,addChart' || u3.del.startIndex !== 17 || u3.del.endIndex !== 22
-      || u3.rm.join() !== '12' || u3.chSeries.join() !== '13,14' || u3.chPos !== 29) P('양식 3 요청 ' + JSON.stringify(u3));
-  else OK("양식 3 요청: 중분류 표 18~22행(머리글~안내·빈 줄) 지우기 · 그 표를 쓰던 그래프만 지우고 같은 자리에 요약 표(유동·비유동 합계)로 다시 · 다른 그래프는 그대로 (테스트 시트에서 실제로 통과)");
-  if (u3.again !== 0) P('양식 3 두 번 ' + u3.again); else OK('이미 양식 3인 시트에는 요청을 보내지 않아요(여러 번 해도 같은 결과)');
+  if (u3.k.join() !== 'addSheet,updateDimensionProperties,updateCells,unmergeCells,updateCells,updateCells,deleteEmbeddedObject,deleteEmbeddedObject,deleteDimension,addChart,addChart' || u3.del.startIndex !== 19 || u3.del.endIndex !== 24
+      || u3.rm.join() !== '11,12' || u3.chSeries.join() !== '13,14' || u3.chPos !== 29) P('양식 3 요청 ' + JSON.stringify(u3));
+  else OK("양식 3 요청: 그래프 지우기 → 중분류 표 20~24행(머리글~안내·빈 줄) 지우기 → 같은 자리에 요약 표(유동·비유동 합계)로 다시 그리기 (테스트 시트에서 실제로 통과)");
+  if (u3.tot?.join() !== '15,17,16' || u3.totPos !== 7) P('총자산 그래프 ' + JSON.stringify(u3)); else OK("엉킨 '총자산 · 순자산 · 부채 추이' 그래프(자산 항목 줄까지 그림)는 같은 자리에 총자산·순자산·부채 합계 3줄로만 다시 그려요 (테스트 시트에서 실제로 통과)");
+  if (u3.again !== 0) P('양식 3 두 번 ' + u3.again); else OK('이미 양식 3이고 그래프가 맞게 그려진 시트에는 요청을 보내지 않아요(여러 번 해도 같은 결과)');
   if (u3.first !== '사용 방법' || !u3.sameGuide || !u3.note) P('템플릿 글 ' + JSON.stringify(u3)); else OK("템플릿과 옮긴 시트의 '사용 방법' 글·설정 안내 문구가 같아요");
   // 양식 2 → 3: 같은 파일에서 (복사 없음)
   const ip = await ev(async () => {

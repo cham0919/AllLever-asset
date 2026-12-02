@@ -78,24 +78,41 @@ function up3Requests(meta, St, A){
       reqs.push({updateCells: {start: {sheetId: sid, rowIndex: r0, columnIndex: 2}, rows: [{values: [{userEnteredValue: {stringValue: UP3_NOTE}, userEnteredFormat: {textFormat: {fontSize: 9, foregroundColor: {red: 0.42, green: 0.45, blue: 0.5}}}}]}], fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
   }
   const as = sh['자산관리'], T = up3MidTable(A);
-  if (as && T){
-    const sid = as.properties.sheetId, hit = src => (src.sheetId == null || src.sheetId === sid) && src.startRowIndex <= T.last && (src.endRowIndex ?? src.startRowIndex + 1) > T.h;
-    const old = (as.charts || []).filter(c => { const b = c.spec?.basicChart; if (!b) return /중분류/.test(c.spec?.title || '');
-      return [...(b.series || []).map(x => x.series), ...(b.domains || []).map(x => x.domain)].some(d => (d?.sourceRange?.sources || []).some(hit)) || /중분류/.test(c.spec?.title || ''); });
-    for (const c of old) reqs.push({deleteEmbeddedObject: {objectId: c.chartId}});
-    reqs.push({deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: T.h, endIndex: T.end}}});
-    // '자산 구성 변화' 그래프를 요약 표의 유동자산·비유동자산 합계로 다시 (지운 그래프 자리에)
-    const L = locateAsset(A), lab = t => A.findIndex(r => str((r || [])[0]).replace(/\s/g, '') === t);
-    const r1 = lab('유동자산합계'), r2 = lab('비유동자산합계'), mc = L ? Object.keys(L.col).map(Number) : [];
-    if (old.length && L && r1 >= 0 && r2 >= 0 && r1 < T.h && r2 < T.h && mc.length === 12){
-      const c0 = L.col[1], c1 = L.col[12] + 1, hdr = A.findIndex(r => str((r || [])[0]) === '대분류');
-      const src = r => ({sourceRange: {sources: [{sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: c0, endColumnIndex: c1}]}});   // 구글은 범위를 이어 붙인 계열을 받지 않아요 → 월 칸만 (다른 그래프와 같은 방식)
-      const pos = old[0].position?.overlayPosition ? {overlayPosition: old[0].position.overlayPosition} : {overlayPosition: {anchorCell: {sheetId: sid, rowIndex: hdr + 20, columnIndex: 16}}};
-      reqs.push({addChart: {chart: {position: pos, spec: {title: '자산 구성 변화 (유동자산 · 비유동자산)', basicChart: {chartType: 'COLUMN', stackedType: 'STACKED', legendPosition: 'NO_LEGEND', headerCount: 0,
+  if (as){
+    const sid = as.properties.sheetId, L = locateAsset(A), hdr = (A || []).findIndex(r => str((r || [])[0]) === '대분류');
+    const s0 = (A || []).findIndex(r => str((r || [])[0]) === '요약'), lab = t => { if (s0 < 0) return -1; const k = A.slice(s0 + 1).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === t); return k < 0 ? -1 : s0 + 1 + k; };
+    const inMid = src => T && (src.sheetId == null || src.sheetId === sid) && src.startRowIndex <= T.last && (src.endRowIndex ?? src.startRowIndex + 1) > T.h;
+    const srcs = c => { const b = c.spec?.basicChart; return b ? [...(b.series || []).map(x => x.series), ...(b.domains || []).map(x => x.domain)].flatMap(d => d?.sourceRange?.sources || []) : []; };
+    const charts = as.charts || [], gone = new Set(), dels = [], adds = [];
+    // 2) 자산관리 그래프 두 개를 요약 표의 정확한 줄로 (12/2: 예전 시트는 항목을 추가하며 범위가 엉켜 자산 항목 줄·엉뚱한 요약 줄까지 그리고 있었어요)
+    //    이미 맞게 그려져 있으면 그대로 두고, 아니면 지우고 같은 자리에 다시 그려요. 요약 표 줄을 못 찾으면 건드리지 않아요
+    const c0 = L?.col?.[1], c1 = L?.col?.[12] != null ? L.col[12] + 1 : null;
+    const W = [
+      {re: /총자산/, title: '총자산 · 순자산 · 부채 추이', rows: [lab('총자산'), lab('순자산'), lab('부채합계')], stack: false, row: hdr},
+      {re: /자산\s*구성|중분류/, title: '자산 구성 변화 (유동자산 · 비유동자산)', rows: [lab('유동자산합계'), lab('비유동자산합계')], stack: true, row: hdr + 21},
+    ];
+    const one = r => ({sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: c0, endColumnIndex: c1});
+    const same = (a, b) => a && a.startRowIndex === b.startRowIndex && a.endRowIndex === b.endRowIndex && a.startColumnIndex === b.startColumnIndex && a.endColumnIndex === b.endColumnIndex;
+    for (const w of W){
+      const mine = charts.filter(c => !gone.has(c.chartId) && (w.re.test(c.spec?.title || '') || (w.stack && srcs(c).some(inMid))));
+      const okRows = hdr >= 0 && c0 != null && c1 != null && w.rows.every(r => r > s0 && (!T || r < T.h));
+      if (!okRows){ for (const c of mine) if (srcs(c).some(inMid)){ gone.add(c.chartId); dels.push({deleteEmbeddedObject: {objectId: c.chartId}}); } continue; }   // 줄을 못 찾으면: 지워질 표를 쓰는 그래프만 지워요
+      const good = mine.length === 1 && (() => { const b = mine[0].spec?.basicChart; if (!b || (b.series || []).length !== w.rows.length || (b.domains || []).length !== 1) return false;
+        return same(b.domains[0].domain?.sourceRange?.sources?.[0], one(hdr)) && b.series.every((x, i) => (x.series?.sourceRange?.sources || []).length === 1 && same(x.series.sourceRange.sources[0], one(w.rows[i]))); })();
+      if (good) continue;
+      for (const c of mine){ gone.add(c.chartId); dels.push({deleteEmbeddedObject: {objectId: c.chartId}}); }
+      const op = mine[0]?.position?.overlayPosition;
+      const pos = {overlayPosition: op ? {anchorCell: op.anchorCell, ...(op.widthPixels ? {widthPixels: op.widthPixels} : {}), ...(op.heightPixels ? {heightPixels: op.heightPixels} : {})} : {anchorCell: {sheetId: sid, rowIndex: Math.max(0, w.row), columnIndex: 16}, widthPixels: 755, heightPixels: 340}};
+      // 구글은 범위를 이어 붙인 계열을 받지 않아요 → 월 칸만 (예전 그래프와 같은 방식: 오른쪽 범례)
+      adds.push({addChart: {chart: {position: pos, spec: {title: w.title, basicChart: {chartType: 'COLUMN', ...(w.stack ? {stackedType: 'STACKED'} : {}), legendPosition: 'RIGHT_LEGEND', headerCount: 0,
         axis: [{position: 'BOTTOM_AXIS'}, {position: 'LEFT_AXIS'}],
-        domains: [{domain: {sourceRange: {sources: [{sheetId: sid, startRowIndex: hdr, endRowIndex: hdr + 1, startColumnIndex: c0, endColumnIndex: c1}]}}}],
-        series: [{series: src(r1), targetAxis: 'LEFT_AXIS'}, {series: src(r2), targetAxis: 'LEFT_AXIS'}]}}}}});
+        domains: [{domain: {sourceRange: {sources: [one(hdr)]}}}],
+        series: w.rows.map(r => ({series: {sourceRange: {sources: [one(r)]}}, targetAxis: 'LEFT_AXIS'}))}}}}});
     }
+    // 순서: 그래프 지우기 → 중분류 합계 표 지우기 → 그래프 다시 그리기 (요약 표는 중분류 표 위라 줄 번호가 그대로예요)
+    reqs.push(...dels);
+    if (T) reqs.push({deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: T.h, endIndex: T.end}}});
+    reqs.push(...adds);
   }
   return reqs;
 }

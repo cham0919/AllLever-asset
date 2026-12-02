@@ -31,6 +31,7 @@ async function nyProps(id, tok){ try { return (await (await drive(`${encodeURICo
 async function nextYearAuto(){
   nyCheckInv();
   if (nyBusy || S.meta.source !== 'google' || !navigator.onLine || typeof gReady === 'function' && !gReady()) return;
+  if (typeof upBusy !== 'undefined' && upBusy) return;   // 시트를 새 양식으로 옮기는 중이면 다음 동기화 때 (옮기는 시트를 건드리지 않게)
   const todo = nyOwn().length ? nyTargets() : [], ptodo = pyTargets(); if (!todo.length && !ptodo.length) return;
   const tries = LS.get('nyTry', {}) || {};
   if (todo.every(y => Date.now() - (tries[y] || 0) < NY_RETRY) && ptodo.every(y => Date.now() - (tries['p' + y] || 0) < NY_RETRY)) return;

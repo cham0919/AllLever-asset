@@ -11,11 +11,12 @@
    - 공유받은 시트, 보기 전용 시트는 이 앱이 옮기지 않아요(주인 앱이 옮겨요 · 원금 입력 자리에 이전 양식 안내).
    - 옮기는 동안 그 파일의 저장(flushQueue)은 잠시 미뤄요(upLock). 실패하면 6시간 뒤 다시 해요. */
 const UP_RETRY = 6 * 3600 * 1000;
+const UP_GEN = '2026-12-02b';   // 옮기기 방식을 고칠 때마다 바꿔요 → 업데이트한 앱은 기다리지 않고 바로 다시 옮겨요
 let upBusy = false;
 const upLock = new Set();
 const upEnc = id => encodeURIComponent(id);
 function upDrive(path, opt, tok){ return drive(path, opt, tok); }   // 드라이브 API (점검에서 바꿔 끼워요)
-const upTargets = () => S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id) && f.kind !== 'p'
+const upTargets = () => S.gfiles.filter(f => f.year && (f.mime || MIME_SHEET) === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id) && f.kind !== 'p'
   && S.years?.[f.year] && (S.years[f.year].fmt || 1) < 2 && !S.years[f.year].movedTo);
 // '설정'에서 '기준 연도' 줄의 C열부터 vals를 적을 빈칸을 찾아요(없으면 1~10행 중 C열부터 빈 줄)
 function upFreeCells(St, vals){
@@ -137,6 +138,8 @@ function upBusyHide(){ if (!$('#busy .up-bar')) return; $('#busy .up-bar').remov
 // 동기화 뒤 뒤에서 불러요 (로그인 창은 띄우지 않아요)
 async function sheetUpAuto(){
   if (upBusy || S.meta.source !== 'google' || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
+  // 옮기기 방식이 바뀐 업데이트면 지난 실패 기록(6시간 기다림)을 지우고 바로 다시 해요 (12/2: 예전 앱에서 실패한 시트가 업데이트 뒤에도 6시간 동안 안 옮겨졌어요)
+  if (LS.get('upGen', null) !== UP_GEN){ LS.set('upTry', {}); LS.set('upGen', UP_GEN); }
   const tries = LS.get('upTry', {}) || {};
   const todo = upTargets().filter(f => Date.now() - (tries[f.year] || 0) >= UP_RETRY);
   if (!todo.length){   // 옮길 시트가 없어도, 지난번에 옮기다 꺼진 일이 있으면 정리만 해요

@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => { const D = Date; const fixed = new D(2026, 2, 28, 12).getTime(); globalThis.Date = class extends D { constructor(...a){ super(...(a.length ? a : [fixed])); } static now(){ return fixed; } }; });
   await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(600); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   const ev = (f, a) => p.evaluate(f, a), wait = ms => p.waitForTimeout(ms);
-  await ev(() => { globalThis.__flush = flushQueue; globalThis.__sync = syncGoogle;
+  await ev(() => { globalThis.__flush = flushQueue; globalThis.__sync = syncGoogle; globalThis.__upAuto = sheetUpAuto;
     // 진짜 구글 로그인·뒤 작업이 끼어들지 않게 막아요
     globalThis.gToken = async () => null; globalThis.nextYearAuto = async () => {}; globalThis.sheetUpAuto = async () => {}; globalThis.metaLoad = async () => {}; globalThis.newerNotice = () => {}; globalThis.shareWatch = async () => {}; globalThis.shareGone = () => []; });
 
@@ -178,6 +178,19 @@ const { chromium } = require('playwright');
   const u = rc.ui;
   if (!u.on || u.t !== '시트를 새 양식으로 바꾸는 중이에요' || u.s !== '옮긴 내용을 확인하는 중 (2/3)' || u.bar !== '110' || u.warn !== '끝날 때까지 앱을 끄지 마세요' || u.after.join() !== 'false,false' || !u.other) P('로딩창 ' + JSON.stringify(u));
   else OK('로딩창: 제목·단계(2/3)·막대 2칸·"끝날 때까지 앱을 끄지 마세요" · 닫으면 막대 제거 · 다른 로딩창은 안 닫음');
+
+  const gen = await ev(async () => {
+    const keep = {sheetUp, gToken, upRecover, gReady}; const tried = []; globalThis.gReady = () => true;
+    try {
+      S.meta.source = 'google'; S.queue = []; const M = S.years[2026]; M.fmt = 1; delete M.movedTo;
+      S.gfiles = [{id: 'OLD2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026}];   // mime 기록이 없는 예전 연결도 대상
+      globalThis.gToken = async () => 'tok'; globalThis.upRecover = async () => {}; globalThis.sheetUp = async f => { tried.push(f.id); return null; };
+      LS.set('upGen', 'old'); LS.set('upTry', {2026: Date.now()}); await __upAuto(); const a = tried.length;
+      LS.set('upTry', {2026: Date.now()}); await __upAuto(); const b = tried.length - a;
+      return {afterUpdate: a, sameVersion: b};
+    } finally { Object.assign(globalThis, keep); LS.set('upTry', {}); }
+  });
+  if (gen.afterUpdate !== 1 || gen.sameVersion !== 0) P('업데이트 뒤 바로 옮기기 ' + JSON.stringify(gen)); else OK('업데이트한 앱은 지난 실패 기록(6시간 기다림)을 지우고 바로 옮겨요 · 같은 버전에서 실패했으면 6시간 기다려요 · mime 기록 없는 예전 연결도 대상');
 
   // ── 5) 다른 기기: 새 파일로 따라가기 ──
   const c5 = await ev(async () => {

@@ -34,7 +34,7 @@ const UP3_SHEET = '사용 방법';
 // '사용 방법' 시트 (12/2 개편): B열 짧은 제목 · C열 설명, 묶음마다 색 띠. tools/build_template.py 의 GUIDE 와 글이 같아요(tools/qa/sheetup-checks.js가 비교해요)
 //   [종류, B열, C열, 강조할 글(파란 굵은 글씨)]  종류: title·sub·sp(빈 줄)·head(파란 띠)·warn(주황 띠)·item·witem(주의)·app(앱 이름+소개 · 아이콘 그림은 템플릿에만)·links
 //   A1의 UP3_GUIDE_VER: 이 글·모양으로 쓴 시트인지 표시(글자는 흰색). 다르면 앱이 시트를 통째로 다시 써요(앱이 관리하는 시트)
-const UP3_GUIDE_VER = '안내 2';
+const UP3_GUIDE_VER = '안내 3';
 const UP3_LINKS = [['앱 사이트', 'https://alllever.app'], ['App Store', 'https://apps.apple.com/app/id6829369619'], ['Google Play', 'https://play.google.com/store/apps/details?id=com.alllever.asset']];
 const UP3_GUIDE = [
   ['title', '사용 방법'],
@@ -73,8 +73,8 @@ const UP3_GUIDE = [
   ['witem', '설정', "'설정' 시트의 기준 연도와 양식 버전은 지우지 마세요."],
   ['sp'],
   ['head', '⑤ 머니머슬 앱'],
-  ['app', '머니머슬', '이 시트를 휴대폰에서 쉽게 쓰게 해 주는 가계부·자산관리 앱이에요.'],
-  ['item', '가계부', '휴대폰에서 거래를 바로 적으면 이 시트에 저장돼요. 반복 거래는 날짜에 맞춰 자동으로 들어가요.'],
+  ['app', '머니머슬', '이 시트를 휴대폰에서 쉽게 쓰게 해 주는 가계부·자산관리 앱이에요.\n앱을 내려받아 이 시트를 연결하면, 휴대폰에서 적은 내용이 시트에 바로 저장되고 시트에서 고친 내용도 앱에 그대로 보여요. 엑셀을 열지 않아도 편하게 관리할 수 있어요.'],
+  ['item', '가계부', '거래를 휴대폰에서 바로 적어요. 반복 거래는 날짜에 맞춰 자동으로 들어가요.'],
   ['item', '자산', '매월 잔액을 적으면 저축과 투자 수익·시세를 나눠 그래프로 보여 줘요.'],
   ['item', '목표', '목표 순자산에 언제 닿는지, 은퇴 후 생활비가 충분한지 계산해요.'],
   ['item', '함께 쓰기', '가족과 같은 시트를 함께 쓸 수 있어요.'],
@@ -114,7 +114,7 @@ function up3GuideReqs(gid, rc, cc){
       // 아이콘: 템플릿으로 만든 새 시트는 템플릿에 넣은 그림이 이 칸 위에 떠 있어요. =IMAGE(외부 주소)는 구글이 '외부 데이터 허용'을 받기 전까지 #REF!라 쓰지 않아요(12/2 테스트 시트 확인)
       vals = [A, {userEnteredValue: {stringValue: ''}, userEnteredFormat: fmt()},
         txt(s, fmt({textFormat: tf({fontSize: 10, foregroundColor: C.sub})}), [{startIndex: 0, format: {bold: true, fontSize: 15, foregroundColor: C.ink}}, {startIndex: b.length, format: {fontSize: 10, foregroundColor: C.sub}}])];
-      h = 84; lines.push(r); zi = 0;
+      h = 104; lines.push(r); zi = 0;
     } else {   // item·witem·links
       const w = k === 'witem', z = zi++ % 2 === 1, bg = z ? (w ? C.wz : C.z) : C.white;
       let runs = null;

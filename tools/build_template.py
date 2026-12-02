@@ -448,8 +448,8 @@ GUIDE = [
     ("witem", "설정", "'설정' 시트의 기준 연도와 양식 버전은 지우지 마세요."),
     ("sp",),
     ("head", "⑤ 머니머슬 앱"),
-    ("app", "머니머슬", "이 시트를 휴대폰에서 쉽게 쓰게 해 주는 가계부·자산관리 앱이에요."),
-    ("item", "가계부", "휴대폰에서 거래를 바로 적으면 이 시트에 저장돼요. 반복 거래는 날짜에 맞춰 자동으로 들어가요."),
+    ("app", "머니머슬", "이 시트를 휴대폰에서 쉽게 쓰게 해 주는 가계부·자산관리 앱이에요.\n앱을 내려받아 이 시트를 연결하면, 휴대폰에서 적은 내용이 시트에 바로 저장되고 시트에서 고친 내용도 앱에 그대로 보여요. 엑셀을 열지 않아도 편하게 관리할 수 있어요."),
+    ("item", "가계부", "거래를 휴대폰에서 바로 적어요. 반복 거래는 날짜에 맞춰 자동으로 들어가요."),
     ("item", "자산", "매월 잔액을 적으면 저축과 투자 수익·시세를 나눠 그래프로 보여 줘요."),
     ("item", "목표", "목표 순자산에 언제 닿는지, 은퇴 후 생활비가 충분한지 계산해요."),
     ("item", "함께 쓰기", "가족과 같은 시트를 함께 쓸 수 있어요."),
@@ -483,7 +483,7 @@ for r, g in enumerate(GUIDE, 1):
         ic.anchor = OneCellAnchor(_from=AnchorMarker(col=1, colOff=pixels_to_EMU(12), row=r - 1, rowOff=pixels_to_EMU(10)), ext=XDRPositiveSize2D(pixels_to_EMU(64), pixels_to_EMU(64)))
         gw.add_image(ic)
         x = gw.cell(r, 3, CellRichText(TextBlock(InlineFont(rFont=FONT, b=True, sz=15), b + "\n"), TextBlock(InlineFont(rFont=FONT, sz=10, color=SUB), c)))
-        x.alignment = mid; gw.row_dimensions[r].height = 63; zi = 0
+        x.alignment = mid; gw.row_dimensions[r].height = 78; zi = 0
         for col in (2, 3): gw.cell(r, col).border = Border(bottom=G_LINE)
         continue
     w = k == "witem"; z = zi % 2 == 1; zi += 1

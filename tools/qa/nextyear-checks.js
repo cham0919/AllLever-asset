@@ -82,7 +82,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
 
   // 3-2) 다음 해 시트 빈자리 채우기(12/1): 올해에만 있는 항목은 추가만, 숨긴 항목·이미 있는 항목은 그대로, 해마다 한 번
   const fl = await p.evaluate(() => {
-    const B = (kind, name) => ({kind, name, amt: 0}), A = (big, mid, small) => ({big, mid, small, v: Array(12).fill(null)});
+    const B = (kind, name) => ({kind, name, amt: 0}), A = (big, mid, small) => ({big, mid, small, v: [1000, ...Array(11).fill(null)]});   // 금액이 있던 자산 (12/2: 빈 자산은 안 옮겨요)
     const save = {yAll: S.yAll, src: S.meta.source, commit: window.commit, gf: S.gfiles};
     S.yAll = {2026: {year: 2026, budget: {12: [B('고정비', '통신'), B('변동비', '생활비'), B('변동비', '숨김항목')]}, assets: [A('유동자산', '저축', '통장'), A('유동자산', 'GOLD', 'GOLD'), A('유동자산', '투자', 'ISA')]},
       2027: {year: 2027, budget: {1: [B('고정비', '통신')]}, assets: [A('유동자산', '저축', '통장')]}};

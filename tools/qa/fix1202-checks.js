@@ -78,6 +78,45 @@ const { chromium } = require('playwright');
   if (ui.tc < 4.5 || ui.kc < 4.5) P('다크 대비 ' + JSON.stringify(ui)); else OK(`다크 모드 대비: 오늘 날짜 ${ui.tc.toFixed(1)}:1 · 목표 체크 ${ui.kc.toFixed(1)}:1`);
   if (!(ui.anMin >= 44)) P('이름 버튼 폭 ' + ui.anMin); else OK(`자산 이름 버튼 최소 폭 ${Math.round(ui.anMin)}px`);
 
+  // 8) 저장 멈춤(12/2 폰 테스트): '▲' 글자를 지운 자산 표 · 한 입력 실패가 나머지를 막지 않음 · 구글 응답 대기 제한 · 빈 템플릿 자산은 다음 해로 안 옮김
+  const st = await p.evaluate(async () => {
+    const out = {};
+    // 실제 사용자 시트와 같은 모양: 자산 표 끝 '▲' 줄이 빈 줄로 바뀌어 있음 (21행 마지막 자산, 22행 빈 줄, 23행 요약)
+    const V = [['2026년 자산관리'], [], [], [], [], [], [], ['대분류', '중분류', '소분류', '1월', '2월'],
+      ...Array.from({length: 13}, (_, i) => ['유동자산', '투자', '주식' + i, 1, 2]), [], ['요약', '', '', '1월', '2월']];
+    out.loc = (({marker, ins}) => ({marker, ins}))(locateAsset(V));
+    const calls = [], g0 = window.gFetch, t0 = window.gToken, q0 = S.queue, f0 = S.gfiles, s0 = window.toast, msgs = [];
+    window.toast = m => msgs.push(m); window.gToken = async () => 'tok';
+    window.gFetch = async (url, opt = {}) => { calls.push({url, body: opt.body ? JSON.parse(opt.body) : null});
+      if (url.includes('values:batchGet')){ const n = new URL(url).searchParams.getAll('ranges').length;
+        const bad = url.includes('BADxxxxxxxxxxxxxxxxx'); return {json: async () => ({valueRanges: Array.from({length: n}, () => ({values: bad ? [['아무것도 없음']] : V}))})}; }
+      if (url.includes('fields=sheets.properties')) return {json: async () => ({sheets: [{properties: {title: '자산관리', sheetId: 7}}]})};
+      return {json: async () => ({})}; };
+    sheetIds = {};
+    S.gfiles = [{id: 'BADxxxxxxxxxxxxxxxxx', year: 2025, mime: MIME_SHEET}, {id: 'GOODxxxxxxxxxxxxxxxx', year: 2026, mime: MIME_SHEET}];
+    S.queue = [{t: 'addA', y: 2025, fileId: 'BADxxxxxxxxxxxxxxxxx', big: '유동자산', mid: '저축', small: '비상금'},
+               {t: 'addA', y: 2026, fileId: 'GOODxxxxxxxxxxxxxxxx', big: '유동자산', mid: '저축', small: '입출금통장'}];
+    try { await flushQueue(true); } finally { window.gFetch = g0; window.gToken = t0; window.toast = s0; }
+    out.ins = calls.filter(c => c.url.includes('GOOD') && c.body?.requests?.[0]?.insertDimension).map(c => c.body.requests[0].insertDimension.range.startIndex);
+    out.wr = calls.filter(c => c.url.includes('GOOD') && c.url.includes('values:batchUpdate')).map(c => c.body.data[0].range)[0];
+    out.left = S.queue.map(o => [o.small, o.err || '']); out.msgs = msgs;
+    S.queue = q0; S.gfiles = f0;
+    // 구글 응답 대기 제한: 시간이 지나 끊긴 요청은 연결 오류(TypeError)로 (저장 대기에 남겨 다시 시도)
+    out.to = [G_TIMEOUT('https://www.googleapis.com/drive/v3/files/x/export?mimeType=a', {}), G_TIMEOUT('https://sheets.googleapis.com/v4/spreadsheets/x/values:batchGet', {}), G_TIMEOUT('https://sheets.googleapis.com/v4/spreadsheets/x:batchUpdate', {method: 'POST'})];
+    const f1 = window.fetch; window.fetch = (u, o) => new Promise((_, rej) => o.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), {name: 'AbortError'}))));
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 30);
+    try { await gFetch('https://sheets.googleapis.com/v4/x', {signal: ac.signal}, 'tok'); out.abort = 'no error'; } catch(e){ out.abort = [e instanceof TypeError, e.message]; } finally { window.fetch = f1; }
+    // 다음 해 빈자리 채우기: 그해 금액이 한 번도 없던 자산은 옮기지 않음
+    const yA0 = S.yAll; S.yAll = {2025: {year: 2025, budget: {}, assets: [{big: '유동자산', mid: '저축', small: '빈통장', v: Array(12).fill(null)}, {big: '유동자산', mid: '저축', small: '쓴통장', v: [null, 5, ...Array(10).fill(null)]}]}, 2026: {year: 2026, budget: {}, assets: []}};
+    out.ny = nyFillOps(2025).filter(o => o.t === 'addA').map(o => o.small); S.yAll = yA0;
+    return out; });
+  if (st.loc.marker !== null || st.loc.ins !== 22) P('▲ 없는 자산 표 ' + JSON.stringify(st.loc)); else OK("'▲' 글자를 지운 자산 표: 마지막 자산 줄 바로 아래(22행)를 새 항목 자리로 씀");
+  if (st.ins.join() !== '21' || st.wr !== "'자산관리'!A22:C22") P('▲ 없는 시트에 자산 추가 ' + JSON.stringify(st)); else OK('그 시트에 자산 추가: 22행에 줄을 넣고 대분류·중분류·소분류를 씀 (저장 대기에서 빠짐)');
+  if (st.left.length !== 1 || st.left[0][0] !== '비상금' || !/대분류/.test(st.left[0][1]) || !st.msgs.some(m => /1건을 저장하지 못했어요/.test(m))) P('실패 격리 ' + JSON.stringify(st.left) + JSON.stringify(st.msgs));
+  else OK(`한 입력이 실패해도 다른 시트 입력은 저장 · 실패한 입력엔 이유가 남음("${st.left[0][1]}")`);
+  if (st.to.join() !== '90000,30000,60000' || !Array.isArray(st.abort) || !st.abort[0]) P('응답 대기 제한 ' + JSON.stringify([st.to, st.abort])); else OK(`구글 응답 대기 제한: 내려받기 90초·읽기 30초·쓰기 60초, 끊기면 연결 오류로 처리("${st.abort[1]}")`);
+  if (st.ny.join() !== '쓴통장') P('빈자리 채우기 ' + st.ny); else OK('다음 해 빈자리 채우기: 금액이 있던 자산만 옮김(빈 템플릿 줄은 안 옮김)');
+
   console.log('── 확인됨 ──\n' + OKS.map(x => ' ✓ ' + x).join('\n') + '\n── 문제 ──\n' + (PR.length ? PR.map(x => ' ✗ ' + x).join('\n') : ' 없음') + '\n── 오류 ──\n' + (errs.join('\n') || ' 없음'));
   await b.close(); process.exit(PR.length || errs.length ? 1 : 0);
 })();

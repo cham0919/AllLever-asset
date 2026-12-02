@@ -57,7 +57,7 @@ async function sheetUp(f, tok){
     // 2) 양식 버전 · 투자 원금 표
     const [St, A] = await readRanges(nf.id, [`'설정'!A1:H10`, `'자산관리'!A1:O600`], tok);
     const ver = upFreeCells(St, ['양식 버전', SHEET_FMT]); if (!ver) throw new Error("'설정' 시트에 양식 버전을 적을 칸이 없어요");
-    const L = locateAsset(A); if (!L || !L.marker) throw new Error("'자산관리' 시트에서 '▲' 행을 찾지 못했어요");
+    const L = locateAsset(A); if (!L || !L.ins) throw new Error("'자산관리' 시트에서 '대분류' 머리글을 찾지 못했어요");
     if (locatePrin(A)) throw new Error('이미 원금 표가 있어요');
     const PT = A.length + 2, months = Array.from({length: 12}, (_, i) => `${i + 1}월`);
     const rows = [['투자 원금', '', '', '증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.'], ['대분류', '중분류', '소분류', ...months],
@@ -113,6 +113,7 @@ async function sheetUpAuto(){
     }
   } catch(e){ console.warn('sheet up', e?.message); }
   finally { upBusy = false; }
+  if (!done.length && S.queue.length) flushQueue(false);   // 옮기지 못했어도 미뤄 둔 저장은 이어서 해요 (12/2)
   if (done.length){
     toast(done.length === 1 ? `${done[0].y}년 시트를 새 양식으로 옮겼어요. 예전 파일은 '${done[0].old}'으로 남겨 뒀어요` : `시트 ${done.length}개를 새 양식으로 옮겼어요. 예전 파일은 '(이전 양식)'으로 남겨 뒀어요`);
     await syncGoogle(false);

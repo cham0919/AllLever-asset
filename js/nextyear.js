@@ -242,6 +242,7 @@ function nyFillOps(y){
     ops.push({t: 'addB', y: y + 1, kind: i.kind, name: i.name, months});
   }
   for (const a of A.assets || []){
+    if (!(a.v || []).some(v => v != null && v !== 0)) continue;   // 그해 한 번도 금액이 없던 자산(빈 템플릿 줄)은 옮기지 않아요 (12/2)
     if (hid(isHidA, y, a) || hid(isHidA, y + 1, a) || findAsset(B, a.big, a.mid, a.small)) continue;
     if (ops.some(o => o.t === 'addA' && o.big === a.big && o.mid === a.mid && o.small === a.small)) continue;
     ops.push({t: 'addA', y: y + 1, big: a.big, mid: a.mid, small: a.small});

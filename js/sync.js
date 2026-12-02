@@ -104,7 +104,9 @@ function locateAsset(V){
   for (let i = h + 1; i < V.length; i++){ const r = V[i] || [], b = str(r[0]);
     if (b.startsWith('▲') || b === '요약'){ marker = b.startsWith('▲') ? i + 1 : null; break; }
     if (BIGS.includes(b)) rows.push({row: i + 1, big: b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', r}); }
-  return {rows, col, marker};
+  // 새 항목을 넣을 줄(ins): '▲' 줄. 시트에서 그 줄 글자를 지웠으면 마지막 자산 줄 바로 아래 (12/2 · 예전에는 저장이 계속 멈췄어요)
+  const ins = marker || (rows.length ? rows[rows.length - 1].row + 1 : h + 2);
+  return {rows, col, marker, ins};
 }
 // '투자 원금' 표(양식 2) 찾기: 줄마다 대분류·중분류·소분류(위 표를 따라가는 수식 값)와 행 번호, 끝(▲) 행 번호
 function locatePrin(V){
@@ -126,10 +128,10 @@ function locateMidTable(V){
 }
 async function midTableFix(fileId, tok){
   try {
-    const [V] = await readRanges(fileId, [`'자산관리'!A1:O600`], tok), L = locateAsset(V), T = locateMidTable(V); if (!L || !L.marker || !T) return 0;
+    const [V] = await readRanges(fileId, [`'자산관리'!A1:O600`], tok), L = locateAsset(V), T = locateMidTable(V); if (!L || !L.ins || !T) return 0;
     const want = []; for (const r of L.rows) if (!want.some(w => w.big === r.big && w.mid === r.mid)) want.push({big: r.big, mid: r.mid});
     const miss = want.filter(w => !T.rows.some(t => t.big === w.big && t.mid === w.mid)); if (!miss.length) return 0;
-    const top = L.rows.length ? L.rows[0].row : L.marker, end = L.marker; let at = T.end;
+    const top = L.rows.length ? L.rows[0].row : L.ins, end = L.ins; let at = T.end;
     for (const w of miss){
       await insertRow(fileId, '자산관리', at, tok);
       const f = Object.entries(T.col).sort((a, z) => a[0] - z[0]).map(([, c]) => { const C = colL(c);
@@ -186,7 +188,7 @@ async function flushQueue(interactive){
   if (typeof upLock !== 'undefined' && upLock.size) return;   // 시트를 새 양식으로 옮기는 중이면 끝난 뒤에 저장해요 (sheetup.js)
   if (!navigator.onLine){ updateStatus(); if (interactive) toast('오프라인이에요. 입력은 보관해 두고 연결되면 저장할게요'); return; }
   flushing = true; updateStatus();
-  let saved = 0, curFile = null, again = false;
+  let saved = 0, curFile = null, curOps = [], again = false;
   try {
     let tok; try { tok = await gToken(interactive, 'sync'); } catch(e){ if (interactive) toast(e.message); return; }
     if (!tok){ if (interactive) toast('로그인이 필요해요. 새로고침 버튼을 눌러 주세요'); return; }
@@ -209,7 +211,8 @@ async function flushQueue(interactive){
     // 옮기기(personal.js): 들어갈 시트 쪽 작업(mv)이 모두 저장되기 전에는 원래 시트 쪽 지우기(after)를 하지 않아요
     const held = o => o.after && S.queue.some(q => q.mv === o.after);
     // 1) 새 항목 행부터 (행이 밀리니 하나씩)
-    for (const op of S.queue.filter(o => !o.err && !held(o) && ['addB', 'addA', 'renB', 'delB', 'renA', 'delA'].includes(o.t))){ curFile = op.fileId;
+    for (const op of S.queue.filter(o => !o.err && !held(o) && ['addB', 'addA', 'renB', 'delB', 'renA', 'delA'].includes(o.t))){ curFile = op.fileId; curOps = [op];
+      try {
       if (op.t === 'renB' || op.t === 'delB'){
         for (const m of op.months){
           const title = m + '월', [V] = await readRanges(op.fileId, [`${qs(title)}!A1:Z2200`], tok), L = locateBudget(V);
@@ -259,12 +262,16 @@ async function flushQueue(interactive){
         }
       } else {
         const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z600`], tok), L = locateAsset(V);
-        if (!L || !L.marker) throw new Error("'자산관리' 시트에서 '▲' 행을 찾지 못했어요");
+        if (!L) throw new Error("'자산관리' 시트에서 '대분류' 머리글을 찾지 못했어요");
         if (!L.rows.some(r => r.big === op.big && r.mid === op.mid && r.small === op.small)){
-          await insertRow(op.fileId, '자산관리', L.marker, tok);
-          await writeCells(op.fileId, [{range: `'자산관리'!A${L.marker}:C${L.marker}`, values: [[op.big, op.mid, op.small]]}], tok);
+          await insertRow(op.fileId, '자산관리', L.ins, tok);
+          await writeCells(op.fileId, [{range: `'자산관리'!A${L.ins}:C${L.ins}`, values: [[op.big, op.mid, op.small]]}], tok);
           if (!L.rows.some(r => r.big === op.big && r.mid === op.mid)) await midTableFix(op.fileId, tok);   // 새 중분류면 시트 '중분류 표'에도 한 줄
         }
+      }
+      } catch(e){   // 이 입력만 실패로 표시하고 다음 입력은 계속 (연결·권한·로그인 문제는 아래에서 한꺼번에) (12/2)
+        if (e instanceof TypeError || e.auth || e.status === 403 || e.status === 404) throw e;
+        op.err = e.message || '저장하지 못했어요'; continue;
       }
       S.queue = S.queue.filter(o => o !== op); saveQueue(); saved++;
     }
@@ -275,7 +282,7 @@ async function flushQueue(interactive){
     const groups = Object.values(byMon).sort((a, z) => z.some(o => o.mv) - a.some(o => o.mv));
     for (const all of groups){
       const ops = all.filter(o => !held(o)); if (!ops.length) continue;
-      const fileId = ops[0].fileId, title = ops[0].m + '월'; curFile = fileId;
+      const fileId = ops[0].fileId, title = ops[0].m + '월'; curFile = fileId; curOps = ops;
       // 그 달 시트를 읽지 못하면(탭이 없음 등) 그 달 입력만 '저장 안 됨'으로 표시하고 다음 달은 계속해요.
       // 예전에는 여기서 멈춰서 '저장 대기'가 이유 없이 계속 남았어요(1.0.57 점검: 세부분류 추가·삭제 뒤 12건)
       let V; try { [V] = await readRanges(fileId, [`${qs(title)}!A1:Z2200`], tok); }
@@ -324,7 +331,7 @@ async function flushQueue(interactive){
     // 3) 값 쓰기: 파일·시트별로 한 번 읽고, 이름으로 칸을 찾아 비교 후 쓰기
     const byFile = {}; for (const op of S.queue.filter(o => !o.err && (o.t === 'b' || o.t === 'a' || o.t === 'p'))) (byFile[op.fileId] = byFile[op.fileId] || []).push(op);
     for (const [fileId, all] of Object.entries(byFile).sort((a, z) => z[1].some(o => o.mv) - a[1].some(o => o.mv))){
-      const ops = all.filter(o => !held(o)); if (!ops.length) continue; curFile = fileId;
+      const ops = all.filter(o => !held(o)); if (!ops.length) continue; curFile = fileId; curOps = ops;
       const titles = [...new Set(ops.map(o => o.t === 'b' ? o.m + '월' : '자산관리'))];
       let Vs = await readRanges(fileId, titles.map(t => t === '자산관리' ? `'자산관리'!A1:Z600` : `${qs(t)}!A1:D400`), tok);
       // 원금: 원금 표에 그 항목 줄이 없으면(앱이나 시트에서 새로 만든 항목) 표 끝(▲) 위에 줄을 넣고 다시 읽어요
@@ -378,7 +385,11 @@ async function flushQueue(interactive){
       for (const o of S.queue) if (o.fileId === curFile) o.err = e.status === 404 ? '시트를 찾을 수 없어요' : '보기 전용 시트라 저장할 수 없어요';
       toast(e.status === 404 ? '시트를 찾을 수 없어 그 시트의 입력은 저장하지 못했어요' : '보기 전용 시트라 그 시트의 입력은 저장하지 못했어요');
       again = S.queue.some(o => o.fileId !== curFile);
-    } else if (interactive) toast(e instanceof TypeError ? '연결이 불안정해 저장을 미뤘어요. 연결되면 다시 저장할게요' : '저장하지 못했어요: ' + e.message);
+    } else {
+      // 연결 문제가 아니면 그 입력에 이유를 남겨요(저장 대기 목록에 빨간 글씨). 예전에는 이유 없이 '저장 대기 중'으로만 남았어요 (12/2)
+      if (!(e instanceof TypeError) && !e.auth) for (const o of curOps) if (S.queue.includes(o)) o.err = e.message || '저장하지 못했어요';
+      if (interactive) toast(e instanceof TypeError ? '연결이 불안정해 저장을 미뤘어요. 연결되면 다시 저장할게요' : '저장하지 못했어요: ' + e.message);
+    }
   } finally { flushing = false; saveQueue(); render(); if (again) setTimeout(() => flushQueue(false), 0); }
 }
 window.addEventListener('online', () => flushQueue(false));

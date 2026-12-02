@@ -32,20 +32,28 @@ function upFreeCells(St, vals){
 const UP3_HELPER = 26;   // 자산관리 그래프용 숨긴 보조 칸 시작(AA열)
 const UP3_SHEET = '사용 방법', UP3_NOTE = '새 항목은 표 맨 아래 빈 칸에 추가하세요.';
 const UP3_GUIDE = [
-  ['사용 방법', 'title'],
-  ['엑셀(시트)로 쓸 때', 'head'],
+  ["사용 방법", 'title'],
+  ["엑셀(시트)로 쓸 때", 'head'],
   ["가계부: 'N월' 시트 오른쪽 '거래 내역'에 날짜(일)·구분·항목·금액을 적으면 요약·달력·항목별 합계가 자동으로 계산돼요.", ''],
-  ["가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ''],
-  ["새 가계부 항목은 '설정' 시트 '가계부 항목' 표 맨 아래 빈 칸에도 적어 두면 드롭다운에 나와요.", ''],
+  ["거래 내역의 항목은 그 달 '항목별 합계' 표에 있는 이름과 똑같이 적어야 합계에 들어가요.", ''],
+  ["거래가 100건을 넘으면 거래 내역 끝 '▲' 줄 위에 행을 넣어요.", ''],
   ["저축은 가계부에 '저축' 구분으로 적어요. 남은 돈 = 수입 − 지출 − 저축.", ''],
+  ["가계부 항목 추가: 'N월' 시트의 '▲ 항목 추가 시 이 행 위에 행 삽입' 줄 위에 행을 넣고 구분·항목을 적어요. 구분은 수입·고정비·변동비·저축 중 하나예요.", ''],
+  ["항목은 달마다 따로 있어요. 다른 달에도 쓰려면 그 달 시트에도 같은 방법으로 넣어요.", ''],
+  ["새 가계부 항목은 '설정' 시트 '가계부 항목' 표 맨 아래 빈 칸에도 적어 두면 고르기 목록에 나와요.", ''],
+  ["항목 삭제: 그 행을 통째로 삭제해요.", ''],
+  ["세부분류: 거래 내역 '세부분류' 칸에 자유롭게 적어요. 합계에는 쓰이지 않아요.", ''],
   ["자산: '자산관리' 시트 노란 칸에 매월 말 잔액을 적어요. 부채는 양수로 적어요.", ''],
-  ["자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요.", ''],
+  ["자산 항목 추가: '자산관리' 표의 '▲' 줄 위에 행을 넣고 대분류·중분류·소분류를 적어요. 대분류는 유동자산·비유동자산·부채 중 하나예요. 삭제는 그 행을 통째로 삭제해요.", ''],
   ["투자 원금: '자산관리' 아래 '투자 원금' 표에 증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.", ''],
-  ['머니머슬 앱과 함께 쓸 때', 'head'],
-  ['앱에서 입력한 내용은 이 시트에 저장되고, 시트에서 고친 내용은 앱에서 새로고침하면 반영돼요.', ''],
+  ["머니머슬 앱과 함께 쓸 때", 'head'],
+  ["앱에서 입력한 내용은 이 시트에 저장되고, 시트에서 고친 내용은 앱에서 새로고침하면 반영돼요.", ''],
+  ["'반복 거래' 표의 거래는 앱을 열 때 그 날짜에 맞춰 거래 내역으로 입력돼요.", ''],
   ["앱은 시트 이름(1월~12월·자산관리·설정)과 '구분'·'대분류' 머리글, '▲' 줄을 기준으로 읽어요. 이름과 머리글은 바꾸지 마세요.", ''],
   ["'설정' 시트의 '양식 버전' 칸은 지우지 마세요.", ''],
 ];
+// 예전 안내 문구 → 새 문구 (예전 글 그대로일 때만 바꿔요. 사용자가 고친 글은 그대로)
+const UP3_TXT = {"st": ["파란 글씨·노란 칸이 직접 입력하는 칸입니다. 항목을 추가·삭제하면 각 시트의 드롭다운 목록에 반영됩니다.", "노란 칸이 직접 입력하는 칸이에요. 가계부 항목 목록은 월 시트 '항목별 합계' 표의 고르기 목록에 쓰여요."], "mon": ["오른쪽 '거래 내역'에 적으면 요약·달력·항목별 금액이 자동으로 계산돼요. 저축은 '저축' 구분으로 직접 입력, 남은 돈 = 수입 − 지출 − 저축", "오른쪽 '거래 내역'에 적으면 요약·달력·항목별 합계가 자동으로 계산돼요."], "h6": ["매일 오늘 날짜 기준으로 자동 갱신 · 1월 값이 없거나 2월 이후 입력이 없으면 비워 둡니다", "오늘 날짜 기준으로 자동으로 바뀌어요."]};
 // '자산관리'의 중분류 합계 표: 머리글(대분류·중분류·빈칸·1월…) 줄부터 대분류 줄들, 안내 한 줄('중분류를 새로…'), 그 뒤 빈 줄까지 (0부터 센 행)
 function up3MidTable(A){
   const h = (A || []).findIndex(r => str((r || [])[0]) === '대분류' && str((r || [])[1]) === '중분류' && str((r || [])[2]) === '' && /^1월$/.test(str((r || [])[3]))); if (h < 0) return null;
@@ -56,15 +64,26 @@ function up3MidTable(A){
   return {h, last, end: i};
 }
 // 요청 목록 만들기 (점검에서 확인할 수 있게 따로)
-function up3Requests(meta, St, A){
+function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 글들, mon: {1: '1월'!A2, …}} (있으면 글을 새로 맞춰요)
   const sh = Object.fromEntries((meta.sheets || []).map(x => [x.properties.title, x])), reqs = [];
   const col = t => ({...t, textFormat: {...(t.textFormat || {})}});
+  const guideRows = () => { const rows = []; for (const [t, k] of UP3_GUIDE){ if (k === 'head') rows.push({values: [{}]});
+    rows.push({values: [{userEnteredValue: {stringValue: t}, userEnteredFormat: col({textFormat: {bold: k !== '', fontSize: k === 'title' ? 16 : k === 'head' ? 12 : 10}})}]}); } return rows; };
+  if (sh[UP3_SHEET] && X.guide && JSON.stringify(X.guide.filter(t => str(t))) !== JSON.stringify(UP3_GUIDE.map(x => x[0]))){   // 안내 글이 바뀌었으면 새 글로 (앱이 관리하는 시트)
+    const gid = sh[UP3_SHEET].properties.sheetId, rc = sh[UP3_SHEET].properties.gridProperties?.rowCount || 40;
+    reqs.push({updateCells: {range: {sheetId: gid, startRowIndex: 0, endRowIndex: rc, startColumnIndex: 0, endColumnIndex: 1}, fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
+    reqs.push({updateCells: {start: {sheetId: gid, rowIndex: 0, columnIndex: 0}, rows: guideRows(), fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
+  }
+  // 예전 안내 문구 → 새 문구 (예전 글 그대로일 때만)
+  const swap = (sheet, r, c, cur, key) => { if (sheet && str(cur) === UP3_TXT[key][0]) reqs.push({updateCells: {start: {sheetId: sheet.properties.sheetId, rowIndex: r, columnIndex: c}, rows: [{values: [{userEnteredValue: {stringValue: UP3_TXT[key][1]}}]}], fields: 'userEnteredValue'}}); };
+  swap(sh['설정'], 1, 0, ((St || [])[1] || [])[0], 'st');
+  swap(sh['자산관리'], 5, 7, ((A || [])[5] || [])[7], 'h6');
+  for (let m = 1; m <= 12; m++) swap(sh[m + '월'], 1, 0, (X.mon || {})[m], 'mon');
   if (!sh[UP3_SHEET]){
     const used = new Set((meta.sheets || []).map(x => x.properties.sheetId)); let gid = 7300001; while (used.has(gid)) gid++;
     reqs.push({addSheet: {properties: {sheetId: gid, title: UP3_SHEET, index: 0, gridProperties: {rowCount: 40, columnCount: 4, hideGridlines: true}}}});
     reqs.push({updateDimensionProperties: {range: {sheetId: gid, dimension: 'COLUMNS', startIndex: 0, endIndex: 1}, properties: {pixelSize: 900}, fields: 'pixelSize'}});
-    const rows = []; for (const [t, k] of UP3_GUIDE){ if (k === 'head') rows.push({values: [{}]});
-      rows.push({values: [{userEnteredValue: {stringValue: t}, userEnteredFormat: col({textFormat: {bold: k !== '', fontSize: k === 'title' ? 16 : k === 'head' ? 12 : 10}})}]}); }
+    const rows = guideRows();
     reqs.push({updateCells: {start: {sheetId: gid, rowIndex: 0, columnIndex: 0}, rows, fields: 'userEnteredValue,userEnteredFormat.textFormat'}});
   }
   const ss = sh['설정'];
@@ -136,8 +155,10 @@ function up3Requests(meta, St, A){
 }
 async function up3Apply(id, tok){
   const meta = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=${encodeURIComponent('sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount)),charts(chartId,spec(title,hiddenDimensionStrategy,basicChart(domains,series,headerCount)),position))')}`, {cache: 'no-store'}, tok)).json();
-  const [St, A] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:AM600`], tok);
-  const reqs = up3Requests(meta, St, A);
+  const names = new Set((meta.sheets || []).map(x => x.properties.title)), ms = Array.from({length: 12}, (_, i) => i + 1).filter(m => names.has(m + '월'));
+  const [St, A, ...rest] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:AM600`, ...(names.has(UP3_SHEET) ? [`'${UP3_SHEET}'!A1:A60`] : []), ...ms.map(m => `'${m}월'!A2`)], tok);
+  const G = names.has(UP3_SHEET) ? rest.shift() : null, mon = Object.fromEntries(ms.map((m, i) => [m, ((rest[i] || [])[0] || [])[0]]));
+  const reqs = up3Requests(meta, St, A, {guide: G ? G.map(r => (r || [])[0]) : null, mon});
   if (reqs.length) await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests: reqs})}, tok);
   delete sheetIds[id];   // 시트 목록이 바뀌었어요(새로 읽게)
   // 양식 버전: 이미 있는 칸이면 그 옆 값을, 없으면 빈칸에

@@ -8,6 +8,7 @@
 //  6) 잔액 입력 화면: 금융투자 항목에만 원금 줄, 이전 양식 시트면 안내 한 줄
 // 실행: (서버) python3 -m http.server 8811 → node tools/qa/sheetup-checks.js
 'use strict';
+const UP3_TXT_ST = "노란 칸이 직접 입력하는 칸이에요. 가계부 항목 목록은 월 시트 '항목별 합계' 표의 고르기 목록에 쓰여요.", UP3_TXT_MON = "오른쪽 '거래 내역'에 적으면 요약·달력·항목별 합계가 자동으로 계산돼요.", UP3_TXT_H6 = '오늘 날짜 기준으로 자동으로 바뀌어요.';
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const p = await (await b.newContext({viewport: {width: 360, height: 780}, serviceWorkers: 'block'})).newPage();
@@ -169,11 +170,12 @@ const { chromium } = require('playwright');
     await xlsxReady(); const wb = XLSX.read(await (await fetch('template.xlsx', {cache: 'no-store'})).arrayBuffer(), {type: 'array'});
     const g = XLSX.utils.sheet_to_json(wb.Sheets['사용 방법'], {header: 1, defval: null}).map(r => r[0]).filter(Boolean);
     const note = XLSX.utils.sheet_to_json(wb.Sheets['설정'], {header: 1, defval: null})[5]?.[2];
+    const rowsOf = n => XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: null}), txOk = rowsOf('설정')[1]?.[0] === UP3_TXT.st[1] && rowsOf('1월')[1]?.[0] === UP3_TXT.mon[1] && rowsOf('자산관리')[5]?.[7] === UP3_TXT.h6[1];
     const hl = R.filter(q => q.updateCells?.start?.columnIndex === 26).map(q => [q.updateCells.start.rowIndex, q.updateCells.rows[0].values[0].userEnteredValue.stringValue, q.updateCells.rows[0].values[1].userEnteredValue.formulaValue || q.updateCells.rows[0].values[1].userEnteredValue.stringValue]);
     const hide = R.find(q => q.updateDimensionProperties?.properties?.hiddenByUser)?.updateDimensionProperties.range, app = R.find(q => q.appendDimension)?.appendDimension.length;
     const dm = ads[0]?.spec.basicChart.domains[0].domain.sourceRange.sources[0];
     return {hl, hide: hide && [hide.startIndex, hide.endIndex], app, dm: dm && [dm.startRowIndex, dm.startColumnIndex, dm.endColumnIndex], hc: ads.map(a => a.spec.basicChart.headerCount + a.spec.hiddenDimensionStrategy), k, del, rm, tot: ads[0]?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), totPos: ads[0]?.position.overlayPosition.anchorCell.rowIndex, chSeries: ch?.spec.basicChart.series.map(x => x.series.sourceRange.sources[0].startRowIndex), chPos: ch?.position.overlayPosition.anchorCell.rowIndex, again: again.length,
-      first: wb.SheetNames[0], sameGuide: JSON.stringify(g) === JSON.stringify(UP3_GUIDE.map(x => x[0])), note: note === UP3_NOTE};
+      first: wb.SheetNames[0], sameGuide: JSON.stringify(g) === JSON.stringify(UP3_GUIDE.map(x => x[0])), note: note === UP3_NOTE && txOk};
   });
   if (u3.k.join() !== 'addSheet,updateDimensionProperties,updateCells,unmergeCells,updateCells,updateCells,deleteEmbeddedObject,deleteEmbeddedObject,appendDimension,updateCells,updateCells,updateCells,updateCells,updateCells,updateCells,updateDimensionProperties,deleteDimension,addChart,addChart' || u3.del.startIndex !== 19 || u3.del.endIndex !== 24
       || u3.rm.join() !== '11,12' || u3.chSeries.join() !== '13,14' || u3.chPos !== 29) P('양식 3 요청 ' + JSON.stringify(u3));
@@ -184,6 +186,20 @@ const { chromium } = require('playwright');
   else OK("그래프 범례 이름: 숨긴 보조 칸(AA 이름 · AB~AM 1~12월은 요약 줄을 따라가는 수식, 가로축은 '요약' 줄 오른쪽)을 그래프가 봐요 · 열이 모자라면 늘림 (테스트 시트에서 실제로 범례 이름 확인 중)");
   if (u3.again !== 0) P('양식 3 두 번 ' + u3.again); else OK('이미 양식 3이고 그래프가 맞게 그려진 시트에는 요청을 보내지 않아요(여러 번 해도 같은 결과)');
   if (u3.first !== '사용 방법' || !u3.sameGuide || !u3.note) P('템플릿 글 ' + JSON.stringify(u3)); else OK("템플릿과 옮긴 시트의 '사용 방법' 글·설정 안내 문구가 같아요");
+  // 안내 문구: 예전 글 그대로면 새 글로(고친 글은 그대로) · 사용 방법 글이 바뀌었으면 새 글로
+  const tx = await ev(() => {
+    const meta = {sheets: [{properties: {sheetId: 5, title: '사용 방법', gridProperties: {rowCount: 40}}}, {properties: {sheetId: 1, title: '설정'}}, {properties: {sheetId: 2, title: '자산관리'}}, {properties: {sheetId: 31, title: '1월'}}, {properties: {sheetId: 32, title: '2월'}}]};
+    const St = [['설정 · 항목 관리'], [UP3_TXT.st[0]], [], [], [], ['가계부 항목', '', UP3_NOTE]], A = [[], [], [], [], [], ['총자산', '', '', '', '', '', '', UP3_TXT.h6[0]]];
+    const R = up3Requests(meta, St, A, {guide: ['사용 방법', '예전 글'], mon: {1: UP3_TXT.mon[0], 2: '내가 고친 글'}});
+    const vals = R.filter(q => q.updateCells?.rows?.length === 1 && q.updateCells.start).map(q => [q.updateCells.start.sheetId, q.updateCells.start.rowIndex, q.updateCells.start.columnIndex, q.updateCells.rows[0].values[0].userEnteredValue?.stringValue]);
+    const g = R.filter(q => q.updateCells && q.updateCells.range?.sheetId === 5 || q.updateCells?.start?.sheetId === 5).length;
+    const same = up3Requests(meta, [[], [UP3_TXT.st[1]], [], [], [], ['가계부 항목', '', UP3_NOTE]], [[], [], [], [], [], ['', '', '', '', '', '', '', UP3_TXT.h6[1]]], {guide: UP3_GUIDE.map(x => x[0]), mon: {1: UP3_TXT.mon[1]}}).length;
+    return {vals, g, same};
+  });
+  const wantTx = [[1, 1, 0, UP3_TXT_ST], [2, 5, 7, UP3_TXT_H6], [31, 1, 0, UP3_TXT_MON]];
+  if (JSON.stringify(tx.vals) !== JSON.stringify(wantTx) || tx.g !== 2 || tx.same !== 0) P('안내 문구 바꾸기 ' + JSON.stringify(tx));
+  else OK('안내 문구: 설정 A2·자산관리 H6·월 시트 A2는 예전 글 그대로일 때만 새 글로(직접 고친 2월 글은 그대로) · 사용 방법 글이 다르면 새 글로 · 이미 새 글이면 요청 없음');
+
   // 양식 2 → 3: 같은 파일에서 (복사 없음)
   const ip = await ev(async () => {
     const keep = {gFetch, readRanges, writeCells, gDownload}; const calls = [];

@@ -63,7 +63,7 @@ function up3MidTable(A){
   return {h, last, end: i};
 }
 // 요청 목록 만들기 (점검에서 확인할 수 있게 따로)
-function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 글들, mon: {1: '1월'!A2, …}} (있으면 글을 새로 맞춰요)
+function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 글들, mon: {1: '1월'!A2, …}, monV: {1: '1월' 값들, …}(옮길 때만 · 항목 고르기 목록)}
   const sh = Object.fromEntries((meta.sheets || []).map(x => [x.properties.title, x])), reqs = [];
   const col = t => ({...t, textFormat: {...(t.textFormat || {})}});
   const guideRows = () => { const rows = []; for (const [t, k] of UP3_GUIDE){ if (k === 'head') rows.push({values: [{}]});
@@ -79,6 +79,15 @@ function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 
   swap(sh['설정'], 1, 0, ((St || [])[1] || [])[0], 'st');
   swap(sh['자산관리'], 5, 7, ((A || [])[5] || [])[7], 'h6');
   for (let m = 1; m <= 12; m++) swap(sh[m + '월'], 1, 0, (X.mon || {})[m], 'mon');
+  // 거래 내역·반복 거래 '항목' 칸: 그 달 '항목별 합계' 표에서 고르기(없는 이름은 경고만) — 옮길 때 한 번 (12/2)
+  for (const [m, V] of Object.entries(X.monV || {})){
+    const ms = sh[m + '월'], h = (V || []).findIndex(r => str((r || [])[0]).startsWith('구분')); if (!ms || h < 0) continue;
+    const C = ledgerCols(V, h), L = locateBudget(V); if (C.tx < 0 || !L?.ins) continue;
+    const sid = ms.properties.sheetId, rule = {condition: {type: 'ONE_OF_RANGE', values: [{userEnteredValue: `=$B$${h + 2}:$B$${L.ins}`}]}, strict: false, showCustomUi: true};
+    const dv = (r0, r1, c) => reqs.push({setDataValidation: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1}, rule}});
+    dv(C.txH + 1, C.txEnd != null ? C.txEnd : C.txH + 101, C.tx + 2);
+    if (C.rep >= 0) dv(C.repH + 1, C.repEnd != null ? C.repEnd - 1 : C.repH + 21, C.rep + 2);   // 반복 거래 칸(거래 내역 위 빈 줄 하나는 빼고 · repCap과 같아요)
+  }
   if (!sh[UP3_SHEET]){
     const used = new Set((meta.sheets || []).map(x => x.properties.sheetId)); let gid = 7300001; while (used.has(gid)) gid++;
     reqs.push({addSheet: {properties: {sheetId: gid, title: UP3_SHEET, index: 0, gridProperties: {rowCount: 40, columnCount: 4, hideGridlines: true}}}});
@@ -153,12 +162,12 @@ function up3Requests(meta, St, A, X = {}){   // X: {guide: '사용 방법' A열 
   }
   return reqs;
 }
-async function up3Apply(id, tok){
+async function up3Apply(id, tok, full = false){   // full: 옮길 때(월 시트 항목 고르기 목록까지). 새 시트(템플릿)는 이미 있어요
   const meta = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=${encodeURIComponent('sheets(properties(sheetId,title,index,gridProperties(rowCount,columnCount)),charts(chartId,spec(title,hiddenDimensionStrategy,basicChart(domains,series,headerCount)),position))')}`, {cache: 'no-store'}, tok)).json();
   const names = new Set((meta.sheets || []).map(x => x.properties.title)), ms = Array.from({length: 12}, (_, i) => i + 1).filter(m => names.has(m + '월'));
-  const [St, A, ...rest] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:AM600`, ...(names.has(UP3_SHEET) ? [`'${UP3_SHEET}'!A1:A60`] : []), ...ms.map(m => `'${m}월'!A2`)], tok);
-  const G = names.has(UP3_SHEET) ? rest.shift() : null, mon = Object.fromEntries(ms.map((m, i) => [m, ((rest[i] || [])[0] || [])[0]]));
-  const reqs = up3Requests(meta, St, A, {guide: G ? G.map(r => (r || [])[0]) : null, mon});
+  const [St, A, ...rest] = await readRanges(id, [`'설정'!A1:Z200`, `'자산관리'!A1:AM600`, ...(names.has(UP3_SHEET) ? [`'${UP3_SHEET}'!A1:A60`] : []), ...ms.map(m => full ? `'${m}월'!A1:Q1200` : `'${m}월'!A1:A2`)], tok);
+  const G = names.has(UP3_SHEET) ? rest.shift() : null, mon = Object.fromEntries(ms.map((m, i) => [m, ((rest[i] || [])[1] || [])[0]]));
+  const reqs = up3Requests(meta, St, A, {guide: G ? G.map(r => (r || [])[0]) : null, mon, ...(full ? {monV: Object.fromEntries(ms.map((m, i) => [m, rest[i] || []]))} : {})});
   if (reqs.length) await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests: reqs})}, tok);
   delete sheetIds[id];   // 시트 목록이 바뀌었어요(새로 읽게)
   // 양식 버전: 이미 있는 칸이면 그 옆 값을, 없으면 빈칸에
@@ -172,7 +181,7 @@ async function sheetUpInPlace(f, tok, step = () => {}){
   const M = JSON.parse(JSON.stringify(S.years[f.year]));
   upLock.add(f.id);
   try {
-    step(1); await up3Apply(f.id, tok);
+    step(1); await up3Apply(f.id, tok, true);
     step(2); const N = await gDownload({id: f.id, mime: MIME_SHEET, name: f.name}, tok);
     if ((N.fmt || 1) !== SHEET_FMT) throw new Error('새 양식으로 바뀌지 않았어요');
     if (!upSame(M, N)) console.warn('sheet up3: 데이터가 그새 바뀌었어요(다른 기기·시트에서 고침)');
@@ -222,7 +231,7 @@ async function sheetUp(f, tok, step = () => {}){
     const rows = [['투자 원금', '', '', '증권사 앱의 매입금액(원금)을 매월 말 적어요. 빈 달은 지난달 원금을 써요.'], ['대분류', '중분류', '소분류', ...months],
       ...L.rows.map(r => prinRefs(r.row)), ['▲ 원금 표 끝 (앱이 관리해요)']];
     await writeCells(nf.id, [ver, {range: `'자산관리'!A${PT}:O${PT + rows.length - 1}`, values: rows.map(r => [...r, ...Array(15 - r.length).fill('')])}], tok, 'USER_ENTERED');
-    await up3Apply(nf.id, tok);   // 양식 3: 사용 방법 시트 · 설정 정리 · 중분류 합계 표 없앰
+    await up3Apply(nf.id, tok, true);   // 양식 3: 사용 방법 시트 · 설정 정리 · 중분류 합계 표 없앰
     // 3) 앱 표시(숨긴 항목·홈 분류)
     // 공유한 시트면 이름표(n.)·연결 표시(j.)·다음 해 초대(x.)도 옮겨요. 일회용 초대 코드(i.)는 예전 파일에만 두어요(그 링크로 들어오면 예전 파일 → 새 파일로 따라와요)
     const keep = others.length ? /^((hb|ha|mh)\d|[nj]\.[A-Za-z0-9]{6}|x\.[A-Za-z0-9]{6}|nx\.\d{4})$/ : /^(hb|ha|mh)\d$/;

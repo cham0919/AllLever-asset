@@ -180,6 +180,10 @@ for m in range(1, 13):
     dvp = DataValidation(type="list", formula1='"신용카드,체크카드,현금"', allow_blank=True, showErrorMessage=True, errorStyle="information",
                          error="신용카드·체크카드·현금 중에서 고르는 걸 권해요. 그대로 쓰려면 '예'를 누르세요.")
     ws.add_data_validation(dvp); dvp.add(f"{cl(5)}{TX0}:{cl(5)}{TX_END - 1}"); dvp.add(REPR(5))
+    # 거래 내역·반복 거래 '항목' 칸: 그 달 '항목별 합계' 표에서 골라요(▲ 행까지 범위에 넣어 위에 행을 넣으면 목록도 늘어나요 · 없는 이름은 경고만)
+    dvi = DataValidation(type="list", formula1=f"=$B${T0}:$B${T_END}", allow_blank=True, showErrorMessage=True, errorStyle="information",
+                         error="그 달 '항목별 합계' 표에 없는 항목이에요. 그대로 쓰려면 '예'를 누르세요.")
+    ws.add_data_validation(dvi); dvi.add(f"{cl(2)}{TX0}:{cl(2)}{TX_END - 1}"); dvi.add(REPR(2))
 
     # ── 수입 배분 그래프 (왼쪽, 달력 아래) · 그래프가 쓰는 값은 그래프 뒤에 가려진 칸(B27:C30)에 둬요
     GR = CHART_ROW + 2

@@ -204,6 +204,18 @@ const { chromium } = require('playwright');
   if (JSON.stringify(tx.vals) !== JSON.stringify(wantTx) || tx.g !== 2 || tx.same !== 0) P('안내 문구 바꾸기 ' + JSON.stringify(tx));
   else OK('안내 문구: 설정 A2·자산관리 H6·월 시트 A2는 예전 글 그대로일 때만 새 글로(직접 고친 2월 글은 그대로) · 사용 방법 글이 다르면 새 글로 · 이미 새 글이면 요청 없음');
 
+  // 거래 내역·반복 거래 '항목' 칸 고르기 목록 = 그 달 '항목별 합계' 표(▲ 행까지)
+  const pick = await ev(async () => {
+    await xlsxReady(); const wb = XLSX.read(await (await fetch('template.xlsx', {cache: 'no-store'})).arrayBuffer(), {type: 'array'});
+    const V = XLSX.utils.sheet_to_json(wb.Sheets['3월'], {header: 1, defval: null});
+    const meta = {sheets: [{properties: {sheetId: 33, title: '3월'}}]};
+    const R = up3Requests(meta, [], [], {monV: {3: V}}).filter(q => q.setDataValidation).map(q => { const d = q.setDataValidation; return [d.range.startRowIndex, d.range.endRowIndex, d.range.startColumnIndex, d.rule.condition.values[0].userEnteredValue, d.rule.strict]; });
+    const none = up3Requests(meta, [], [], {}).filter(q => q.setDataValidation).length;
+    return {R, none};
+  });
+  if (JSON.stringify(pick.R) !== JSON.stringify([[27, 127, 10, '=$B$43:$B$56', false], [4, 24, 10, '=$B$43:$B$56', false]]) || pick.none) P('항목 고르기 목록 ' + JSON.stringify(pick));
+  else OK("거래 내역(K28:K127)·반복 거래(K5:K24) '항목' 칸: 그 달 '항목별 합계' 표(B43:B56, ▲ 행까지라 행을 넣으면 목록도 늘어남)에서 고르기 · 없는 이름은 경고만 (테스트 시트에서 실제로 통과)");
+
   // 양식 2 → 3: 같은 파일에서 (복사 없음)
   const ip = await ev(async () => {
     const keep = {gFetch, readRanges, writeCells, gDownload}; const calls = [];

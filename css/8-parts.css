@@ -207,3 +207,6 @@ button.fgrp{padding:8px 0;margin-top:8px;margin-bottom:-2px}button.fgrp:first-ch
 :root[data-theme="dark"] .cal .d.today span{background:#4A5FC1}
 :root[data-theme="dark"] .ms.done .ck{background:#1A7F5A}
 .fr .an,.frow .an{min-width:44px}
+/* 12/2: 새 양식으로 바꾸는 중 로딩창 — 3단계 막대 · 앱을 끄지 마세요 */
+.busy .up-bar{display:flex;gap:4px;margin:16px auto 0;width:180px}.busy .up-bar i{flex:1;height:4px;border-radius:2px;background:var(--line)}.busy .up-bar i.on{background:#4A5FC1}
+.busy .up-warn{margin-top:14px;font-size:13px;font-weight:600;color:var(--ink)}

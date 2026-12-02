@@ -113,10 +113,10 @@ const { chromium } = require('playwright');
         for (const d of data){ const sh = /설정/.test(d.range) ? store[id].St : store[id].A, m = /!([A-Z])(\d+)/.exec(d.range), c = m[1].charCodeAt(0) - 65, r0 = +m[2] - 1;
         d.values.forEach((row, i) => { while (sh.length <= r0 + i) sh.push([]); row.forEach((v, j) => { sh[r0 + i][c + j] = evalF(sh, v); }); }); } };
       globalThis.gDownload = async f => { const s = store[f.id], N = JSON.parse(JSON.stringify(B0)); N.fmt = sheetFmt(s.St, s.A); if (mode === 'diff') N.assets[0].v[0] = 999; return N; };
-      const f = S.gfiles[0]; let err = null, r = null;
-      try { r = await sheetUp(f, 'tok'); } catch(e){ err = e.message; }
+      const f = S.gfiles[0]; let err = null, r = null; const steps = []; LS.set('upJob', null);
+      try { r = await sheetUp(f, 'tok', n => steps.push(n)); } catch(e){ err = e.message; }
       const nw = store['NEW2026xxxxxxxxxxxxxxxx'], old = store['OLD2026xxxxxxxxxxxxxxxx'];
-      return {err, r, fid: f.id, oldSt: old.St[3], newSt: nw?.St[3], newA: nw?.A.slice(8).map(r => r.slice(0, 4)), oldA: old.A.length,
+      return {steps, job: LS.get('upJob', null), err, r, fid: f.id, oldSt: old.St[3], newSt: nw?.St[3], newA: nw?.A.slice(8).map(r => r.slice(0, 4)), oldA: old.A.length,
         trashed: calls.some(c => /NEW/.test(c[0]) && /trashed/.test(c[2])), renamed: calls.find(c => /OLD/.test(c[0]) && c[1] === 'PATCH')?.[2] || '',
         props: calls.filter(c => c[0] === 'props').map(c => c[2]), copied: calls.some(c => /\/copy/.test(c[0])), parents: (calls.find(c => /\/copy/.test(c[0])) || [])[2] || '', reshare: calls.filter(c => /NEW.*\/permissions\?/.test(c[0]) && c[1] === 'POST').map(c => [c[0].includes('sendNotificationEmail=false'), c[2]])};
     } finally { Object.assign(globalThis, keep); }
@@ -143,6 +143,41 @@ const { chromium } = require('playwright');
   if (ed.err || ed.fid !== 'NEW2026xxxxxxxxxxxxxxxx' || ed.trashed) P('옮기는 중 앱에서 수정 ' + JSON.stringify(ed)); else OK('옮기는 중에 앱에서 고쳐도: 시작할 때 데이터로 비교해 옮기기는 그대로 끝나요(고친 값은 저장 대기 → 새 파일로)');
   const mv = await run4('moved');
   if (!mv.err || mv.fid !== 'OLD2026xxxxxxxxxxxxxxxx' || !mv.trashed || mv.renamed) P('옮기는 중 예전 파일이 바뀜 ' + JSON.stringify(mv)); else OK('옮기는 중에 예전 파일이 바뀌면(다른 기기·시트 직접 수정): 복사본은 휴지통, 예전 파일 그대로, 다음에 다시 (' + mv.err + ')');
+
+  if (ok4.steps.join() !== '1,2,3' || ok4.job || bad.job || bad.steps.join() !== '1,2') P('로딩 단계·진행 기록 ' + JSON.stringify([ok4.steps, ok4.job, bad.steps, bad.job]));
+  else OK('로딩창 단계: 복사(1) → 확인(2) → 연결(3) · 끝나거나 실패하면 진행 기록을 지움');
+  // 옮기다 앱이 꺼진 뒤 다음에 열 때 정리 · 로딩창 모양
+  const rc = await ev(async () => {
+    const keep = {upDrive, readRanges, writeCells, nyProps}; const calls = [], out = {};
+    const St = [['설정'], [], [], ['기준 연도', 2026]];
+    globalThis.upDrive = async (path, opt = {}) => { calls.push([decodeURIComponent(path.split(/[/?]/)[0]), opt.method || 'GET', opt.body || '']); return {json: async () => ({})}; };
+    globalThis.readRanges = async () => [St.map(r => [...r])];
+    globalThis.writeCells = async (id, data) => { calls.push([id, 'WRITE', JSON.stringify(data)]); };
+    globalThis.nyProps = async () => null;
+    try {
+      S.gfiles = [{id: 'OLD2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}];
+      LS.set('upJob', {y: 2026, old: 'OLD2026xxxxxxxxxxxxxxxx', nf: 'NEW2026xxxxxxxxxxxxxxxx', name: '가계부_2026', phase: 'copy'});
+      await upRecover('tok'); out.copy = {calls: calls.splice(0), job: LS.get('upJob', null)};
+      S.gfiles = [{id: 'NEW2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}];
+      LS.set('upJob', {y: 2026, old: 'OLD2026xxxxxxxxxxxxxxxx', nf: 'NEW2026xxxxxxxxxxxxxxxx', name: '가계부_2026', phase: 'switched'});
+      await upRecover('tok'); out.sw = {calls: calls.splice(0), job: LS.get('upJob', null)};
+      LS.set('upJob', {y: 2026, old: '../evil', nf: 'NEW2026xxxxxxxxxxxxxxxx', phase: 'copy'}); await upRecover('tok'); out.bad = {calls: calls.splice(0), job: LS.get('upJob', null)};
+    } finally { Object.assign(globalThis, keep); }
+    upBusyShow(2); const box = $('#busy .box');
+    out.ui = {on: $('#busy').classList.contains('on'), t: $('#busyT').textContent, s: $('#busyS').textContent, bar: [...box.querySelectorAll('.up-bar i')].map(i => i.classList.contains('on') ? 1 : 0).join(''), warn: box.querySelector('.up-warn')?.textContent};
+    upBusyHide(); out.ui.after = [$('#busy').classList.contains('on'), !!box.querySelector('.up-bar')];
+    busy('다른 작업 중이에요'); upBusyHide(); out.ui.other = $('#busy').classList.contains('on'); busy();
+    return out; });
+  if (rc.copy.job || !rc.copy.calls.some(c => c[0] === 'NEW2026xxxxxxxxxxxxxxxx' && c[1] === 'PATCH' && /trashed/.test(c[2])) || rc.copy.calls.some(c => c[0] === 'OLD2026xxxxxxxxxxxxxxxx'))
+    P('꺼진 뒤 정리(복사 중) ' + JSON.stringify(rc.copy));
+  else OK('복사 중에 앱이 꺼졌으면: 다음에 열 때 남은 복사본을 휴지통으로(예전 시트는 그대로)');
+  const wr = rc.sw.calls.find(c => c[1] === 'WRITE'), rn = rc.sw.calls.find(c => c[0] === 'OLD2026xxxxxxxxxxxxxxxx' && c[1] === 'PATCH');
+  if (rc.sw.job || !wr || !/새 양식 파일/.test(wr[2]) || !/NEW2026/.test(wr[2]) || !rn || !/이전 양식/.test(rn[2]) || rc.sw.calls.some(c => /trashed/.test(c[2]))) P('꺼진 뒤 정리(연결 바꾼 뒤) ' + JSON.stringify(rc.sw));
+  else OK("연결을 바꾼 뒤 꺼졌으면: 예전 시트에 '새 양식 파일' 표시와 '(이전 양식)' 이름을 마저 남김(다른 기기가 따라오게)");
+  if (rc.bad.calls.length || rc.bad.job) P('이상한 진행 기록 ' + JSON.stringify(rc.bad)); else OK('진행 기록의 파일 id가 이상하면 아무 요청 없이 지움');
+  const u = rc.ui;
+  if (!u.on || u.t !== '시트를 새 양식으로 바꾸는 중이에요' || u.s !== '옮긴 내용을 확인하는 중 (2/3)' || u.bar !== '110' || u.warn !== '끝날 때까지 앱을 끄지 마세요' || u.after.join() !== 'false,false' || !u.other) P('로딩창 ' + JSON.stringify(u));
+  else OK('로딩창: 제목·단계(2/3)·막대 2칸·"끝날 때까지 앱을 끄지 마세요" · 닫으면 막대 제거 · 다른 로딩창은 안 닫음');
 
   // ── 5) 다른 기기: 새 파일로 따라가기 ──
   const c5 = await ev(async () => {

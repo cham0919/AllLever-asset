@@ -117,6 +117,25 @@ const { chromium } = require('playwright');
   if (st.to.join() !== '90000,30000,60000' || !Array.isArray(st.abort) || !st.abort[0]) P('응답 대기 제한 ' + JSON.stringify([st.to, st.abort])); else OK(`구글 응답 대기 제한: 내려받기 90초·읽기 30초·쓰기 60초, 끊기면 연결 오류로 처리("${st.abort[1]}")`);
   if (st.ny.join() !== '쓴통장') P('빈자리 채우기 ' + st.ny); else OK('다음 해 빈자리 채우기: 금액이 있던 자산만 옮김(빈 템플릿 줄은 안 옮김)');
 
+  // 9) 가계부(월별) 시트도 '▲' 글자가 지워져 있으면 마지막 항목 줄 아래에 새 항목
+  const bg = await p.evaluate(async () => {
+    const V = [['2026년 3월 가계부'], [], ['구분(1차)', '항목(2차)', '금액', '메모'], ['수입', '월급', 0], ['고정비', '통신', 0], ['변동비', '생활비', 0], [], ['메모장']];
+    const L = locateBudget(V), calls = [], g0 = window.gFetch, t0 = window.gToken, q0 = S.queue, f0 = S.gfiles, s0 = window.toast;
+    window.toast = () => {}; window.gToken = async () => 'tok';
+    window.gFetch = async (url, opt = {}) => { calls.push({url, body: opt.body ? JSON.parse(opt.body) : null});
+      if (url.includes('values:batchGet')){ const n = new URL(url).searchParams.getAll('ranges').length; return {json: async () => ({valueRanges: Array.from({length: n}, () => ({values: V}))})}; }
+      if (url.includes('fields=sheets.properties')) return {json: async () => ({sheets: [{properties: {title: '3월', sheetId: 9}}]})};
+      return {json: async () => ({})}; };
+    sheetIds = {}; S.gfiles = [{id: 'GOODxxxxxxxxxxxxxxxx', year: 2026, mime: MIME_SHEET}];
+    S.queue = [{t: 'addB', y: 2026, fileId: 'GOODxxxxxxxxxxxxxxxx', kind: '변동비', name: '여행', months: [3]}];
+    try { await flushQueue(true); } finally { window.gFetch = g0; window.gToken = t0; window.toast = s0; }
+    const ins = calls.filter(c => c.body?.requests?.[0]?.insertDimension).map(c => c.body.requests[0].insertDimension.range.startIndex);
+    const wr = calls.filter(c => c.url.includes('values:batchUpdate')).map(c => c.body.data[0].range + '=' + c.body.data[0].values[0].join());
+    const left = S.queue.length; S.queue = q0; S.gfiles = f0;
+    return {marker: L.marker, lins: L.ins, ins, wr, left}; });
+  if (bg.marker !== null || bg.lins !== 7 || bg.ins.join() !== '6' || bg.wr[0] !== "'3월'!A7:B7=변동비,여행" || bg.left) P('가계부 ▲ 없음 ' + JSON.stringify(bg));
+  else OK("가계부 시트의 '▲' 글자가 지워져 있어도: 마지막 항목(생활비, 6행) 바로 아래 7행에 '변동비·여행'을 넣고 저장 대기에서 빠짐");
+
   console.log('── 확인됨 ──\n' + OKS.map(x => ' ✓ ' + x).join('\n') + '\n── 문제 ──\n' + (PR.length ? PR.map(x => ' ✗ ' + x).join('\n') : ' 없음') + '\n── 오류 ──\n' + (errs.join('\n') || ' 없음'));
   await b.close(); process.exit(PR.length || errs.length ? 1 : 0);
 })();

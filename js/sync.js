@@ -95,7 +95,9 @@ function locateBudget(V){
   for (let i = h + 1; i < V.length; i++){ const r = V[i] || [], k = str(r[0]);
     if (k.startsWith('▲')){ marker = i + 1; break; }
     if (KINDS.includes(k)) rows.push({row: i + 1, kind: k, name: str(r[1]) || '(이름 없음)', amt: r[2], memo: r[3]}); }
-  return {rows, marker};
+  // 새 항목을 넣을 줄(ins): '▲' 줄, 그 글자를 지웠으면 마지막 항목 줄 바로 아래 (12/2 · 자산 표와 같은 방식)
+  const ins = marker || (rows.length ? rows[rows.length - 1].row + 1 : h + 2);
+  return {rows, marker, ins};
 }
 function locateAsset(V){
   const h = V.findIndex(r => str((r || [])[0]) === '대분류'); if (h < 0) return null;
@@ -236,13 +238,13 @@ async function flushQueue(interactive){
       } else if (op.t === 'addB'){
         for (const m of op.months){
           const title = m + '월', [V] = await readRanges(op.fileId, [`${qs(title)}!A1:X400`], tok), L = locateBudget(V);
-          if (!L || !L.marker) throw new Error(`${title} 시트에서 '▲' 행을 찾지 못했어요`);
+          if (!L) throw new Error(`${title} 시트에서 '구분' 머리글을 찾지 못했어요`);
           if (L.rows.some(r => r.kind === op.kind && r.name === op.name)) continue;
           const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = ledgerCols(V, h);
-          if (C.tx >= 0) await insertCells(op.fileId, title, L.marker, 0, leftW(C), 1, tok);   // 새 양식: 왼쪽 표에만 칸 넣기
-          else await insertRow(op.fileId, title, L.marker, tok);
-          await writeCells(op.fileId, [{range: `${qs(title)}!A${L.marker}:B${L.marker}`, values: [[op.kind, op.name]]}], tok);
-          if (C.tx >= 0){ const c = k => colL(C.tx + k), r0 = C.txH + 2, r1 = C.txEnd != null ? C.txEnd + 1 : 2100, r = L.marker;   // 거래 합계 수식 (거래 내역 끝 '▲' 행까지)
+          if (C.tx >= 0) await insertCells(op.fileId, title, L.ins, 0, leftW(C), 1, tok);   // 새 양식: 왼쪽 표에만 칸 넣기
+          else await insertRow(op.fileId, title, L.ins, tok);
+          await writeCells(op.fileId, [{range: `${qs(title)}!A${L.ins}:B${L.ins}`, values: [[op.kind, op.name]]}], tok);
+          if (C.tx >= 0){ const c = k => colL(C.tx + k), r0 = C.txH + 2, r1 = C.txEnd != null ? C.txEnd + 1 : 2100, r = L.ins;   // 거래 합계 수식 (거래 내역 끝 '▲' 행까지)
             await writeCells(op.fileId, [{range: `${qs(title)}!C${r}`, values: [[`=SUMIFS($${c(4)}$${r0}:$${c(4)}$${r1},$${c(1)}$${r0}:$${c(1)}$${r1},A${r},$${c(2)}$${r0}:$${c(2)}$${r1},B${r})`]]}], tok, 'USER_ENTERED'); }
         }
       } else if (op.t === 'renA' || op.t === 'delA'){   // 자산 항목 고치기·삭제

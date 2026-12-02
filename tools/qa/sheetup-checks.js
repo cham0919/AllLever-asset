@@ -163,7 +163,7 @@ const { chromium } = require('playwright');
       await upRecover('tok'); out.sw = {calls: calls.splice(0), job: LS.get('upJob', null)};
       LS.set('upJob', {y: 2026, old: '../evil', nf: 'NEW2026xxxxxxxxxxxxxxxx', phase: 'copy'}); await upRecover('tok'); out.bad = {calls: calls.splice(0), job: LS.get('upJob', null)};
     } finally { Object.assign(globalThis, keep); }
-    upBusyShow(2); const box = $('#busy .box');
+    upBusyShow(3); const box = $('#busy .box');
     out.ui = {on: $('#busy').classList.contains('on'), t: $('#busyT').textContent, s: $('#busyS').textContent, bar: [...box.querySelectorAll('.up-bar i')].map(i => i.classList.contains('on') ? 1 : 0).join(''), warn: box.querySelector('.up-warn')?.textContent};
     upBusyHide(); out.ui.after = [$('#busy').classList.contains('on'), !!box.querySelector('.up-bar')];
     busy('다른 작업 중이에요'); upBusyHide(); out.ui.other = $('#busy').classList.contains('on'); busy();
@@ -176,21 +176,29 @@ const { chromium } = require('playwright');
   else OK("연결을 바꾼 뒤 꺼졌으면: 예전 시트에 '새 양식 파일' 표시와 '(이전 양식)' 이름을 마저 남김(다른 기기가 따라오게)");
   if (rc.bad.calls.length || rc.bad.job) P('이상한 진행 기록 ' + JSON.stringify(rc.bad)); else OK('진행 기록의 파일 id가 이상하면 아무 요청 없이 지움');
   const u = rc.ui;
-  if (!u.on || u.t !== '시트를 새 양식으로 바꾸는 중이에요' || u.s !== '옮긴 내용을 확인하는 중 (2/3)' || u.bar !== '110' || u.warn !== '끝날 때까지 앱을 끄지 마세요' || u.after.join() !== 'false,false' || !u.other) P('로딩창 ' + JSON.stringify(u));
-  else OK('로딩창: 제목·단계(2/3)·막대 2칸·"끝날 때까지 앱을 끄지 마세요" · 닫으면 막대 제거 · 다른 로딩창은 안 닫음');
+  if (!u.on || u.t !== '시트를 새 양식으로 바꾸는 중이에요' || u.s !== '옮긴 내용을 확인하는 중 (3/4)' || u.bar !== '1110' || u.warn !== '끝날 때까지 앱을 끄지 마세요' || u.after.join() !== 'false,false' || !u.other) P('로딩창 ' + JSON.stringify(u));
+  else OK('로딩창: 제목·단계(3/4)·막대 3칸·"끝날 때까지 앱을 끄지 마세요" · 닫으면 막대 제거 · 다른 로딩창은 안 닫음');
 
   const gen = await ev(async () => {
-    const keep = {sheetUp, gToken, upRecover, gReady}; const tried = []; globalThis.gReady = () => true;
+    const keep = {sheetUp, gToken, upRecover, gReady, syncGoogle, flushQueue, sheetUpAuto}; const tried = [], order = []; globalThis.gReady = () => true; globalThis.sheetUpAuto = __upAuto;
     try {
       S.meta.source = 'google'; S.queue = []; const M = S.years[2026]; M.fmt = 1; delete M.movedTo;
       S.gfiles = [{id: 'OLD2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026}];   // mime 기록이 없는 예전 연결도 대상
-      globalThis.gToken = async () => 'tok'; globalThis.upRecover = async () => {}; globalThis.sheetUp = async f => { tried.push(f.id); return null; };
-      LS.set('upGen', 'old'); LS.set('upTry', {2026: Date.now()}); await __upAuto(); const a = tried.length;
-      LS.set('upTry', {2026: Date.now()}); await __upAuto(); const b = tried.length - a;
-      return {afterUpdate: a, sameVersion: b};
-    } finally { Object.assign(globalThis, keep); LS.set('upTry', {}); }
+      globalThis.gToken = async () => 'tok'; globalThis.upRecover = async () => {};
+      globalThis.sheetUp = async (f, tok, step) => { tried.push(f.id); step(1); order.push('up:' + $('#busyS').textContent); throw new Error('실패 흉내'); };
+      globalThis.syncGoogle = async () => { order.push('sync:' + $('#busyS').textContent); };
+      globalThis.flushQueue = async () => { order.push('flush'); };
+      upTried.clear(); const need = upLaunchNeeded();
+      await upLaunch(); const a = tried.length, shownAfter = $('#busy').classList.contains('on');
+      await __upAuto(); const b = tried.length - a;   // 같은 실행 중 다른 동기화: 다시 안 함
+      const needAgain = upLaunchNeeded();
+      upTried.clear(); const relaunch = upLaunchNeeded();   // 앱을 다시 열면(기록이 비어요) 바로 다시
+      return {need, a, b, needAgain, relaunch, order, shownAfter};
+    } finally { Object.assign(globalThis, keep); upTried.clear(); }
   });
-  if (gen.afterUpdate !== 1 || gen.sameVersion !== 0) P('업데이트 뒤 바로 옮기기 ' + JSON.stringify(gen)); else OK('업데이트한 앱은 지난 실패 기록(6시간 기다림)을 지우고 바로 옮겨요 · 같은 버전에서 실패했으면 6시간 기다려요 · mime 기록 없는 예전 연결도 대상');
+  if (!gen.need || gen.a !== 1 || gen.b !== 0 || gen.needAgain || !gen.relaunch || gen.shownAfter || gen.order.join('|') !== 'sync:최신 내용을 받는 중 (1/4)|up:시트를 복사하는 중 (2/4)')
+    P('앱 열 때 옮기기 ' + JSON.stringify(gen));
+  else OK('앱을 열면: 로딩창부터 띄우고(최신 내용 받기 1/4) 그 안에서 동기화 → 복사(2/4) … · 실패하면 이번 실행 중엔 다시 안 하고, 다시 열면 바로 다시 · mime 기록 없는 예전 연결도 대상');
 
   // ── 5) 다른 기기: 새 파일로 따라가기 ──
   const c5 = await ev(async () => {

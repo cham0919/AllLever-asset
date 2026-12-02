@@ -10,8 +10,8 @@
      공유받은 사람의 앱은 예전 파일의 '새 양식 파일'을 보고 새 파일로 연결을 바꿔요(syncGoogle). 링크 공개·도메인 공유가 있으면 옮기지 않아요.
    - 공유받은 시트, 보기 전용 시트는 이 앱이 옮기지 않아요(주인 앱이 옮겨요 · 원금 입력 자리에 이전 양식 안내).
    - 옮기는 동안 그 파일의 저장(flushQueue)은 잠시 미뤄요(upLock). 실패하면 6시간 뒤 다시 해요. */
-const UP_RETRY = 6 * 3600 * 1000;
-const UP_GEN = '2026-12-02b';   // 옮기기 방식을 고칠 때마다 바꿔요 → 업데이트한 앱은 기다리지 않고 바로 다시 옮겨요
+// 실패하면 이번에 앱을 쓰는 동안은 다시 하지 않고, 다음에 앱을 열 때 바로 다시 해요 (12/2 · 예전에는 6시간 기다렸어요)
+const upTried = new Set();
 let upBusy = false;
 const upLock = new Set();
 const upEnc = id => encodeURIComponent(id);
@@ -125,23 +125,32 @@ async function upRecover(tok){
     } else if (await upMarkOld(j.old, j.nf, String(j.name || '').slice(0, 180) || `가계부_${j.y}`, j.y, tok)) LS.set('upJob', null);
   } catch(e){ if (e?.status === 404) LS.set('upJob', null); console.warn('sheet up recover', e?.message); }
 }
-// 로딩창(12/2): 옮기는 동안 화면을 막고 단계와 '앱을 끄지 마세요'를 보여줘요
+// 로딩창(12/2): 앱을 열자마자 띄워요. 최신 내용 받기 → 복사 → 확인 → 연결, '앱을 끄지 마세요'
+const UP_STEPS = ['최신 내용을 받는 중', '시트를 복사하는 중', '옮긴 내용을 확인하는 중', '새 시트로 연결하는 중'];
 function upBusyShow(n){
-  const labels = ['시트를 복사하는 중', '옮긴 내용을 확인하는 중', '새 시트로 연결하는 중'];
-  busy('시트를 새 양식으로 바꾸는 중이에요', `${labels[n - 1]} (${n}/3)`);
+  busy('시트를 새 양식으로 바꾸는 중이에요', `${UP_STEPS[n - 1]} (${n}/${UP_STEPS.length})`);
   const box = $('#busy .box'); if (!box) return;
   let bar = box.querySelector('.up-bar');
-  if (!bar){ box.insertAdjacentHTML('beforeend', '<div class="up-bar" aria-hidden="true"><i></i><i></i><i></i></div><div class="up-warn">끝날 때까지 앱을 끄지 마세요</div>'); bar = box.querySelector('.up-bar'); }
+  if (!bar){ box.insertAdjacentHTML('beforeend', `<div class="up-bar" aria-hidden="true">${'<i></i>'.repeat(UP_STEPS.length)}</div><div class="up-warn">끝날 때까지 앱을 끄지 마세요</div>`); bar = box.querySelector('.up-bar'); }
   bar.querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i < n));
 }
 function upBusyHide(){ if (!$('#busy .up-bar')) return; $('#busy .up-bar').remove(); $('#busy .up-warn')?.remove(); busy(); }   // 다른 로딩창은 건드리지 않아요
-// 동기화 뒤 뒤에서 불러요 (로그인 창은 띄우지 않아요)
-async function sheetUpAuto(){
-  if (upBusy || S.meta.source !== 'google' || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
-  // 옮기기 방식이 바뀐 업데이트면 지난 실패 기록(6시간 기다림)을 지우고 바로 다시 해요 (12/2: 예전 앱에서 실패한 시트가 업데이트 뒤에도 6시간 동안 안 옮겨졌어요)
-  if (LS.get('upGen', null) !== UP_GEN){ LS.set('upTry', {}); LS.set('upGen', UP_GEN); }
-  const tries = LS.get('upTry', {}) || {};
-  const todo = upTargets().filter(f => Date.now() - (tries[f.year] || 0) >= UP_RETRY);
+// 앱을 열 때: 옮길 구버전 시트(기기에 받아 둔 데이터 기준)가 있으면 로딩창을 먼저 띄우고, 그 안에서 저장 대기 → 동기화 → 옮기기 (main.js)
+const upLaunchNeeded = () => S.meta.source === 'google' && navigator.onLine && (typeof gReady !== 'function' || gReady()) && upTargets().some(f => !upTried.has(f.id));
+let upLaunching = false;
+async function upLaunch(){
+  upLaunching = true; upBusyShow(1);
+  try {
+    if (S.queue.length) await flushQueue(false);
+    await syncGoogle(false);
+  } catch(e){ console.warn('sheet up launch', e?.message); }
+  finally { upLaunching = false; }
+  try { await sheetUpAuto(true); } finally { upBusyHide(); }
+}
+// 동기화 뒤에도 불러요(새로 연결한 시트 등). 로그인 창은 띄우지 않아요. launch: 앱을 열 때 로딩창 안에서
+async function sheetUpAuto(launch = false){
+  if (upBusy || upLaunching || S.meta.source !== 'google' || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
+  const todo = upTargets().filter(f => !upTried.has(f.id));
   if (!todo.length){   // 옮길 시트가 없어도, 지난번에 옮기다 꺼진 일이 있으면 정리만 해요
     if (LS.get('upJob', null)){ upBusy = true; try { const tok = await gToken(false); if (tok) await upRecover(tok); } catch(e){} finally { upBusy = false; } }
     return;
@@ -152,19 +161,19 @@ async function sheetUpAuto(){
     await upRecover(tok);
     for (const f of todo){
       if (S.queue.some(o => o.fileId === f.id)) continue;   // 저장 대기 중인 입력이 있으면 저장된 뒤에
-      tries[f.year] = Date.now(); LS.set('upTry', tries);
+      upTried.add(f.id);
       let shown = false;
-      try { const r = await sheetUp(f, tok, n => { shown = true; upBusyShow(n); }); if (r) done.push(r); }
+      try { const r = await sheetUp(f, tok, n => { shown = true; upBusyShow(n + 1); }); if (r) done.push(r); }
       catch(e){ console.warn('sheet up', f.year, e?.message); if (shown) failed++; }
-      finally { if (shown) upBusyHide(); }
+      finally { if (shown && !launch) upBusyHide(); }
     }
   } catch(e){ console.warn('sheet up', e?.message); }
-  finally { upBusy = false; upBusyHide(); }
+  finally { upBusy = false; if (!launch) upBusyHide(); }
   if (failed && !done.length) toast('새 양식으로 바꾸지 못했어요. 지금 시트를 그대로 써요');
   if (!done.length && S.queue.length) flushQueue(false);   // 옮기지 못했어도 미뤄 둔 저장은 이어서 해요 (12/2)
   if (done.length){
-    toast(done.length === 1 ? `${done[0].y}년 시트를 새 양식으로 바꿨어요` : `시트 ${done.length}개를 새 양식으로 바꿨어요`);
     await syncGoogle(false);
+    toast(done.length === 1 ? `${done[0].y}년 시트를 새 양식으로 바꿨어요` : `시트 ${done.length}개를 새 양식으로 바꿨어요`);
     if (S.queue.length) flushQueue(false);
   }
 }

@@ -19,9 +19,12 @@ function boot(){
   else if (gPending === 'join'){ const p = LS.get('pjoin', null); LS.del('pjoin'); if (p?.ids?.length){ Object.assign(jn, p); joinLayer(); sharePick(p.ids); } }
   else if (gPending && gPending.startsWith('create:')) gCreate(+gPending.slice(7));
   const stale = () => S.gfiles.length && Date.now() - (S.meta.syncedAt || 0) > 60 * 1000;
+  if (!gPending && typeof upLaunchNeeded === 'function' && upLaunchNeeded()) upLaunch();   // 구버전 시트: 로딩창 안에서 저장·동기화·새 양식으로 옮기기 (sheetup.js)
+  else {
   if (S.queue.length) flushQueue(false);   // 지난번에 못 쓴 입력부터 저장
   if (gPending === 'sync' && S.gfiles.length) syncGoogle(true, true);
   else if (!gPending && S.gfiles.length && (S.meta.source !== 'file' && S.meta.source !== 'demo' || !S.model) && stale()) syncNow(false);
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && S.meta.source === 'google' && stale()) syncNow(false);
   });

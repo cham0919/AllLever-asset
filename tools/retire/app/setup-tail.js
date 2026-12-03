@@ -4,10 +4,10 @@
   const ASM = [
     ['infl', '물가', () => `1년에 ${S.asm.infl}%`, {unit: '%', min: 0, max: 10, chips: [['2%', 2], ['2.5%', 2.5], ['3%', 3]]}],
     ['cash', '현금 이자', () => `1년에 ${S.asm.cash}%`, {unit: '%', min: 0, max: 10, chips: [['1.5%', 1.5], ['2%', 2], ['3%', 3]]}],
-    ['plan', '몇 살까지 계획할까요', () => `${S.planAge || 95}세`, {unit: '세', min: () => Math.max(S.ra, nowAge() + 1), max: 100, chips: [['90세', 90], ['95세', 95], ['100세', 100]]}],
+    ['plan', '몇 살까지 계획할까요', () => `${S.planAge || 100}세`, {unit: '세', min: () => Math.max(S.ra, nowAge() + 1), max: 100, chips: [['90세', 90], ['95세', 95], ['100세', 100]]}],
     ['savG', '저축이 늘어나는 정도', () => S.asm.savG == null ? '물가만큼' : `1년에 ${S.asm.savG}%`, {unit: '%', min: -10, max: 20, neg: true, chips: [['물가만큼', null], ['−2%', -2], ['0%', 0], ['3%', 3]], hide: () => S.mode === 'direct'}],
     ['houseG', '집값이 오르는 정도', () => S.asm.houseG == null ? '물가만큼' : `1년에 ${S.asm.houseG}%`, {unit: '%', min: -10, max: 20, neg: true, chips: [['물가만큼', null], ['−2%', -2], ['0%', 0], ['3%', 3]]}]];
-  const asmGet = k => k === 'plan' ? (S.planAge || 95) : S.asm[k], asmSet = (k, v) => { if (k === 'plan') S.planAge = v; else S.asm[k] = v; };
+  const asmGet = k => k === 'plan' ? (S.planAge || 100) : S.asm[k], asmSet = (k, v) => { if (k === 'plan') S.planAge = v; else S.asm[k] = v; };
   function asmHtml(){
     return `<details class="asm"${S._asmOpen ? ' open' : ''}><summary>계산 가정</summary>
       ${ASM.filter(x => !(x[3].hide && x[3].hide())).map(([k, n, v]) => `<button type="button" class="rw" data-asm="${k}"><span>${n}</span><b>${v()}<i>수정</i></b></button>`).join('')}

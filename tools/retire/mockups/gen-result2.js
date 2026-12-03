@@ -15,7 +15,7 @@ const page = `<title>은퇴 설계 결과</title>
 .hint{font-size:14px;color:var(--sub);margin:0 0 10px}
 .hero small.k{font-size:15px;color:var(--sub)}.hero .big{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.35;margin:4px 0 14px}.hero .big em{font-style:normal;color:var(--accent)}.hero .big em.bad{color:var(--bad)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tiles div{display:flex;flex-direction:column;background:var(--bg);border-radius:14px;padding:12px 10px}.tiles small{display:block;font-size:13px;color:var(--sub);line-height:1.35;text-wrap:balance}.tiles b{display:block;font-size:17px;margin-top:auto;padding-top:6px;white-space:nowrap}
-.tiles div.hl{background:var(--accent-soft)}.tiles div.hl b{color:var(--accent)}.dl{display:block;min-height:17px;font-size:12px;font-weight:800;margin-top:2px}.dl.pos{color:var(--c-pen)}.dl.neg{color:var(--bad)}
+.tiles div.hl{background:var(--accent-soft)}.tiles div.hl b{color:var(--accent)}.dl{display:block;min-height:17px;font-size:12px;font-weight:800;margin-top:2px}.dl.pos,.dl.neg{color:var(--ink)}
 /* 계획 조절하기 */
 .ctl .grp{padding:14px 0;border-top:1px solid var(--line)}.ctl .grp:first-of-type{border-top:0;padding-top:4px}
 .ctl h3{margin:0 0 10px;font-size:15px;color:var(--sub);font-weight:700}
@@ -58,7 +58,7 @@ svg.ch{display:block;width:100%;height:auto;touch-action:pan-y;cursor:pointer}sv
 .rng{display:block;width:100%;height:44px;margin:-8px 0 -10px;accent-color:var(--accent)}
 .sel{margin-top:10px;padding:14px 16px;border-radius:14px;background:var(--bg)}.sel .t{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.sel .t b{font-size:20px}.sel .t span{font-size:14px;color:var(--sub)}.sel .tot{font-size:24px;font-weight:800;margin:4px 0 8px}
 .rw{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;font-size:16px}.rw b{white-space:nowrap}.rw.sub{min-height:28px;font-size:14px;color:var(--sub);padding-left:18px}.rw.sub b{font-weight:600}
-.neg{color:var(--bad)}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.neg{color:var(--ink)}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
 .lgd{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--sub);margin-top:6px}.lgd i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}.lgd .ln{width:16px;height:0;border-top:2px dashed var(--ink);border-radius:0;vertical-align:3px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:0 0 12px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:19px;background:var(--card);font-size:15px;font-weight:700;color:var(--sub);cursor:pointer}.chips button.on{background:var(--ink);border-color:var(--ink);color:var(--card)}

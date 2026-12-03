@@ -44,7 +44,7 @@ function rtxResultOpen(replace){
 <section class="card hero">
   <small class="k" id="hK"></small>
   <p class="big" id="hBig">계산 중…</p>
-  <div class="tiles"><div><small>${RETIRED ? '지금 자산' : '은퇴할 때'}</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>${BASE.planAge || 95}세까지 최대 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
+  <div class="tiles"><div><small>${RETIRED ? '지금 자산' : '은퇴할 때'}</small><b class="num" id="hAt">–</b><span class="dl" id="hAtd"></span></div><div><small>100세에 남는 돈</small><b class="num" id="hLeft">–</b><span class="dl" id="hLeftd"></span></div><div class="hl"><small>${BASE.planAge || 100}세까지 최대 한 달</small><b class="num" id="hMax">–</b><span class="dl" id="hMaxd"></span></div></div>
   <details class="basis"><summary><span>계산 기준</span><em>현재 물가 · 집 제외</em><i aria-hidden="true">›</i></summary>
   <button type="button" class="aply" id="aply" hidden><span id="aplyT"></span><i aria-hidden="true">›</i></button>
   <p class="fine">현재 물가 기준 · 집 제외${B.guesses.length ? ` · 추정 포함(${B.guesses.join(', ')})` : ''}</p></details>
@@ -156,7 +156,7 @@ function rtxResultOpen(replace){
       const s = cur.sum, b = saved.sum, diff = cur !== saved && Object.keys(C).some(k => C[k] !== SAVED[k]);
       const ageNow = rtNowYear() - BASE.birthYear, retired = !DIRECT && ageNow >= C.ra;   // 이미 은퇴한 나이면 '55세 은퇴' 대신 지금 나이로
       $('hK').textContent = `${retired ? `지금 ${ageNow}세` : `${C.ra}세 은퇴`} · 매달 ${fmt(C.spend)} 쓰기`;
-      $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지 <br>쓸 수 있어요' : s.lastAge >= (BASE.planAge || 95) ? `<em>${s.lastAge}세</em>까지 <br>쓸 수 있어요` : `<em class="bad">${s.lastAge + 1}세</em>에 <br>생활비가 모자라요`;
+      $('hBig').innerHTML = s.lastAge > 100 ? '<em>100세 넘어서</em>까지 <br>쓸 수 있어요' : s.lastAge >= (BASE.planAge || 100) ? `<em>${s.lastAge}세</em>까지 <br>쓸 수 있어요` : `<em class="bad">${s.lastAge + 1}세</em>에 <br>생활비가 모자라요`;
       const tile = (id, v, v0, f) => { $(id).textContent = f(v); const dl = $(id + 'd'); dl.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; dl.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
       tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, v => v >= 4.99e7 ? '5,000만원 이상' : fmt(v));
       // 결과에 이미 넣은 행동(엔진이 고른 방법)을 첫 화면에 알림

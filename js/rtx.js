@@ -5,8 +5,11 @@
 const RTX = {stack: [], st: null};
 
 /* ───────── 저장 ───────── */
-RTX.load = () => { const v = LS.get('retire2', null); return v && v.v === 2 ? v : null; };
-RTX.save = d => { LS.set('retire2', Object.assign({v: 2}, d)); RTX.cache.clear(); };
+RTX.load = () => { const v = LS.get('retire2', null); if (!(v && v.v === 2)) return null;
+  // 12/3 결정: 계획 나이 기본값을 95세 → 100세로 통일. 예전 기본값(95)으로 저장된 계획은 한 번만 100세로 옮겨요
+  if (!v.pa100){ v.pa100 = 1; if (v.st && (v.st.planAge == null || v.st.planAge === 95)) v.st.planAge = 100; LS.set('retire2', v); }
+  return v; };
+RTX.save = d => { LS.set('retire2', Object.assign({v: 2, pa100: 1}, d)); RTX.cache.clear(); };
 
 /* ───────── 전체 화면 층 (뒤로 가기·밀어서 뒤로) ───────── */
 const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
@@ -159,7 +162,7 @@ function rtxParams(S, app){
     return o;
   };
   const me = person('me');
-  const p = Object.assign({baseYear: base, birthYear: S.by.me, retireAge: S.ra, planAge: S.planAge || 95, spendMonthly: (S.spend || 0) * 1e4,
+  const p = Object.assign({baseYear: base, birthYear: S.by.me, retireAge: S.ra, planAge: S.planAge || 100, spendMonthly: (S.spend || 0) * 1e4,
     inflation: (S.asm && S.asm.infl != null ? S.asm.infl : 2) / 100, returnRate: 0.06, cashRate: (S.asm && S.asm.cash != null ? S.asm.cash : 2) / 100, region: S.region || '대도시', dependent: S.dependent === 'yes',
     annualSaving: D || S.ra <= nowAge ? 0 : Math.max(0, S.saving || 0) * 1e4, debt: D ? 0 : app.debt || 0, annualRepay: D ? 0 : app.repay || 0, debtMode: !D && S.by.me + S.ra <= NOW ? 'yearly' : 'lump'}, me);   // 이미 은퇴: 빚은 해마다 나눠 갚기
   if (S.asm && S.asm.savG != null && !D) p.savingGrowth = S.asm.savG / 100;
@@ -235,9 +238,9 @@ function viewRetire(){
   goalSegBind(); rtxDevBind();
   $('#rtxGo').onclick = () => rtxResultOpen(); $('#rtxEdit').onclick = () => rtxSetupOpen('review');
   rtxPlanNow().then(N => { const el = $('#rtxLine'); if (!el || !N) return; const a = N.r.lastAge;
-    const plan = N.p.planAge || 95;
+    const plan = N.p.planAge || 100;
     el.textContent = a > 100 ? '100세 넘어서까지 쓸 수 있어요' : a >= plan ? `${a}세까지 쓸 수 있어요` : `${a + 1}세에 생활비가 모자라요`;
-    $('#rtxMaxL').textContent = `${N.p.planAge || 95}세까지 최대 한 달`; $('#rtxMax').textContent = N.max >= 4.99e7 ? '5,000만원 이상' : S.unit === 'full' ? money(N.max) : money(Math.round(N.max / 1e4) * 1e4);   /* 결과 화면과 같게 만원 단위로 */ })
+    $('#rtxMaxL').textContent = `${N.p.planAge || 100}세까지 최대 한 달`; $('#rtxMax').textContent = N.max >= 4.99e7 ? '5,000만원 이상' : S.unit === 'full' ? money(N.max) : money(Math.round(N.max / 1e4) * 1e4);   /* 결과 화면과 같게 만원 단위로 */ })
     .catch(() => { const el = $('#rtxLine'); if (el) el.textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
 }
 

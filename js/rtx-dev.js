@@ -40,7 +40,7 @@ function rtxDevSample(k){
     work: false, wk: {me: {on: null, amt: null, to: 65, kind: '근로'}, sp: {on: null, amt: null, to: 65, kind: '근로'}},
     saving: 2400, mode: 'grow', acc: [], saveMode: 'def', saveShare: {}, newHold: {}, editNew: null,
     invest: 'def', hold: [{nm: '', w: 100, r: 6, d: 1.5}], accHold: {}, editAcc: null,
-    house: false, houses: [], region: '대도시', dependent: 'no', planAge: 95,
+    house: false, houses: [], region: '대도시', dependent: 'no', planAge: 100,
     asm: {infl: 2, cash: 2, savG: null, houseG: null}};
   const app = {acc: [], estate: 0, debt: 0, repay: 0, ledger: {spend: 300, saving: 2400}};
   let seq = 0; const A = (n, kind, v, o) => Object.assign({key: 'dev' + seq++, n, k: kind, v}, o || {});   // 계좌마다 다른 key(같으면 설정 화면에서 계좌가 서로 덮여요)

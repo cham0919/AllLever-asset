@@ -18,7 +18,7 @@ async function rtxImproveBuild(ROOT){
   const [W, WO] = await Promise.all([rtxCalc('improve', P, baseOpt), rtxCalc('without', P, baseOpt)]);
   const allMax = await rtxCalc('monthly', P, W.A.opt);
   if (!ROOT.isConnected) return;
-  const plan = P.planAge || 95, R = Math.max(P.retireAge, P.baseYear - P.birthYear);
+  const plan = P.planAge || 100, R = Math.max(P.retireAge, P.baseYear - P.birthYear);
   const won = v => { const n = v < 0; v = Math.round(Math.abs(v) / 1e4); if (!v) return '0원'; const e = Math.floor(v / 1e4), m = v % 1e4;
     return (n ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
   const ageN = a => a >= plan ? `${plan}세 이후` : (a + 1) + '세';   // 자산 소진 시점 = 돈이 모자라기 시작하는 나이(lastAge + 1, 검토 M13)

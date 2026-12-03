@@ -29,7 +29,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     saving: LEDGER.saving > 0 ? LEDGER.saving : 0, mode: null, acc: [],
     saveMode: null, saveShare: {}, newHold: {}, editNew: null,
     invest: null, hold: [{nm: '', w: 100, r: 6, d: 1.5}], accHold: {}, editAcc: null,
-    house: null, houses: [{pub: null, use: 'live', rent: null, dep: null, since: null, reg: false}], region: '대도시', dependent: null, planAge: 95,
+    house: null, houses: [{pub: null, use: 'live', rent: null, dep: null, since: null, reg: false}], region: '대도시', dependent: null, planAge: 100,
     asm: {infl: 2, cash: 2, savG: null, houseG: null}});   // 계산 가정(%). savG·houseG가 null이면 물가만큼
   // 저장된 입력 + 자산 탭 최근 잔액. 계좌는 자산 탭 항목(key)으로 맞추고, 계좌 번호로 저장한 값(종목·저축 비율)도 새 번호로 옮겨요
   const S = Object.assign(NEW(), SAVED && SAVED.st ? JSON.parse(JSON.stringify(SAVED.st)) : {});
@@ -460,12 +460,12 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   }
   const okYear = y => y >= 1930 && y <= NOW - 15;
   const opt = (id, on, t, d) => `<button type="button" class="opt ${on ? 'on' : ''}" id="${id}" aria-pressed="${on}"><span><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span><i></i></button>`;
-  const big = (id, v, unit, ph) => `<label class="big"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${unit}"><em>${unit}</em></label>${unit === '만원' ? `<div class="conv" id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</div>` : ''}`;
-  const mini = (id, v, unit, label) => `<label class="mi"><span>${label}</span><span class="miv"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></span>${unit === '만원' ? `<small id="${id}_c">${v >= 1000 ? '= ' + won(v) : ''}</small>` : ''}</label>`;
+  const big = (id, v, unit, ph) => `<label class="big"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}" placeholder="${ph ?? ''}" aria-label="${unit}"><em>${unit}</em></label>${unit === '만원' ? `<div class="conv" id="${id}_c">${v >= 10000 ? '= ' + won(v) : ''}</div>` : ''}`;
+  const mini = (id, v, unit, label) => `<label class="mi"><span>${label}</span><span class="miv"><input id="${id}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></span>${unit === '만원' ? `<small id="${id}_c">${v >= 10000 ? '= ' + won(v) : ''}</small>` : ''}</label>`;
   const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
-  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, ''); const v = num(el.value); set(v); if (CHIP_FOR === id) ROOT.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', +x.dataset.v === v)); const c = $(id + '_c'); if (c) c.textContent = v >= 1000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
+  const inp = (id, set) => { const el = $(id); if (!el) return; el.oninput = () => { if (/^0\d/.test(el.value)) el.value = el.value.replace(/^0+(?=\d)/, ''); const v = num(el.value); set(v); if (CHIP_FOR === id) ROOT.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', +x.dataset.v === v)); const c = $(id + '_c'); if (c) c.textContent = v >= 10000 ? '= ' + won(v) : ''; check(); }; el.onkeydown = e => { if (e.key === 'Enter') $('next').click(); }; };
   let CHIP_FOR = null;   // 칩과 이어진 입력칸: 직접 입력하면 같은 값의 칩만 선택돼 보여요
-  const chipsTo = (id, set) => (CHIP_FOR = id, ROOT.querySelectorAll('.chips [data-v]').forEach(b => b.onclick = () => { set(+b.dataset.v); $(id).value = b.dataset.v; { const c = $(id + '_c'); if (c) c.textContent = +b.dataset.v >= 1000 ? '= ' + won(+b.dataset.v) : ''; } ROOT.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', x === b)); check(); }));
+  const chipsTo = (id, set) => (CHIP_FOR = id, ROOT.querySelectorAll('.chips [data-v]').forEach(b => b.onclick = () => { set(+b.dataset.v); $(id).value = b.dataset.v; { const c = $(id + '_c'); if (c) c.textContent = +b.dataset.v >= 10000 ? '= ' + won(+b.dataset.v) : ''; } ROOT.querySelectorAll('.chips [data-v]').forEach(x => x.classList.toggle('on', x === b)); check(); }));
   const curKey = () => { const k = flow()[cur]; return k === 'investPer' && S.editAcc != null ? 'holdEdit' : k === 'saveBuy' && S.editNew != null ? 'newEdit' : k; };
   const TABDONE = {salary: w => incDone(w), work: w => !S.work || workDone(w)};
   const tabNext = () => { const f = TABDONE[curKey()]; if (!S.couple || !f || (curKey() === 'work' && !S.work) || !f(curP())) return null; return people().find(w => w !== curP() && !f(w)) || null; };
@@ -510,10 +510,10 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const ASM = [
     ['infl', '물가', () => `1년에 ${S.asm.infl}%`, {unit: '%', min: 0, max: 10, chips: [['2%', 2], ['2.5%', 2.5], ['3%', 3]]}],
     ['cash', '현금 이자', () => `1년에 ${S.asm.cash}%`, {unit: '%', min: 0, max: 10, chips: [['1.5%', 1.5], ['2%', 2], ['3%', 3]]}],
-    ['plan', '몇 살까지 계획할까요', () => `${S.planAge || 95}세`, {unit: '세', min: () => Math.max(S.ra, nowAge() + 1), max: 100, chips: [['90세', 90], ['95세', 95], ['100세', 100]]}],
+    ['plan', '몇 살까지 계획할까요', () => `${S.planAge || 100}세`, {unit: '세', min: () => Math.max(S.ra, nowAge() + 1), max: 100, chips: [['90세', 90], ['95세', 95], ['100세', 100]]}],
     ['savG', '저축이 늘어나는 정도', () => S.asm.savG == null ? '물가만큼' : `1년에 ${S.asm.savG}%`, {unit: '%', min: -10, max: 20, neg: true, chips: [['물가만큼', null], ['−2%', -2], ['0%', 0], ['3%', 3]], hide: () => S.mode === 'direct'}],
     ['houseG', '집값이 오르는 정도', () => S.asm.houseG == null ? '물가만큼' : `1년에 ${S.asm.houseG}%`, {unit: '%', min: -10, max: 20, neg: true, chips: [['물가만큼', null], ['−2%', -2], ['0%', 0], ['3%', 3]]}]];
-  const asmGet = k => k === 'plan' ? (S.planAge || 95) : S.asm[k], asmSet = (k, v) => { if (k === 'plan') S.planAge = v; else S.asm[k] = v; };
+  const asmGet = k => k === 'plan' ? (S.planAge || 100) : S.asm[k], asmSet = (k, v) => { if (k === 'plan') S.planAge = v; else S.asm[k] = v; };
   function asmHtml(){
     return `<details class="asm"${S._asmOpen ? ' open' : ''}><summary>계산 가정</summary>
       ${ASM.filter(x => !(x[3].hide && x[3].hide())).map(([k, n, v]) => `<button type="button" class="rw" data-asm="${k}"><span>${n}</span><b>${v()}<i>수정</i></b></button>`).join('')}

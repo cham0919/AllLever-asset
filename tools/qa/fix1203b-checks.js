@@ -101,6 +101,23 @@ const fs = require('fs');
   if (bad.length) P('화면 다듬기 ' + bad.join(' / '));
   else OK(`화면: 달력 위 지출 기본 글자색 · 중분류 색 일치 · 예산 편집 '${ui.v9[1]}' · 큰 금액 ${ui.v14[1]}px로 줄여 다 보임 · 괄호 번호 붙음 · '일 남음' 안 끊김 · 토스트가 + 버튼 위`);
 
+  // 9) 12/3 결정: 계획 나이 100세 통일(예전 기본값 95 → 100 한 번 옮김, 직접 고른 값은 유지) · 은퇴 변화 숫자 기본 글자색 · '=' 보조 표시는 1억 이상만
+  const dc = await ev(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); const o = {};
+    const x = rtxDevSample('couple'); rtClearAll();
+    LS.set('retire2', {v: 2, done: true, st: {...x.st, planAge: 95}, dev: x.app}); o.mig = RTX.load().st.planAge;
+    RTX.save({...RTX.load(), st: {...RTX.load().st, planAge: 95}}); o.keep = RTX.load().st.planAge;
+    RTX.save({done: true, st: {...x.st, planAge: 100}, dev: x.app}); rtxResultOpen(); await w(3500);
+    const el = RTX.stack.at(-1).el; o.lab = [...el.querySelectorAll('.tiles small')].map(s => s.textContent).join('|');
+    const d = el.querySelector('.dl'); d.className = 'dl neg'; o.neg = getComputedStyle(d).color === getComputedStyle(el.querySelector('.tiles b')).color;
+    RTX.stack.forEach(r => r.el.remove()); RTX.stack.length = 0;
+    rtClearAll(); RTX.save({done: false, st: x.st, dev: x.app}); rtxSetupOpen('salary'); await w(900);
+    const R = RTX.stack.at(-1).el, inp = R.querySelector('#main input'), c = R.querySelector('[id$="_c"]');
+    const typeV = async v => { inp.value = String(v); inp.dispatchEvent(new Event('input', {bubbles: true})); await w(60); return c ? c.textContent : 'none'; };
+    o.eq = [await typeV(6000), await typeV(12000)];
+    RTX.stack.forEach(r => r.el.remove()); RTX.stack.length = 0; rtClearAll(); return o; });
+  if (dc.mig !== 100 || dc.keep !== 95 || !/100세에 남는 돈\|100세까지 최대 한 달/.test(dc.lab) || !dc.neg || dc.eq[0] !== '' || dc.eq[1].replace(/\s/g, ' ') !== '= 1억 2,000만원') P('12/3 결정 ' + JSON.stringify(dc));
+  else OK(`12/3 결정: 예전 기본 95세 계획 → 100세(직접 고른 95세는 유지) · '${dc.lab.split('|').slice(1).join("' '")}' · 줄어든 숫자도 기본 글자색 · 연봉 6,000만원엔 '=' 없음, 1억 2,000만원엔 '${dc.eq[1]}'`);
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

@@ -35,9 +35,11 @@ const shareNames = () => LS.get('snames', {}) || {};
 // 거래 목록에 넣은 사람 이름은 아직 보여 주지 않아요 (결정 기록 11/24). 켤 때는 txTag(t.id)로 shareNames()에서 찾으면 돼요.
 
 const drive = (path, opt, tok) => gFetch('https://www.googleapis.com/drive/v3/files/' + path, opt, tok);
-async function setProps(files, props, tok){
+async function setProps(files, props, tok){   // → 못 쓴 파일 수
+  let bad = 0;
   for (const f of files){ try { await drive(`${encodeURIComponent(f.id)}?fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({appProperties: props})}, tok); }
-    catch(e){ console.warn('appProperties', f.id, e?.message); } }
+    catch(e){ bad++; console.warn('appProperties', f.id, e?.message); } }
+  return bad;
 }
 // 연결된 시트들의 이름표를 모아요 (동기화 뒤 뒤에서). 바뀌었으면 화면을 다시 그려요.
 async function shareLoadNames(tok){
@@ -270,16 +272,25 @@ async function shareLeave(files){
   busy('공유를 그만두는 중이에요');
   try {
     const tok = await gToken(true); await shareInitTag();
-    await setProps(files, {['j.' + MY_TAG]: null}, tok);
-    for (const f of files){
-      try { const j = await (await drive(`${encodeURIComponent(f.id)}/permissions?fields=permissions(id,emailAddress)`, {cache: 'no-store'}, tok)).json();
-        const me = (j.permissions || []).find(p => (p.emailAddress || '').toLowerCase() === S.guser.toLowerCase());
-        if (me) await drive(`${encodeURIComponent(f.id)}/permissions/${encodeURIComponent(me.id)}`, {method: 'DELETE'}, tok); }
-      catch(e){ console.warn('leave', f.id, e?.message); }
-    }
-    shareDrop(files); sh.mates = []; sPage('main'); toast('공유를 그만뒀어요');
+    const left = await leaveCleanup(files.map(f => f.id), tok);   // 상대 화면의 '연결됨' 표시·내 권한 지우기
+    if (left.length) LS.set('leaveLater', [...new Set([...(LS.get('leaveLater', []) || []), ...left])].slice(-20));   // 못 지운 건 다음 동기화 때 다시 (12/3: 지우기 실패를 알리지 않아 상대 쪽에 '연결됨'이 남았어요)
+    shareDrop(files); sh.mates = []; sPage('main');
+    toast(left.length ? '공유를 그만뒀어요. 상대 화면에는 연결되면 다시 알려요' : '공유를 그만뒀어요');
   } catch(e){ toast(uerr(e)); }
   finally { busy(); }
+}
+// 공유받은 시트에서 나가며 정리: 'j.<내 표시>' 지우기 + 내 편집 권한 지우기(주인 쪽 공유 목록에서 빠져요) → 못 한 시트 id
+async function leaveCleanup(ids, tok){
+  const left = [];
+  for (const id of ids){
+    let ok = !(await setProps([{id}], {['j.' + MY_TAG]: null}, tok));
+    try { const j = await (await drive(`${encodeURIComponent(id)}/permissions?fields=permissions(id,emailAddress)`, {cache: 'no-store'}, tok)).json();
+      const me = (j.permissions || []).find(p => (p.emailAddress || '').toLowerCase() === S.guser.toLowerCase());
+      if (me) await drive(`${encodeURIComponent(id)}/permissions/${encodeURIComponent(me.id)}`, {method: 'DELETE'}, tok); }
+    catch(e){ if (!e.gone && e.status !== 404) ok = false; console.warn('leave', id, e?.message); }   // 이미 볼 수 없으면(404) 나간 거예요
+    if (!ok) left.push(id);
+  }
+  return left;
 }
 
 /* ───── 공유받기 ───── */
@@ -294,7 +305,9 @@ async function codeBurn(files, code, tok){
   const P = (LS.get('burnLater', []) || []).filter(b => !(b.c === code && files.some(f => f.id === b.id)));
   LS.set('burnLater', [...P, ...left.map(id => ({id, c: code}))].slice(-50));
 }
-async function codeBurnLater(tok){   // 지난번에 못 지운 초대 코드 (동기화 뒤)
+async function codeBurnLater(tok){   // 지난번에 못 지운 초대 코드·나가기 정리 (동기화 뒤)
+  const lv = LS.get('leaveLater', []) || [];
+  if (lv.length && S.guser){ await shareInitTag(); const left = await leaveCleanup(lv, tok); LS.set('leaveLater', left); }
   const L = LS.get('burnLater', []) || []; if (!L.length) return;
   LS.set('burnLater', []);
   for (const b of L) await codeBurn([{id: b.id}], b.c, tok);

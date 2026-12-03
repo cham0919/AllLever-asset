@@ -207,6 +207,24 @@ const fs = require('fs');
   if (!(ac.note && ac.left === '0,0,0,null,null,null' && !ac.mix && !ac.falseAlert && ac.user === 'b@x.com')) P('계정 삭제 뒤 다른 계정 ' + JSON.stringify(ac));
   else OK("계정 삭제: 확인 창에 '저장하지 못한 기록 N건도 지워져요' · 저장 대기·공유 상대·공유 확인·로그인 메일 지움 → 다른 계정으로 연결해도 전 계정 기록이 화면에 안 섞이고 '공유가 끊겼어요' 잘못된 안내 없음");
 
+  // 14) 공유받은 쪽이 그만두기: 상대(주인) 쪽 '연결됨' 표시·내 권한을 못 지우면 알리고 다음 동기화 때 다시 지워요 (12/3 폰 제보)
+  const lv = await ev(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); const T = []; const t0 = window.toast; window.toast = m => { T.push(m); t0(m); };
+    const g0 = window.gFetch, k0 = window.gToken, calls = [];
+    let fail = true; window.gToken = async () => 'tok';
+    window.gFetch = async (u, o = {}) => { calls.push((o.method || 'GET') + ' ' + u.replace(/^.*\/files\//, '')); if (fail && (o.method === 'DELETE' || o.method === 'PATCH')) throw Object.assign(new Error('insufficientFilePermissions'), {status: 403});
+      return new Response(JSON.stringify(/permissions\?/.test(u) ? {permissions: [{id: 'PME', emailAddress: 'me@x.com'}]} : {})); };
+    S.guser = 'me@x.com'; S.gfiles = [{id: 'JOINEDxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}]; gSave(); Share.setJoined(['JOINEDxxxxxxxxxxxxxxx']); LS.del('leaveLater');
+    const o = {};
+    try {
+      const pr = shareLeave([S.gfiles[0]]); await w(150); document.querySelector('.dlg-bg:not(.out) .dlg-o')?.click(); await pr;
+      o.toast1 = T.at(-1); o.later = (LS.get('leaveLater', []) || []).join(); o.gone = S.gfiles.length;
+      fail = false; calls.length = 0; await codeBurnLater('tok');
+      o.retry = calls.some(c => /^PATCH JOINED/.test(c)) && calls.some(c => c === 'DELETE JOINEDxxxxxxxxxxxxxxx/permissions/PME'); o.later2 = (LS.get('leaveLater', []) || []).length;
+    } finally { window.gFetch = g0; window.gToken = k0; window.toast = t0; S.gfiles = []; S.guser = null; gSave(); Share.setJoined([]); LS.del('leaveLater'); }
+    return o; });
+  if (!(/상대 화면에는 연결되면 다시 알려요/.test(lv.toast1) && lv.later === 'JOINEDxxxxxxxxxxxxxxx' && lv.gone === 0 && lv.retry && lv.later2 === 0)) P('공유 그만두기 정리 ' + JSON.stringify(lv));
+  else OK("공유받은 쪽 그만두기: 상대 쪽 '연결됨' 표시·내 권한을 못 지우면 '상대 화면에는 연결되면 다시 알려요' + 다음 동기화 때 다시 지움");
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

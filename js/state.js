@@ -43,7 +43,7 @@ function shareOn(){
 // 새 기능이 계정별 값을 기기에 저장하면 키를 여기 넣고, 메모리에 들고 있는 값은 onAccountForget으로 비우는 함수를 등록하세요.
 const ACCOUNT_KEYS = [
   'queue',                                                   // 시트에 아직 못 쓴 입력 (그 계정의 시트에만 쓸 수 있어요)
-  'sjoinedf', 'snames', 'sjoined', 'smates', 'pjoin', 'pshare', 'pcode', 'pnonce', 'mytag', 'burnLater', 'svShareTxt',   // 공유
+  'sjoinedf', 'snames', 'sjoined', 'smates', 'pjoin', 'pshare', 'pcode', 'pnonce', 'mytag', 'burnLater', 'leaveLater', 'svShareTxt',   // 공유
   'nyInv', 'nyTry', 'nyFill', 'nyChk',                       // 다음 연도 시트
   'gdirs', 'groot', 'gfolder', 'ymeta', 'newerSeen',         // 드라이브 폴더·시트 속성 캐시
 ];

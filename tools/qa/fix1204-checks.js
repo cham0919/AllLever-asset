@@ -73,6 +73,29 @@ const { chromium } = require('playwright');
   const pk = await ev(() => { const M = {hb: [], ha: [], mh: {}, rr: {abcdef: 'u202704', ghijkl: 'y03', zzzzzz: 'x1', bad: 'y03'}}; const U = metaUnpack({...metaPack(M), rr3: 'qqqqqq:y13,rrrrrr:<b>'}); return JSON.stringify(U.rr); });
   if (pk !== JSON.stringify({abcdef: 'u202704', ghijkl: 'y03'})) P('규칙 속성 ' + pk); else OK('반복 규칙 시트 속성: 묶고 풀면 같고, 모양이 틀린 값은 버림');
 
+  // 5) 기기 저장: 새 연도 추가(blankYear)도 규칙대로
+  const lc = await ev(async () => { const A = S.years[2026]; delete S.yAll[2027]; scopeRefresh();
+    const M = await blankYear(2027), at = memo => Object.entries(M.reps).filter(([m, L]) => L.some(r => r.memo === memo)).map(([m]) => +m).join();
+    return {p: at('기간'), y: at('매년'), m: at('매달'), carry: (M.rrCarry || []).filter(([r]) => ['기간', '매년'].includes(r.memo)).length}; });
+  if (lc.p !== '1,2' || lc.y !== '3' || lc.m !== '1,2,3,4,5,6,7,8,9,10,11,12' || lc.carry !== 2) P('기기 저장 새 연도 ' + JSON.stringify(lc));
+  else OK('기기 저장 새 연도 추가: 기간·매년 규칙대로 들어가고 규칙도 넘어감');
+
+  // 6) 12월 달력 카드: 날짜와 상관없이 어느 해든 12월을 보면 다음 해 만들기 (2026년 12월에 2027년 12월 → 2028년)
+  await p.clock.setFixedTime(new Date('2026-12-04T09:00:00+09:00'));
+  const cc = await ev(async () => { const w = t => new Promise(r => setTimeout(r, t)); const o = {};
+    const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const y27 = JSON.parse(JSON.stringify(md)); y27.year = 2027;
+    setYears({2026: md, 2027: y27}, {source: 'local'}); setYear(2027); go('budget'); S.bview = 'cal'; S.month.budget = 12; render();
+    o.local = document.querySelector('.nycard')?.innerText.replace(/\s+/g, ' ');
+    document.querySelector('.nycard [data-act=nyMake]')?.click(); await w(600); o.made = !!S.years[2028];
+    S.month.budget = 11; setYear(2027); go('budget'); S.month.budget = 11; render(); o.nov = !!document.querySelector('.nycard');
+    // 구글(내 시트): 카드 조건과 만들 연도 목록
+    const src0 = S.meta.source, g0 = S.gfiles; S.meta.source = 'google';
+    S.gfiles = [{id: 'A2026aaaaaaaa', year: 2026, mime: MIME_SHEET}, {id: 'A2027aaaaaaaa', year: 2027, mime: MIME_SHEET}];
+    o.g = nyCalCard(2027, 12).includes('2028년'); o.g26 = nyCalCard(2026, 12); nyForce = 2028; o.t = nyTargets().join(); nyForce = 0; o.t0 = nyTargets().join();
+    S.meta.source = src0; S.gfiles = g0; return o; });
+  if (!/2028년 가계부가 없어요/.test(cc.local || '') || !cc.made || cc.nov || !cc.g || cc.g26 || cc.t !== '2028' || cc.t0) P('12월 달력 카드 ' + JSON.stringify(cc));
+  else OK('12월 달력 카드: 2026년에 2027년 12월을 보면 2028년 만들기(기기 저장은 바로 추가, 구글은 그 연도만 만들기) · 11월·이미 있는 해는 안 보임');
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

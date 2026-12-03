@@ -11,7 +11,7 @@
 const NY_MONTH = 10;   // 이 달부터 다음 연도 시트를 준비해요
 const NY_RETRY = 6 * 3600 * 1000;
 const NY_VAL = /^(\d{4})\|([\w-]{10,200})\|([A-Za-z0-9_-]{16,64})\|([A-Za-z0-9]{6})$/;
-let nyBusy = false;
+let nyBusy = false, nyForce = 0;   // nyForce: 12월 달력 카드로 직접 만드는 연도(날짜와 상관없이, 12/4)
 const nyOwn = () => S.gfiles.filter(f => f.year && f.mime === MIME_SHEET && !f.gone && !f.newer && !f.ro && !isJoinedFile(f.id) && f.kind !== 'p');
 // 만들 연도: [올해(작년 시트만 있을 때), 내년(10월부터)] 중 아직 연결 안 된 것, 바로 앞 연도의 내 시트가 있어야 해요
 function nyTargets(now = new Date()){
@@ -19,12 +19,14 @@ function nyTargets(now = new Date()){
   const out = [];
   if (!have(cy) && own(cy - 1)) out.push(cy);
   if (now.getMonth() + 1 >= NY_MONTH && !have(cy + 1) && (own(cy) || out.includes(cy))) out.push(cy + 1);
+  if (nyForce && !out.includes(nyForce) && !have(nyForce) && own(nyForce - 1)) out.push(nyForce);
   return out;
 }
 // 개인 시트(personal.js) 다음 해: 작년 개인 시트가 있고, 그해 공유 시트는 있는데 개인 시트가 아직 없을 때 (공유받은 사람도 자기 개인 시트는 직접 만들어요)
 function pyTargets(now = new Date()){
   const cy = now.getFullYear(), ys = [cy, ...(now.getMonth() + 1 >= NY_MONTH ? [cy + 1] : [])];
   if (!S.shareOn) return [];   // 개인 시트는 공유 중일 때만 (personal.js)
+  if (nyForce && !ys.includes(nyForce)) ys.push(nyForce);
   return ys.filter(y => S.gfiles.some(f => f.kind === 'p' && f.year === y - 1 && !f.gone && !f.ro) && !gfileOf(y, 'p') && gfileOf(y));
 }
 async function nyProps(id, tok){ try { return (await (await drive(`${encodeURIComponent(id)}?fields=appProperties,trashed`, {cache: 'no-store'}, tok)).json()); } catch(e){ return null; } }
@@ -220,18 +222,23 @@ function nyMirrorOps(ops){
 
 // 12/1: 12월 달력에서 다음 해 시트가 없으면(연결을 풀었거나 아직 못 만들었을 때) 달력 위에 작은 카드로 알려요.
 // 내가 만든·고른 시트일 때만(공유받은 사람은 주인이 만든 시트를 '연결하기' 카드로 받아요)
+// 12/4: 날짜와 상관없이 어느 해든 12월을 보면 보여요(2026년에 2027년 12월을 보면 2028년 만들기). 기기 저장도 같아요
+const nyCanMake = y1 => S.isGoogle ? !S.gfiles.some(f => f.year === y1) && nyOwn().some(f => f.year === y1 - 1)
+  : S.isLocal && !S.years?.[y1] && !!S.years?.[y1 - 1];
 function nyCalCard(y, m){
-  if (m !== 12 || !S.isGoogle || !nyTargets().includes(y + 1)) return '';
+  if (m !== 12 || y + 1 > new Date().getFullYear() + 5 || !nyCanMake(y + 1)) return '';
   return `<section class="card nycard sm"><div><b>${y + 1}년 가계부가 없어요</b></div><button class="btn" data-act="nyMake" data-y="${y + 1}">만들기</button></section>`;
 }
 // 카드의 '만들기': 6시간 기다리지 않고 바로 만들어요(내 다른 기기가 이미 만든 시트가 있으면 그 시트를 연결)
 async function nyMakeNow(y){
+  if (!S.isGoogle){ if (S.isLocal && nyCanMake(y)) await addLocalYear(y); return; }
   if (nyBusy) return toast('시트를 만드는 중이에요');
   let tok; try { tok = await gToken(true); } catch(e){ return toast(uerr(e)); }
   if (!tok) return;
   const t = LS.get('nyTry', {}) || {}; delete t[y]; LS.set('nyTry', t);
   busy(`${y}년 시트를 만드는 중이에요`);
-  try { await nextYearAuto(); } finally { busy(); }
+  nyForce = y;
+  try { await nextYearAuto(); } finally { nyForce = 0; busy(); }
   if (!S.gfiles.some(f => f.year === y)) toast(`${y}년 시트를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요`);
   render();
 }

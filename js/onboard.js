@@ -111,8 +111,12 @@ async function blankYear(y){
     M = {year: y, budget: {}, assets: prev.assets.map(a => ({big: a.big, mid: a.mid, small: a.small, v: Array(12).fill(null)}))};
     const last = prev.budget[12]?.length ? prev.budget[12] : Object.values(prev.budget).filter(L => L.length).pop() || [];
     for (let m = 1; m <= 12; m++) M.budget[m] = last.map(i => ({kind: i.kind, name: i.name, amt: 0, memo: '', filled: false, subs: [...(i.subs || [])], bud: i.bud ?? null}));
-    if (prev.txMode){ const lr = prev.reps?.[12] || []; Object.assign(M, {txMode: true, tx: {}, reps: {}});
-      for (let m = 1; m <= 12; m++){ M.tx[m] = []; M.reps[m] = lr.map(r => ({...r})); } }
+    // 반복 거래: 12월 목록(매달·기간)과 매년 반복(어느 달에 있든)을 규칙대로 (12/4 meta.js rr — 기기 저장은 이 기기의 규칙)
+    if (prev.txMode){ const py = prev.year, R = r => repRule(py, r), lr = (prev.reps?.[12] || []).filter(r => R(r).t !== 'y'), yr = new Map();
+      for (let m = 1; m <= 12; m++) for (const r of prev.reps?.[m] || []) if (R(r).t === 'y') yr.set(repId(r), r);
+      Object.assign(M, {txMode: true, tx: {}, reps: {}});
+      for (let m = 1; m <= 12; m++){ M.tx[m] = []; M.reps[m] = [...lr, ...yr.values()].filter(r => rrMonths(R(r), y).includes(m)).map(r => ({...r})); }
+      M.rrCarry = [...lr, ...yr.values()].filter(r => R(r).t !== 'm' && rrMonths(R(r), y).length).map(r => [r, R(r)]); }
   } else {
     const r = await fetch('template.xlsx'); if (!r.ok) throw new Error('템플릿을 불러오지 못했어요');
     await xlsxReady(); M = parseWorkbook(await r.arrayBuffer()); M.year = y;
@@ -121,17 +125,19 @@ async function blankYear(y){
 }
 async function startLocal(){
   try {
-    const y = new Date().getFullYear(), M = await blankYear(y);
+    const y = new Date().getFullYear(), M = await blankYear(y); delete M.rrCarry;
     finishOb(); setYears({[y]: M}, {source: 'local'}); S.bview = 'cal'; go('budget');
     toast('준비됐어요. 이번 달 가계부부터 입력해 보세요');
   } catch(e){ toast(uerr(e)); }
 }
-async function addLocalYear(){
+async function addLocalYear(force){   // force: 12월 달력 카드에서 그 연도를 바로 (12/4)
   const ys = yearsList(), next = ys.length ? Math.max(...ys) + 1 : new Date().getFullYear();
-  const ans = await askText('추가할 연도', {value: String(next), mode: 'numeric', max: 4, ok: '추가'}); if (ans == null) return;
+  const ans = force ? String(force) : await askText('추가할 연도', {value: String(next), mode: 'numeric', max: 4, ok: '추가'}); if (ans == null) return;
   const y = parseInt(ans, 10); if (!(y >= 2000 && y <= 2100)) return toast('연도를 숫자로 넣어 주세요');
   if (S.years[y]) return toast(`${y}년은 이미 있어요`);
-  const M = await blankYear(y); S.yAll[y] = M; saveYears(); scopeRefresh(); setYear(y); closeSheet(); render();
+  const M = await blankYear(y), rc = M.rrCarry || []; delete M.rrCarry; S.yAll[y] = M; saveYears(); scopeRefresh();
+  for (const [r, R] of rc) setRepRule(y, r, R);   // 기간·매년 규칙도 새 연도로
+  setYear(y); closeSheet(); render();
   toast(`${y}년을 추가했어요${y - 1 in S.years ? ' (전년도 항목 구성을 가져왔어요)' : ''}`);
 }
 

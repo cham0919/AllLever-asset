@@ -8,11 +8,11 @@ function boot(){
   ['token','authState','clientId','fileRef'].forEach(k => LS.del(k));   // 이전 로그인 방식 흔적 정리
   if (!S.yAll){ const m = LS.get('model', null); S.years = m ? {[m.year]: m} : {}; saveYears(); LS.del('model'); }
   scopeRefresh();   // 개인 시트 보기 (personal.js)
-  if (S.ob.step !== 'done' && (S.gfiles.length || (S.model && S.meta.source !== 'demo'))) { S.ob.step = 'done'; saveOb(); }   // 기존 사용자
+  if (S.ob.step !== 'done' && (S.gfiles.length || (S.model && !S.isDemo))) { S.ob.step = 'done'; saveOb(); }   // 기존 사용자
   setYear(S.year);
   render();
   nativeInit();   // 앱(아이폰·안드로이드)에서만: 잠금·알림
-  if (S.meta.source === 'local') applyReps();
+  if (S.isLocal) applyReps();
   const gPending = gReturn();
   if (gPending === 'pick') gPick();
   else if (gPending && gPending.startsWith('joined:')){ const c = LS.get('pcode', ''); LS.del('pcode'); shareFinish(shareIds(gPending.slice(7)), c); }
@@ -23,10 +23,10 @@ function boot(){
   else {
   if (S.queue.length) flushQueue(false);   // 지난번에 못 쓴 입력부터 저장
   if (gPending === 'sync' && S.gfiles.length) syncGoogle(true, true);
-  else if (!gPending && S.gfiles.length && (S.meta.source !== 'file' && S.meta.source !== 'demo' || !S.model) && stale()) syncNow(false);
+  else if (!gPending && S.gfiles.length && (S.source !== 'file' && !S.isDemo || !S.model) && stale()) syncNow(false);
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && S.meta.source === 'google' && stale()) syncNow(false);
+    if (document.visibilityState === 'visible' && S.isGoogle && stale()) syncNow(false);
   });
   if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:')   // 앱은 파일이 기기 안에 있어서 필요 없어요
     navigator.serviceWorker.register('sw.js').catch(()=>{});

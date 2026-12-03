@@ -3,53 +3,8 @@
 /* ───────── 달력 가계부 (거래 내역 · 세부분류 · 반복 거래) ─────────
    시트 'N월'의 같은 머리글 행에 [구분·항목·금액·메모·세부분류·월 예산] + [거래 내역: 일·구분·항목·세부분류·금액·결제수단·메모·ID]
    + [반복 거래: 일·구분·항목·세부분류·금액·결제수단·메모]가 나란히 있어요. 항목 금액 = 그 달 거래 합계. */
-const TX_COLS = 8, REP_COLS = 7, EXP_KINDS = ['고정비', '변동비'];
-const splitSubs = v => str(v).split(/[,，、/]/).map(s => s.trim()).filter(Boolean);
+const EXP_KINDS = ['고정비', '변동비'];
 const daysIn = (y, m) => new Date(y, m, 0).getDate();
-function dayOf(v){
-  if (v == null || v === '') return null;
-  if (typeof v === 'number') return v > 31 ? new Date(Math.round((v - 25569) * 864e5)).getUTCDate() : Math.round(v);
-  const mm = /(\d{1,2})\D*$/.exec(String(v).trim()); return mm ? +mm[1] : null;
-}
-// 시트 배치 찾기: 구분별 표 머리글(h) → 세부분류·월 예산 열, 거래 내역·반복 거래는 각자 머리글 행을 찾아요.
-// 옛 양식은 세 표가 한 머리글 행에 나란히, 새 양식은 오른쪽에 반복 거래(위) · 거래 내역(아래)이 세로로 있어요.
-function ledgerCols(V, h){
-  const r = {sub: -1, bud: -1, tx: -1, txH: -1, rep: -1, repH: -1, repEnd: undefined};
-  const H0 = (V[h] || []).map(str);
-  H0.forEach((x, j) => { if (j < 8 && x === '세부분류' && r.sub < 0) r.sub = j; if (j < 8 && x === '월 예산') r.bud = j; });
-  for (let i = 0; i < V.length && (r.tx < 0 || r.rep < 0); i++){
-    const H = (V[i] || []).map(str);
-    H.forEach((x, j) => { if (x !== '일' || j < 6 || H[j + 1] !== '구분' || H[j + 2] !== '항목') return;
-      if (H[j + 7] === 'ID'){ if (r.tx < 0){ r.tx = j; r.txH = i; } } else if (r.rep < 0){ r.rep = j; r.repH = i; } });
-  }
-  if (r.tx >= 0 && r.rep === r.tx && r.txH > r.repH) r.repEnd = r.txH - 1;   // 세로 배치: 반복 거래는 거래 내역 제목 행 전까지
-  if (r.tx >= 0) for (let i = r.txH + 1; i < V.length; i++) if (str((V[i] || [])[r.tx]).startsWith('▲')){ r.txEnd = i; break; }   // 거래 내역 끝 '▲' 행 (없으면 끝없이)
-  return r;
-}
-const leftW = C => Math.min(Math.max(6, C.sub + 1, C.bud + 1), C.tx);   // 왼쪽 표 너비 (숨긴 세부분류 열 포함, 거래 내역 앞까지)
-const txCap = C => C.txEnd == null ? Infinity : C.txEnd - C.txH - 1;   // 거래 내역 칸 수
-const repCap = C => C.repEnd == null ? Infinity : C.repEnd - C.repH - 2;   // 반복 거래 칸 수 (거래 내역 위 빈 줄 하나는 남김)
-function readTx(V, h, c, m){
-  const out = [];
-  for (let i = h + 1; i < V.length; i++){ const r = V[i] || [], g = k => r[c + k];
-    if (str(g(0)).startsWith('▲')) break;   // 거래 내역 끝 표시 행
-    const kind = str(g(1)), name = str(g(2)), amt = toNum(g(4)), id = str(g(7));
-    if (!kind && !name && amt == null && !id) continue;
-    if (!KINDS.includes(kind) || !name) continue;
-    out.push({id: id || `S${m}-${i}`, d: Math.min(Math.max(dayOf(g(0)) || 1, 1), 31), kind, name, sub: str(g(3)), amt: amt ?? 0, pay: str(g(5)), memo: str(g(6)), skip: amt == null, row: i + 1});
-  }
-  return out;
-}
-function readReps(V, h, c, end = V.length){
-  const out = [];
-  for (let i = h + 1; i < Math.min(end, V.length); i++){ const r = V[i] || [], g = k => r[c + k];
-    const kind = str(g(1)), name = str(g(2)); if (!KINDS.includes(kind) || !name) continue;
-    out.push({day: Math.min(Math.max(dayOf(g(0)) || 1, 1), 31), kind, name, sub: str(g(3)), amt: toNum(g(4)), pay: str(g(5)), memo: str(g(6)), row: i + 1});
-  }
-  return out;
-}
-const txRow = t => [t.d, t.kind, t.name, t.sub || '', t.skip ? '' : t.amt, t.pay || '', t.memo || '', t.id];
-const repRow = r => [r.day, r.kind, r.name, r.sub || '', r.amt ?? '', r.pay || '', r.memo || ''];
 function recalcMonth(Y, m){
   if (!Y?.txMode) return;
   const T = (Y.tx?.[m] || []).filter(t => !t.skip), seen = new Set();
@@ -63,7 +18,7 @@ function hash36(s){ let h = 5381; for (const ch of s) h = ((h * 33) ^ ch.charCod
 const repId = r => 'R' + hash36([r.kind, pOff(r.name), r.sub || '', r.memo || ''].join('|'));   // 개인 시트 표시는 빼고 (personal.js)
 // 구글 시트를 쓰면 ID 끝에 넣은 사람 표시(.xxxxxx)를 붙여요 (공유: share.js). 시트 모양은 그대로예요.
 // 화면에는 아직 보여 주지 않아요(11/24 결정): 시트에서 직접 넣은 거래는 표시가 없어 헷갈릴 수 있어서. 기록만 남겨 두고 나중에 켤 수 있게.
-const newTxId = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (S.meta?.source === 'google' && typeof MY_TAG === 'string' && MY_TAG ? '.' + MY_TAG : '');
+const newTxId = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (S.isGoogle && typeof MY_TAG === 'string' && MY_TAG ? '.' + MY_TAG : '');
 // 달력 칸: 1만원 아래도 '만'으로 맞춰요(-5,000 → -0.5만). 칸이 좁아서 원 단위 설정과 관계없이 늘 만 단위예요
 const calAmt = n => { const a = Math.abs(n); return a >= 1e4 ? shortAmt(a) : (+(a / 1e4).toFixed(a < 1e3 ? 2 : 1)) + '만'; };
 const shortAmt = n => { const a = Math.abs(n); return a >= 1e5 ? Math.round(a / 1e4) + '만' : a >= 1e4 ? (+(a / 1e4).toFixed(1)) + '만' : a.toLocaleString('ko-KR'); };

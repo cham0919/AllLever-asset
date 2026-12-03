@@ -227,7 +227,7 @@ function shareDrop(files){
   Share.setJoined(Share.joinedIds().filter(id => !ids.includes(id)));
   if (!Share.joinedIds().length){ LS.del('snames'); LS.del('sjoined'); }
   let changed = false;
-  for (const f of files) if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; changed = true; }
+  for (const f of files) if (S.isGoogle && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; changed = true; }
   if (changed){ saveYears(); scopeRefresh(); setYear(S.year); render(); }
   renderG(); syncSheet();
   if (typeof pAutoUnlink === 'function' && !Share.joinedIds().length && !Share.mates().length){ Share.setChecked(false); pAutoUnlink(); }   // 초대받았던 사람: 개인 시트만 남겨요 (personal.js)

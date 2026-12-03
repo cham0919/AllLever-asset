@@ -10,14 +10,12 @@ S.queue = LS.get('queue', []);
 const saveQueue = () => LS.set('queue', S.queue);
 const NEWER_ERR = '새 양식 시트라 앱을 업데이트해야 저장할 수 있어요';
 const gfileOf = (y, k) => S.gfiles.find(f => f.year === y && (f.kind === 'p') === (k === 'p'));   // k 'p' = 개인 시트 (personal.js)
-const canEdit = (y = S.year) => S.meta.source === 'local' ? !!S.years?.[y]
-  : S.meta.source === 'google' && !!gfileOf(y) && (gfileOf(y).mime || MIME_SHEET) === MIME_SHEET && !gfileOf(y).ro && !gfileOf(y).gone && !gfileOf(y).newer;
-const editNote = y => S.meta.source === 'demo' ? '예시 데이터는 고칠 수 없어요' : S.meta.source !== 'google' ? '구글 시트를 연결하거나 "앱만 사용하기"로 시작하면 입력할 수 있어요'
+const canEdit = (y = S.year) => S.isLocal ? !!S.years?.[y]
+  : S.isGoogle && !!gfileOf(y) && (gfileOf(y).mime || MIME_SHEET) === MIME_SHEET && !gfileOf(y).ro && !gfileOf(y).gone && !gfileOf(y).newer;
+const editNote = y => S.isDemo ? '예시 데이터는 고칠 수 없어요' : !S.isGoogle ? '구글 시트를 연결하거나 "앱만 사용하기"로 시작하면 입력할 수 있어요'
   : !gfileOf(y) ? `${y}년 시트가 연결돼 있지 않아요` : gfileOf(y).gone ? `${y}년 시트를 찾을 수 없어요. 설정 › 구글 계정 · 시트에서 연결을 확인해 주세요`
   : gfileOf(y).newer ? `${y}년 시트는 새 양식이라 앱을 업데이트해야 입력할 수 있어요`
   : gfileOf(y).ro ? `${y}년 시트는 보기 전용이에요. 시트 주인에게 편집 권한을 받아야 입력할 수 있어요` : '엑셀(.xlsx) 파일은 구글 시트로 변환해야 앱에서 입력할 수 있어요';
-const colL = i => { let s = ''; i++; while (i){ const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
-const qs = s => `'${String(s).replace(/'/g, "''")}'`;   // 시트 이름 따옴표
 const parseWon = s => { s = String(s ?? '').replace(/[,\s원]/g, ''); if (!s) return null;
   const m = /^(-?\d+(?:\.\d+)?)(억|만)?$/.exec(s); let v;
   if (m) v = Math.round(+m[1] * (m[2] === '억' ? 1e8 : m[2] === '만' ? 1e4 : 1));
@@ -87,7 +85,7 @@ function commit(ops, quiet){
   // 기록 알림은 '그날 돈 쓴 기록을 남겼는지'만 봐요: 거래 입력(반복 거래 자동 입력·삭제 제외)이나 월 합계 금액 입력일 때만
   const recorded = ops.some(o => (o.t === 'tx' && o.act !== 'del' && !String(o.tx?.id || '').startsWith('R')) || (o.t === 'b' && o.f !== 'memo' && o.v != null));
   setTimeout(() => { budgetCross(snap, budgetSnap(ops)); haptic(); if (recorded){ LS.set('lastInput', ymdKey(new Date())); notiSoon(); } }, 0);
-  if (S.meta.source === 'local'){   // 이 기기에만 저장
+  if (S.isLocal){   // 이 기기에만 저장
     for (const op of ops) applyOp(S.yAll, op);
     saveYears(); scopeRefresh(); S.meta.savedAt = Date.now(); LS.set('meta', S.meta); render(); if (!quiet) toast(withNote('저장했어요')); return;
   }
@@ -106,99 +104,14 @@ function commit(ops, quiet){
   flushQueue(!quiet);
 }
 
-// 시트 읽기 (계산되지 않은 원래 값)
-async function readRanges(fileId, ranges, tok){
-  const q = new URLSearchParams({valueRenderOption: 'UNFORMATTED_VALUE'}); ranges.forEach(r => q.append('ranges', r));
-  const j = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}/values:batchGet?${q}`, {cache: 'no-store'}, tok)).json();
-  return (j.valueRanges || []).map(v => v.values || []);
-}
-// 가계부 'N월' 시트에서 행 위치 찾기 → {rows: [{row, kind, name, amt, memo}], marker}
-function locateBudget(V){
-  const h = V.findIndex(r => str(r[0]).startsWith('구분')); if (h < 0) return null;
-  const rows = []; let marker = null;
-  for (let i = h + 1; i < V.length; i++){ const r = V[i] || [], k = str(r[0]);
-    if (k.startsWith('▲')){ marker = i + 1; break; }
-    if (KINDS.includes(k)) rows.push({row: i + 1, kind: k, name: str(r[1]) || '(이름 없음)', amt: r[2], memo: r[3]}); }
-  // 새 항목을 넣을 줄(ins): '▲' 줄, 그 글자를 지웠으면 마지막 항목 줄 바로 아래 (12/2 · 자산 표와 같은 방식)
-  const ins = marker || (rows.length ? rows[rows.length - 1].row + 1 : h + 2);
-  return {rows, marker, ins};
-}
-function locateAsset(V){
-  const h = V.findIndex(r => str((r || [])[0]) === '대분류'); if (h < 0) return null;
-  const col = {}; (V[h] || []).forEach((c, i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) col[+mm[1]] = i; });
-  const rows = []; let marker = null;
-  for (let i = h + 1; i < V.length; i++){ const r = V[i] || [], b = str(r[0]);
-    if (b.startsWith('▲') || b === '요약'){ marker = b.startsWith('▲') ? i + 1 : null; break; }
-    if (BIGS.includes(b)) rows.push({row: i + 1, big: b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', r}); }
-  // 새 항목을 넣을 줄(ins): '▲' 줄. 시트에서 그 줄 글자를 지웠으면 마지막 자산 줄 바로 아래 (12/2 · 예전에는 저장이 계속 멈췄어요)
-  const ins = marker || (rows.length ? rows[rows.length - 1].row + 1 : h + 2);
-  return {rows, col, marker, ins, home: homeColOf(V[h])};   // home: '홈 분류' 칸(양식 3 · 없으면 -1)
-}
-// '투자 원금' 표(양식 2) 찾기: 줄마다 대분류·중분류·소분류(위 표를 따라가는 수식 값)와 행 번호, 끝(▲) 행 번호
-function locatePrin(V){
-  const t = (V || []).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === '투자원금'); if (t < 0) return null;
-  const h = t + 1, col = {}; (V[h] || []).forEach((c, i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) col[+mm[1]] = i; });
-  const rows = []; let end = null;
-  for (let i = h + 1; i < V.length; i++){ const r = V[i] || [], b = str(r[0]); if (b.startsWith('▲')){ end = i + 1; break; }
-    rows.push({row: i + 1, big: b, mid: str(r[1]), small: str(r[2]), r}); }
-  return end && col[1] != null ? {rows, col, end, home: homeColOf(V[h]), help: str((V[h] || [])[PRIN_HELP]) !== ''} : null;
-}
-// 원금 줄의 대분류·중분류·소분류(·홈 분류) 수식 (위 표 topRow 줄을 따라가요)
-const prinRefs = (top, home = false) => (home ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C']).map(c => `=IFERROR(IF($${c}${top}="","",$${c}${top}),"")`);   // 위 표 줄을 지워도 오류 대신 빈 칸
-/* 원금 표 숨긴 계산 칸(양식 3 · 12/2): 요약의 '저축 (원금 기준)'이 써요. tools/build_template.py prin_help 와 똑같아요
-   AA = 금융투자 항목이면 1(홈 분류 칸, 비었으면 중분류 이름) · AO~AZ = 그 달까지 마지막으로 적은 원금 · AB~AM = 그 달 원금이 늘어난 만큼(지난달까지 원금이 있을 때만)
-   r: 원금 줄 번호(1부터), c0: 1월 열(0부터) */
-const PRIN_HELP = 26;
-function prinHelp(r, c0){
-  const M = m => colL(c0 + m - 1), Q = m => colL(PRIN_HELP + 13 + m), out = Array(26).fill('');
-  out[0] = `=IF(OR($D${r}="금융투자",AND($D${r}="",OR($B${r}="투자",$B${r}="퇴직금",$B${r}="코인"))),1,0)`;
-  for (let m = 1; m <= 12; m++){
-    out[13 + m] = m === 1 ? `=IF(ISNUMBER(${M(1)}${r}),${M(1)}${r},"")` : `=IF(ISNUMBER(${M(m)}${r}),${M(m)}${r},${Q(m - 1)}${r})`;
-    out[m] = m === 1 ? 0 : `=IF(AND(ISNUMBER(${M(m)}${r}),ISNUMBER(${Q(m - 1)}${r})),(${M(m)}${r}-${Q(m - 1)}${r})*$AA${r},0)`;
-  }
-  return out;
-}
-let sheetIds = {};   // fileId → {시트이름: sheetId}
-onAccountForget(() => { sheetIds = {}; });
-async function sheetIdOf(fileId, title, tok){
-  if (!sheetIds[fileId]){
-    const j = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}?fields=sheets.properties(sheetId,title)`, {}, tok)).json();
-    sheetIds[fileId] = Object.fromEntries((j.sheets || []).map(s => [s.properties.title, s.properties.sheetId]));
-  }
-  return sheetIds[fileId][title];
-}
-async function insertRow(fileId, title, rowNum, tok, fmtFrom){   // rowNum(1부터) 위치에 빈 행 넣기 (위 행 서식·드롭다운 이어받음)
-  const sid = await sheetIdOf(fileId, title, tok); if (sid == null) throw new Error(`'${title}' 시트를 찾지 못했어요`);
-  const requests = [{insertDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: rowNum - 1, endIndex: rowNum}, inheritFromBefore: true}}];
-  // fmtFrom(넣은 뒤 기준 1부터): 이 줄 서식을 새 줄에 복사해요 — 위가 머리글이라 머리글 서식(굵게·회색)을 이어받는 걸 막아요 (12/3)
-  if (fmtFrom && fmtFrom !== rowNum) requests.push({copyPaste: {source: {sheetId: sid, startRowIndex: fmtFrom - 1, endRowIndex: fmtFrom, startColumnIndex: 0, endColumnIndex: 16},
-    destination: {sheetId: sid, startRowIndex: rowNum - 1, endRowIndex: rowNum, startColumnIndex: 0, endColumnIndex: 16}, pasteType: 'PASTE_FORMAT'}});
-  await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests})}, tok);
-}
-// rowNum(1부터) 위치의 c0~c1 열(0부터, c1 미포함)에만 n칸을 넣고 아래를 밀어요. fmtRow(1부터) 행의 서식·드롭다운을 새 칸에 복사.
-async function insertCells(fileId, title, rowNum, c0, c1, n, tok, fmtRow = rowNum - 1){
-  const sid = await sheetIdOf(fileId, title, tok); if (sid == null) throw new Error(`'${title}' 시트를 찾지 못했어요`);
-  const g = (r0, r1) => ({sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1});
-  const dst = g(rowNum - 1, rowNum - 1 + n), src = g(fmtRow - 1, fmtRow), requests = [{insertRange: {range: dst, shiftDimension: 'ROWS'}}];
-  if (fmtRow >= 1 && fmtRow < rowNum) for (const pasteType of ['PASTE_FORMAT', 'PASTE_DATA_VALIDATION']) requests.push({copyPaste: {source: src, destination: dst, pasteType}});
-  await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests})}, tok);
-}
-// 금액 칸에 시트와 같은 쉼표 서식(#,##0, 0은 '-')을 넣어요. 실패해도 저장은 그대로 (서식만이라)
-const AMT_FMT = '#,##0;-#,##0;"-"';
-async function amtFormat(fileId, title, spans, tok){
-  try {
-    const sid = await sheetIdOf(fileId, title, tok); if (sid == null) return;
-    const requests = spans.map(([r0, r1, c]) => ({repeatCell: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1},
-      cell: {userEnteredFormat: {numberFormat: {type: 'NUMBER', pattern: AMT_FMT}}}, fields: 'userEnteredFormat.numberFormat'}}));
-    await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests})}, tok);
-  } catch(e){ console.warn('amount format', e?.message); }
-}
-async function writeCells(fileId, data, tok, input = 'RAW'){
-  if (!data.length) return;
-  await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}/values:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({valueInputOption: input, data})}, tok);
-}
 
+// 세부분류·예산(cat) 입력의 항목이 시트에 없을 때: 그 뒤에 이름을 바꿨으면 새 이름(to), 앱에 그 항목이 아직 있는지(exists)
+// 항목을 지웠으면 이 입력은 필요 없어서 조용히 빼요 (12/3 QA: 영원히 실패하던 문제)
+function catTarget(op){
+  const cur = S.yAll?.[op.y]?.budget?.[op.m] || [];
+  const to = cur.some(i => i.kind === op.kind && i.name === op.name) ? null : [...S.queue].reverse().find(o => o.t === 'renB' && o.y === op.y && o.kind === op.kind && o.name === op.name)?.to;
+  return {to, exists: cur.some(i => i.kind === op.kind && i.name === (to || op.name))};
+}
 let flushing = false;
 let flushRetryT = null;
 async function flushQueue(interactive){
@@ -220,8 +133,8 @@ async function flushQueue(interactive){
     }
     // 쓰기 직전에 시트 양식을 다시 확인해요 (그새 다른 기기·공유한 사람이 새 양식으로 바꿨을 수 있어요)
     for (const id of [...new Set(S.queue.filter(o => !o.err).map(o => o.fileId))]){
-      let V; try { V = await readRanges(id, [`'설정'!A1:H20`, `'자산관리'!A1:A400`], tok); } catch(e){ continue; }   // 못 읽으면 아래 저장 단계의 기존 확인에 맡겨요
-      if (sheetFmt(V[0], V[1]) <= SHEET_FMT) continue;
+      let v; try { v = await sheetFmtOf(id, tok); } catch(e){ continue; }   // 못 읽으면 아래 저장 단계의 기존 확인에 맡겨요
+      if (v <= SHEET_FMT) continue;
       const f = S.gfiles.find(g => g.id === id); if (f){ f.newer = true; gSave(); renderG(); }
       for (const o of S.queue) if (o.fileId === id) o.err = NEWER_ERR;
       newerNotice();
@@ -231,89 +144,8 @@ async function flushQueue(interactive){
     // 1) 새 항목 행부터 (행이 밀리니 하나씩)
     for (const op of S.queue.filter(o => !o.err && !held(o) && ['addB', 'addA', 'renB', 'delB', 'renA', 'delA', 'homeA'].includes(o.t))){ curFile = op.fileId; curOps = [op];
       try {
-      if (op.t === 'renB' || op.t === 'delB'){
-        for (const m of op.months){
-          const title = m + '월', [V] = await readRanges(op.fileId, [`${qs(title)}!A1:Z2200`], tok), L = locateBudget(V);
-          const hit = L && L.rows.find(r => r.kind === op.kind && r.name === op.name); if (!hit) continue;
-          const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = ledgerCols(V, h);
-          if (op.t === 'renB'){
-            const data = [{range: `${qs(title)}!B${hit.row}`, values: [[op.to]]}];
-            const P = C.rep >= 0 ? readReps(V, C.repH, C.rep, C.repEnd) : [], ren = new Map();
-            for (const r of P) if (r.kind === op.kind && r.name === op.name) ren.set(repId(r), repId({...r, name: op.to}));   // 반복 거래 ID도 새 이름으로
-            if (C.tx >= 0){ const T = readTx(V, C.txH, C.tx, m); for (const t of T) if (t.kind === op.kind && t.name === op.name){ data.push({range: `${qs(title)}!${colL(C.tx + 2)}${t.row}`, values: [[op.to]]});
-              if (ren.has(t.id)) data.push({range: `${qs(title)}!${colL(C.tx + 7)}${t.row}`, values: [[ren.get(t.id)]]}); } }
-            for (const r of P) if (r.kind === op.kind && r.name === op.name) data.push({range: `${qs(title)}!${colL(C.rep + 2)}${r.row}`, values: [[op.to]]});
-            await writeCells(op.fileId, data, tok);
-          } else {
-            if (C.tx >= 0 && readTx(V, C.txH, C.tx, m).some(t => !t.skip && t.kind === op.kind && t.name === op.name)) continue;   // 그새 거래가 생겼으면 남겨요
-            if (C.rep >= 0){ const P = readReps(V, C.repH, C.rep, C.repEnd), keep = P.filter(r => !(r.kind === op.kind && r.name === op.name));
-              if (keep.length !== P.length){ const n = Math.max(0, ...P.map(r => r.row - C.repH - 1));
-                await writeCells(op.fileId, [{range: `${qs(title)}!${colL(C.rep)}${C.repH + 2}:${colL(C.rep + REP_COLS - 1)}${C.repH + 1 + n}`, values: Array.from({length: n}, (_, i) => keep[i] ? repRow(keep[i]) : Array(REP_COLS).fill(''))}], tok); } }
-            const sid = await sheetIdOf(op.fileId, title, tok);   // 왼쪽 표(A~F)만 한 칸 위로 (오른쪽 거래 내역은 그대로)
-            await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${op.fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({requests: [{deleteRange: {range: {sheetId: sid, startRowIndex: hit.row - 1, endRowIndex: hit.row, startColumnIndex: 0, endColumnIndex: C.tx >= 0 ? leftW(C) : 6}, shiftDimension: 'ROWS'}}]})}, tok);
-          }
-        }
-      } else if (op.t === 'addB'){
-        // 12/3 QA: 달마다 읽기·칸 넣기·쓰기를 따로 해서(12달 × 4~5번) 새 항목 저장이 1분 넘게 걸렸어요 → 새 양식은 한 번에 읽고, 칸 넣기·쓰기를 묶어요
-        const Vs = await readRanges(op.fileId, op.months.map(m => `${qs(m + '월')}!A1:X400`), tok), reqs = [], raw = [], fx = [], rest = [];
-        for (let i = 0; i < op.months.length; i++){
-          const m = op.months[i], title = m + '월', V = Vs[i] || [], L = locateBudget(V);
-          if (!L) throw new Error(`${title} 시트에서 '구분' 머리글을 찾지 못했어요`);
-          if (L.rows.some(r => r.kind === op.kind && r.name === op.name)) continue;
-          const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = ledgerCols(V, h);
-          if (C.tx < 0){ rest.push(m); continue; }
-          const sid = await sheetIdOf(op.fileId, title, tok); if (sid == null) throw new Error(`'${title}' 시트를 찾지 못했어요`);
-          const g = (r0, r1) => ({sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: 0, endColumnIndex: leftW(C)}), r = L.ins;
-          reqs.push({insertRange: {range: g(r - 1, r), shiftDimension: 'ROWS'}});
-          if (r - 1 >= 1) for (const pasteType of ['PASTE_FORMAT', 'PASTE_DATA_VALIDATION']) reqs.push({copyPaste: {source: g(r - 2, r - 1), destination: g(r - 1, r), pasteType}});
-          raw.push({range: `${qs(title)}!A${r}:B${r}`, values: [[op.kind, op.name]]});
-          const c = k => colL(C.tx + k), r0 = C.txH + 2, r1 = C.txEnd != null ? C.txEnd + 1 : 2100;   // 거래 합계 수식 (거래 내역 끝 '▲' 행까지)
-          fx.push({range: `${qs(title)}!C${r}`, values: [[`=SUMIFS($${c(4)}$${r0}:$${c(4)}$${r1},$${c(1)}$${r0}:$${c(1)}$${r1},A${r},$${c(2)}$${r0}:$${c(2)}$${r1},B${r})`]]});
-        }
-        if (reqs.length) await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${op.fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests: reqs})}, tok);
-        if (raw.length) await writeCells(op.fileId, raw, tok);   // 이름은 글자 그대로(RAW)
-        if (fx.length) await writeCells(op.fileId, fx, tok, 'USER_ENTERED');
-        for (const m of rest){   // 이전 양식(거래 내역 칸 없음): 예전처럼 한 달씩
-          const title = m + '월', [V] = await readRanges(op.fileId, [`${qs(title)}!A1:X400`], tok), L = locateBudget(V);
-          if (!L) throw new Error(`${title} 시트에서 '구분' 머리글을 찾지 못했어요`);
-          if (L.rows.some(r => r.kind === op.kind && r.name === op.name)) continue;
-          const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = ledgerCols(V, h);
-          if (C.tx >= 0) await insertCells(op.fileId, title, L.ins, 0, leftW(C), 1, tok);   // 새 양식: 왼쪽 표에만 칸 넣기
-          else await insertRow(op.fileId, title, L.ins, tok);
-          await writeCells(op.fileId, [{range: `${qs(title)}!A${L.ins}:B${L.ins}`, values: [[op.kind, op.name]]}], tok);
-          if (C.tx >= 0){ const c = k => colL(C.tx + k), r0 = C.txH + 2, r1 = C.txEnd != null ? C.txEnd + 1 : 2100, r = L.ins;   // 거래 합계 수식 (거래 내역 끝 '▲' 행까지)
-            await writeCells(op.fileId, [{range: `${qs(title)}!C${r}`, values: [[`=SUMIFS($${c(4)}$${r0}:$${c(4)}$${r1},$${c(1)}$${r0}:$${c(1)}$${r1},A${r},$${c(2)}$${r0}:$${c(2)}$${r1},B${r})`]]}], tok, 'USER_ENTERED'); }
-        }
-      } else if (op.t === 'homeA'){   // 중분류의 홈 분류(양식 3 '홈 분류' 칸): 그 중분류 줄을 모두 고쳐요
-        const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z600`], tok), L = locateAsset(V);
-        if (L && L.home >= 0){ const lab = HOME_LAB[op.g] || '', data = L.rows.filter(r => r.big === op.big && r.mid === op.mid && str(r.r[L.home]) !== lab).map(r => ({range: `'자산관리'!${colL(L.home)}${r.row}`, values: [[lab]]}));
-          if (data.length) await writeCells(op.fileId, data, tok); }
-      } else if (op.t === 'renA' || op.t === 'delA'){   // 자산 항목 고치기·삭제
-        const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z600`], tok), L = locateAsset(V);
-        const hit = L && L.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
-        if (hit && op.t === 'renA') await writeCells(op.fileId, [{range: `'자산관리'!B${hit.row}:C${hit.row}`, values: [[op.to.mid, op.to.small]]},
-          ...(L.home >= 0 && op.to.mid !== op.mid ? [{range: `'자산관리'!${colL(L.home)}${hit.row}`, values: [[homeLabOf(op, op.to.mid, op.to.small)]]}] : [])], tok);
-        // 지울 줄에 다른 기기가 넣은 잔액이 있으면 줄을 지우지 않고 목록에서만 빼요(지난 잔액 보호)
-        const zero = x => x == null || x === '' || !+String(x).replace(/[,\s원]/g, '');
-        const P = op.t === 'delA' ? locatePrin(V) : null, ph = P && P.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
-        const blank = hit && Object.values(L.col).every(i => zero(hit.r[i])) && (!ph || Object.values(P.col).every(i => zero(ph.r[i])));
-        if (hit && op.t === 'delA' && !blank && typeof hideA === 'function') hideA(op.y, {big: op.big, mid: op.mid, small: op.small}, true);
-        if (hit && op.t === 'delA' && blank){
-          const sid = await sheetIdOf(op.fileId, '자산관리', tok), del = r => ({deleteDimension: {range: {sheetId: sid, dimension: 'ROWS', startIndex: r - 1, endIndex: r}}});
-          // 원금 줄(아래쪽)을 먼저 지워야 위 표 행 번호가 그대로예요
-          await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${op.fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({requests: [...(ph && ph.row > hit.row ? [del(ph.row)] : []), del(hit.row)]})}, tok);
-        }
-      } else {
-        const [V] = await readRanges(op.fileId, [`'자산관리'!A1:Z600`], tok), L = locateAsset(V);
-        if (!L) throw new Error("'자산관리' 시트에서 '대분류' 머리글을 찾지 못했어요");
-        if (!L.rows.some(r => r.big === op.big && r.mid === op.mid && r.small === op.small)){
-          await insertRow(op.fileId, '자산관리', L.ins, tok, L.rows.length ? L.rows[0].row : 0);   // 첫 자산 줄 서식으로(위 줄이 다른 서식이어도 맞춰요)
-          await writeCells(op.fileId, [{range: `'자산관리'!A${L.ins}:C${L.ins}`, values: [[op.big, op.mid, op.small]]},
-            ...(L.home >= 0 ? [{range: `'자산관리'!${colL(L.home)}${L.ins}`, values: [[homeLabOf(op, op.mid, op.small)]]}] : [])], tok);
-        }
-      }
+      await sheetWriteRow(op, tok, {homeLab: (mid, small) => homeLabOf(op, mid, small),
+        keepRow: () => typeof hideA === 'function' && hideA(op.y, {big: op.big, mid: op.mid, small: op.small}, true)});   // 잔액이 남은 줄은 시트에서 안 지우고 숨김
       } catch(e){   // 이 입력만 실패로 표시하고 다음 입력은 계속 (연결·권한·로그인 문제는 아래에서 한꺼번에) (12/2)
         if (e instanceof TypeError || e.auth || e.status === 403 || e.status === 404) throw e;
         op.err = uerr(e); if (e.busy){ clearTimeout(flushRetryT); flushRetryT = setTimeout(() => flushQueue(false), 60000); } continue;
@@ -327,51 +159,11 @@ async function flushQueue(interactive){
     const groups = Object.values(byMon).sort((a, z) => z.some(o => o.mv) - a.some(o => o.mv));
     for (const all of groups){
       const ops = all.filter(o => !held(o)); if (!ops.length) continue;
-      const fileId = ops[0].fileId, title = ops[0].m + '월'; curFile = fileId; curOps = ops;
-      // 그 달 시트를 읽지 못하면(탭이 없음 등) 그 달 입력만 '저장 안 됨'으로 표시하고 다음 달은 계속해요.
-      // 예전에는 여기서 멈춰서 '저장 대기'가 이유 없이 계속 남았어요(1.0.57 점검: 세부분류 추가·삭제 뒤 12건)
-      let V; try { [V] = await readRanges(fileId, [`${qs(title)}!A1:Z2200`], tok); }
-      catch (e){ if (e instanceof TypeError || e.status === 403 || e.status === 404) throw e; ops.forEach(o => o.err = `${title} 시트를 읽지 못했어요`); continue; }
-      const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = h >= 0 ? ledgerCols(V, h) : null;
-      if (!C || C.tx < 0 || C.rep < 0 || C.sub < 0){ ops.forEach(o => o.err = `${title} 시트에 거래 내역 칸이 없어요 (새 양식 시트가 필요해요)`); continue; }
-      const curTx = readTx(V, C.txH, C.tx, ops[0].m), curRep = readReps(V, C.repH, C.rep, C.repEnd), L = locateBudget(V);
-      let tx = curTx.map(({row, ...t}) => t), reps = null; const data = [];
-      for (const op of ops){
-        if (op.t === 'tx'){ const i = tx.findIndex(t => t.id === op.tx.id);
-          if (op.act === 'del'){ if (i >= 0) tx.splice(i, 1); } else if (i >= 0) tx[i] = {...op.tx}; else tx.push({...op.tx}); }
-        else if (op.t === 'reps') reps = op.reps;
-        else { let hit = L.rows.filter(r => r.kind === op.kind && r.name === op.name)[0];
-          if (!hit){   // 그 뒤에 이름을 바꿨으면 새 이름 줄에, 항목을 지웠으면 이 입력은 필요 없어서 조용히 빼요 (12/3 QA: 영원히 실패하던 문제)
-            const cur = S.yAll?.[op.y]?.budget?.[op.m] || [];
-            const to = cur.some(i => i.kind === op.kind && i.name === op.name) ? null : [...S.queue].reverse().find(o => o.t === 'renB' && o.y === op.y && o.kind === op.kind && o.name === op.name)?.to;
-            if (to) hit = L.rows.filter(r => r.kind === op.kind && r.name === to)[0];
-            if (!hit && !cur.some(i => i.kind === op.kind && i.name === (to || op.name))) continue;
-            if (!hit){ op.err = '시트에서 항목을 찾지 못했어요'; continue; } }
-          data.push({range: `${qs(title)}!${colL(C.sub)}${hit.row}`, values: [[op.subs.join(', ')]]});
-          if (C.bud >= 0) data.push({range: `${qs(title)}!${colL(C.bud)}${hit.row}`, values: [[op.bud ?? '']]}); }
-      }
-      const block = (c, hh, w, rows, used) => { const n = Math.max(rows.length, used); if (!n) return null;
-        return {range: `${qs(title)}!${colL(c)}${hh + 2}:${colL(c + w - 1)}${hh + 1 + n}`, values: Array.from({length: n}, (_, i) => rows[i] || Array(w).fill(''))}; };
-      const usedTx = Math.max(0, ...curTx.map(t => t.row - C.txH - 1)), usedRep = Math.max(0, ...curRep.map(r => r.row - C.repH - 1));
-      if (reps && reps.length > repCap(C)){   // 반복 거래 칸이 모자라면 오른쪽 블록에만 줄을 넣어 거래 내역을 아래로 밀어요
-        const k = reps.length - repCap(C);
-        await insertCells(fileId, title, C.repH + 2 + repCap(C), C.rep, C.rep + TX_COLS, k, tok, C.repH + 2);
-        C.txH += k; C.repEnd += k; if (C.txEnd != null) C.txEnd += k;
-      }
-      tx.sort((a, z) => a.d - z.d);
-      if (ops.some(o => o.t === 'tx') && tx.length > txCap(C)){   // 거래 내역 칸이 모자라면 '▲' 행 위에 줄을 넣어요 (시트 수식 범위도 같이 늘어나요)
-        const k = tx.length - txCap(C) + 20;
-        await insertCells(fileId, title, C.txEnd + 1, C.tx, C.tx + TX_COLS, k, tok, C.txEnd);
-        C.txEnd += k;
-      }
-      const fmt = [];   // 금액 칸 쉼표 서식(12/1): 블록을 다시 쓰면 줄이 밀려 서식 없는 칸에 금액이 들어가는 일이 있어요
-      if (ops.some(o => o.t === 'tx')){ const b = block(C.tx, C.txH, TX_COLS, tx.map(txRow), Math.min(usedTx, txCap(C))); if (b){ data.push(b); fmt.push([C.txH + 1, C.txH + 1 + b.values.length, C.tx + 4]); } }
-      if (reps){ const b = block(C.rep, C.repH, REP_COLS, reps.map(repRow), Math.min(usedRep, repCap(C))); if (b){ data.push(b); fmt.push([C.repH + 1, C.repH + 1 + b.values.length, C.rep + 4]); } }
-      if (C.bud >= 0) for (const op of ops) if (op.t === 'cat'){ const hit = L.rows.filter(r => r.kind === op.kind && r.name === op.name)[0]; if (hit) fmt.push([hit.row - 1, hit.row, C.bud]); }
-      await writeCells(fileId, data, tok);
-      if (fmt.length) await amtFormat(fileId, title, fmt, tok);
+      const fileId = ops[0].fileId, mm = ops[0].m; curFile = fileId; curOps = ops;
+      const w = await sheetWriteMonth(fileId, mm, ops, tok, {catTarget: op => catTarget(op)}); if (!w) continue;
+      const {tx, reps} = w;
       const Yl = S.yAll?.[ops[0].y], mk = ops[0].src === 'p';   // 다른 기기·시트에서 넣은 거래도 화면에 바로 반영 (개인 시트면 그쪽만 바꿔요)
-      if (Yl?.txMode && ops.some(o => o.t === 'tx')){ const mm = ops[0].m, side = t => isP(t.name) === mk, mark = x => ({...x, name: mk ? pOn(x.name) : x.name});
+      if (Yl?.txMode && ops.some(o => o.t === 'tx')){ const side = t => isP(t.name) === mk, mark = x => ({...x, name: mk ? pOn(x.name) : x.name});
         Yl.tx[mm] = [...(Yl.tx[mm] || []).filter(t => !side(t)), ...tx.map(mark)]; if (reps) Yl.reps[mm] = [...(Yl.reps[mm] || []).filter(r => !side(r)), ...reps.map(mark)];
         for (const q of S.queue) if (q.fileId === fileId && q.m === mm && (q.t === 'tx' || q.t === 'reps') && !ops.includes(q)) applyOp(S.yAll, markOp(q));   // 아직 기다리는 작업(옮긴 거래 지우기 등)은 화면에 그대로
         recalcMonth(Yl, mm); saveYears(); scopeRefresh(); }
@@ -382,44 +174,7 @@ async function flushQueue(interactive){
     const byFile = {}; for (const op of S.queue.filter(o => !o.err && (o.t === 'b' || o.t === 'a' || o.t === 'p'))) (byFile[op.fileId] = byFile[op.fileId] || []).push(op);
     for (const [fileId, all] of Object.entries(byFile).sort((a, z) => z[1].some(o => o.mv) - a[1].some(o => o.mv))){
       const ops = all.filter(o => !held(o)); if (!ops.length) continue; curFile = fileId; curOps = ops;
-      const titles = [...new Set(ops.map(o => o.t === 'b' ? o.m + '월' : '자산관리'))];
-      let Vs = await readRanges(fileId, titles.map(t => t === '자산관리' ? `'자산관리'!A1:AZ600` : `${qs(t)}!A1:D400`), tok);
-      // 원금: 원금 표에 그 항목 줄이 없으면(앱이나 시트에서 새로 만든 항목) 표 끝(▲) 위에 줄을 넣고 다시 읽어요
-      const ai = titles.indexOf('자산관리');
-      if (ai >= 0 && ops.some(o => o.t === 'p')){
-        const A0 = locateAsset(Vs[ai]), P0 = locatePrin(Vs[ai]), added = new Set();
-        if (P0 && A0) for (const op of ops.filter(o => o.t === 'p')){
-          const top = A0.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
-          const have = P0.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small).length > (op.idx || 0);
-          if (!top || have || added.has(top.row)) continue;
-          const P = added.size ? locatePrin((await readRanges(fileId, [`'자산관리'!A1:AZ600`], tok))[0]) : P0, hm = P.home === 3;
-          await insertRow(fileId, '자산관리', P.end, tok, P.rows.length ? P.rows[0].row : top.row);   // 첫 원금 줄 서식으로. 원금 줄이 없으면(위 줄 = 머리글) 자산 줄 서식 + 조건부 서식이 원금 표 색으로
-          await writeCells(fileId, [{range: `'자산관리'!A${P.end}:${hm ? 'D' : 'C'}${P.end}`, values: [prinRefs(top.row, hm)]},
-            ...(P.help ? [{range: `'자산관리'!AA${P.end}:AZ${P.end}`, values: [prinHelp(P.end, P.col[1])]}] : [])], tok, 'USER_ENTERED');   // 양식 3: 저축 계산 칸도
-          added.add(top.row);
-        }
-        if (added.size) Vs = await readRanges(fileId, titles.map(t => t === '자산관리' ? `'자산관리'!A1:AZ600` : `${qs(t)}!A1:D400`), tok);
-      }
-      const loc = Object.fromEntries(titles.map((t, i) => [t, t === '자산관리' ? locateAsset(Vs[i]) : locateBudget(Vs[i])]));
-      const prin = ai >= 0 ? locatePrin(Vs[ai]) : null;
-      const data = [], done = [], conflicts = [];
-      for (const op of ops){
-        let range, cur;
-        if (op.t === 'b'){
-          const L = loc[op.m + '월'], hit = L && L.rows.filter(r => r.kind === op.kind && r.name === op.name)[op.idx || 0];
-          if (!hit){ op.err = '시트에서 항목을 찾지 못했어요'; continue; }
-          range = `${qs(op.m + '월')}!${op.f === 'memo' ? 'D' : 'C'}${hit.row}`; cur = op.f === 'memo' ? hit.memo : hit.amt;
-        } else {
-          const L = op.t === 'p' ? prin : loc['자산관리'];
-          if (op.t === 'p' && !L){ op.err = '이전 양식 시트라 원금을 저장할 수 없어요'; continue; }
-          const hit = L && L.rows.filter(r => r.big === op.big && r.mid === op.mid && r.small === op.small)[op.idx || 0];
-          if (!hit || L.col[op.m] == null){ op.err = '시트에서 항목이나 월 열을 찾지 못했어요'; continue; }
-          range = `'자산관리'!${colL(L.col[op.m])}${hit.row}`; cur = hit.r[L.col[op.m]];
-        }
-        if (!op.force && !sameVal(cur, op.o, op.f === 'memo') && !sameVal(cur, op.v, op.f === 'memo')){ conflicts.push({op, cur}); continue; }
-        data.push({range, values: [[op.v == null ? '' : op.v]]}); done.push(op);
-      }
-      await writeCells(fileId, data, tok);
+      const {done, conflicts} = await sheetWriteValues(fileId, ops, tok);
       S.queue = S.queue.filter(o => !done.includes(o)); saveQueue(); saved += done.length;
       if (conflicts.length && interactive) await resolveConflicts(conflicts);
       else for (const c of conflicts) c.op.conflict = true;

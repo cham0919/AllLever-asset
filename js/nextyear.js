@@ -31,7 +31,7 @@ async function nyProps(id, tok){ try { return (await (await drive(`${encodeURICo
 // 동기화가 끝난 뒤 뒤에서 불러요 (로그인 창은 띄우지 않아요)
 async function nextYearAuto(){
   nyCheckInv();
-  if (nyBusy || S.meta.source !== 'google' || !navigator.onLine || typeof gReady === 'function' && !gReady()) return;
+  if (nyBusy || !S.isGoogle || !navigator.onLine || typeof gReady === 'function' && !gReady()) return;
   if (typeof upBusy !== 'undefined' && upBusy) return;   // 시트를 새 양식으로 옮기는 중이면 다음 동기화 때 (옮기는 시트를 건드리지 않게)
   const todo = nyOwn().length ? nyTargets() : [], ptodo = pyTargets(); if (!todo.length && !ptodo.length) return;
   const tries = LS.get('nyTry', {}) || {};
@@ -132,7 +132,7 @@ function nyFound(props){
 let nyChecking = false;
 async function nyCheckInv(now = new Date()){
   const mo = now.getMonth() + 1, joined = shareSheets().filter(f => isJoinedFile(f.id));
-  if (nyChecking || S.meta.source !== 'google' || !joined.length || (mo < NY_MONTH && mo > 3) || Date.now() - (LS.get('nyChk', 0) || 0) < 30 * 60 * 1000) return;
+  if (nyChecking || !S.isGoogle || !joined.length || (mo < NY_MONTH && mo > 3) || Date.now() - (LS.get('nyChk', 0) || 0) < 30 * 60 * 1000) return;
   nyChecking = true;
   try {
     const tok = await gToken(false); if (!tok) return;
@@ -144,7 +144,7 @@ async function nyCheckInv(now = new Date()){
 }
 const nyPending = () => (LS.get('nyInv', []) || []).filter(x => !S.gfiles.some(f => f.id === x.id || f.year === x.y));
 function nyCard(){
-  if (S.meta.source !== 'google') return '';
+  if (!S.isGoogle) return '';
   const x = nyPending()[0]; if (!x) return '';
   const who = cleanName(shareNames()[x.from]) || '함께 쓰는 사람';
   return `<section class="card nycard"><div><b>${esc(who)}님이 ${x.y}년 가계부를 공유했어요</b><small>가계부_${x.y}</small></div>
@@ -214,7 +214,7 @@ function nyMirrorOps(ops){
 // 12/1: 12월 달력에서 다음 해 시트가 없으면(연결을 풀었거나 아직 못 만들었을 때) 달력 위에 작은 카드로 알려요.
 // 내가 만든·고른 시트일 때만(공유받은 사람은 주인이 만든 시트를 '연결하기' 카드로 받아요)
 function nyCalCard(y, m){
-  if (m !== 12 || S.meta.source !== 'google' || !nyTargets().includes(y + 1)) return '';
+  if (m !== 12 || !S.isGoogle || !nyTargets().includes(y + 1)) return '';
   return `<section class="card nycard sm"><div><b>${y + 1}년 가계부가 없어요</b></div><button class="btn" data-act="nyMake" data-y="${y + 1}">만들기</button></section>`;
 }
 // 카드의 '만들기': 6시간 기다리지 않고 바로 만들어요(내 다른 기기가 이미 만든 시트가 있으면 그 시트를 연결)
@@ -252,7 +252,7 @@ function nyFillOps(y){
   return ops.filter(o => opSrc(o) !== 'p' || gfileOf(y + 1, 'p')).map(o => ({...o, ny: 1}));
 }
 function nyFillAuto(){
-  if (S.meta.source !== 'google' || !S.yAll) return [];
+  if (!S.isGoogle || !S.yAll) return [];
   const done = LS.get('nyFill', {}) || {}, out = [];
   for (const y of Object.keys(S.yAll).map(Number).sort()){
     if (done[y] || !nyNextOk(y)) continue;

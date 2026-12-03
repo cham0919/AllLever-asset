@@ -14,7 +14,7 @@ async function gDownload(f, tok){
     if (typeof c.name === 'string' && c.name && c.name !== f.name){ f.name = c.name; gSave(); }   // 드라이브에서 바뀐 이름(새 양식으로 옮긴 파일·직접 바꾼 이름)을 목록·공유 화면에 반영
     if (f.kind === 'p') await pShareCheck(f, tok);   // 개인 시트: 내려받기 생략할 때도 공유 여부는 늘 확인
     // 마지막으로 받은 뒤 시트가 바뀌지 않았고 저장 대기 중인 입력도 없으면, 기기에 있는 데이터를 그대로 써요 (엑셀 변환·내려받기 생략)
-    const have = S.meta.source === 'google' && f.year && S.yAll?.[f.year];
+    const have = S.isGoogle && f.year && S.yAll?.[f.year];
     // 새로고침·'지금 불러오기'를 직접 누르면 늘 새로 받아요: 구글 시트는 고친 뒤 수정 시각이 몇 분 늦게 바뀌어서 예전 값을 보여 줄 수 있어요
     if (c.modifiedTime && f.mod === c.modifiedTime && have && !syncGoogle.fresh && !S.queue.some(o => o.fileId === f.id)){
       const Y = S.yAll[f.year];   // 개인 시트가 있는 해는 합친 데이터에서 이 파일 몫만 꺼내요 (personal.js)
@@ -41,7 +41,7 @@ function gAdd(list){
 // 시트 고르기: 먼저 이 앱이 접근할 수 있는 시트(전에 고른 시트·앱이 만든 시트)를 드라이브에서 직접 목록으로 보여주고,
 // 목록에 없는 시트는 구글 선택 창(Picker)으로 추가해요. 홈 화면 앱에서는 Picker가 막힐 수 있어서 이 순서로 해요.
 const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
-const leaveLocalOk = async () => S.meta.source !== 'local' || !yearsList().length ||
+const leaveLocalOk = async () => !S.isLocal || !yearsList().length ||
   ask('구글 시트를 연결하면 이 기기에만 저장된 데이터 대신 시트 데이터를 보여줘요.\n먼저 설정 → 백업 파일 만들기로 백업하세요.', {title: '구글 시트로 바꿀까요?', ok: '계속'});
 async function gPick(){
   if (!gReady()) return toast('개발자 설정이 필요해요');
@@ -211,8 +211,7 @@ async function gMakeSheet(y, tok, base = `가계부_${y}`, file = 'template.xlsx
   form.append('file', new Blob([await tpl.arrayBuffer()], {type: MIME_XLSX}));
   const f = await (await gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType', {method: 'POST', body: form}, tok)).json();
   if (!f.id) throw new Error('시트를 만들지 못했어요');
-  await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${f.id}/values/${encodeURIComponent('설정!B4')}?valueInputOption=USER_ENTERED`,   // 기준 연도
-    {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({values: [[y]]})}, tok);
+  await sheetSetYear(f.id, y, tok);   // 기준 연도 (sheet-write.js)
   // 자산관리 그래프: 엑셀 템플릿을 구글 시트로 바꾸면 범례 이름이 빠져요 → 앱이 범례 이름이 나오는 그래프로 다시 그려요(sheetup.js up3Apply · 실패해도 시트는 그대로 써요)
   if (typeof up3Apply === 'function') try { await up3Apply(f.id, tok); } catch(e){ console.warn('new sheet charts', e?.message); }
   return {f, folder};
@@ -243,7 +242,7 @@ async function gCreate(year){
 async function gRemove(i){
   const f = S.gfiles[i]; if (!(await ask(`'${f.name}' 연결을 해제할까요?`, {ok: '해제', danger: true}))) return;   // 확인 창은 한 문장(디자인 규칙) · 드라이브 파일은 그대로라는 건 해제 뒤 알려 줘요
   S.gfiles.splice(i, 1); gSave();
-  if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; saveYears(); scopeRefresh(); setYear(S.year); render(); }
+  if (S.isGoogle && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; saveYears(); scopeRefresh(); setYear(S.year); render(); }
   syncSheet(); toast('연결을 해제했어요. 드라이브 파일은 그대로예요.');
 }
 async function gSignOut(dry){   // dry === true: 테스트 도구(dev-tools.js) — 확인·진행·완료 화면만, 세션·서버는 건드리지 않아요
@@ -257,7 +256,7 @@ async function gSignOut(dry){   // dry === true: 테스트 도구(dev-tools.js) 
     if (sid) await fetch(gServer() + '/logout', {method: 'POST', headers: {Authorization: 'Bearer ' + sid}, signal: AbortSignal.timeout?.(8000)}).catch(() => {});   // 서버 세션 삭제 + 구글 권한 취소
     if (!dry) await sidDel();
     gTok = null; S.gfiles = []; gSave(); accountForget({login: true});   // 저장 대기·공유 기록·시트 캐시까지 (state.js)
-    if (S.meta.source === 'google'){ S.years = {}; LS.set('years', {}); S.meta = {}; LS.set('meta', {}); setYear(null); rtClearAll(); render(); }
+    if (S.isGoogle){ S.years = {}; LS.set('years', {}); S.meta = {}; LS.set('meta', {}); setYear(null); rtClearAll(); render(); }
   } finally { busy(); }
   syncSheet(); toast('계정을 삭제했어요');
 }

@@ -1,4 +1,4 @@
-// 저장소 · 포맷 · 엑셀 파싱 · 계산 · 차트
+// 저장소 · 포맷 · 계산 · 차트 (시트 양식은 sheet-read.js)
 // (app.js를 나눈 파일이에요. index.html의 순서대로 불러와 같은 전역 범위를 써요)
 'use strict';
 /* ───────── 저장소 ───────── */
@@ -74,115 +74,11 @@ const nativePlugin = name => {
 const DIV_NET = 1 - 0.154;   // 배당소득세 15.4%를 뗀 비율
 const PALETTE = ['#4A5FC1','#2A9D74','#F59E0B','#8B5CF6','#F04452','#06B6D4','#EC4899','#84CC16','#F97316','#6366F1','#14B8A6','#A855F7'];
 
-/* ───────── 엑셀 파싱 (값은 앱에서 직접 계산) ───────── */
+/* ───────── 가계부·자산 기본 분류 (시트 읽기·쓰기는 sheet-read.js · sheet-write.js) ───────── */
 const KINDS = ['수입','고정비','변동비','저축'], BIGS = ['유동자산','비유동자산','부채'];
-// 시트 양식 버전: 이 앱이 고칠 수 있는 양식은 SHEET_FMT까지예요. 더 새 양식이면 읽기만 하고 시트는 고치지 않아요(앱 업데이트 안내).
-//  - 새 양식은 '설정' 시트에 '양식 버전' 칸이 있어요. 그 칸을 지웠어도 '자산관리' A열에 '투자 원금' 표가 있으면 새 양식(2)으로 봐요.
-//  - 양식 2(1.0.63~): '자산관리' 아래 '투자 원금' 표(위 표의 같은 줄을 수식으로 따라가요). 이 앱은 양식 1 시트를 새 파일(양식 2)로 옮겨요(sheetup.js)
-//  - 양식 3(12/2): 2 + 맨 앞 '사용 방법' 시트, '설정'의 '자산 분류' 표 없음, '자산관리' '중분류 합계' 표 없음, '자산관리' D열 '홈 분류'(1월 = E열)·요약 10줄(저축 원금 기준)·원금 표 숨긴 계산 칸(AA~AZ). 양식 1은 새 파일로, 양식 2는 같은 파일에서 3으로 바꿔요(sheetup.js)
-const SHEET_FMT = 3;
-// 새 양식으로 옮긴 예전 파일: '설정'에 '새 양식 파일' = 새 시트 id를 적어 두면, 다른 기기의 새 앱도 새 파일로 연결을 바꿔요
-const FILE_ID_RE = /^[\w-]{20,200}$/;
-// 개인 시트: '설정'에 '시트 종류' = '개인' (personal.js)
-function sheetPersonal(st){ for (const r of st || []){ const i = (r || []).findIndex(c => str(c).replace(/\s/g, '') === '시트종류'); if (i >= 0 && str(r[i + 1]) === '개인') return true; } return false; }
-function sheetMoved(st){
-  for (const r of st || []){ const i = (r || []).findIndex(c => str(c).replace(/\s/g, '') === '새양식파일'); if (i >= 0){ const id = str(r[i + 1]); if (FILE_ID_RE.test(id)) return id; } }
-  return null;
-}
-// '투자 원금' 표 읽기: 제목 '투자 원금' 다음 줄 머리글(대분류·…·1월~12월), 그 아래 줄들(▲ 행까지). 대분류·중분류·소분류는 위 표를 따라가는 수식 값
-function readPrin(A){
-  const t = (A || []).findIndex(r => str((r || [])[0]).replace(/\s/g, '') === '투자원금'); if (t < 0) return null;
-  const h = t + 1, col = {}; ((A[h] || [])).forEach((c, i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) col[+mm[1]] = i; });
-  if (!col[1]) return null;
-  const rows = [];
-  for (let i = h + 1; i < A.length; i++){ const r = A[i] || [], b = str(r[0]); if (b.startsWith('▲')) break;
-    const p = []; for (let m = 1; m <= 12; m++) p.push(col[m] != null ? toNum(r[col[m]]) : null);
-    rows.push({big: b, mid: str(r[1]), small: str(r[2]), p}); }
-  return rows;
-}
-// 원금 줄을 자산 항목에 붙여요: 이름(대분류|중분류|소분류)과 같은 이름 안의 순서로 맞춰요. 이름 칸이 비어 있으면(수식 값이 없는 파일) 같은 순서의 줄로 맞춰요
-function attachPrin(assets, rows){
-  if (!rows) return;
-  const named = rows.some(r => r.big), used = new Set(), key = a => a.big + '|' + a.mid + '|' + a.small;
-  assets.forEach((a, k) => {
-    let r = null;
-    if (named){ const n = assets.slice(0, k).filter(x => key(x) === key(a)).length; r = rows.filter(x => key(x) === key(a))[n] || null; }
-    else r = rows[k] || null;
-    if (r && !used.has(r)){ used.add(r); if (r.p.some(v => v != null)) a.p = r.p.slice(); }
-  });
-}
 const toNum = v => { if (v==null || v==='') return null; if (typeof v === 'number') return isFinite(v) ? v : null;
   const t = String(v).replace(/[,원\s]/g,''); if (t==='' || t==='-') return null; const n = Number(t); return isFinite(n) ? n : null; };
 const str = v => v==null ? '' : String(v).trim();
-function sheetFmt(st, A){   // st: '설정' 행들, A: '자산관리' 행들 (값 배열)
-  let v = 1; const lab = c => str(c).replace(/\s/g, '');
-  for (const r of st || []){ const i = (r || []).findIndex(c => lab(c) === '양식버전'); if (i >= 0){ const n = toNum(r[i + 1]); if (n > v) v = n; } }
-  if ((A || []).some(r => lab((r || [])[0]) === '투자원금')) v = Math.max(v, 2);
-  return v;
-}
-
-// 엑셀 라이브러리(약 950KB)는 앱을 켤 때 말고, 엑셀을 읽거나 만들 때 한 번만 불러와요
-let xlsxP = null;
-const xlsxReady = () => window.XLSX ? Promise.resolve() : (xlsxP = xlsxP || new Promise((ok, bad) => {
-  const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js'; s.async = true;
-  s.onload = () => ok(); s.onerror = () => { xlsxP = null; s.remove(); bad(new Error('엑셀 기능을 불러오지 못했어요')); };
-  document.head.appendChild(s); }));
-function parseWorkbook(buf){
-  const wb = XLSX.read(buf, {type:'array'});
-  const rows = name => wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:true, defval:null}) : null;
-  let year = null;
-  const st = rows('설정');
-  if (st) for (const r of st){
-    const lab = c => str(c).replace(/\s/g,'');
-    const i = r.findIndex(c => lab(c) === '기준연도'); if (i >= 0 && year == null) year = toNum(r[i+1]);
-  }
-  if (!year) year = new Date().getFullYear();
-
-  const budget = {}, tx = {}, reps = {}; let txMode = false;
-  for (let m=1; m<=12; m++){
-    const R = rows(m+'월'); const items = [];
-    tx[m] = []; reps[m] = [];
-    if (R){
-      const h = R.findIndex(r => str(r[0]).startsWith('구분'));
-      const C = h >= 0 ? ledgerCols(R, h) : null;
-      if (h >= 0) for (let i=h+1; i<R.length; i++){
-        const r = R[i], k = str(r[0]);
-        if (k.startsWith('▲')) break;
-        if (!KINDS.includes(k)) continue;
-        const name = str(r[1]), amt = toNum(r[2]);
-        if (!name && amt==null) continue;
-        items.push({kind:k, name: name || '(이름 없음)', amt: amt ?? 0, memo: str(r[3]), filled: amt!=null,
-          subs: C.sub >= 0 ? splitSubs(r[C.sub]) : [], bud: C.bud >= 0 ? toNum(r[C.bud]) : null});
-      }
-      if (C && C.tx >= 0){ txMode = true; tx[m] = readTx(R, C.txH, C.tx, m).map(({row, ...t}) => t); }
-      if (C && C.rep >= 0) reps[m] = readReps(R, C.repH, C.rep, C.repEnd).map(({row, ...r}) => r);
-    }
-    budget[m] = items;
-  }
-
-  const A = rows('자산관리'); const assets = [];
-  if (!A) throw new Error("'자산관리' 시트를 찾지 못했어요");
-  let h = A.findIndex(r => str(r[0]) === '대분류');
-  if (h < 0) throw new Error("'자산관리' 시트에서 '대분류' 머리글을 찾지 못했어요");
-  const monthCol = {};
-  A[h].forEach((c,i) => { const mm = /^(\d{1,2})월$/.exec(str(c)); if (mm) monthCol[+mm[1]] = i; });
-  const hc = homeColOf(A[h]);   // 양식 3: '홈 분류' 칸(있으면 항목마다 home: 'invest'·'cash'·'estate'·'none', 빈 칸은 '')
-  for (let i=h+1; i<A.length; i++){
-    const r = A[i], b = str(r[0]);
-    if (b.startsWith('▲') || b === '요약') break;
-    if (!BIGS.includes(b)) continue;
-    const v = []; for (let m=1; m<=12; m++) v.push(monthCol[m]!=null ? toNum(r[monthCol[m]]) : null);
-    const a = {big:b, mid: str(r[1]) || '기타', small: str(r[2]) || str(r[1]) || '항목', v};
-    if (hc >= 0) a.home = b === '부채' ? '' : (HOME_FROM[str(r[hc]).replace(/\s/g, '')] || '');
-    assets.push(a);
-  }
-  attachPrin(assets, readPrin(A));
-  const Y = {year, budget, assets, fmt: sheetFmt(st, A)}, moved = sheetMoved(st); if (moved) Y.movedTo = moved;
-  if (sheetPersonal(st)) Y.personal = true;
-  if (hc >= 0) Y.homeCol = true;
-  if (txMode){ Object.assign(Y, {txMode, tx, reps}); for (let m = 1; m <= 12; m++) recalcMonth(Y, m); }
-  return Y;
-}
 
 /* ───────── 계산 ───────── */
 // 자산 묶음은 모두 중분류 이름으로 정한다. 소분류(항목) 이름은 자유롭게 바꾸거나 추가해도 된다.
@@ -197,10 +93,6 @@ const MIDS = {
 const HOME_KEYS = {invest: '금융투자', cash: '현금', estate: '부동산'};
 let MID_HOME = LS.get('midHome', {});   // {'유동자산|주식': 'invest', …} (이 기기에 저장)
 function setMidHome(big, mid, g){ if (g) MID_HOME[big + '|' + mid] = g; else delete MID_HOME[big + '|' + mid]; LS.set('midHome', MID_HOME); }
-// 양식 3 시트의 '자산관리' D열 '홈 분류' (12/2): 항목마다 적어요. 시트가 기준이고, 앱에서 중분류의 홈 분류를 바꾸면 그 중분류 줄을 모두 고쳐요(sync.js homeA)
-const HOME_FROM = {'금융투자': 'invest', '현금': 'cash', '부동산': 'estate', '없음': 'none'};
-const HOME_LAB = {invest: '금융투자', cash: '현금', estate: '부동산', none: '없음'};
-const homeColOf = hr => (hr || []).findIndex(c => str(c).replace(/\s/g, '') === '홈분류');
 // 홈 분류: 시트 칸(a.home)이 있으면 그 값 → 빈 칸이면 중분류 이름(시트 요약 수식과 같게) → 칸이 없는 시트·이 기기 저장은 사용자가 정한 값(MID_HOME) → 중분류 이름
 function homeGroupOf(a){
   if (a.big === '부채') return null;
@@ -279,7 +171,7 @@ function aMonth(m, y = S.year){
      - 부채: 늘어난 만큼 저축에서 빼요(갚으면 저축)
      저축 + 투자 수익·시세 = 순자산 변화
    가계부 방식(이전 양식 시트): 그 달 가계부 '저축' = 저축, 나머지 = 투자·시세 */
-const prinMode = (y = S.year) => S.meta.source !== 'google' || (S.years?.[y]?.fmt || 1) >= 2;
+const prinMode = (y = S.year) => !S.isGoogle || (S.years?.[y]?.fmt || 1) >= 2;
 // 그 달의 원금: 그 달에 적은 값, 없으면 그해 앞 달 중 마지막으로 적은 값, 그것도 없으면 작년 같은 항목의 마지막 값
 function prinAt(a, m, y){
   for (let k = m; k >= 1; k--) if (a.p && a.p[k - 1] != null) return a.p[k - 1];

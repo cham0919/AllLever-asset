@@ -78,7 +78,7 @@ function obInvite(){
 async function restartOb(){
   if (S.queue?.length) return toast('아직 시트에 저장하지 못한 기록이 있어요. 저장된 뒤 다시 시도해 주세요');
   // 무엇이 지워지는지 그대로 말해요: 이 기기 저장 데이터·은퇴 설계 입력(구글 시트·백업 파일은 그대로)
-  const src = S.meta.source, rt = !!RTX.load()?.st;
+  const src = S.source, rt = !!RTX.load()?.st;
   // 예시 데이터를 보기 전에 구글 시트를 쓰고 있었으면: 처음 화면이 아니라 그 시트(와 은퇴 설계 입력)로 돌아가요
   const bak = src === 'demo' ? LS.get('demoBak', null) : null;
   if (bak?.src === 'google' && bak.years && S.gfiles.length){
@@ -138,56 +138,9 @@ async function addLocalYear(){
 /* ───────── 백업 파일 만들기 (앱만 사용하기: 백업·다른 기기로 옮기기) ─────────
    구글 시트를 쓰는 경우는 exportGoogle()이 시트를 구글이 엑셀로 바꾼 파일(서식·수식·그래프 그대로)을 받아요.
    앱이 다시 읽을 수 있는 형식(설정·1~12월·자산관리)으로 연도별 파일을 만들어요. 서식·수식·그래프는 없어요. */
-function exportYear(y){   // → {name, wb}
-  const M = S.years[y]; if (!M) return null;
-  const wb = XLSX.utils.book_new();
-  const st = [['기준 연도', y, '양식 버전', SHEET_FMT], [], ['이 파일은 머니머슬 앱에서 내보낸 백업이에요. 앱 설정 탭 → "엑셀 파일 가져오기"로 다시 불러올 수 있어요.']];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(st), '설정');
-  for (let m = 1; m <= 12; m++){
-    const rows = [[`${m}월 가계부`], [], ['구분(1차)', '항목(2차)', '금액', '메모']];
-    if (!M.txMode){
-      for (const i of M.budget[m] || []) rows.push([i.kind, i.name, i.filled ? i.amt : null, i.memo || null]);
-      rows.push(['▲ 항목 추가 시 이 행 위에 행 삽입']);
-    } else {   // 새 양식: 왼쪽 요약·달력·구분별 표, 오른쪽 반복 거래(위)·거래 내역(아래) — 값만 (수식 없음)
-      const its = M.budget[m] || [], T = (M.tx[m] || []).slice().sort((a, z) => a.d - z.d), P = M.reps[m] || [];
-      const put = (r, c, v) => { while (rows.length <= r) rows.push([]); const R = rows[r]; while (R.length < c) R.push(null); R[c] = v; };
-      rows.length = 0; put(0, 0, `${y}년 ${m}월 가계부`);
-      const b = bMonth(m, y), live = T.filter(t => !t.skip), bud = its.filter(i => EXP_KINDS.includes(i.kind)).reduce((a, i) => a + (i.bud || 0), 0);
-      put(3, 0, '요약');
-      [['총 수입', b.income], ['고정비', b.fixed], ['변동비', b.variable], ['총 지출', b.expense], ['저축', b.save], ['남은 돈', b.left], ['저축률', b.rate]]
-        .forEach(([k, v], j) => { put(4, j, k); put(5, j, v); });
-      [['지출 예산', bud || null], ['예산 남은 금액', bud ? bud - b.expense : null]].forEach(([k, v], j) => { put(6, j, k); put(7, j, v); });
-      put(9, 0, '달력 · 날짜별 지출'); WD.forEach((w, k) => put(10, k, w));
-      const off = new Date(y, m - 1, 1).getDay(), nd = daysIn(y, m);
-      for (let d = 1; d <= nd; d++){ const i = off + d - 1, w = Math.floor(i / 7), k = i % 7;
-        const v = live.filter(t => t.d === d && EXP_KINDS.includes(t.kind)).reduce((a, t) => a + t.amt, 0);
-        put(11 + w * 2, k, d); put(12 + w * 2, k, v || null); }
-      const T0 = 42; put(T0 - 2, 0, '항목별 합계');
-      ['구분(1차)', '항목(2차)', '금액', '메모', '월 예산'].forEach((h, j) => put(T0 - 1, j, h)); put(T0 - 1, 7, '세부분류');
-      its.forEach((it, i) => { [it.kind, it.name, it.amt, it.memo || null, it.bud ?? null].forEach((v, j) => put(T0 + i, j, v)); put(T0 + i, 7, (it.subs || []).join(', ') || null); });
-      put(T0 + its.length, 0, '▲ 항목 추가 시 이 행 위에 행 삽입');
-      const RC = 8, RH = 3, cap = Math.max(20, P.length), TH = RH + cap + 3;
-      put(RH - 1, RC, '반복 거래 · 매달 이 날짜에 거래 내역으로 자동 입력');
-      ['일', '구분', '항목', '세부분류', '금액', '결제수단', '메모'].forEach((h, j) => put(RH, RC + j, h));
-      P.forEach((r, i) => repRow(r).forEach((v, j) => put(RH + 1 + i, RC + j, v === '' ? null : v)));
-      put(TH - 1, RC, '거래 내역 · 앱에서 입력하면 아래로 쌓여요 (ID는 앱이 써요)');
-      ['일', '구분', '항목', '세부분류', '금액', '결제수단', '메모', 'ID'].forEach((h, j) => put(TH, RC + j, h));
-      T.forEach((t, i) => txRow(t).forEach((v, j) => put(TH + 1 + i, RC + j, v === '' ? null : v)));
-    }
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), `${m}월`);
-  }
-  const ar = [['자산관리'], [], ['대분류', '중분류', '소분류', '홈 분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)]];   // 홈 분류(양식 3): 지금 앱의 묶음
-  for (const a of M.assets) ar.push([a.big, a.mid, a.small, a.big === '부채' ? null : (g => g ? HOME_LAB[g] : '없음')(homeGroupOf(a)), ...a.v.map(v => v ?? null)]);
-  ar.push(['▲ 항목 추가 시 이 행 위에 행 삽입']);
-  // 투자 원금 (양식 2): 위 표와 같은 순서·이름으로 값만 적어요
-  ar.push([], ['투자 원금'], ['대분류', '중분류', '소분류', ...Array.from({length: 12}, (_, i) => `${i + 1}월`)]);
-  for (const a of M.assets) ar.push([a.big, a.mid, a.small, ...(a.p || Array(12).fill(null)).map(v => v ?? null)]);
-  ar.push(['▲ 원금 표 끝']);
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ar), '자산관리');
-  return {name: `머니머슬_${y}_백업.xlsx`, wb};
-}
+function exportYear(y){ const M = S.years[y]; return M ? sheetToXlsx(M, y) : null; }   // → {name, wb} (시트 양식은 sheet-write.js)
 async function exportAll(){
-  if (S.meta.source === 'google' && S.gfiles.length) return exportGoogle();
+  if (S.isGoogle && S.gfiles.length) return exportGoogle();
   const ys = yearsList(); if (!ys.length) return toast('내보낼 데이터가 없어요');
   try { await xlsxReady(); if (await saveFiles(ys.map(exportYear).filter(Boolean))) toast(`${ys.length}개 연도 백업 파일을 만들었어요`); }
   catch(e){ toast('파일을 만들지 못했어요: ' + uerr(e)); }

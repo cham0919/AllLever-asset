@@ -143,7 +143,7 @@ function budOps(y, m, i, v){   // 이번 달~12월에 같은 예산
 }
 // 예산이 하나도 없는 달(이번 달부터)은 지난달 예산을 그대로 이어받아요. 달마다 한 번만, 사용자가 직접 비운 달은 다시 채우지 않아요.
 function budCarry(y, m){
-  const Y = S.years?.[y], now = new Date(); if (!Y?.txMode || !canEdit(y) || S.meta.source === 'demo') return;
+  const Y = S.years?.[y], now = new Date(); if (!Y?.txMode || !canEdit(y) || S.isDemo) return;
   if (y * 12 + m < now.getFullYear() * 12 + now.getMonth() + 1) return;
   const L = Y.budget?.[m] || []; if (L.some(i => EXP_KINDS.includes(i.kind) && i.bud > 0)) return;
   const done = LS.get('budCarry', []); if (done.includes(`${y}-${m}`)) return;

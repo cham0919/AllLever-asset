@@ -48,7 +48,7 @@ function metaUnpack(p){
 const metaDirty = new Set(); let metaT = null;
 function metaSave(y){
   LS.set('ymeta', META);
-  if (S.meta?.source !== 'google' || !gfileOf(y) || !canEdit(y)) return;
+  if (!S.isGoogle || !gfileOf(y) || !canEdit(y)) return;
   metaDirty.add(y); clearTimeout(metaT); metaT = setTimeout(metaFlush, 600);
 }
 async function metaFlush(){
@@ -72,7 +72,7 @@ function metaSplit(y){
 // 동기화 뒤 뒤에서: 연결된 시트들의 표시를 읽어요 (바뀌었으면 다시 그려요)
 let metaLoading = false;
 async function metaLoad(){
-  if (metaLoading || S.meta?.source !== 'google' || !navigator.onLine) return;
+  if (metaLoading || !S.isGoogle || !navigator.onLine) return;
   metaLoading = true;
   try {
     const tok = await gToken(false); if (!tok) return;

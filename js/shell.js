@@ -20,7 +20,7 @@ function renderHead(){
   document.body.classList.remove('onboarding');
   document.querySelectorAll('nav.tabs button').forEach(b => b.hidden = !tabOn(b.dataset.tab));
   document.body.classList.toggle('tab-settings', S.tab === 'settings');
-  $('#title').innerHTML = TITLES[S.tab] + (S.meta.source==='demo' ? '<span class="demo-badge">예시</span>' : '');
+  $('#title').innerHTML = TITLES[S.tab] + (S.isDemo ? '<span class="demo-badge">예시</span>' : '');
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===S.tab));
   const key = S.tab==='asset' ? 'asset' : 'budget';
   const step = $('#stepper'); step.style.display = (S.model && ['budget', 'asset'].includes(S.tab)) ? 'flex' : 'none';
@@ -160,7 +160,7 @@ function goalFields(){   // 설정 › 목표: 목록 → 항목별 화면 (바�
   const f = (v, d = 2) => +(+v).toFixed(d), setv = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
   const div = g.divRate ?? 0.04;
   $('#svGoal').textContent = `${f(g.target / 1e8)}억 · 연 ${f(g.planRate * 100)}%`;
-  if ($('#svShare') && !$('#svShare').textContent && S.meta?.source === 'google') $('#svShare').textContent = LS.get('svShareTxt', '') || '';
+  if ($('#svShare') && !$('#svShare').textContent && S.isGoogle) $('#svShare').textContent = LS.get('svShareTxt', '') || '';
   $('#gvTarget').textContent = `${f(g.target / 1e8)}억`; $('#gvRate').textContent = `${f(g.planRate * 100)}%`;
   $('#gvSave').textContent = money(g.planSave); $('#gvYear').textContent = `${g.planYear}년`;
   $('#gvBase').textContent = g.planBase == null ? '자동' : money(g.planBase); $('#gvDiv').textContent = `${f(div * 100)}%`;
@@ -200,7 +200,7 @@ function syncSheet(){
   for (const k of ['ledger', 'asset']) $('#use-' + k).setAttribute('aria-checked', S.use[k]);
   $('#sGoalSec').hidden = !S.use.asset;
   $('#svUse').textContent = [S.use.ledger && '가계부', S.use.asset && '자산·목표'].filter(Boolean).join(' · ');   // '자산'을 켜면 목표 탭도 같이 보여요
-  const ys = yearsList().slice().reverse().join(', '), src = S.meta.source, g = S.goal;
+  const ys = yearsList().slice().reverse().join(', '), src = S.source, g = S.goal;
   $('#svData').textContent = !S.model ? '없음' : src === 'google' ? `구글 시트 · ${ys}년` : src === 'local' ? `이 기기에 저장 · ${ys}년` : src === 'file' ? `기기 파일 · ${ys}년` : `예시 데이터 · ${ys}년`;
   $('#btnAddYear').hidden = src !== 'local'; $('#btnExport').hidden = !S.model || src === 'demo';
   $('#btnExport').querySelector('span').textContent = src === 'google' && S.gfiles.length ? '엑셀로 내보내기' : '백업 파일 만들기'; $('#btnSync').hidden = src !== 'google';
@@ -274,7 +274,7 @@ $('#ctSend').onclick = async () => {
 function closeSheet(){ if (S.tab === 'settings') go('home'); }
 $('#setBtn').onclick = () => openSheet();
 $('#btnSync').onclick = () => syncNow(true);
-$('#btnDemo').onclick = async () => { if (S.meta.source === 'local' && !(await ask('이 기기에만 저장된 가계부·자산 데이터가 지워지고 예시 데이터로 바뀌어요.\n먼저 백업 파일 만들기를 권해요.', {title: '예시 데이터로 바꿀까요?', ok: '지우고 바꾸기', danger: true}))) return; closeSheet(); loadDemo(); };
+$('#btnDemo').onclick = async () => { if (S.isLocal && !(await ask('이 기기에만 저장된 가계부·자산 데이터가 지워지고 예시 데이터로 바뀌어요.\n먼저 백업 파일 만들기를 권해요.', {title: '예시 데이터로 바꿀까요?', ok: '지우고 바꾸기', danger: true}))) return; closeSheet(); loadDemo(); };
 $('#btnExport').onclick = () => exportAll();
 $('#btnAddYear').onclick = () => addLocalYear();
 $('#btnRestart').onclick = () => restartOb();   // 확인 창은 restartOb가 띄워요(지워지는 것에 맞춰)
@@ -283,9 +283,9 @@ $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) ret
   try { const buf = await f.arrayBuffer(), mg = new Uint8Array(buf.slice(0, 2));
     if (mg[0] !== 0x50 || mg[1] !== 0x4B) throw new Error('xlsx');   // 12/3 웹 QA: .csv·사진·이름만 .xlsx인 파일도 "'자산관리' 시트를 찾지 못했어요"로 나와 헷갈렸어요 → 엑셀(.xlsx)이 아니면 그렇게 알려요
     await xlsxReady(); const md = parseWorkbook(buf);
-    if (S.meta.source === 'google' && !(await ask('구글 시트 연결은 유지돼요.', {title: '이 파일을 이 기기에 저장해서 쓸까요?', ok: '이 파일 쓰기'}))) { e.target.value=''; return; }
-    if (S.meta.source === 'local' && S.years[md.year] && !(await ask('', {title: `이 기기의 ${md.year}년 데이터를 이 파일 내용으로 바꿀까요?`, ok: '바꾸기', danger: true}))) { e.target.value=''; return; }
-    const ys = S.meta.source === 'local' ? {...S.years} : {}; ys[md.year] = md;   // 이 기기 저장 데이터에 연도별로 합침
+    if (S.isGoogle && !(await ask('구글 시트 연결은 유지돼요.', {title: '이 파일을 이 기기에 저장해서 쓸까요?', ok: '이 파일 쓰기'}))) { e.target.value=''; return; }
+    if (S.isLocal && S.years[md.year] && !(await ask('', {title: `이 기기의 ${md.year}년 데이터를 이 파일 내용으로 바꿀까요?`, ok: '바꾸기', danger: true}))) { e.target.value=''; return; }
+    const ys = S.isLocal ? {...S.years} : {}; ys[md.year] = md;   // 이 기기 저장 데이터에 연도별로 합침
     finishOb(); setYears(ys, {source:'local', name:f.name}); setYear(md.year); render(); toast(`${md.year}년 파일을 불러왔어요. 이제 앱에서 입력할 수 있어요`); }
   catch(err){ toast(/[가-힣]/.test(err.message) ? '파일을 읽지 못했어요: ' + err.message : '엑셀 파일(.xlsx)이 아니라서 읽지 못했어요'); } e.target.value=''; };   // 라이브러리 오류(영어)는 쉬운 말로
 $('#syncBtn').onclick = () => S.gfiles.length ? syncNow(true) : openSheet('google');
@@ -306,7 +306,7 @@ window.addEventListener('storage', e => {
 /* ───────── 데이터 반영 ───────── */
 function setYears(years, meta, keepView){
   const y = S.year, keep = {...S.month};
-  if (S.meta?.source === 'demo' && meta.source !== 'demo') demoRestoreRt();   // 예시를 보다가 내 데이터로 바뀌면 은퇴 설계 입력도 원래대로
+  if (S.isDemo && meta.source !== 'demo') demoRestoreRt();   // 예시를 보다가 내 데이터로 바뀌면 은퇴 설계 입력도 원래대로
   if (meta.source === 'google' && S.queue?.length) reapplyQueue(years);   // 아직 시트에 못 쓴 입력은 유지
   S.years = years; S.meta = {...meta, syncedAt: Date.now()};   // S.years = 합친 데이터(S.yAll)로 들어가고 보기 사본을 다시 만들어요 (personal.js)
   saveYears(); LS.set('meta', S.meta);
@@ -317,9 +317,9 @@ function setYears(years, meta, keepView){
 // 예시 데이터를 보기 전 상태: 구글 시트로 쓰던 데이터·은퇴 설계 입력을 보관해 두고, 예시를 닫을 때 그대로 돌려놔요
 const demoRtKeys = [['retire', 'retire'], ['retire2', 'retire2'], ['dock', 'retire.hideDock']];
 function demoBackup(){
-  if (S.meta.source === 'demo') return;   // 예시를 보는 중에 다시 불러오면 처음 보관한 것을 그대로 둬요
-  const g = S.meta.source === 'google' && S.gfiles.length && S.years && Object.keys(S.years).length;
-  LS.set('demoBak', {src: S.meta.source || null, years: g ? S.years : null, meta: g ? S.meta : null, rt: Object.fromEntries(demoRtKeys.map(([k, l]) => [k, LS.get(l, null)]))});
+  if (S.isDemo) return;   // 예시를 보는 중에 다시 불러오면 처음 보관한 것을 그대로 둬요
+  const g = S.isGoogle && S.gfiles.length && S.years && Object.keys(S.years).length;
+  LS.set('demoBak', {src: S.source, years: g ? S.years : null, meta: g ? S.meta : null, rt: Object.fromEntries(demoRtKeys.map(([k, l]) => [k, LS.get(l, null)]))});
 }
 function demoRestoreRt(){   // 예시에서 만든 은퇴 설계 입력은 지우고, 예시를 보기 전 입력을 돌려놔요
   const bak = LS.get('demoBak', null); if (!bak) return false;
@@ -340,8 +340,8 @@ function updateStatus(){
   const q = S.queue?.length || 0;
   if (q && S.model){ const bad = S.queue.some(o => o.err);
     $('#status').innerHTML = `<button class="pend${bad ? ' bad' : ''}" data-act="pending">${flushing ? '저장 중…' : !navigator.onLine ? '오프라인 · 대기 ' + q + '건' : bad ? '저장 안 됨 ' + q + '건' : '저장 대기 ' + q + '건'}</button>`; return; }
-  if (S.model && S.meta.source === 'demo'){ const back = LS.get('demoBak', null)?.src === 'google' && S.gfiles.length; $('#status').innerHTML = `<button class="slink" data-act="obRestart">${back ? '내 시트로 돌아가기' : '내 데이터로 시작'}</button>`; return; }   // 버튼 이름 = 확인 창 질문 (12/3 QA)
-  $('#status').textContent = !S.model ? '' : S.meta.source==='google' ? `업데이트 ${fmtTime(S.meta.syncedAt)}` : S.meta.source==='local' ? '이 기기에 저장' : `기기 파일 · ${fmtTime(S.meta.syncedAt)}`;
+  if (S.model && S.isDemo){ const back = LS.get('demoBak', null)?.src === 'google' && S.gfiles.length; $('#status').innerHTML = `<button class="slink" data-act="obRestart">${back ? '내 시트로 돌아가기' : '내 데이터로 시작'}</button>`; return; }   // 버튼 이름 = 확인 창 질문 (12/3 QA)
+  $('#status').textContent = !S.model ? '' : S.isGoogle ? `업데이트 ${fmtTime(S.meta.syncedAt)}` : S.isLocal ? '이 기기에 저장' : `기기 파일 · ${fmtTime(S.meta.syncedAt)}`;
 }
 let toastT; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }
 

@@ -502,7 +502,7 @@ function upBusyShow(n, inPlace = false){
 }
 function upBusyHide(){ if (!$('#busy .up-bar')) return; $('#busy .up-bar').remove(); $('#busy .up-warn')?.remove(); busy(); }   // 다른 로딩창은 건드리지 않아요
 // 앱을 열 때: 옮길 구버전 시트(기기에 받아 둔 데이터 기준)가 있으면 로딩창을 먼저 띄우고, 그 안에서 저장 대기 → 동기화 → 옮기기 (main.js)
-const upLaunchNeeded = () => S.meta.source === 'google' && navigator.onLine && (typeof gReady !== 'function' || gReady()) && upTargets().some(f => !upTried.has(f.id));
+const upLaunchNeeded = () => S.isGoogle && navigator.onLine && (typeof gReady !== 'function' || gReady()) && upTargets().some(f => !upTried.has(f.id));
 let upLaunching = false;
 async function upLaunch(){
   upLaunching = true; upBusyShow(1);
@@ -516,7 +516,7 @@ async function upLaunch(){
 }
 // 동기화 뒤에도 불러요(새로 연결한 시트 등). 로그인 창은 띄우지 않아요. launch: 앱을 열 때 로딩창 안에서
 async function sheetUpAuto(launch = false){
-  if (upBusy || upLaunching || S.meta.source !== 'google' || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
+  if (upBusy || upLaunching || !S.isGoogle || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
   const todo = upTargets().filter(f => !upTried.has(f.id));
   if (!todo.length){   // 옮길 시트가 없어도, 지난번에 옮기다 꺼진 일이 있으면 정리만 해요
     if (LS.get('upJob', null)){ upBusy = true; try { const tok = await gToken(false); if (tok) await upRecover(tok); } catch(e){} finally { upBusy = false; } }
@@ -565,7 +565,7 @@ function sumFixCells(title, F){
   return old.map(([a1, kind]) => ({range: `${qs(title)}!${a1}`, values: [[`=SUMIF(${rng.kind},"${kind}",${rng.amt})`]]}));
 }
 async function sumFixAuto(){
-  if (sumFixBusy || S.meta.source !== 'google' || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
+  if (sumFixBusy || !S.isGoogle || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
   const files = S.gfiles.filter(f => f.year && (f.mime || MIME_SHEET) === MIME_SHEET && !f.gone && !f.newer && !f.ro && !sumFixDone.has(f.id) && !LS.get('sumfix:' + f.id, false));
   if (!files.length) return;
   sumFixBusy = true; let shown = false;

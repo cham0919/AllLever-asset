@@ -9,7 +9,7 @@ let wgLast = null, wgTimer = null;
 const wgYmd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function widgetData(){
   if (typeof lockCfg === 'function' && lockCfg().on) return {v: 1, locked: true};
-  if (!S.model || !S.use?.ledger || !['google', 'local', 'demo'].includes(S.meta?.source)) return {v: 1, empty: true};
+  if (!S.model || !S.use?.ledger || !['google', 'local', 'demo'].includes(S.source)) return {v: 1, empty: true};
   const P = homeLedgerPos(); if (!P || !P.cur) return {v: 1, empty: true};
   const Y = S.years[P.y]; if (!Y) return {v: 1, empty: true};
   const R = perRange(P.y, P.m), b = pMonth(P.m, P.y), now = new Date();

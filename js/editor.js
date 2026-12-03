@@ -213,7 +213,7 @@ function editAssetMonth(m, bigSel){
     ${mids.map(md => `<button type="button" class="fgrp mtag" data-mid="${esc(md)}"><span>${esc(md)}${big !== '부채' ? ` <small>· ${esc(homeTag(big, md))}</small>` : ''} <i>›</i></span><em class="num" data-sum="${esc(md)}"></em></button>
       <div class="frm">${its.filter(a => a.mid === md).map(rowH).join('')}</div>`).join('') || '<div class="frm"><div class="fr"><span class="fl">항목이 없어요</span></div></div>'}
     <div class="adds"><button type="button" id="adA">+ 항목</button><button type="button" id="adM">+ 중분류</button></div>
-    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">${S.meta.source === 'google' ? '시트에 저장' : '저장'}</button></div>`, {tall: true, dirty: Object.assign(() => changed() > 0, {discard: () => { editAssetMonth.state = null; }})});
+    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">${S.isGoogle ? '시트에 저장' : '저장'}</button></div>`, {tall: true, dirty: Object.assign(() => changed() > 0, {discard: () => { editAssetMonth.state = null; }})});
   const upd = () => { const n = net(), d = pv.has ? n - pv.net : null;
     $('#ed').querySelectorAll('[data-sum]').forEach(e => { const s = its.filter(a => a.mid === e.dataset.sum).reduce((t, a) => t + (V.get(a) || 0), 0); e.textContent = s ? money(s) : ''; });
     $('#aNet').textContent = money(n); fitLine($('#aNet')); if ($('#aDiff')) $('#aDiff').innerHTML = d == null ? '-' : `<span class="${dir(d)}">${signed(d)}</span>`;
@@ -251,7 +251,7 @@ function setHome(big, mid, g){
   const ops = [];   // 항목마다 홈 분류가 적힌 해(양식 3 시트·그 시트를 가져온 이 기기 저장)만
   for (const y of yearsList()){ const Y = S.yAll?.[y]; if (!Y || !canEdit(y)) continue;
     const its = (Y.assets || []).filter(a => a.big === big && a.mid === mid && a.home !== undefined && a.home !== g); if (!its.length) continue;
-    if (S.meta.source !== 'google'){ ops.push({t: 'homeA', y, big, mid, g}); continue; }
+    if (!S.isGoogle){ ops.push({t: 'homeA', y, big, mid, g}); continue; }
     for (const src of ['s', 'p']) if (its.some(a => (isP(a.small) ? 'p' : 's') === src) && gfileOf(y, src)) ops.push({t: 'homeA', y, big, mid, g, src}); }
   if (ops.length) commit(ops, true);
 }
@@ -261,7 +261,7 @@ const aClean = s => pClean(String(s || '')).trim().replace(/\|/g, ' ').slice(0, 
 // 사용자에게는 둘 다 '삭제'로 보여요. 지난 잔액을 지우면 지난달 순자산·그래프가 바뀌어서 그렇게 해요
 const assetNone = a => { const st = editAssetMonth.state; return a.v.every((x, i) => !(st && st.val.has(a) && i === st.m - 1 ? st.val.get(a) : x)) && !(a.p || []).some(Boolean); };
 // 원금을 적을 수 있는 시트: 이 기기 저장·예시는 늘, 구글 시트는 새 양식(2)일 때만
-const assetPrinOk = y => S.meta.source !== 'google' || (S.years[y]?.fmt || 1) >= 2;
+const assetPrinOk = y => !S.isGoogle || (S.years[y]?.fmt || 1) >= 2;
 function assetDrop(y, m, list){
   const Y = S.years[y], gone = list.filter(assetNone), keep = list.filter(a => !gone.includes(a));
   keep.forEach(a => hideA(y, a, true));

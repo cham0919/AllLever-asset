@@ -117,7 +117,8 @@ function rtxAppData(){
     const v = cur.val(a); if (!(v > 0)) continue;
     const g = rtGuess(a);
     if (g === '집') { out.estate += v; continue; }
-    out.acc.push({key: rtKey(a), n: a.small || a.mid, sub: a.mid, k: g, v: Math.round(v / 1e4)});
+    const P = (a.p || []).slice(0, cur.m).filter(x => x != null).at(-1);   // 자산 탭에 적은 투자 원금(그 달까지 마지막 값) → 은퇴 원금 질문에 미리 채워요 (12/3 QA)
+    out.acc.push({key: rtKey(a), n: a.small || a.mid, sub: a.mid, k: g, v: Math.round(v / 1e4), ...(P > 0 ? {p: Math.round(P / 1e4)} : {})});
   }
   const ci = ymIdx(cur.y, cur.m), old = [...pts].reverse().find(p => ci - ymIdx(p.y, p.m) >= 12) || pts[0], months = ci - ymIdx(old.y, old.m);
   out.debt = cur.debt || 0; out.repay = months > 0 ? Math.max(0, (old.debt - cur.debt) / months * 12) : 0;
@@ -246,10 +247,19 @@ function viewRetire(){
 const RTX_SHORT = {'이미 퇴직연금에 쌓여요': '퇴직연금'};
 function rtxTidy(m){
   m.querySelectorAll('.q').forEach(q => { q.innerHTML = q.innerHTML.replace(/<br\s*\/?>/g, ' '); });
-  const fold = el => { const b = document.createElement('button'); b.type = 'button'; b.className = 'whyb'; b.innerHTML = '<span>자세히 보기</span><i aria-hidden="true">›</i>';
+  // 한 화면에 접을 글이 둘 이상이면 '자세히 보기'는 하나만 두고 같이 펼쳐요 (12/3 QA: 퇴직금 화면에 같은 버튼이 두 개)
+  const fold = el => { const first = m.querySelector('.whyb'); if (first){ el.hidden = !first.classList.contains('on'); first.addEventListener('click', () => { el.hidden = !first.classList.contains('on'); }); return; }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'whyb'; b.innerHTML = '<span>자세히 보기</span><i aria-hidden="true">›</i>';
     el.hidden = true; el.before(b); b.onclick = () => { el.hidden = !el.hidden; b.classList.toggle('on', !el.hidden); }; };
   m.querySelectorAll('p.qs').forEach(p => { if (!p.id && !p.querySelector('b,[id]') && p.textContent.trim().length > 45) fold(p); });
   m.querySelectorAll('p.hint').forEach(p => { if (!p.id && !p.classList.contains('bad') && !p.querySelector('b,[id]') && p.textContent.trim().length > 70) fold(p); });
   m.querySelectorAll('.chips').forEach(c => { const B = [...c.querySelectorAll('button')];
     if (B.length >= 2 && B.length <= 4 && B.every(b => b.dataset.v == null || isNaN(+b.dataset.v))) { c.classList.add('sg'); B.forEach(b => { const t = b.textContent.trim(); if (RTX_SHORT[t]) b.textContent = RTX_SHORT[t]; }); } });
 }
+// 12/3 QA V37: 키보드가 열린 채 '다음'을 누르면 키보드가 먼저 닫히며 버튼이 아래로 내려가 한 번 더 눌러야 했어요
+//  → 입력칸에 커서가 있을 때 '다음'을 누르는 순간 바로 눌린 것으로 처리해요
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest?.('.rtx #next'); if (!b || b.disabled) return;
+  const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+  e.preventDefault(); b.click();
+}, true);

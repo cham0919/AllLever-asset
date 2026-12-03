@@ -70,7 +70,7 @@ function viewBud(){
   html += `<section class="card bhero"><div class="lab">${bs.cur ? '이번 달' : `${m}월`}${bs.R.cal ? '' : `(${perShort(bs.R)})`} 예산 ${won(bs.total)} 중</div>
     <div class="big num">${rem >= 0 ? `${won(rem)} 남았어요` : `<span class="up">${won(-rem)} 넘었어요</span>`}</div>
     <div class="btrack"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${Math.min(bs.okLine / bs.total, 1) * 100}%" data-l="적정선"></b>` : ''}</div>
-    ${bs.cur ? `<div class="bmeta2"><span>오늘까지 적정 <b>${won(bs.okLine)}</b> · 쓴 돈 <b class="${bs.spent > bs.okLine + 1e4 ? 'up' : ''}">${won(bs.spent)}</b>${bs.rows.some(r => r.amt > r.paidAmt) ? ' (예정 포함)' : ''}</span><span>${bs.left}일 남음</span></div>` : ''}${alert}</section>`;
+    ${bs.cur ? `<div class="bmeta2"><span>오늘까지 적정 <b>${won(bs.okLine)}</b> · 쓴 돈 <b class="${bs.spent > bs.okLine + 1e4 ? 'up' : ''}">${won(bs.spent)}</b>${bs.rows.some(r => r.amt > r.paidAmt) ? ' <span style="white-space:nowrap">(예정 포함)</span>' : ''}</span><span style="white-space:nowrap">${bs.left}일 남음</span></div>` : ''}${alert}</section>`;
   // 변동비: 오른쪽에 남은 돈(넘으면 빨간 '넘음'), 넘은 항목부터. 고정비: 냈는지만 체크 목록으로
   const L = S.model.budget[m] || [], ORD = {over: 0, warn: 1, fit: 2, ok: 3};
   const left = (i, a) => a > i.bud ? `<span class="up">${won(a - i.bud)} 넘음</span>` : `${won(i.bud - a)} 남음`;
@@ -247,7 +247,8 @@ function openBudEdit(){
   const fillV = (how, i, R) => fromRep(how, i, R) ? R.repAmt : how === 'last' ? (R.last > 0 ? R.last : null) : how === 'avg' ? budUp(R.avg) : R.pbud;
   const fill = how => { items.forEach((i, x) => { const R = ref[x], v = fillV(how, i, R);
       if (v > 0) ed[x] = {v, rep: fromRep(how, i, R), on: true}; else if (how === 'pbud') ed[x] = {v: null, rep: false, on: false}; }); draw(); };
-  const snap = JSON.stringify(ed.map(e => [e.on, e.v]));   // 처음 값 (뒤로 갈 때 바뀐 게 있으면 물어봐요)
+  const snap = JSON.stringify(ed.map(e => [e.on, e.v])), snap0 = ed.map(e => JSON.stringify([e.on, e.v]));
+  const nChg = () => ed.reduce((a, e, x) => a + (JSON.stringify([e.on, e.v]) !== snap0[x] ? 1 : 0), 0);   // 처음 값 (뒤로 갈 때 바뀐 게 있으면 물어봐요)
   const fillSum = how => items.reduce((a, i, x) => a + (fillV(how, i, ref[x]) || 0), 0);
   const total = () => ed.reduce((a, e) => a + (e.on && e.v > 0 ? e.v : 0), 0);
   let focusX = null;
@@ -271,11 +272,13 @@ function openBudEdit(){
         return `<div class="fgrp"><span>${k}</span><span class="num" data-gs="${k}">${won(sum)}</span></div><div class="frm">` + L.map(i => { const x = items.indexOf(i), e = ed[x], R = ref[x], h = [R.last != null ? `지난달 ${shortAmt(R.last)}` : '', R.avgN >= 2 ? `평균 ${shortAmt(R.avg)}` : ''].filter(Boolean).join(' · ');
           return `<div class="swrap ber-w fwrap"><button class="sdel" aria-label="${esc(i.name)} 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><label class="fr famt bre"><span class="fl"><b>${nm(i.name)}</b>${h ? `<span class="fsub">${esc(h)}</span>` : ''}</span><input class="bin${e.rep ? ' rep' : ''}" data-x="${x}" inputmode="numeric" placeholder="금액" value="${e.v ? fmtWon(e.v) : ''}"></label></div>`; }).join('') + '</div>'; }).join('')}
       ${off.length ? '<button type="button" class="addrow2" id="bdAdd">+ 예산 추가</button>' : ''}
-      <div class="ebar"><div class="t"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true, dirty: () => JSON.stringify(ed.map(e => [e.on, e.v])) !== snap});
+      <div class="ebar"><div class="t" id="bdSum"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true, dirty: () => JSON.stringify(ed.map(e => [e.on, e.v])) !== snap});
     $('#ed').scrollTop = sc;
-    const upd = () => { const t = total(); $('#bdTot').textContent = t ? won(t) : '0원';
+    const sumT = () => { const c = nChg(); $('#bdSum').innerHTML = c ? `<b>${c}개 바뀜</b>` : '바뀐 항목 없음'; };
+    const upd = () => { const t = total(); $('#bdTot').textContent = t ? won(t) : '0원'; fitLine($('#bdTot')); sumT();
       // 고정비·변동비 소계도 함께 바꿔요
       $('#ed').querySelectorAll('[data-gs]').forEach(el => { const k = el.dataset.gs; el.textContent = won(items.reduce((a, i, x) => a + (i.kind === k && ed[x].on && ed[x].v > 0 ? ed[x].v : 0), 0)); }); };
+    sumT(); fitLine($('#bdTot'));
     $('#ed').querySelectorAll('.bin').forEach(inp => bindWon(inp, v => { const x = +inp.dataset.x; ed[x] = {v: Number.isNaN(v) ? NaN : v, rep: false, on: true}; inp.classList.remove('rep'); upd(); }));
     $('#ed').querySelectorAll('.ber-w').forEach(w => { const x = +w.querySelector('.bin').dataset.x; swipeDel(w, () => { ed[x] = {v: null, rep: false, on: false}; draw(); }); });
     if ($('#bdAdd')) $('#bdAdd').onclick = () => {

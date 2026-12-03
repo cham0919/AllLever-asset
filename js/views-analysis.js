@@ -101,8 +101,8 @@ function viewAnalysis(){
 
   <section class="card"><h3>순자산 경로</h3>
     <div class="chart tall"><canvas id="cPath"></canvas></div>
-    <div class="lgd"><span><i style="border-color:var(--accent)"></i>실제</span><span><i style="border-color:var(--accent);border-top-style:dashed"></i>예상</span>
-      <span><i style="border-color:#A0A7B1"></i>계획</span><span id="lgSim" style="display:none"><i style="border-color:var(--repay);border-top-style:dashed"></i>시뮬레이션</span>
+    <div class="lgd"><span><i style="border-color:var(--accent)"></i>실제</span><span id="lgFut"><i style="border-color:var(--accent);border-top-style:dashed"></i>예상</span>
+      <span id="lgPlan"><i style="border-color:#A0A7B1"></i>계획</span><span id="lgSim" style="display:none"><i style="border-color:var(--repay);border-top-style:dashed"></i>시뮬레이션</span>
       <span><i style="border-color:var(--expense);border-top-style:dotted"></i>목표 ${T / 1e8}억</span></div>
     <div class="msin">${MS.map(msRow).join('')}</div>
   </section>
@@ -139,6 +139,9 @@ function viewAnalysis(){
     line('시뮬레이션', lab.map(() => null), css('--repay'), {borderDash: [4, 4], hidden: true}),
     line(`목표 ${T / 1e8}억`, lab.map(() => T), css('--expense'), {borderDash: [2, 4], borderWidth: 1.4}),
   ];
+  // 12/3 QA: 그려지지 않는 선은 범례에서도 빼요(목표를 이미 달성하면 예상선이 없어요)
+  if (!fut.some(v => v != null) && $('#lgFut')) $('#lgFut').style.display = 'none';
+  if (!pl.some(v => v != null) && $('#lgPlan')) $('#lgPlan').style.display = 'none';
   // 아직 닿지 않은 중간 목표: 예상선 위에 점 (흰 원 + 파란 테두리)
   const msPts = lab.map(() => null);
   for (const v of MS){ if (pts.some(x => x.net >= v)) continue; const k = proj.vals.findIndex(x => x >= v); if (k >= 0 && curI + k - startI < N) msPts[curI + k - startI] = v; }

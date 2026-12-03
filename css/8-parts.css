@@ -214,6 +214,19 @@ button.fgrp{padding:8px 0;margin-top:8px;margin-bottom:-2px}button.fgrp:first-ch
 .fr.bre .an{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fr.bre .fsub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btop2 .r>div:first-child{min-width:0;flex:1}
-.btop2 .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btop2 .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}  /* 한 줄 고정. 아주 큰 금액은 fitLine으로 글자를 줄여 숫자가 잘리지 않게 해요 (V14) */
 .btop2 .p{flex:none;white-space:nowrap}
 .nbul{display:block;padding-left:1em;text-indent:-1em}.nbul::before{content:"• "}
+/* 12/3 QA V16·V23·V33: 한 단어만 다음 줄로 떨어지지 않게(글 끝 줄 균형). 은퇴·처음 시작 화면은 자체 CSS가 덮어써서 더 구체적으로 */
+body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q){text-wrap:pretty}
+:root .rtx.rtx[data-p] :is(h1,h2,h3,h4,p,small,span,b,.q){text-wrap:pretty}
+/* 12/3 QA V24: 칩을 고르면 '✓ '가 붙어 칩 폭이 늘고 줄이 바뀌었어요 → 체크는 칩 안쪽 왼쪽 여백에 겹쳐 폭이 그대로 */
+:root .rtx.rtx[data-p] .chips button{position:relative}
+:root .rtx.rtx[data-p] .chips:not(.sg) button.on::before{content:"✓";position:absolute;left:7px;top:50%;transform:translateY(-50%);font-size:.85em}
+:root .rtx.rtx[data-p] .chips:not(.sg) button.on{padding-left:22px;padding-right:10px}
+/* 12/3 QA V35: '빼기' 한 계좌는 흐리게(합계에서 빠진 것이 보이게) */
+:root .rtx.rtx[data-p] .ac.acx > span{opacity:.45}
+/* V17·V18 (12/3 QA): 폰의 아래 제스처 영역·큰 글씨에서도 맨 아래 안내 문장이 떠 있는 버튼에 가리지 않게 여백을 더 둬요 */
+.rtx.rtx.rtx[data-p="result"]:not(.nodock):not(.planning) .wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.rtx.rtx.rtx[data-p="setup"] .body{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.rtx.rtx.rtx[data-p="setup"] .sum2 .sv{word-break:keep-all;text-wrap:balance}  /* V36: 값이 단어 중간·한 단어만 끊기지 않게 */

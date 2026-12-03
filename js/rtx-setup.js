@@ -35,10 +35,13 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const S = Object.assign(NEW(), SAVED && SAVED.st ? JSON.parse(JSON.stringify(SAVED.st)) : {});
   if (SAVED && SAVED.st && !SAVED.st.npsStartSp) S.npsStartSp = Object.assign({}, S.npsStart);   // 예전 저장값: 배우자도 나와 같은 시기였어요
   { const old = S.acc || [], byKey = new Map(old.map((a, i) => [a.key, [a, i]])), map = {};
-    S.acc = APP.acc.map((x, i) => { const s = byKey.get(x.key); if (!s) return {key: x.key, n: x.n, k: x.k, v: x.v};
+    S.acc = APP.acc.map((x, i) => { const s = byKey.get(x.key); if (!s) return {key: x.key, n: x.n, k: x.k, v: x.v, ...(x.p != null ? {bs: x.p} : {})};
       map[s[1]] = i; const a = Object.assign({}, s[0], {key: x.key, n: x.n}); if (S.mode !== 'direct' || a.v == null) a.v = x.v; if (!a.k) a.k = x.k; return a; });
     const re = o => { const n = {}; for (const [k, v] of Object.entries(o || {})) { if (k === 'cash') n.cash = v; else if (map[k] != null) n[map[k]] = v; } return n; };
     S.accHold = re(S.accHold); S.newHold = re(S.newHold); S.saveShare = re(S.saveShare); S.editAcc = S.editNew = null; }
+  // 국민연금 낸 기간: 직접 바꾸지 않았으면 은퇴 나이·출생 연도가 바뀔 때마다 다시 계산해요 (12/3 QA: 은퇴 나이를 바꿔도 그대로였어요)
+  function npsYFix(){ const def = by => Math.max(10, Math.min(40, (S.by.me + S.ra) - by - 27));
+    people().forEach(w => { if (S.by[w] != null && (S.npsY[w] == null || !(S.npsYSet || {})[w])) S.npsY[w] = def(S.by[w]); }); }
   const S0 = JSON.stringify(S);   // 연 때의 입력값(확인 화면에서 바뀌었는지 비교)
   const CA = () => Retire.npsClaimAge(S.by.me || NOW - 40);   // 출생연도별 국민연금 받는 나이
   // 사람마다: 받는 나이, 아직 안 받는 사람(시기를 고를 수 있는 사람), 고른 시기(배우자는 npsStartSp, 예전 저장값은 나와 같게)
@@ -133,14 +136,13 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         if (S.nps === 'know') people().forEach(w => inp('na_' + w, v => S.npsAmt[w] = v)); },
       ok: () => S.nps === 'auto' || (S.nps === 'know' && people().every(w => S.npsAmt[w] != null))},
     npsYears: {
-      html: () => { const def = by => Math.max(10, Math.min(40, (S.by.me + S.ra) - by - 27));
-        people().forEach(w => { if (S.npsY[w] == null) S.npsY[w] = def(S.by[w]); });
+      html: () => { npsYFix();
         const st = w => `<div class="stepper" style="margin-top:${S.couple ? 8 : 36}px"><button type="button" data-dn="${w}" aria-label="1년 줄이기">−</button><b><span id="ny_${w}">${S.npsY[w]}</span><small>년</small></b><button type="button" data-up="${w}" aria-label="1년 늘리기">+</button></div>`;
         return `<h1 class="q">국민연금을 은퇴할 때까지<br>모두 몇 년 내게 되나요?</h1>
         ${people().map(w => `${S.couple ? `<div class="flab">${WHO[w]}</div>` : ''}${st(w)}${npsIncF(w)}`).join('')}
         <p class="hint">지금까지 낸 기간과 은퇴까지 남은 기간을 더한 거예요. 10년보다 적으면 연금으로 받을 수 없어요.${people().some(npsIncNeed) ? ` 평균 월급을 비워 두면 전체 가입자 평균(약 ${NPS_A}만원)으로 계산해요. 국민연금에는 월 41만~659만원까지만 반영돼요.` : ''}</p>`; },
-      bind: () => { ROOT.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { const w = b.dataset.dn; S.npsY[w] = Math.max(0, S.npsY[w] - 1); $('ny_' + w).textContent = S.npsY[w]; });
-        ROOT.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const w = b.dataset.up; S.npsY[w] = Math.min(45, S.npsY[w] + 1); $('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },
+      bind: () => { ROOT.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { const w = b.dataset.dn; S.npsY[w] = Math.max(0, S.npsY[w] - 1); (S.npsYSet = S.npsYSet || {})[w] = true; $('ny_' + w).textContent = S.npsY[w]; });
+        ROOT.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const w = b.dataset.up; S.npsY[w] = Math.min(45, S.npsY[w] + 1); (S.npsYSet = S.npsYSet || {})[w] = true; $('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },
       ok: () => people().every(w => S.npsY[w] != null)},
     npsStart: {
       // 국민연금 받는 시기: 사람마다 따로(이미 받는 나이가 지난 사람은 빼요). 혼자면 큰 선택지, 부부면 사람마다 한 줄 선택(1.0.57 점검)
@@ -188,7 +190,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), need = S.acc.filter(a => !a.k).length;
         const D = S.mode === 'direct';
         return `<h1 class="q">${D ? '은퇴할 때 자산을<br>계좌별로 넣어 주세요' : '이 자산으로<br>계산할게요'}</h1><p class="qs">${D ? '지금 돈 가치로 넣어요. 자산 탭 잔액을 미리 채워 뒀어요. 퇴직금을 받는다면 받을 계좌에 더해 주세요. 모두' : '자산 탭 최근 잔액이에요. 모두'} <b style="color:var(--ink)" id="acTot">${won(tot)}</b>${need ? `. <b style="color:var(--bad)">${need}개</b>는 종류를 골라 주세요.` : '.'}</p>
-        <div class="acc">${S.acc.map((a, i) => `<div class="ac"><span><b>${esc(a.n)}</b>${D ? `<label class="acv"><input id="av${i}" inputmode="numeric" value="${a.v}" aria-label="${esc(a.n)} 은퇴할 때 금액"><em>만원</em></label>` : `<small>${won(a.v)}</small>`}</span><button type="button" data-i="${i}" class="${a.k ? '' : 'need'}">${a.k || '종류 고르기'} ⌄</button></div>
+        <div class="acc">${S.acc.map((a, i) => `<div class="ac${a.k === '빼기' ? ' acx' : ''}"><span><b>${esc(a.n)}</b>${D ? `<label class="acv"><input id="av${i}" inputmode="numeric" value="${a.v}" aria-label="${esc(a.n)} 은퇴할 때 금액"><em>만원</em></label>` : `<small>${won(a.v)}</small>`}</span><button type="button" data-i="${i}" class="${a.k ? '' : 'need'}">${a.k || '종류 고르기'} ⌄</button></div>
           ${openAcc === i ? `<div class="kinds">${KINDS.map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>` : ''}`).join('')}</div>
         <p class="hint">계좌 종류마다 세금이 달라요. 차처럼 꺼내 쓰지 않는 것은 "빼기"를 고르세요.</p>${S.acc.filter(a => a.k === 'ISA').length > (S.couple ? 2 : 1) ? `<p class="hint" style="color:var(--bad)">ISA는 한 사람이 한 계좌만 가질 수 있어요. ISA가 ${S.acc.filter(a => a.k === 'ISA').length}개예요. 다른 종류의 계좌가 아닌지 확인해 주세요.</p>` : ''}`; },
       bind: () => { if (S.mode === 'direct') S.acc.forEach((a, i) => inp('av' + i, v => { a.v = v || 0; $('acTot').textContent = won(S.acc.filter(x => x.k !== '빼기').reduce((t, x) => t + x.v, 0)); }));
@@ -318,7 +320,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         <p class="hint">피부양자는 소득(1년 2,000만원 이하)과 재산 조건이 있어요. 해마다 계산해서 조건에 맞는 해만 반영해요.</p>`,
       bind: () => { on('dp0', () => { S.dependent = 'yes'; render(); }); on('dp1', () => { S.dependent = 'no'; render(); }); }, ok: () => !!S.dependent},
     review: {
-      html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), P = people();
+      html: () => { npsYFix(); const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), P = people();
         const L = [['who', `${S.couple ? '배우자와 함께' : '혼자'} · <b>${S.by.me}년생</b>${S.couple ? `, 배우자 ${S.by.sp}년생` : ''}`],
           ['retire', (ra => S.by.me + ra <= NOW ? `<b>${ra}세</b>에 은퇴했어요 (${S.by.me + ra}년)` : `<b>${ra}세</b>에 은퇴해요 (${S.by.me + ra}년)`)(RTX.load()?.plan?.ra ?? S.ra)],   // 계획 조절에서 바꾼 은퇴 나이
           ['mode', S.mode === 'direct' ? '은퇴할 때 자산을 <b>바로 넣어서</b> 계산' : S.by.me + S.ra <= NOW ? '<b>지금 자산</b>으로 계산' : '지금 자산에서 <b>불려서</b> 계산'],
@@ -340,7 +342,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           ['dependent', S.dependent === 'yes' ? '조건이 맞으면 <b>가족의 피부양자</b>로 계산해요' : '건강보험은 <b>지역가입자</b>로 계산해요']];
         const LAB = {who: '함께 계획', retire: '은퇴 나이', mode: '은퇴할 때 자산', spend: '은퇴 후 생활비', salary: '버는 돈', severance: '퇴직금', nps: '국민연금', npsStart: '받는 나이', work: '은퇴 후 버는 돈', saving: '매년 모으는 돈', acc: '자산', owner: '계좌 명의', pensionSrc: '연금 계좌', basis: '넣은 원금', invest: '수익률·배당률', saveTo: '저축 넣는 곳', house: '집', region: '사는 곳', dependent: '건강보험'};
         return `<h1 class="q">이대로 계산할까요?</h1>
-        <div class="sum sum2">${L.filter(([k]) => flow().includes(k)).map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span class="sl">${LAB[k] || ''}</span><span class="sv">${t}</span><i aria-hidden="true">›</i></button>`).join('')}</div>
+        <div class="sum sum2">${L.filter(([k]) => flow().includes(k)).map(([k, t]) => `<button type="button" class="sline" data-go="${k}"><span class="sl">${LAB[k] || ''}</span><span class="sv">${String(t).replace(/ \(([^()<]{1,14})\)/g, '&nbsp;($1)')}</span><i aria-hidden="true">›</i></button>`).join('')}</div>
         ${asmHtml()}`; },
       bind: () => { asmBind(); ROOT.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { back2review = true; S.ptab = 'me'; cur = flow().indexOf(b.dataset.go); render(); ROOT.scrollTo(0, 0); }); },
       ok: () => true, next: '계산하기'}

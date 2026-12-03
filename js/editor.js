@@ -214,7 +214,7 @@ function editAssetMonth(m, bigSel){
     <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">${S.meta.source === 'google' ? '시트에 저장' : '저장'}</button></div>`, {tall: true, dirty: Object.assign(() => changed() > 0, {discard: () => { editAssetMonth.state = null; }})});
   const upd = () => { const n = net(), d = pv.has ? n - pv.net : null;
     $('#ed').querySelectorAll('[data-sum]').forEach(e => { const s = its.filter(a => a.mid === e.dataset.sum).reduce((t, a) => t + (V.get(a) || 0), 0); e.textContent = s ? money(s) : ''; });
-    $('#aNet').textContent = money(n); if ($('#aDiff')) $('#aDiff').innerHTML = d == null ? '-' : `<span class="${dir(d)}">${signed(d)}</span>`;
+    $('#aNet').textContent = money(n); fitLine($('#aNet')); if ($('#aDiff')) $('#aDiff').innerHTML = d == null ? '-' : `<span class="${dir(d)}">${signed(d)}</span>`;
     const c = changed(), left = list.filter(a => !isHidA(y, a) && V.get(a) == null && (pv.has ? pv.val(a) : 0)).length;
     $('#fSum').innerHTML = c || left ? `${left ? `${left}개 비어 있음` : ''}<b>${c ? `${c}개 바뀜` : ''}</b>` : ''; };
   $('#ed').querySelectorAll('.fr[data-k]').forEach(r => {

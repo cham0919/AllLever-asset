@@ -345,3 +345,8 @@ function donut(id, labels, data, colors){
 const monthLabels = () => Array.from({length:12}, (_,i)=>(i+1)+'월');
 const scaleWon = (extra={}) => ({grid:{color:css('--line')}, border:{display:false}, ticks:{callback:axisWon, maxTicksLimit:6}, ...extra});
 const scaleX = {grid:{display:false}, border:{display:false}, ticks:{maxRotation:0, autoSkip:false, callback:(v,i)=>i+1}};
+
+// 한 줄 고정 숫자가 칸보다 길면 글자 크기를 줄여 끝까지 보이게 해요(최소 15px, 그래도 길면 말줄임) (12/3 QA V14)
+function fitLine(el, min = 15, again = true){ if (!el) return; if (again) requestAnimationFrame(() => fitLine(el, min, false));   // 화면에 붙은 뒤 한 번 더 재요
+  el.style.fontSize = ''; let f = parseFloat(getComputedStyle(el).fontSize) || 0;
+  while (f > min && el.scrollWidth > el.clientWidth + 1){ f -= 1; el.style.fontSize = f + 'px'; } }

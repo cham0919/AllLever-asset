@@ -7,6 +7,7 @@
 .sum3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
 .sum3>div{font-size:12px;color:var(--sub)}.sum3 b{display:block;font-size:16px;margin-top:2px}
 .inc{color:var(--income)!important}.exp{color:var(--expense)!important}.sav{color:var(--saving)!important}
+.sum3 b.exp{color:var(--ink)!important}  /* 달력 위 카드 지출은 홈 카드처럼 기본 글자색 (V5) */
 .calcard{padding:10px 6px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
 .cal .w{font-size:11px;color:var(--sub);padding:2px 0 6px}.cal .w.sun{color:var(--expense)}.cal .w.sat{color:var(--income)}

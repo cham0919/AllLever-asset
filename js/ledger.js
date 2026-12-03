@@ -115,7 +115,7 @@ const txAttr = t => t._y ? ` data-ty="${t._y}" data-tm="${t._m}"` : '';
 function txRowHtml(t, ed){
   const inc = t.kind === '수입', sav = t.kind === '저축';
   return `<div class="row${ed ? ' tap' : ''}" ${ed ? `data-tx="${esc(t.id)}"${txAttr(t)} role="button" tabindex="0"` : ''}><i class="kdot" style="background:${KIND_DOT[t.kind] || 'var(--faint)'}"></i>
-    <div class="n">${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}${t.id.startsWith('R') ? '<span class="rep">반복</span>' : ''}<small>${nm(t.name)}${t.sub ? ' › ' + esc(t.sub) : ''}${t.pay ? ' · ' + esc(t.pay) : ''}</small></div>
+    <div class="n">${esc(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name))}${t.id.startsWith('R') ? '<span class="rep">반복</span>' : ''}<small>${!(t.memo && t.memo !== '반복') && !t.sub ? esc(t.pay || t.kind) : `${nm(t.name)}${t.sub ? ' › ' + esc(t.sub) : ''}${t.pay ? ' · ' + esc(t.pay) : ''}`}</small></div>
     <div class="a num${inc ? ' inc' : sav ? ' sav' : ''}">${inc ? '+' : ''}${fmtWon(t.amt)}</div></div>`;
 }
 function viewCal(){
@@ -136,7 +136,7 @@ function viewCal(){
     ${dayT.map(t => txRowHtml(t, canEdit(t._y))).join('') || '<p class="note" style="margin:6px 0">거래 없음</p>'}
   </section>
   ${ed ? `<div class="ltools"><button data-act="addRep">+ 반복 거래 추가</button><button data-act="cats">분류 관리</button></div>
-  <button class="fab" data-act="addTx" aria-label="거래 추가">+</button><div style="height:64px"></div>` : `<p class="note" style="text-align:center">${esc(editNote(y))}</p>`}`;
+  <button class="fab" data-act="addTx" aria-label="거래 추가">+</button><div style="height:96px"></div>` : `<p class="note" style="text-align:center">${esc(editNote(y))}</p>`}`;
   $('#view').querySelectorAll('[data-day]').forEach(el => el.onclick = () => { const [sy, sm, sd] = el.dataset.day.split('-').map(Number); S.sel = {y: sy, m: sm, d: sd}; render(); });
   calFit();
 }

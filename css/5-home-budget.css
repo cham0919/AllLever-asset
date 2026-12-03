@@ -98,7 +98,7 @@
 body.tab-settings .setpage{display:block}body.tab-settings #view{display:none}
 body:not(.onboarding) #setBtn{display:none}
 .setpage .shd{font-size:13px;color:var(--sub);font-weight:600;margin:22px 20px 8px}
-.setpage .spage[data-page="main"] .shd:first-child{margin-top:6px}
+.setpage .spage[data-page="main"] > .shd:first-child{margin-top:6px}   /* 12/3 V1: 안쪽 묶음(앱 전용·목표) 첫 제목에는 걸리지 않게 */
 .setpage .slist{border-radius:0;box-shadow:none;margin:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .setpage .srow{padding:0 20px;min-height:54px;font-size:16px;position:relative}
 .setpage .srow + .srow{border-top:0}

@@ -50,7 +50,7 @@ function rtxResultOpen(replace){
   <p class="fine">현재 물가 기준 · 집 제외${B.guesses.length ? ` · 추정 포함(${B.guesses.join(', ')})` : ''}</p></details>
 </section>
 <section class="card">
-  <div class="h2"><h2>나이별 자산</h2><small>집 제외</small></div>
+  <div class="h2"><h2>나이별 자산</h2><small>집 제외 · 그해 말 기준</small></div>
   <svg class="ch" id="ach" viewBox="0 0 320 190" role="img" aria-label="나이별 자산 그래프"></svg>
   <div class="lgd"><span><i style="background:var(--c-stock)"></i>주식</span><span><i style="background:var(--c-pen)"></i>연금계좌</span><span><i style="background:var(--c-cash)"></i>ISA·현금</span><span id="lgdSaved" hidden><i class="ln"></i>지금 계획</span></div>
   <input class="rng" id="age" type="range" max="100" step="1" aria-label="나이 고르기">

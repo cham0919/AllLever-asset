@@ -239,7 +239,26 @@ async function flushQueue(interactive){
           }
         }
       } else if (op.t === 'addB'){
-        for (const m of op.months){
+        // 12/3 QA: 달마다 읽기·칸 넣기·쓰기를 따로 해서(12달 × 4~5번) 새 항목 저장이 1분 넘게 걸렸어요 → 새 양식은 한 번에 읽고, 칸 넣기·쓰기를 묶어요
+        const Vs = await readRanges(op.fileId, op.months.map(m => `${qs(m + '월')}!A1:X400`), tok), reqs = [], raw = [], fx = [], rest = [];
+        for (let i = 0; i < op.months.length; i++){
+          const m = op.months[i], title = m + '월', V = Vs[i] || [], L = locateBudget(V);
+          if (!L) throw new Error(`${title} 시트에서 '구분' 머리글을 찾지 못했어요`);
+          if (L.rows.some(r => r.kind === op.kind && r.name === op.name)) continue;
+          const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = ledgerCols(V, h);
+          if (C.tx < 0){ rest.push(m); continue; }
+          const sid = await sheetIdOf(op.fileId, title, tok); if (sid == null) throw new Error(`'${title}' 시트를 찾지 못했어요`);
+          const g = (r0, r1) => ({sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: 0, endColumnIndex: leftW(C)}), r = L.ins;
+          reqs.push({insertRange: {range: g(r - 1, r), shiftDimension: 'ROWS'}});
+          if (r - 1 >= 1) for (const pasteType of ['PASTE_FORMAT', 'PASTE_DATA_VALIDATION']) reqs.push({copyPaste: {source: g(r - 2, r - 1), destination: g(r - 1, r), pasteType}});
+          raw.push({range: `${qs(title)}!A${r}:B${r}`, values: [[op.kind, op.name]]});
+          const c = k => colL(C.tx + k), r0 = C.txH + 2, r1 = C.txEnd != null ? C.txEnd + 1 : 2100;   // 거래 합계 수식 (거래 내역 끝 '▲' 행까지)
+          fx.push({range: `${qs(title)}!C${r}`, values: [[`=SUMIFS($${c(4)}$${r0}:$${c(4)}$${r1},$${c(1)}$${r0}:$${c(1)}$${r1},A${r},$${c(2)}$${r0}:$${c(2)}$${r1},B${r})`]]});
+        }
+        if (reqs.length) await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${op.fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requests: reqs})}, tok);
+        if (raw.length) await writeCells(op.fileId, raw, tok);   // 이름은 글자 그대로(RAW)
+        if (fx.length) await writeCells(op.fileId, fx, tok, 'USER_ENTERED');
+        for (const m of rest){   // 이전 양식(거래 내역 칸 없음): 예전처럼 한 달씩
           const title = m + '월', [V] = await readRanges(op.fileId, [`${qs(title)}!A1:X400`], tok), L = locateBudget(V);
           if (!L) throw new Error(`${title} 시트에서 '구분' 머리글을 찾지 못했어요`);
           if (L.rows.some(r => r.kind === op.kind && r.name === op.name)) continue;
@@ -460,7 +479,7 @@ function openPending(){
     $('#edX').onclick = () => { closeEd(); if (S.dropped){ S.dropped = false; syncGoogle(true); } };
     $('#pqRetry').onclick = () => { closeEd(); flushQueue(true); };
     $('#ed').querySelectorAll('.pq-drop').forEach(b => b.onclick = async () => {
-      const i = +b.dataset.i, o = S.queue[i]; if (!o || !(await ask('앱 화면은 시트 내용으로 다시 맞춰요.', {title: `'${opLabel(o)}' 입력을 삭제할까요?`, ok: '삭제', danger: true})) || S.queue[i] !== o) return;
+      const i = +b.dataset.i, o = S.queue[i]; if (!o || !(await ask('앱 화면은 시트 내용으로 다시 맞춰요.', {title: `'${opLabel(o)}' 입력을 삭제할까요?`, ok: '삭제'})) || S.queue[i] !== o) return;
       S.queue.splice(i, 1); saveQueue(); S.dropped = true; updateStatus(); draw();
     });
   };

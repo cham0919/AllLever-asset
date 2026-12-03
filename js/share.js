@@ -9,6 +9,8 @@
      상대가 연결하면 'j.<표시>'를 남겨 "연결됨"을 알 수 있어요. 메일 주소는 시트·ID에 남기지 않아요.
    - 일회용 초대 링크: 초대할 때마다 코드(c)를 만들어 'i.<코드>' = 초대받은 사람 표시로 시트에 적어 둬요.
      연결할 때 코드가 있고 내 표시와 같아야 연결하고, 연결하면 지워요. 다시 보내기·그만두기 때 예전 코드도 지워요. */
+// '가계부_2027 (2)'처럼 이름 뒤 괄호 번호가 혼자 다음 줄로 떨어지지 않게 앞 칸을 붙여요 (V28)
+const nbP = n => String(n).replace(/ \(/g, '\u00a0(');
 const JOIN_URL = 'https://alllever.app/join';
 const FILE_ID = /^[\w-]{10,200}$/;
 const shareIds = s => { const m = /[#?&]f=([\w,-]+)/.exec(String(s || '')) || /^([\w-]{10,200}(?:,[\w-]{10,200})*)$/.exec(String(s || '').trim());
@@ -90,20 +92,20 @@ function shPaint(){
   if (sh.step === 'list'){
     $('#shMe').innerHTML = S.guser ? `${esc(myName)} <small>${esc(S.guser)}</small>` : '<small>구글 계정 연결 안 됨</small>';
     $('#shMates').innerHTML = sh.mates.length ? sh.mates.map(m => `<div>${esc(names[m.tag] || m.email.split('@')[0])} <small>${esc(m.email)}</small><small class="st" style="display:block">${!m.own?.length || joined[m.tag] ? '연결됨' : '초대함'}</small></div>`).join('') : '<small>없음</small>';
-    $('#shSheets').textContent = files.length ? files.map(f => f.name).join(' · ') : '없음';
+    $('#shSheets').textContent = files.length ? files.map(f => nbP(f.name)).join(' · ') : '없음';
     const joinedSide = files.some(f => isJoinedFile(f.id));
     $('#shInvite').hidden = !!sh.mates.length; $('#shStop').hidden = !sh.mates.length; $('#shResend').hidden = !sh.mates.length || joinedSide;
     // 개인 시트: 공유 중일 때만 (personal.js)
     const pf = S.gfiles.filter(f => f.kind === 'p' && !f.gone).sort((a, z) => (z.year || 0) - (a.year || 0));
     $('#shPRow').hidden = $('#shPLine').hidden = !sh.mates.length && !pf.length;
-    $('#shP').innerHTML = pf.length ? esc(pf.map(f => f.name).join(' · ')) : '<span class="lk">만들기 ›</span>';
+    $('#shP').innerHTML = pf.length ? esc(pf.map(f => nbP(f.name)).join(' · ')) : '<span class="lk">만들기 ›</span>';
   }
   if (sh.step === 'form'){
     $('#shPick').innerHTML = files.map(f => { const on = sh.pick[f.id] !== false; return `<button type="button" class="pli${on ? ' on' : ''}" data-id="${esc(f.id)}" aria-pressed="${on}" aria-label="${esc(f.name)} ${on ? '빼기' : '넣기'}"><span>${esc(f.name)}</span><i>✓</i></button>`; }).join('');
   }
   if (sh.step === 'confirm'){
     $('#shCEmail').textContent = sh.email;
-    $('#shCSheets').textContent = files.filter(f => sh.pick[f.id] !== false).map(f => f.name).join(' · ');
+    $('#shCSheets').textContent = files.filter(f => sh.pick[f.id] !== false).map(f => nbP(f.name)).join(' · ');
   }
 }
 $('#shMeRow').onclick = async () => {

@@ -46,7 +46,7 @@ function viewAsset(){
       return `<div class="agp"><div class="agh2"><span>${big}</span><b class="num">${money(tot)}</b></div>
       ${mids.map(([md,k])=>{
         const sub = its.filter(a=>a.mid===md), st = sub.reduce((s,a)=>s+c.val(a),0), sp = sub.reduce((s,a)=>s+(p.val?p.val(a):0),0);
-        return `<button class="amid" data-big="${esc(big)}" data-mid="${esc(md)}"><i class="dot" style="background:${big==='부채'?'var(--expense)':PALETTE[k%PALETTE.length]}"></i><span class="n">${esc(md)}</span>
+        return `<button class="amid" data-big="${esc(big)}" data-mid="${esc(md)}"><i class="dot" style="background:${big==='부채'?'var(--expense)':midCol(big,md)}"></i><span class="n">${esc(md)}</span>
           <span class="v num">${money(st)}${A.prevOk&&st!==sp?`<span class="d ${dir(st-sp)}">${signed(st-sp)}</span>`:''}</span><span class="chev">›</span></button>`;
       }).join('')}</div>`;
     }).join('')}
@@ -85,6 +85,9 @@ function emptyMonth(m, what){
 }
 // 자산: 이번 달 데이터가 없을 때만 — 전월 불러오기 · 신규 입력하기
 const assetBtns = m => `<div class="ebtnrow abtns"><button class="btn ghost" data-act="prevAsset">전월 불러오기</button><button class="btn" data-act="editAsset">신규 입력하기</button></div>`;
+
+// 중분류 색: '항목별 자산' 점과 '자산 구성 변화' 막대가 같은 색이 되게 유동·비유동을 이어서 번호를 매겨요 (V13)
+function midCol(big, md){ const i = ['유동자산','비유동자산'].flatMap(b=>midsOf(b).map(m=>b+'\u0001'+m)).indexOf(big+'\u0001'+md); return PALETTE[Math.max(0,i)%PALETTE.length]; }
 
 /* ───────── 자산: 중분류 상세 (항목별 자산에서 중분류를 누르면) ─────────
    그래프는 화면이 다시 그려져도(동기화) 사라지지 않게 그림(SVG)으로 그려요. */

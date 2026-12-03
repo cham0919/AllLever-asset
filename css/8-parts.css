@@ -216,3 +216,4 @@ button.fgrp{padding:8px 0;margin-top:8px;margin-bottom:-2px}button.fgrp:first-ch
 .btop2 .r>div:first-child{min-width:0;flex:1}
 .btop2 .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btop2 .p{flex:none;white-space:nowrap}
+.nbul{display:block;padding-left:1em;text-indent:-1em}.nbul::before{content:"• "}

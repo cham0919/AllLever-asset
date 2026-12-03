@@ -54,7 +54,9 @@ function applyOp(years, op){
   else if (op.t === 'reps'){ const R = Y.reps = Y.reps || {};   // src가 있으면 그쪽(공유/개인) 반복 거래만 바꿔요
     R[op.m] = op.src ? [...(R[op.m] || []).filter(r => (isP(r.name) ? 'p' : 's') !== op.src), ...op.reps.map(r => ({...r}))] : op.reps.map(r => ({...r})); }
   else if (op.t === 'renB') for (const m of op.months){ const it = findBudget(Y, m, op.kind, op.name, 0); if (it) it.name = op.to;
-    for (const t of Y.tx?.[m] || []) if (t.kind === op.kind && t.name === op.name) t.name = op.to;
+    // 반복 거래 ID는 이름으로 만들어서, 이름을 바꾸면 이미 넣은 반복 거래 ID도 새 이름 기준으로 바꿔요 (안 바꾸면 applyReps가 한 번 더 넣음)
+    const ren = new Map(); for (const r of Y.reps?.[m] || []) if (r.kind === op.kind && r.name === op.name) ren.set(repId(r), repId({...r, name: op.to}));
+    for (const t of Y.tx?.[m] || []) if (t.kind === op.kind && t.name === op.name){ t.name = op.to; if (ren.has(t.id)) t.id = ren.get(t.id); }
     for (const r of Y.reps?.[m] || []) if (r.kind === op.kind && r.name === op.name) r.name = op.to; }
   else if (op.t === 'delB') for (const m of op.months){ const L = Y.budget[m] || [], i = L.findIndex(x => x.kind === op.kind && x.name === op.name); if (i >= 0) L.splice(i, 1);
     if (Y.reps?.[m]) Y.reps[m] = Y.reps[m].filter(r => !(r.kind === op.kind && r.name === op.name)); }
@@ -182,6 +184,7 @@ async function writeCells(fileId, data, tok, input = 'RAW'){
 }
 
 let flushing = false;
+let flushRetryT = null;
 async function flushQueue(interactive){
   if (flushing || !S.queue.length) return;
   if (typeof upLock !== 'undefined' && upLock.size) return;   // 시트를 새 양식으로 옮기는 중이면 끝난 뒤에 저장해요 (sheetup.js)
@@ -189,7 +192,7 @@ async function flushQueue(interactive){
   flushing = true; updateStatus();
   let saved = 0, curFile = null, curOps = [], again = false;
   try {
-    let tok; try { tok = await gToken(interactive, 'sync'); } catch(e){ if (interactive) toast(e.message); return; }
+    let tok; try { tok = await gToken(interactive, 'sync'); } catch(e){ if (interactive) toast(uerr(e)); return; }
     if (!tok){ if (interactive) toast('로그인이 필요해요. 새로고침 버튼을 눌러 주세요'); return; }
     for (const o of S.queue){   // 지난번 실패 표시는 지우고 다시 판단해요
       delete o.err; const f = S.gfiles.find(g => g.id === o.fileId);
@@ -219,8 +222,11 @@ async function flushQueue(interactive){
           const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = ledgerCols(V, h);
           if (op.t === 'renB'){
             const data = [{range: `${qs(title)}!B${hit.row}`, values: [[op.to]]}];
-            if (C.tx >= 0){ const T = readTx(V, C.txH, C.tx, m); for (const t of T) if (t.kind === op.kind && t.name === op.name) data.push({range: `${qs(title)}!${colL(C.tx + 2)}${t.row}`, values: [[op.to]]}); }
-            if (C.rep >= 0){ const P = readReps(V, C.repH, C.rep, C.repEnd); for (const r of P) if (r.kind === op.kind && r.name === op.name) data.push({range: `${qs(title)}!${colL(C.rep + 2)}${r.row}`, values: [[op.to]]}); }
+            const P = C.rep >= 0 ? readReps(V, C.repH, C.rep, C.repEnd) : [], ren = new Map();
+            for (const r of P) if (r.kind === op.kind && r.name === op.name) ren.set(repId(r), repId({...r, name: op.to}));   // 반복 거래 ID도 새 이름으로
+            if (C.tx >= 0){ const T = readTx(V, C.txH, C.tx, m); for (const t of T) if (t.kind === op.kind && t.name === op.name){ data.push({range: `${qs(title)}!${colL(C.tx + 2)}${t.row}`, values: [[op.to]]});
+              if (ren.has(t.id)) data.push({range: `${qs(title)}!${colL(C.tx + 7)}${t.row}`, values: [[ren.get(t.id)]]}); } }
+            for (const r of P) if (r.kind === op.kind && r.name === op.name) data.push({range: `${qs(title)}!${colL(C.rep + 2)}${r.row}`, values: [[op.to]]});
             await writeCells(op.fileId, data, tok);
           } else {
             if (C.tx >= 0 && readTx(V, C.txH, C.tx, m).some(t => !t.skip && t.kind === op.kind && t.name === op.name)) continue;   // 그새 거래가 생겼으면 남겨요
@@ -275,7 +281,7 @@ async function flushQueue(interactive){
       }
       } catch(e){   // 이 입력만 실패로 표시하고 다음 입력은 계속 (연결·권한·로그인 문제는 아래에서 한꺼번에) (12/2)
         if (e instanceof TypeError || e.auth || e.status === 403 || e.status === 404) throw e;
-        op.err = e.message || '저장하지 못했어요'; continue;
+        op.err = uerr(e); if (e.busy){ clearTimeout(flushRetryT); flushRetryT = setTimeout(() => flushQueue(false), 60000); } continue;
       }
       S.queue = S.queue.filter(o => o !== op); saveQueue(); saved++;
     }
@@ -299,8 +305,13 @@ async function flushQueue(interactive){
         if (op.t === 'tx'){ const i = tx.findIndex(t => t.id === op.tx.id);
           if (op.act === 'del'){ if (i >= 0) tx.splice(i, 1); } else if (i >= 0) tx[i] = {...op.tx}; else tx.push({...op.tx}); }
         else if (op.t === 'reps') reps = op.reps;
-        else { const hit = L.rows.filter(r => r.kind === op.kind && r.name === op.name)[0];
-          if (!hit){ op.err = '시트에서 항목을 찾지 못했어요'; continue; }
+        else { let hit = L.rows.filter(r => r.kind === op.kind && r.name === op.name)[0];
+          if (!hit){   // 그 뒤에 이름을 바꿨으면 새 이름 줄에, 항목을 지웠으면 이 입력은 필요 없어서 조용히 빼요 (12/3 QA: 영원히 실패하던 문제)
+            const cur = S.yAll?.[op.y]?.budget?.[op.m] || [];
+            const to = cur.some(i => i.kind === op.kind && i.name === op.name) ? null : [...S.queue].reverse().find(o => o.t === 'renB' && o.y === op.y && o.kind === op.kind && o.name === op.name)?.to;
+            if (to) hit = L.rows.filter(r => r.kind === op.kind && r.name === to)[0];
+            if (!hit && !cur.some(i => i.kind === op.kind && i.name === (to || op.name))) continue;
+            if (!hit){ op.err = '시트에서 항목을 찾지 못했어요'; continue; } }
           data.push({range: `${qs(title)}!${colL(C.sub)}${hit.row}`, values: [[op.subs.join(', ')]]});
           if (C.bud >= 0) data.push({range: `${qs(title)}!${colL(C.bud)}${hit.row}`, values: [[op.bud ?? '']]}); }
       }
@@ -392,8 +403,10 @@ async function flushQueue(interactive){
       again = S.queue.some(o => o.fileId !== curFile);
     } else {
       // 연결 문제가 아니면 그 입력에 이유를 남겨요(저장 대기 목록에 빨간 글씨). 예전에는 이유 없이 '저장 대기 중'으로만 남았어요 (12/2)
-      if (!(e instanceof TypeError) && !e.auth) for (const o of curOps) if (S.queue.includes(o)) o.err = e.message || '저장하지 못했어요';
-      if (interactive) toast(e instanceof TypeError ? '연결이 불안정해 저장을 미뤘어요. 연결되면 다시 저장할게요' : '저장하지 못했어요: ' + e.message);
+      // 구글 요청 한도·서버 문제(busy)는 잠시 뒤 저절로 다시 저장해요(1분 뒤). 저장 대기 목록엔 이유만 보여 줘요
+      if (!(e instanceof TypeError) && !e.auth) for (const o of curOps) if (S.queue.includes(o)) o.err = uerr(e);
+      if (e.busy){ clearTimeout(flushRetryT); flushRetryT = setTimeout(() => flushQueue(false), 60000); }
+      if (interactive) toast(e instanceof TypeError ? '연결이 불안정해 저장을 미뤘어요. 연결되면 다시 저장할게요' : e.busy ? e.message : '저장하지 못했어요: ' + uerr(e));
     }
   } finally { flushing = false; saveQueue(); render(); if (again) setTimeout(() => flushQueue(false), 0); }
 }

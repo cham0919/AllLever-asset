@@ -23,6 +23,7 @@ function cagr(pts, fn){
 // 홈 위쪽: 이번 달 가계부 (매일 보는 것) — 올해 파일이 있으면 이번 달, 없으면 보고 있는 해의 마지막 기록 달
 function homeLedgerPos(){
   const now = new Date(), cy = now.getFullYear();
+  if (S.meta?.source === 'demo'){ const ys = yearsList().filter(y => S.years[y]); for (const y of ys.sort((a, b) => b - a)){ let m = 12; while (m > 1 && !pMonth(m, y).has) m--; if (pMonth(m, y).has) return {y, m, cur: false}; } }   // 12/3 QA: 예시는 기록이 있는 마지막 달(다른 탭과 같게)
   if (S.years?.[cy]){ const c = perCur(); return S.years[c.y] ? {y: c.y, m: c.m, cur: true} : {y: cy, m: now.getMonth() + 1, cur: true}; }   // 한 달 기준을 쓰면 오늘이 들어간 기간
   const y = S.year; if (!y) return null; let m = 12; while (m > 1 && !pMonth(m, y).has) m--; return {y, m, cur: false};
 }

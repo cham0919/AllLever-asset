@@ -33,7 +33,7 @@ let page = cut(gen, '<div class="rep">', '<div class="dim" id="dim"></div>');
 page = R(page, [
   ['<small>부부 · 지금 ${D.nowAge}세 · ${D.R}세 은퇴 · 2026년 세법 기준</small>', '<small>${X.couple ? \'부부\' : \'혼자\'} · ${X.retired ? `지금 ${D.nowAge}세` : `${X.direct ? \'\' : `지금 ${D.nowAge}세 · `}${D.R}세 은퇴`} · ${Retire.BASE_YEAR}년 세법 기준</small>'],
   ['<small>연금저축·IRP에 남아요 · 세금 내기 전</small>', '<small>세금 내기 전</small>'],
-  ['집 두 채 ${fmt(D.house)}은 꺼내 쓰지 않아요. 월세와 집 세금·건보료만 계산에 넣었어요.', '${D.house > 0 ? `자산 탭의 집 ${fmt(D.house)}은 꺼내 쓰지 않아요. ${X.rentM > 0 ? \'월세와 \' : \'\'}집 세금·건보료만 계산에 넣었어요.` : \'\'}'],
+  ['집 두 채 ${fmt(D.house)}은 꺼내 쓰지 않아요. 월세와 집 세금·건보료만 계산에 넣었어요.', '${D.house > 0 ? `집(시세 ${fmt(D.house)})은 꺼내 쓰지 않아요. ${X.rentM > 0 ? \'월세와 \' : \'\'}집 세금·건보료만 계산에 넣었어요.` : \'\'}'],
   ['연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. 세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>', '${D.left100[1] >= 1e4 ? \'연금저축·IRP는 1년에 1,500만원 한도 안에서 천천히 꺼내서 마지막까지 남아요. \' : \'\'}세금을 내기 전 금액이라, 한꺼번에 찾으면 세금이 붙어요.<br>'],
   ['<button type="button" class="card go">', '<button type="button" class="card go" id="rpGo">'],
   ['${D.infl * 100}%', '${Math.round(D.infl * 1000) / 10}%'],
@@ -48,7 +48,7 @@ js = js.replace(/localStorage\.getItem\('rtMode'\) \|\| 'play'/, "'play'").repla
 js = js.split('document.getElementById(').join('$id(').split('document.querySelectorAll(').join('ROOT.querySelectorAll(').split('document.querySelector(').join('ROOT.querySelector(')
   .split('document.addEventListener(').join('ROOT.addEventListener(').replace(/^(\s*)addEventListener\('scroll'/gm, "$1ROOT.addEventListener('scroll'");
 if (/document\.|^\s*addEventListener\('scroll'/m.test(js)) throw new Error('문서 전체를 쓰는 코드가 남았어요');
-const out = `// 은퇴 설계: 레포트(11/29 시안). 생성 파일: node tools/retire/app/make-report.js
+let out = `// 은퇴 설계: 레포트(11/29 시안). 생성 파일: node tools/retire/app/make-report.js
 // 시안 tools/retire/mockups/gen-report.js·client.js를 앱에서 바로 계산하게 옮기고, 예시 부부 기준 문장은 입력에 맞게 바꿨어요.
 'use strict';
 RTX.report = true;
@@ -75,5 +75,14 @@ const FLOWS = F;
 ${js}
 }
 `;
+// 앱에서 직접 다듬은 문구(12/1~12/2)를 생성기에도 남겨요 (다시 만들 때 사라지지 않게)
+out = R(out, [
+  ["'연금저축·IRP 900만원을 먼저 채우고, '", "'연금저축·IRP에 먼저(한 해 900만원 한도) 넣고, '"],
+  ['<small>연금저축·IRP에 넣어 돌려받은 돈</small>', '<small>연금저축·IRP에 넣어 돌려받은&nbsp;돈</small>'],
+  // 12/3 QA: 주식 줄은 모든 주식(해외·국내·국내상장 해외ETF)의 매도·배당 합이라 국내주식만 있어도 '해외주식'으로 보였어요 → 이름을 맞추고 국내 카드 추가
+  ["['해외주식', 'var(--c-stock)', span(s => s.src.div + s.src.sell)]", "[has('국내') ? '주식' : '해외주식', 'var(--c-stock)', span(s => s.src.div + s.src.sell)]"],
+  ["  if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'),", "  if (has('국내')) cards.push(['var(--c-stock)', has('국내주식') ? '국내주식' : '국내상장 해외ETF', '모자라는 만큼 팔기', `${has('국내주식') ? '국내 상장 주식은 대주주가 아니면 팔아도 양도세가 없어요. ' : ''}${has('국내상장') ? '국내상장 해외ETF는 판 이익에 15.4%가 붙어요. ' : ''}해외주식을 먼저 쓰고 그다음에 꺼내요.`, '', '']);\n  if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'),"],
+  ["'현금', '해외주식', '배당',", "'현금', '해외주식', '국내', '배당',"],
+]);
 fs.writeFileSync(path.join(__dirname, '../../../js/rtx-report.js'), out);
 console.log('js/rtx-report.js', out.split('\n').length, '줄');

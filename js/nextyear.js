@@ -219,7 +219,7 @@ function nyCalCard(y, m){
 // 카드의 '만들기': 6시간 기다리지 않고 바로 만들어요(내 다른 기기가 이미 만든 시트가 있으면 그 시트를 연결)
 async function nyMakeNow(y){
   if (nyBusy) return toast('시트를 만드는 중이에요');
-  let tok; try { tok = await gToken(true); } catch(e){ return toast(e.message); }
+  let tok; try { tok = await gToken(true); } catch(e){ return toast(uerr(e)); }
   if (!tok) return;
   const t = LS.get('nyTry', {}) || {}; delete t[y]; LS.set('nyTry', t);
   busy(`${y}년 시트를 만드는 중이에요`);

@@ -88,15 +88,25 @@ async function gToken(interactive, pending){
 // 구글 요청 대기 시간 제한(12/2): 응답이 멈추면 저장·동기화가 앱을 끌 때까지 같이 멈췄어요.
 // 읽기 30초 · 파일 내려받기 90초 · 쓰기 60초가 지나면 연결 오류(TypeError)로 보고 '저장 대기'에 남겨 다시 시도해요.
 const G_TIMEOUT = (url, opt) => /\/export\?|[?&]alt=media/.test(url) ? 90e3 : (opt.method && opt.method !== 'GET') ? 60e3 : 30e3;
+// 구글 요청 한도(429)에 걸리면 잠깐 기다렸다 다시 보내요 (2·4·8·16초 + 흔들기, Retry-After가 있으면 그만큼). 429는 처리 안 된 요청이라 다시 보내도 안전해요 (12/3 QA S2-2)
+const G_RETRY = [2000, 4000, 8000, 16000];
 async function gFetch(url, opt = {}, tok){
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), G_TIMEOUT(url, opt));   // 본문 받기까지 포함해요(타이머는 안 지워도 끝난 요청엔 영향 없어요)
-  if (opt.signal) opt.signal.addEventListener('abort', () => ac.abort(), {once: true});
-  let r; try { r = await fetch(url, {...opt, signal: ac.signal, headers: {...(opt.headers || {}), Authorization: 'Bearer ' + tok}}); }
-  catch(e){ clearTimeout(t); if (e?.name === 'AbortError') throw new TypeError('구글 응답이 늦어요'); throw e; }
+  let r;
+  for (let k = 0; ; k++){
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), G_TIMEOUT(url, opt));   // 본문 받기까지 포함해요(타이머는 안 지워도 끝난 요청엔 영향 없어요)
+    if (opt.signal) opt.signal.addEventListener('abort', () => ac.abort(), {once: true});
+    try { r = await fetch(url, {...opt, signal: ac.signal, headers: {...(opt.headers || {}), Authorization: 'Bearer ' + tok}}); }
+    catch(e){ clearTimeout(t); if (e?.name === 'AbortError') throw new TypeError('구글 응답이 늦어요'); throw e; }
+    if (r.status !== 429 || k >= G_RETRY.length || opt.signal?.aborted) break;
+    const ra = +r.headers.get('Retry-After'), wait = ra > 0 ? Math.min(ra * 1000, 30000) : G_RETRY[k] + Math.random() * 1000;
+    await new Promise(res => setTimeout(res, wait));
+  }
   if (r.status === 401){ gTok = null; throw Object.assign(new Error('구글 로그인이 만료됐어요'), {auth: true}); }
   if (r.status === 404) throw Object.assign(new Error('파일이 삭제됐거나 접근 권한이 없어요'), {gone: true, status: 404});
   if (r.status === 403) throw Object.assign(new Error('이 시트를 고칠 권한이 없어요'), {status: 403});
-  if (!r.ok) throw Object.assign(new Error('구글 응답 오류 ' + r.status), {status: r.status});
+  if (r.status === 429) throw Object.assign(new Error('구글 요청이 많아 잠시 뒤 다시 저장할게요'), {status: 429, busy: true});
+  if (r.status >= 500) throw Object.assign(new Error('구글 서버가 잠시 불안정해요. 잠시 뒤 다시 저장할게요'), {status: r.status, busy: true});
+  if (!r.ok){ console.warn('google', r.status, url); throw Object.assign(new Error('구글에서 요청을 처리하지 못했어요'), {status: r.status}); }
   return r;
 }
 function gLogin(pending){

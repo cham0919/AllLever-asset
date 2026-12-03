@@ -74,15 +74,12 @@ function perTx(y, m){
 function perItems(y, m){
   [m, y] = wrapYM(m, y);
   const L = S.years?.[y]?.budget?.[m] || [];
-  if (!perOn(y)) return L;
+  if (!perOn(y)){ const Y = S.years?.[y], X = Y?.txMode ? txExtras(L, Y.tx?.[m] || []) : []; return X.length ? L.concat(X) : L; }
   const T = perTx(y, m), seen = new Set(), out = [];
   for (const i of L){ const k = bKey(i);
     if (seen.has(k)){ out.push({...i, amt: 0, filled: false, _src: i}); continue; } seen.add(k);
     const M = T.filter(t => t.kind === i.kind && t.name === i.name); out.push({...i, amt: M.reduce((a, t) => a + t.amt, 0), filled: M.length > 0, _src: i}); }
-  const extra = {};
-  for (const t of T){ const k = t.kind + '|' + t.name; if (L.some(i => i.kind === t.kind && i.name === t.name)) continue;
-    (extra[k] = extra[k] || {kind: t.kind, name: t.name, amt: 0, bud: null, subs: [], memo: '', filled: true, _x: true}).amt += t.amt; }
-  return out.concat(Object.values(extra));
+  return out.concat(txExtras(L, T));
 }
 // bMonth와 같은 모양, 가계부 화면용 (기간을 쓰지 않으면 bMonth 그대로)
 function pMonth(m, y = S.year){

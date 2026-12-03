@@ -59,7 +59,8 @@ const { chromium } = require('playwright');
   if (!d2 || d2.t !== '식비를 삭제할까요?' || !/^기존 거래 \d+건은 그대로 남아요\.$/.test(d2.m) || d2.ok !== '삭제') P('세부분류 삭제 창 ' + JSON.stringify(d2)); else OK(`세부분류 삭제: "${d2.t}" + "${d2.m}"`);
   await ev(() => closeEd()); await wait(300);
   const src = await ev(async () => { const g = async f => (await fetch(f, {cache: 'no-store'})).text(); return {rep: await g('js/rtx-report.js'), ed: await g('js/editor.js'), lg: (await Promise.all(['js/ledger.js', 'js/ledger-budget.js', 'js/ledger-tx.js', 'js/ledger-cats.js', 'js/ledger-search.js'].map(g))).join('\n')}; });
-  if (/자산 탭의 집/.test(src.rep) || !/입력한 집/.test(src.rep)) P('리포트 집 문구'); else OK("리포트: '입력한 집 …은 꺼내 쓰지 않아요'");
+  // 12/3 QA: '입력한 집'이라 했지만 값은 자산 탭 시세라 입력한 공시가격과 달랐어요 → '집(시세 …)'
+  if (/자산 탭의 집|입력한 집/.test(src.rep) || !/집\(시세 /.test(src.rep)) P('리포트 집 문구'); else OK("리포트: '집(시세 …)은 꺼내 쓰지 않아요'");
   if (/지울까요|'지우기'/.test(src.lg) || /체크를 풀까요/.test(src.lg)) P('두 문장 창·지우기 남음'); else OK('자산·고정비·분류 삭제 창 한 문장, 지우기 없음');
 
   // ── 디자인: 해제 회색 ──

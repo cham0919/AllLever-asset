@@ -161,7 +161,7 @@ const DEV_RUN = {
   dReal(){ devSetToday(null); },
   async notiNow(){ devSandbox(); const LN = nativePlugin('LocalNotifications'); if (!LN) return toast('앱에서만 돼요');
     const p = await LN.checkPermissions().catch(() => ({})); if (p.display !== 'granted') return toast('휴대폰 설정에서 머니머슬 알림을 켜 주세요');
-    await LN.schedule({notifications: [{id: 1999, title: '머니머슬', body: '오늘 쓴 돈을 기록해 볼까요?', schedule: {at: new Date(DEV.orig.Date ? DEV.orig.Date.now() + 5000 : Date.now() + 5000), allowWhileIdle: true}, extra: {tab: 'budget'}}]});
+    await LN.schedule({notifications: [{id: 1999, title: '머니머슬', body: '오늘 쓴 돈을 기록해 볼까요?', schedule: {at: new Date(DEV.orig.Date ? DEV.orig.Date.now() + 5000 : Date.now() + 5000), allowWhileIdle: true}, isExactNotification: false, extra: {tab: 'budget'}}]});
     toast('5초 뒤에 알림이 와요. 앱을 닫거나 홈 화면으로 가 보세요'); },
   budgetOver(){ devSandbox(); const y = S.year, m = new Date().getMonth() + 1; if (!S.years?.[y]) return toast('먼저 예시 데이터로 보기를 열어 주세요');
     budgetCross({[`${y}-${m}`]: {exp: 79, bud: 100}}, {[`${y}-${m}`]: {exp: 105000, bud: 100000}}); },

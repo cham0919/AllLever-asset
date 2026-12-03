@@ -71,7 +71,7 @@ function scopeRefresh(){
 }
 function setScope(sc){ if (!['all', 's', 'p'].includes(sc) || sc === S.scope) return; S.scope = sc; LS.set('scope', sc); scopeRefresh(); render(); }
 function saveYears(){ LS.set('years', S.yAll); }
-const scopeSeg = () => S.meta?.source === 'google' && hasPersonal(S.yAll?.[S.year])
+const scopeSeg = () => S.meta?.source === 'google' && (hasPersonal(S.yAll?.[S.year]) || !!gfileOf(S.year, 'p'))   // 12/3 QA: 개인 시트가 비어 있어도 연결돼 있으면 보여요
   ? `<div class="scopeseg" role="tablist">${[['all', '함께'], ['s', '공유'], ['p', '개인']].map(([v, l]) => `<button role="tab" aria-selected="${S.scope === v}" data-scope="${v}"${S.scope === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>` : '';
 document.addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) setScope(b.dataset.scope); });
 const pBadge = n => isP(n) ? '<span class="pme">개인</span>' : '';
@@ -119,13 +119,13 @@ async function pCreate(){
   if (!(await ask('상대는 이 시트를 볼 수 없어요.', {title: `${y}년 개인 시트를 만들까요?`, ok: '만들기'}))) return;
   try {
     const tok = await gToken(true, 'pcreate:' + y); if (!tok) return;
-    busy('생성 중입니다', `${y}년 개인 시트를 만들고 있어요`);
+    busy(`${y}년 개인 시트를 만드는 중이에요`);
     const {f} = await gMakeSheet(y, tok, `가계부_${y}_개인`, 'template-personal.xlsx');
     gAdd([{id: f.id, name: f.name, mime: f.mimeType, kind: 'p'}]);
     busy('거의 다 됐어요', '만든 시트를 불러오고 있어요');
     await syncGoogle(true);
     busy(); toast(`'${f.name}' 시트를 만들었어요`); if (typeof shPaint === 'function') shPaint();
-  } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + e.message); }
+  } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + uerr(e)); }
 }
 document.addEventListener('click', e => { if (e.target.closest('#shPRow') && !S.gfiles.some(f => f.kind === 'p' && f.year === (S.year || new Date().getFullYear()))) pCreate(); });
 const nm = s => esc(s) + pBadge(s);   // 화면에 보이는 이름 + 개인 시트 '개인' 표시

@@ -82,9 +82,11 @@ function applyReps(){
     for (let m = 1; m <= 12; m++){
       for (const r of Y.reps?.[m] || []){
         if (r.amt == null) continue;
-        const id = repId(r); if ((Y.tx?.[m] || []).some(t => t.id === id)) continue;
+        const id = repId(r), d = Math.min(r.day, daysIn(y, m)); if ((Y.tx?.[m] || []).some(t => t.id === id)) continue;
+        // 같은 반복이 다른 ID(예전 이름 기준)로 이미 들어가 있으면 다시 넣지 않아요 (그날·구분·항목·금액이 같고 ID가 R로 시작)
+        if ((Y.tx?.[m] || []).some(t => /^R/.test(t.id) && t.d === d && t.kind === r.kind && t.name === r.name && (t.sub || '') === (r.sub || '') && t.amt === r.amt)) continue;
         if (!(Y.budget[m] || []).some(i => i.kind === r.kind && i.name === r.name)) continue;
-        ops.push({t: 'tx', y, m, act: 'set', tx: {id, d: Math.min(r.day, daysIn(y, m)), kind: r.kind, name: r.name, sub: r.sub, amt: r.amt, pay: r.pay, memo: r.memo || '반복', skip: false}});
+        ops.push({t: 'tx', y, m, act: 'set', tx: {id, d, kind: r.kind, name: r.name, sub: r.sub, amt: r.amt, pay: r.pay, memo: r.memo || '반복', skip: false}});
       }
     }
   }

@@ -6,7 +6,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
   if (show) busy('시트를 불러오는 중이에요', S.gfiles.length > 1 ? `연결한 시트 ${S.gfiles.length}개를 받고 있어요` : '');
   try {
     let tok;
-    try { tok = await gToken(interactive); } catch(e){ if (interactive) toast(e.message); return; }
+    try { tok = await gToken(interactive); } catch(e){ if (interactive) toast(uerr(e)); return; }
     if (!tok){ if (!S.model || gServer()) toast('새로고침 버튼을 눌러 구글 로그인을 이어가 주세요'); return; }   // 자동 동기화: 로그인 만료
     if (!S.guser) await gWhoAmI(tok);
     let res = await Promise.all(S.gfiles.map(f => gDownload(f, tok).then(m => ({f, m}), e => ({f, e}))));
@@ -65,18 +65,20 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     if (dropped.length){ if (!res.some(r => r.m)) return; }
     else if (typeof shareWatch === 'function') shareWatch(tok);   // 내가 공유한 상대가 나갔는지 (뒤에서)
     if (!res.some(r => r.m)){   // 하나도 못 받았으면 기존 데이터·동기화 시각을 그대로 둬요
-      toast(fail.some(r => r.e.auth) ? '구글 로그인이 만료됐어요. 새로고침 버튼을 눌러 다시 로그인해 주세요' : '불러오기 실패: ' + fail[0].e.message); return; }
-    const same = res.every(r => r.m?.__cached) && pRes.every(r => r.m?.__cached) && !dup.length;
+      toast(fail.some(r => r.e.auth) ? '구글 로그인이 만료됐어요. 새로고침 버튼을 눌러 다시 로그인해 주세요' : '불러오기 실패: ' + uerr(fail[0].e)); return; }
     for (const r of [...res, ...pRes]) if (r.m) delete r.m.__cached;
+    // 새로고침은 늘 새로 받아서 __cached가 없어요 → 받은 내용이 지금과 같으면 '최신 데이터예요' (12/3 QA)
+    const J = o => { try { return JSON.stringify(o); } catch(e){ return '?'; } };
+    const same = !dup.length && Object.keys(next).length === Object.keys(old).length && Object.keys(next).every(y => J(next[y]) === J(old[y]));
     if (same){ S.meta.syncedAt = Date.now(); LS.set('meta', S.meta); updateStatus(); if ($('#svSync')) $('#svSync').textContent = fmtTime(S.meta.syncedAt); applyReps(); if (interactive) toast('최신 데이터예요'); return; }   // 바뀐 게 없으면 화면은 그대로, '업데이트' 시각만 바꿔요
     finishOb(); setYears(next, {source: 'google'}, S.meta.source === 'google'); applyReps();
     const kept = dup.filter(d => !swapped.includes(res.find(r => r.f === d)?.m?.year ?? d.year));
     if (swapped.length) toast(`${swapped.join(', ')}년 시트를 변경했어요`);
     else if (kept.length){ const d = kept[0], y = res.find(r => r.f === d).m.year;
       toast(`${y}년 시트는 이미 연결돼 있어서 '${d.name}'${dup.length > 1 ? ` 외 ${dup.length - 1}개` : ''}는 연결하지 않았어요`); }
-    else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${fail[0].e.message}`);
+    else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${uerr(fail[0].e)}`);
     else if (interactive) toast('최신 데이터로 업데이트했어요');
-  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof sheetUpAuto === 'function') setTimeout(sheetUpAuto, 0); if (typeof nyFillAuto === 'function') setTimeout(nyFillAuto, 4000); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
+  } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof sheetUpAuto === 'function') setTimeout(sheetUpAuto, 0); if (typeof sumFixAuto === 'function') setTimeout(sumFixAuto, 2500); if (typeof nyFillAuto === 'function') setTimeout(nyFillAuto, 4000); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
 }
 // 새 양식 시트를 처음 봤을 때 한 번 알려요 (시트마다 한 번)
 const STORE_URL = () => window.Capacitor?.getPlatform?.() === 'android' ? 'https://play.google.com/store/apps/details?id=com.alllever.asset' : 'https://apps.apple.com/app/id6829369619';

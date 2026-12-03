@@ -110,7 +110,7 @@ function rtxCalc(job, ...args){
 // 자산 탭 최근 잔액(만원). 부동산은 집 화면에서 따로 받아서 여기서는 뺀 목록과 합계를 따로 줘요
 function rtxAppData(){
   const pts = assetPoints(), cur = pts.at(-1), inp = pts.length > 1 ? analysisInputs(pts) : {save: 0, expense: 0};
-  const out = {acc: [], estate: 0, debt: 0, repay: 0, ledger: {spend: Math.round((inp.expense || 0) / 1e4), saving: Math.round((inp.save || 0) * 12 / 1e4)}};
+  const out = {acc: [], estate: 0, debt: 0, repay: 0, ledger: {spend: Math.round((inp.expense || 0) / 1e4), spendN: inp.expenseMonths || 0, saving: Math.round((inp.save || 0) * 12 / 1e4)}};
   if (!cur) return out;
   for (const a of S.years[cur.y].assets) {
     if (a.big === '부채') continue;

@@ -64,7 +64,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const SCREENS = {
     intro: {
       html: () => `<h1 class="q">은퇴 후에 매달 얼마를<br>쓸 수 있을지 계산해 볼게요</h1>
-        <div class="intro"><div><em>1</em><span>질문에 하나씩 답하면 돼요. 5분쯤 걸려요.</span></div><div><em>2</em><span>가계부와 자산 탭 숫자로 미리 채워 둘게요.</span></div><div><em>3</em><span>입력한 내용은 이 휴대폰에만 저장돼요.</span></div></div>`,
+        <div class="intro"><div><em>✓</em><span>질문에 하나씩 답하면 돼요. 5분쯤 걸려요.</span></div><div><em>✓</em><span>가계부와 자산 탭 숫자로 미리 채워 둘게요.</span></div><div><em>✓</em><span>입력한 내용은 이 휴대폰에만 저장돼요.</span></div></div>`,
       next: '시작하기', ok: () => true},
     who: {
       html: () => `<h1 class="q">누구와 함께<br>은퇴를 계획할까요?</h1>
@@ -90,7 +90,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     spend: {
       html: () => `<h1 class="q">은퇴 후 한 달에<br>얼마를 쓰고 싶나요?</h1><div class="field">${big('spend', S.spend, '만원')}</div>
         <div class="chips">${[200, 250, 300, 400].map(v => `<button type="button" data-v="${v}" class="${S.spend === v ? 'on' : ''}">${v}만원</button>`).join('')}</div>
-        <p class="hint">${LEDGER.spend ? `가계부 최근 6개월 평균 지출은 <b>${LEDGER.spend}만원</b>이에요. ` : ''}세금과 건강보험료를 낸 뒤 쓰는 돈을, 지금 돈의 가치로 적어 주세요.</p>`,
+        <p class="hint">${LEDGER.spend ? `가계부 ${LEDGER.spendN > 1 ? `최근 ${LEDGER.spendN}개월 평균` : '지난달'} 지출은 <b>${LEDGER.spend}만원</b>이에요. ` : ''}세금과 건강보험료를 낸 뒤 쓰는 돈을, 지금 돈의 가치로 적어 주세요.</p>`,
       bind: () => { inp('spend', v => S.spend = v); chipsTo('spend', v => S.spend = v); }, ok: () => S.spend > 0},
     mode: {
       html: () => { const done = S.by.me + S.ra <= NOW;
@@ -182,7 +182,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     saving: {
       html: () => `<h1 class="q">은퇴 전까지 1년에<br>얼마씩 모으나요?</h1><div class="field">${big('sav', S.saving, '만원')}</div>
         <div class="chips">${[1200, 2400, 3000, 5000].map(v => `<button type="button" data-v="${v}" class="${S.saving === v ? 'on' : ''}">${won(v)}</button>`).join('')}</div>
-        ${LEDGER.saving ? `<p class="hint">가계부 저축 연평균은 <b>${won(LEDGER.saving)}</b>이에요.</p>` : ''}`,
+        ${LEDGER.saving ? `<p class="hint">자산 탭 기록으로 본 1년 저축은 <b>${won(LEDGER.saving)}</b>이에요.</p>` : ''}`,
       bind: () => { inp('sav', v => S.saving = v); chipsTo('sav', v => S.saving = v); }, ok: () => S.saving != null},
     acc: {
       html: () => { const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), need = S.acc.filter(a => !a.k).length;

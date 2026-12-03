@@ -7,6 +7,7 @@
   --chip:#EBEBE6; --accent:#4A5FC1; --accent-soft:#E6E9F7; --accent-sh:rgba(74,95,193,.32);
   --up:#E5484D; --down:#4A5FC1; --income:#4A5FC1; --expense:#E5484D; --saving:#2A9D74; --repay:#7C5CFC; --fixed:#F08A3C;
   --shadow:0 1px 2px rgba(40,40,30,.04),0 4px 16px rgba(40,40,30,.04);
+  --seg-on:var(--card); --seg-ink:var(--ink);   /* 탭형 전환의 선택 칸 */
   --btn2:#DFDFD9; --warn:#F59E0B; --warn-soft:#FFF4E0; --warn-ink:#B76E00; --bad-soft:#FFEBEE; --bad-ink:#C62835; --good-soft:#E6F7EF; --good-ink:#137A52;
 }
 :root[data-theme="dark"]{
@@ -14,6 +15,7 @@
   --chip:#23272E; --accent:#7D8EE8; --accent-soft:#232A47; --accent-sh:rgba(0,0,0,.4);
   --up:#FF6B6F; --down:#7D8EE8; --income:#7D8EE8; --expense:#FF6B6F; --saving:#2FC48D; --repay:#9B86FF; --fixed:#FDA15A;
   --shadow:none;
+  --seg-on:#363C47; --seg-ink:#FFFFFF;   /* 12/3 V31: 다크에서 선택 칸이 바탕(--chip)보다 어두워 구분이 안 됐어요 → 바탕보다 밝게 */
   --btn2:#2E333B; --warn:#FBBF24; --warn-soft:#3A2E14; --warn-ink:#FCD38A; --bad-soft:#3A1A1F; --bad-ink:#FF9AA4; --good-soft:#123326; --good-ink:#7FE0B6;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}

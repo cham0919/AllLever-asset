@@ -17,6 +17,9 @@ function openEd(html, opt = {}){
 }
 function closeEd(){
   $('#ed').classList.remove('on', 'swap');
+  // 입력칸에 커서가 있는 채로 닫히면 focusout이 오지 않아 탭 바·+ 버튼이 숨은 채 남았어요 (12/3 QA)
+  if ($('#ed').contains(document.activeElement)) document.activeElement.blur();
+  document.documentElement.classList.remove('kb');
   if (S.tab === 'settings') syncSheet();
   if (!(S.tab === 'settings' && S.spage && S.spage !== 'main')) hPop();
 }
@@ -182,6 +185,7 @@ function loadPrevAsset(m){
 const homeTag = (big, mid) => big === '부채' ? '' : (g => g ? HOME_KEYS[g] : '홈 분류 없음')(homeGroupOf({big, mid}));
 function editAssetMonth(m, bigSel){
   const y = S.year; if (!canEdit(y)) return toast(editNote(y));
+  { const n = new Date(); if (y * 12 + m > n.getFullYear() * 12 + n.getMonth() + 1) return toast('아직 오지 않은 달이에요'); }   // 12/3 QA: 미래 달 잔액 입력 막기 (가계부 예산과 같게)
   const big = bigSel || '유동자산', list = S.years[y].assets, pv = aMonth(m - 1);
   const st = editAssetMonth.state && editAssetMonth.state.m === m && editAssetMonth.state.y === y ? editAssetMonth.state : (editAssetMonth.state = {y, m, val: new Map()});
   const V = {get: a => st.val.has(a) ? st.val.get(a) : a.v[m - 1], set: (a, v) => st.val.set(a, v)};   // 탭을 바꿔도 입력값 유지

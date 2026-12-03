@@ -115,9 +115,10 @@ for m in range(1, 13):
     ws["A4"] = "요약"; ws["A4"].font = f(True, 12)
     TODAYN = f"IF(AND(YEAR(TODAY())={YR},MONTH(TODAY())={m}),DAY(TODAY()),IF(DATE({YR},{m},1)>TODAY(),0,{ND}))"
     SUMS = [  # (라벨, 수식, 서식, 색)
-        [("총 수입", f'=SUMIF({rngA},"수입",{rngC})', WON, INK), ("고정비", f'=SUMIF({rngA},"고정비",{rngC})', WON, INK),
-         ("변동비", f'=SUMIF({rngA},"변동비",{rngC})', WON, INK), ("총 지출", "=B6+C6", WON, INK),
-         ("저축", f'=SUMIF({rngA},"저축",{rngC})', WON, ACC), ("남은 돈", "=A6-D6-E6", WON, INK), ("저축률", "=IF(A6=0,0,E6/A6)", PCT, ACC)],
+        # 수입·지출·저축은 거래 내역 전체를 구분별로 더해요 (항목 목록에 없는 이름도 빠지지 않게 — 달력과 같은 기준, 12/3 QA S2-1)
+        [("총 수입", f'=SUMIF({TXR(1)},"수입",{TXR(4)})', WON, INK), ("고정비", f'=SUMIF({TXR(1)},"고정비",{TXR(4)})', WON, INK),
+         ("변동비", f'=SUMIF({TXR(1)},"변동비",{TXR(4)})', WON, INK), ("총 지출", "=B6+C6", WON, INK),
+         ("저축", f'=SUMIF({TXR(1)},"저축",{TXR(4)})', WON, ACC), ("남은 돈", "=A6-D6-E6", WON, INK), ("저축률", "=IF(A6=0,0,E6/A6)", PCT, ACC)],
         [("지출 예산", f'=SUMIF({rngA},"고정비",{rngF})+SUMIF({rngA},"변동비",{rngF})', WON, INK),
          ("예산 남은 금액", '=IF(A8=0,"",A8-D6)', WON, INK), ("하루 평균 지출", f"=IF({TODAYN}=0,0,D6/{TODAYN})", WON, INK)],
     ]

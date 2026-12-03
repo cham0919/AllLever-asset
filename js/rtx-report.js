@@ -197,7 +197,7 @@ function strategyHtml(){
   // ① 언제 무엇을 쓰나: 나이 축 위 줄 그래프
   const A0 = D.R, A1 = 100, pos = a => (a - A0) / (A1 + 1 - A0) * 100;
   const span = f => { const r = []; D.st.forEach(s => { if (f(s) >= 1e4) { const l = r.at(-1); if (l && l[1] === s.a0 - 1) l[1] = s.a1; else r.push([s.a0, s.a1]); } }); return r; };
-  const lanes = [['현금·ISA', 'var(--c-cash)', span(s => s.src.cash)], ['해외주식', 'var(--c-stock)', span(s => s.src.div + s.src.sell)], ['연금저축·IRP', 'var(--c-pen)', span(s => s.src.pen)], ['국민연금', 'var(--c-nps)', span(s => s.src.nps)], ['기초연금', 'var(--c-basic)', span(bas)], ['월세', 'var(--c-rent)', span(s => s.src.rent)], ['은퇴 후 일', 'var(--c-work)', span(s => s.src.work)]].filter(l => l[2].length);
+  const lanes = [['현금·ISA', 'var(--c-cash)', span(s => s.src.cash)], [has('국내') ? '주식' : '해외주식', 'var(--c-stock)', span(s => s.src.div + s.src.sell)], ['연금저축·IRP', 'var(--c-pen)', span(s => s.src.pen)], ['국민연금', 'var(--c-nps)', span(s => s.src.nps)], ['기초연금', 'var(--c-basic)', span(bas)], ['월세', 'var(--c-rent)', span(s => s.src.rent)], ['은퇴 후 일', 'var(--c-work)', span(s => s.src.work)]].filter(l => l[2].length);
   const ticks = [A0, D.npsStart, 80, 100].filter((v, i, x) => x.indexOf(v) === i).filter((v, i, x) => i === 0 || pos(v) - pos(x[i - 1]) >= 24);   // 너무 가까운 눈금(55세·62세 등)은 빼서 글자가 붙지 않게
   const lane = ([n, c, rs]) => `<div class="ln"><span>${n}</span><div class="lt">${rs.map(([x, y]) => `<i class="${pos(y + 1) - pos(x) < 26 ? 'nar' : ''}" style="left:${pos(x)}%;width:${pos(y + 1) - pos(x)}%;background:${c}"><em>${x}${y >= 100 ? '세~' : '~' + y + '세'}</em></i>`).join('')}${n === '연금저축·IRP' && overSt ? `<b class="over" style="left:${pos(overSt.a0)}%;width:${100 - pos(overSt.a0)}%"></b>` : ''}</div></div>`;
   const when = `<div class="lanes">${lanes.map(lane).join('')}<div class="ln ax"><span></span><div class="lt">${ticks.map(t => `<s style="left:${pos(t)}%">${t}세</s>`).join('')}</div></div></div>
@@ -210,6 +210,7 @@ function strategyHtml(){
     `1,500만원은 물가가 올라도 그대로예요. 지금 돈으로 치면 ${Math.max(55, penSt.a0)}세에 약 ${fmt(capReal(Math.max(55, penSt.a0)))}, 80세에 약 ${fmt(capReal(80))}이에요.`]);
   if (has('해외주식')) cards.push(['var(--c-stock)', '해외주식', O.harvest ? '해마다 이익 250만원만큼 팔았다가 다시 사기' : '모자라는 만큼 팔기',
     `이익 250만원까지는 ${T('양도세')}가 없어요.${O.harvest ? ' 해마다 세금 없이 이익을 정리해 두면, 나중에 팔 때 세금이 줄어요.' : ' 넘는 이익의 22%를 내요.'}`, '', '']);
+  if (has('국내')) cards.push(['var(--c-stock)', has('국내주식') ? '국내주식' : '국내상장 해외ETF', '모자라는 만큼 팔기', `${has('국내주식') ? '국내 상장 주식은 대주주가 아니면 팔아도 양도세가 없어요. ' : ''}${has('국내상장') ? '국내상장 해외ETF는 판 이익에 15.4%가 붙어요. ' : ''}해외주식을 먼저 쓰고 그다음에 꺼내요.`, '', '']);
   if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'), divOver.length ? `${divOver[0].a}~${divOver.at(-1).a}세에 1년 1,000만원 넘음` : divMax.n < 1e4 ? '배당이 거의 없음' : '1년에 1,000만원 아래로 받기',
     divOver.length ? `1,000만원을 넘는 해에는 배당 전부가 ${T('건보료')} 계산에 들어가요.` : divMax.n < 1e4 ? `배당이 1년에 1만원도 안 돼서 ${T('건보료')}·세금에 거의 영향이 없어요.` : `가장 많은 해(${divMax.a}세)에도 약 ${fmt(divMax.n)}이라 ${T('건보료')}에 들어가지 않아요.`, '', '']);
   { const cs = span(s => s.src.cash), first = cs[0], ageT = r => r[1] >= 100 ? `${r[0]}세부터` : `${r[0]}~${r[1]}세에`;
@@ -228,7 +229,7 @@ function strategyHtml(){
     cards.push(['var(--c-work)', '은퇴 후 일', rule, why + (two ? ' 나이는 각자 나이예요.' : '') + ' 일하는 동안은 계좌에서 그만큼 덜 꺼내요.', '', '']); }
   if (X.houses.length) cards.push(['var(--c-cash)', '집 세금·건강보험료', '해마다 재산세·종부세와 건보료', `${X.houses.length > 1 ? `집이 ${X.houses.length}채라 1세대 1주택 공제를 받지 못해요. ` : '집 한 채는 1세대 1주택으로 계산했어요. '}재산세·종부세와 집값(공시가격)이 들어가는 ${T('건보료')}를 매년 내요.`, '', '']);
   // 은퇴 전을 맨 앞에, 그다음은 위 '언제 무엇을 꺼내 쓰나요'와 같은 순서
-  const ORD = ['은퇴 전', '퇴직금', '은퇴 후 일', '세 준 집', '현금', '해외주식', '배당', '연금저축·IRP', '국민연금', '기초연금', '집 세금'], ordOf = n => ORD.findIndex(k => n.includes(k));
+  const ORD = ['은퇴 전', '퇴직금', '은퇴 후 일', '세 준 집', '현금', '해외주식', '국내', '배당', '연금저축·IRP', '국민연금', '기초연금', '집 세금'], ordOf = n => ORD.findIndex(k => n.includes(k));
   cards.sort((x, y) => ordOf(x[1]) - ordOf(y[1]));
   const card = ([c, name, rule, why, warn, more]) => `<div class="rc"><div class="rch"><i style="background:${c}"></i><span>${name}</span></div>
       <p class="rule">${rule}</p><p class="rwhy">${why}</p>${warn ? `<p class="warn">${warn}</p>` : ''}${more ? `<p class="more">${more}</p>` : ''}</div>`;
@@ -318,7 +319,7 @@ ROOT.innerHTML = `<div class="wrap"><div class="bar"><button type="button" class
     <div class="kv"><span>매달 쓰는 돈<small>세금·건보료를 내고 손에 남는 돈</small></span><b class="num">${fmt(D.spend)}</b></div>
     <div class="kv"><span>100세에 남는 돈<small>세금 내기 전</small></span><b class="num">${D.lastAge > 100 ? fmt(left) : '0원'}</b></div>
     <div class="kv hl"><span>최대로 쓰면<small>${D.planAge}세까지 바닥나지 않는 가장 큰 금액</small></span><b class="num">한 달 ${fmt(D.maxMonthly)}</b></div>
-    <p class="fine">모든 금액은 ${T('물가', '현재 물가 기준')}이에요. ${D.house > 0 ? `입력한 집 ${fmt(D.house)}은 꺼내 쓰지 않아요. ${X.rentM > 0 ? '월세와 ' : ''}집 세금·건보료만 계산에 넣었어요.` : ''}</p>
+    <p class="fine">모든 금액은 ${T('물가', '현재 물가 기준')}이에요. ${D.house > 0 ? `집(시세 ${fmt(D.house)})은 꺼내 쓰지 않아요. ${X.rentM > 0 ? '월세와 ' : ''}집 세금·건보료만 계산에 넣었어요.` : ''}</p>
   </section>
 ${strategyHtml()}
   <div class="sec"><h2>한눈에 보기</h2></div>

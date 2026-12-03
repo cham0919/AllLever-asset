@@ -160,6 +160,7 @@ function goalFields(){   // 설정 › 목표: 목록 → 항목별 화면 (바�
   const f = (v, d = 2) => +(+v).toFixed(d), setv = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
   const div = g.divRate ?? 0.04;
   $('#svGoal').textContent = `${f(g.target / 1e8)}억 · 연 ${f(g.planRate * 100)}%`;
+  if ($('#svShare') && !$('#svShare').textContent && S.meta?.source === 'google') $('#svShare').textContent = LS.get('svShareTxt', '') || '';
   $('#gvTarget').textContent = `${f(g.target / 1e8)}억`; $('#gvRate').textContent = `${f(g.planRate * 100)}%`;
   $('#gvSave').textContent = money(g.planSave); $('#gvYear').textContent = `${g.planYear}년`;
   $('#gvBase').textContent = g.planBase == null ? '자동' : money(g.planBase); $('#gvDiv').textContent = `${f(div * 100)}%`;
@@ -168,7 +169,7 @@ function goalFields(){   // 설정 › 목표: 목록 → 항목별 화면 (바�
   const inp = pts.length >= 2 ? analysisInputs(pts) : null;
   // 목표 값 아래 '참고' 줄 카드
   const refRows = L => L.length ? `<div class="fgrp" style="margin:18px 4px 6px"><span>참고</span></div><div class="slist pl">${L.map(([k, v]) => `<div class="srow srow-info"><span>${k}</span><em style="color:var(--ink);font-weight:650">${v}</em></div>`).join('')}</div>` : '';
-  $('#gnTarget').innerHTML = cur ? refRows([['지금 순자산', esc(money(cur.net))], ['진행', pctPlain(Math.max(0, cur.net / g.target), 0)]]) : '';
+  $('#gnTarget').innerHTML = cur ? refRows([['지금 순자산', esc(money(cur.net))], ['진행', pctPlain(Math.min(1, Math.max(0, cur.net / g.target)), 0)]]) : '';
   $('#gnRate').innerHTML = inp?.rateMonths ? refRows([[`내 실제 수익률 <small>${inp.prin ? '저축 제외' : '가계부 저축 제외'} · ${inp.rateMonths}개월</small>`, pct(inp.rate, 1).replace('+', '')]]) : '';
   $('#gnSave').innerHTML = '';
   $('#gnDiv').innerHTML = '';
@@ -181,8 +182,9 @@ function goalFields(){   // 설정 › 목표: 목록 → 항목별 화면 (바�
 function goalSet(k, v){ S.goal = {...S.goal, [k]: v}; LS.set('goal', S.goal); S.sim = null; goalFields(); }
 (() => {
   const num = el => { const v = el.value.trim(); return v === '' || !isFinite(+v) ? null : +v; };
-  const bind = (id, k, conv, ok = v => v != null) => { $(id).oninput = e => { const v = num(e.target); if (ok(v)) goalSet(k, conv(v)); }; $(id).onblur = () => goalFields(); };
-  bind('#gTarget', 'target', v => v * 1e8, v => v > 0);
+  const bind = (id, k, conv, ok = v => v != null, bad = '') => { $(id).oninput = e => { const v = num(e.target); if (ok(v)) goalSet(k, conv(v)); };
+    $(id).onblur = e => { if (bad && e.target.value.trim() !== '' && !ok(num(e.target))) toast(bad); goalFields(); }; };   // 12/3 QA: 0을 넣으면 말없이 되돌아갔어요
+  bind('#gTarget', 'target', v => v * 1e8, v => v > 0, '목표 금액을 넣어 주세요');
   bind('#gRate', 'planRate', v => v / 100);
   bind('#gSave', 'planSave', v => v * 1e4);
   bind('#gDiv', 'divRate', v => v / 100);
@@ -322,7 +324,7 @@ function updateStatus(){
   const q = S.queue?.length || 0;
   if (q && S.model){ const bad = S.queue.some(o => o.err);
     $('#status').innerHTML = `<button class="pend${bad ? ' bad' : ''}" data-act="pending">${flushing ? '저장 중…' : !navigator.onLine ? '오프라인 · 대기 ' + q + '건' : bad ? '저장 안 됨 ' + q + '건' : '저장 대기 ' + q + '건'}</button>`; return; }
-  if (S.model && S.meta.source === 'demo'){ $('#status').innerHTML = '<button class="slink" data-act="obRestart">내 데이터로 시작</button>'; return; }
+  if (S.model && S.meta.source === 'demo'){ const back = LS.get('demoBak', null)?.src === 'google' && S.gfiles.length; $('#status').innerHTML = `<button class="slink" data-act="obRestart">${back ? '내 시트로 돌아가기' : '내 데이터로 시작'}</button>`; return; }   // 버튼 이름 = 확인 창 질문 (12/3 QA)
   $('#status').textContent = !S.model ? '' : S.meta.source==='google' ? `업데이트 ${fmtTime(S.meta.syncedAt)}` : S.meta.source==='local' ? '이 기기에 저장' : `기기 파일 · ${fmtTime(S.meta.syncedAt)}`;
 }
 let toastT; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }

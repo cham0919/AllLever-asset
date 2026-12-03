@@ -22,9 +22,10 @@ function analysisInputs(pts){
     if (pm){ const fl = flowOf(m, y); if (fl.ok) sv.push(fl.save); continue; }
     const b = bMonth(m, y); if (b.has) sv.push(b.saving);
   }
-  const ex = []; for (let k = 0; k < 24 && ex.length < 12; k++){ const [y, m] = idxYM(ymIdx(cur.y, cur.m) - k); const b = bMonth(m, y); if (b.has) ex.push(b.expense); }
+  const ex = [], now = new Date(), nowI = ymIdx(now.getFullYear(), now.getMonth() + 1);   // 12/3 QA: 아직 끝나지 않은 이번 달은 평균에서 빼요(평균을 낮춰요)
+  for (let k = 0; k < 24 && ex.length < 12; k++){ const i = ymIdx(cur.y, cur.m) - k; if (i >= nowI) continue; const [y, m] = idxYM(i); const b = bMonth(m, y); if (b.has) ex.push(b.expense); }
   const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
-  return {rate, rateMonths: n, save: avg(sv), saveMonths: sv.length, expense: avg(ex), prin: pm};
+  return {rate, rateMonths: n, save: avg(sv), saveMonths: sv.length, expense: avg(ex), expenseMonths: ex.length, prin: pm};
 }
 // 예측: 다음 달 순자산 = 이번 달 × (1 + 월 수익률) + 월 저축
 function project(start, rate, save, target, max = 720){
@@ -152,6 +153,8 @@ function viewAnalysis(){
   // ── 시뮬레이터
   const sim = S.sim || {save: Math.round(inp.save / 1e5) * 1e5, rate: Math.round(inp.rate * 200) / 2};
   const sv = $('#simSave'), rt = $('#simRate');
+  // 12/3 QA: 실제 수익률이 30%를 넘으면 막대 끝(30%)으로 잘려 처음부터 '지연'으로 보였어요 → 막대 범위를 실제 값까지 늘려요
+  rt.max = Math.max(30, Math.ceil(inp.rate * 100 / 5) * 5, Math.ceil(sim.rate / 5) * 5); rt.min = Math.min(-5, Math.floor(inp.rate * 100 / 5) * 5);
   sv.value = sim.save; rt.value = sim.rate;
   const upd = () => {
     const s2 = +sv.value, r2 = +rt.value / 100; S.sim = {save: s2, rate: +rt.value};

@@ -30,7 +30,7 @@ function viewOnboard(){
   else if (st === 'join') pg = {back: 1, bar: null, skip: '혼자 먼저 시작할게요', html: `<h1 class="q">받은 초대 링크를<br>눌러 주세요</h1>
     <div class="intro"><div><em>1</em><span>카카오톡·문자에서 받은 초대 링크를 눌러요.</span></div><div><em>2</em><span>앱이 열리면 구글 계정으로 시트 사용을 허락해요.</span></div><div><em>3</em><span>보낸 사람과 같은 가계부가 바로 연결돼요.</span></div></div>`};
   else pg = {bar: null, next: '시작하기', skip: '예시로 둘러보기', html: `<h1 class="q">돈 근육을 키우는 가계부,<br>머니머슬이에요</h1>
-    <div class="intro"><div><em>1</em><span>가계부: 날짜별로 적고 이번 달 예산과 비교해요.</span></div><div><em>2</em><span>공유: 배우자·가족과 같은 가계부를 함께 써요.</span></div><div><em>3</em><span>자산·목표·은퇴 설계: 순자산이 언제 목표에 닿을지, 은퇴 후 매달 얼마 쓸지 알려줘요.</span></div></div>`};
+    <div class="intro"><div><em>✓</em><span>가계부: 날짜별로 적고 이번 달 예산과 비교해요.</span></div><div><em>✓</em><span>공유: 배우자·가족과 같은 가계부를 함께 써요.</span></div><div><em>✓</em><span>자산·목표·은퇴 설계: 순자산이 언제 목표에 닿을지, 은퇴 후 매달 얼마 쓸지 알려줘요.</span></div></div>`};
   $('#view').innerHTML = `<div class="rtx" data-p="setup" id="obL">${obPage(pg)}</div>`;
   const L = $('#obL'); L.scrollTop = 0;
   $('#obBack')?.addEventListener('click', () => obGo(OB_BACK[st]));
@@ -82,7 +82,7 @@ async function restartOb(){
   // 예시 데이터를 보기 전에 구글 시트를 쓰고 있었으면: 처음 화면이 아니라 그 시트(와 은퇴 설계 입력)로 돌아가요
   const bak = src === 'demo' ? LS.get('demoBak', null) : null;
   if (bak?.src === 'google' && bak.years && S.gfiles.length){
-    if (!(await ask('', {title: '내 구글 시트로 돌아갈까요?', ok: '돌아가기'}))) return;
+    if (!(await ask('', {title: '내 시트로 돌아갈까요?', ok: '돌아가기'}))) return;
     closeSheet(); setYears(bak.years, bak.meta || {source: 'google'}); go('home'); syncGoogle(false); return;
   }
   const local = src === 'local' && yearsList().length;
@@ -124,7 +124,7 @@ async function startLocal(){
     const y = new Date().getFullYear(), M = await blankYear(y);
     finishOb(); setYears({[y]: M}, {source: 'local'}); S.bview = 'cal'; go('budget');
     toast('준비됐어요. 이번 달 가계부부터 입력해 보세요');
-  } catch(e){ toast(e.message); }
+  } catch(e){ toast(uerr(e)); }
 }
 async function addLocalYear(){
   const ys = yearsList(), next = ys.length ? Math.max(...ys) + 1 : new Date().getFullYear();
@@ -190,7 +190,7 @@ async function exportAll(){
   if (S.meta.source === 'google' && S.gfiles.length) return exportGoogle();
   const ys = yearsList(); if (!ys.length) return toast('내보낼 데이터가 없어요');
   try { await xlsxReady(); if (await saveFiles(ys.map(exportYear).filter(Boolean))) toast(`${ys.length}개 연도 백업 파일을 만들었어요`); }
-  catch(e){ toast('파일을 만들지 못했어요: ' + e.message); }
+  catch(e){ toast('파일을 만들지 못했어요: ' + uerr(e)); }
 }
 // 구글 시트 → 엑셀: 구글이 바꿔 주는 파일이라 시트와 서식·수식·그래프가 같아요
 async function exportGoogle(){
@@ -208,5 +208,5 @@ async function exportGoogle(){
     }
     busy();
     if (await saveFiles(out)) toast(`구글 시트 ${out.length}개를 엑셀 파일로 내보냈어요`);
-  } catch(e){ busy(); toast('엑셀 파일을 만들지 못했어요: ' + e.message); }
+  } catch(e){ busy(); toast('엑셀 파일을 만들지 못했어요: ' + uerr(e)); }
 }

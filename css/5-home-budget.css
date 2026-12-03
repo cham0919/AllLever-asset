@@ -58,7 +58,7 @@
 .bin.rep{border-color:var(--accent);background:var(--accent-soft)}
 .rseg{display:inline-flex;gap:4px;margin:0 0 12px;padding:3px;border-radius:11px;background:var(--chip)}
 .rseg button{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700;color:var(--sub)}
-.rseg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.rseg button.on{background:var(--seg-on);color:var(--seg-ink);box-shadow:var(--shadow)}
 .hledger,.hgoal,.hnet{cursor:pointer}
 /* 홈 순자산 카드: 계산식 + 총자산 구성(금액·%) */
 .hnet .big{margin:6px 0 2px}

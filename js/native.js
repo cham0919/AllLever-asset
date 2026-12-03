@@ -6,7 +6,7 @@ function dialog({msg = '', title = '', ok = '확인', cancel = '취소', danger 
   return new Promise(done => {
     const prev = document.activeElement, el = document.createElement('div');
     el.className = 'dlg-bg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-    el.innerHTML = `<div class="dlg">${title ? `<b class="dlg-t">${esc(title)}</b>` : ''}${msg ? `<p class="dlg-m">${esc(msg).replace(/\n/g, '<br>')}</p>` : ''}
+    el.innerHTML = `<div class="dlg">${title ? `<b class="dlg-t">${esc(title)}</b>` : ''}${msg ? `<p class="dlg-m">${String(msg).split('\n').map(l => /^\s*[•·]\s/.test(l) ? `<span class="nbul">${esc(l.replace(/^\s*[•·]\s*/, ''))}</span>` : esc(l) + '<br>').join('').replace(/<br>$/, '')}</p>` : ''}
       ${input ? `<input class="dlg-i" maxlength="${input.max || 30}" inputmode="${input.mode || 'text'}" placeholder="${esc(input.placeholder || '')}" value="${esc(input.value ?? '')}">` : ''}
       <div class="dlg-b">${cancel ? `<button class="dlg-c">${esc(cancel)}</button>` : ''}<button class="dlg-o${danger ? ' danger' : ''}">${esc(ok)}</button></div></div>`;
     document.body.append(el);
@@ -162,7 +162,7 @@ async function notiSchedule(){
     const [h, mi] = c.time.split(':').map(Number), today = LS.get('lastInput', '') === ymdKey(now);   // 오늘 거래를 입력했으면 오늘 알림은 건너뛰어요
     for (let i = 0; i < 14; i++){ const d = new Date(now); d.setDate(d.getDate() + i); const t = at(d, h, mi);
       if (t <= now || (i === 0 && today)) continue;
-      list.push({id: 1000 + i, title: '머니머슬', body: '오늘 쓴 돈을 기록해 볼까요?', schedule: {at: t, allowWhileIdle: true}, extra: {tab: 'budget'}}); }
+      list.push({id: 1000 + i, title: '머니머슬', body: '오늘 쓴 돈을 기록해 볼까요?', schedule: {at: t, allowWhileIdle: true}, isExactNotification: false, extra: {tab: 'budget'}}); }   // 정확한 알람 권한 없이 예약 (권한을 매니페스트에서 뺐어요 — true면 안드로이드 12+에서 설정 화면이 계속 열림)
   }
   if (list.length) await LN.schedule({notifications: list});
 }
@@ -228,6 +228,7 @@ function backInit(App = nativePlugin('App')){   // App: 점검에서 흉내 낸 
   const vis = el => el && !el.hidden && el.offsetParent !== null;
   App.addListener('backButton', () => {
     if (document.documentElement.classList.contains('locked')) return App.exitApp?.();
+    if (document.documentElement.classList.contains('kb') && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')){ document.activeElement.blur(); return; }   // 12/3 QA: 키보드가 열려 있으면 먼저 키보드만 닫아요
     if ($('#busy')?.classList.contains('on')) return;   // 전체 화면 로딩창(엑셀 내보내기·시트 만들기 등)이 떠 있는 동안은 뒤로 가지 않아요
     const dlg = [...document.querySelectorAll('.dlg-bg:not(.out)')].pop(); if (dlg){ (dlg.querySelector('.dlg-c') || dlg).click(); return; }
     const ps = [...document.querySelectorAll('.psh-bg:not(.out)')].pop(); if (ps){ ps.click(); return; }

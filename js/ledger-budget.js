@@ -242,9 +242,12 @@ function openBudEdit(){
   const ref = items.map(i => budRef(y, m, i));
   const ed = items.map((i, x) => { const rep = !(i.bud > 0) && i.kind === '고정비' && !!ref[x].repAmt, v = i.bud > 0 ? i.bud : rep ? ref[x].repAmt : null; return {v, rep, on: v > 0}; });
   const prevSpent = (() => { const [pm, py] = wrapYM(m - 1, y); return S.years[py]?.txMode && pMonth(pm, py).has ? pMonth(pm, py).expense : null; })();
-  const fillV = (how, i, R) => i.kind === '고정비' && R.repAmt && how !== 'pbud' ? R.repAmt : how === 'last' ? budUp(R.last) : how === 'avg' ? budUp(R.avg) : R.pbud;
+  // 이름대로 채워요: '지난달 지출로'는 지난달 쓴 돈, '3개월 평균으로'는 평균. 그 기록이 없는 고정비만 반복 거래 금액으로 (12/3 QA: 합계가 '지난달 실제 지출'과 달랐어요)
+  const fromRep = (how, i, R) => how !== 'pbud' && i.kind === '고정비' && R.repAmt && !((how === 'last' ? R.last : R.avg) > 0);
+  const fillV = (how, i, R) => fromRep(how, i, R) ? R.repAmt : how === 'last' ? (R.last > 0 ? R.last : null) : how === 'avg' ? budUp(R.avg) : R.pbud;
   const fill = how => { items.forEach((i, x) => { const R = ref[x], v = fillV(how, i, R);
-      if (v > 0) ed[x] = {v, rep: i.kind === '고정비' && R.repAmt && how !== 'pbud', on: true}; else if (how === 'pbud') ed[x] = {v: null, rep: false, on: false}; }); draw(); };
+      if (v > 0) ed[x] = {v, rep: fromRep(how, i, R), on: true}; else if (how === 'pbud') ed[x] = {v: null, rep: false, on: false}; }); draw(); };
+  const snap = JSON.stringify(ed.map(e => [e.on, e.v]));   // 처음 값 (뒤로 갈 때 바뀐 게 있으면 물어봐요)
   const fillSum = how => items.reduce((a, i, x) => a + (fillV(how, i, ref[x]) || 0), 0);
   const total = () => ed.reduce((a, e) => a + (e.on && e.v > 0 ? e.v : 0), 0);
   let focusX = null;
@@ -268,7 +271,7 @@ function openBudEdit(){
         return `<div class="fgrp"><span>${k}</span><span class="num" data-gs="${k}">${won(sum)}</span></div><div class="frm">` + L.map(i => { const x = items.indexOf(i), e = ed[x], R = ref[x], h = [R.last != null ? `지난달 ${shortAmt(R.last)}` : '', R.avgN >= 2 ? `평균 ${shortAmt(R.avg)}` : ''].filter(Boolean).join(' · ');
           return `<div class="swrap ber-w fwrap"><button class="sdel" aria-label="${esc(i.name)} 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><label class="fr famt bre"><span class="fl"><b>${nm(i.name)}</b>${h ? `<span class="fsub">${esc(h)}</span>` : ''}</span><input class="bin${e.rep ? ' rep' : ''}" data-x="${x}" inputmode="numeric" placeholder="금액" value="${e.v ? fmtWon(e.v) : ''}"></label></div>`; }).join('') + '</div>'; }).join('')}
       ${off.length ? '<button type="button" class="addrow2" id="bdAdd">+ 예산 추가</button>' : ''}
-      <div class="ebar"><div class="t"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true});
+      <div class="ebar"><div class="t"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true, dirty: () => JSON.stringify(ed.map(e => [e.on, e.v])) !== snap});
     $('#ed').scrollTop = sc;
     const upd = () => { const t = total(); $('#bdTot').textContent = t ? won(t) : '0원';
       // 고정비·변동비 소계도 함께 바꿔요
@@ -280,7 +283,7 @@ function openBudEdit(){
       P.body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const x = +b.dataset.x; P.close(); ed[x] = {v: budSuggest(items[x], ref[x]), rep: false, on: true}; focusX = x; draw(); }); };
     if (focusX != null){ const f = $('#ed').querySelector(`.bin[data-x="${focusX}"]`); focusX = null; if (f){ f.scrollIntoView({block: 'center'}); f.focus(); } }
     $('#bdQuick').onclick = quick;
-    $('#edX').onclick = closeEd;
+    $('#edX').onclick = () => edBackAction();
     $('#edSave').onclick = () => {
       if (ed.some(e => e.on && Number.isNaN(e.v))) return toast('예산은 숫자로 넣어 주세요');
       const ops = items.flatMap((i, x) => budOps(y, m, i, ed[x].on && ed[x].v > 0 ? ed[x].v : null));

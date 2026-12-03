@@ -34,6 +34,8 @@ const S = {
   fireBase: LS.get('fireBase', 'fin'),   // FIRE 배당 원금: fin 금융자산 / net 순자산
 };
 const $ = s => document.querySelector(s);
+// 화면에 보여 줄 오류 문구: 한국어 문구면 그대로, 영어 원문(브라우저·플러그인 오류 등)이면 쉬운 말로 바꾸고 원문은 로그에만 (12/3 QA 보안 3)
+const uerr = e => { const m = String(e?.message || ''); if (/[가-힣]/.test(m)) return m; if (m) console.warn('[alv] error', m); return '잠시 뒤 다시 해 주세요'; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ───────── 포맷 ───────── */
@@ -226,9 +228,17 @@ const RETURN_GROUPS = [
 const inGroup = (g, a) => g.match(a);
 
 function wrapYM(m, y){ if (m < 1) return [m + 12, y - 1]; if (m > 12) return [m - 12, y + 1]; return [m, y]; }
+// 거래는 있는데 그 달 항목 목록에 없는 이름(시트에서 직접 적은 항목 등)도 합계에 넣어요: 읽기 전용 항목(_x)으로 붙여요
+function txExtras(L, T){
+  const extra = {};
+  for (const t of T){ if (t.skip || L.some(i => i.kind === t.kind && i.name === t.name)) continue; const k = t.kind + '|' + t.name;
+    (extra[k] = extra[k] || {kind: t.kind, name: t.name, amt: 0, bud: null, subs: [], memo: '', filled: true, _x: true}).amt += t.amt; }
+  return Object.values(extra);
+}
 function bMonth(m, y = S.year){
   [m, y] = wrapYM(m, y);
-  const items = (S.years?.[y]?.budget?.[m]) || [];
+  const Y = S.years?.[y], base = Y?.budget?.[m] || [], X = Y?.txMode ? txExtras(base, Y.tx?.[m] || []) : [];
+  const items = X.length ? base.concat(X) : base;
   const sum = k => items.filter(i=>i.kind===k).reduce((a,i)=>a+i.amt,0);
   const income = sum('수입'), fixed = sum('고정비'), variable = sum('변동비'), expense = fixed + variable;
   const has = items.some(i => i.filled && i.amt !== 0);

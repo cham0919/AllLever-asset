@@ -84,7 +84,8 @@ function editTx(id, presetDay, at){
     if (st.mk && st.name && sideOf(st.name) === st.side) return;   // 반대쪽에 없어서 저장할 때 만들 항목 (옮기기)
     if (!st.name || !(S.yAll[y].budget[st.m] || []).some(i => i.kind === st.kind && i.name === st.name) || kindMode(st.kind) !== st.mode || (st.side && sideOf(st.name) !== st.side)){ const f = its[0]; st.kind = f?.kind; st.name = f?.name; st.sub = ''; } };
   // 처음 연 때와 달라졌는지 (뒤로 가면 '저장하지 않고 나갈까요?')
-  const snapTx = () => JSON.stringify([st.side, st.amt ?? null, st.kind, st.name, st.sub || '', st.m, st.d, st.pay || '', st.memo || '', !!st.rep]);
+  const snapTx = () => JSON.stringify([st.side, Number.isNaN(st.amt) ? 'nan:' + (st.amtTxt || '') : st.amt ?? null,   // 12/3 QA: 숫자 아닌 글자가 섞이면(NaN) 바뀐 걸로 못 봤어요
+    st.kind, st.name, st.sub || '', st.m, st.d, st.pay || '', st.memo || '', !!st.rep]);
   let keepNow = () => {}, init = null;
   const dirtyTx = () => { keepNow(); return init != null && snapTx() !== init; };
   const draw = () => {
@@ -118,7 +119,8 @@ function editTx(id, presetDay, at){
       else if (old && st.name){ st.mk = true; st.name = pName(base, st.side === 'p'); draw(); }
       else { st.mk = false; st.name = null; st.sub = ''; draw(); openPick(); } });
     if ($('#txPayB')) $('#txPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
-    $('#txDate').onchange = () => { const pm = st.m; keep(); if (st.m !== pm) draw(); else if ($('#txRepNote')) $('#txRepNote').textContent = repSpan(y, st.m, st.d); };
+    $('#txDate').onchange = () => { if (!$('#txDate').value){ $('#txDate').value = `${y}-${pad(st.m)}-${pad(st.d)}`; return toast('날짜는 비울 수 없어요'); }   // 12/3 QA: 날짜를 지우면 말없이 이전 날짜로 저장됐어요
+      const pm = st.m; keep(); if (st.m !== pm) draw(); else if ($('#txRepNote')) $('#txRepNote').textContent = repSpan(y, st.m, st.d); };
     if (at?.onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = at.onBack; } else $('#edX').onclick = closeEd;   // 검색·항목 거래 목록에서 열었으면 뒤로 가면 그 화면으로
     $('#edSave').onclick = () => { keep(); saveTx(); };
     if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 삭제할까요?', ok: '삭제'}))) return; closeEd();
@@ -223,7 +225,7 @@ function editRep(ri, direct){
       closeEd(); commit(ops); applyReps(); };
     $('#edSave').onclick = () => { keep(); if (st.amt == null || Number.isNaN(st.amt) || st.amt <= 0) return toast('금액을 넣어 주세요'); if (!st.name) return toast('항목을 골라 주세요');
       save({day: st.day, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : (st.pay || ''), memo: st.memo}); };
-    if (old) $('#rpDel').onclick = async () => { if (await ask('지난 거래는 그대로 있고, 앞으로 들어갈 거래는 지워져요.', {title: '이 반복 거래를 그만할까요?', ok: '그만하기'})) save(null); };
+    if (old) $('#rpDel').onclick = async () => { if (await ask('', {title: '이 반복 거래를 그만할까요?', ok: '그만하기'})) save(null); };
   };
   draw();
 }

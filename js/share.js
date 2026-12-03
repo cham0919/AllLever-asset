@@ -39,6 +39,7 @@ async function setProps(files, props, tok){
 }
 // 연결된 시트들의 이름표를 모아요 (동기화 뒤 뒤에서). 바뀌었으면 화면을 다시 그려요.
 async function shareLoadNames(tok){
+  if (tok) codeBurnLater(tok).catch(() => {});
   const files = shareSheets(); if (!files.length || !tok) return;
   await shareInitTag();
   const names = {}, joined = {};
@@ -85,6 +86,7 @@ function shPaint(){
   for (const k of ['list', 'form', 'confirm']) $('#sh-' + k).hidden = sh.step !== k;
   { const t = document.querySelector('#sheet .spage[data-page="share"] .shead b'); if (t) t.textContent = sh.step === 'list' ? '공유' : '초대하기'; }
   $('#svShare').textContent = sh.mates.length ? (names[sh.mates[0].tag] || sh.mates[0].email.split('@')[0]) : '';
+  LS.set('svShareTxt', $('#svShare').textContent);   // 설정 첫 화면에서 공유 화면을 열기 전에도 보이게 (12/3 QA)
   if (sh.step === 'list'){
     $('#shMe').innerHTML = S.guser ? `${esc(myName)} <small>${esc(S.guser)}</small>` : '<small>구글 계정 연결 안 됨</small>';
     $('#shMates').innerHTML = sh.mates.length ? sh.mates.map(m => `<div>${esc(names[m.tag] || m.email.split('@')[0])} <small>${esc(m.email)}</small><small class="st" style="display:block">${!m.own?.length || joined[m.tag] ? '연결됨' : '초대함'}</small></div>`).join('') : '<small>없음</small>';
@@ -110,7 +112,7 @@ $('#shMeRow').onclick = async () => {
   if (!v) return;
   try { const tok = await gToken(true); await shareInitTag(); busy('저장하는 중이에요');
     await setProps(shareSheets(), {['n.' + MY_TAG]: v}, tok); LS.set('snames', {...shareNames(), [MY_TAG]: v}); }
-  catch(e){ toast(e.message); } finally { busy(); shPaint(); }
+  catch(e){ toast(uerr(e)); } finally { busy(); shPaint(); }
 };
 $('#shInvite').onclick = () => {
   if (!S.guser || !shareSheets().length) return toast('먼저 구글 시트를 연결해 주세요');
@@ -176,7 +178,7 @@ async function shareInvite(email, files){
     sh.email = ''; sh.busy = false; await shareOpen();
     await sendInvite(link);
     return true;
-  } catch(e){ toast(e.message || '공유하지 못했어요'); return false; }
+  } catch(e){ toast(uerr(e) || '공유하지 못했어요'); return false; }
   finally { busy(); sh.busy = false; }
 }
 $('#shGo').onclick = () => shareInvite(sh.email, shareSheets().filter(f => sh.pick[f.id] !== false));
@@ -186,13 +188,13 @@ $('#shResend').onclick = async () => {   // 새 일회용 코드로 다시 보�
   busy('링크를 만드는 중이에요');
   let link = '';
   try { const tok = await gToken(true); await shareInitTag(); link = inviteLink(files, await newInviteCode(files, m.tag, tok)); }
-  catch(e){ toast(e.message); } finally { busy(); }
+  catch(e){ toast(uerr(e)); } finally { busy(); }
   if (link) sendInvite(link);
 };
 $('#shStop').onclick = async () => {
   const m = sh.mates[0]; if (!m) return;
   if (!m.own?.length){ const mine = shareSheets().filter(f => (m.joined || []).includes(f.id)); if (mine.length) return shareLeave(mine); }   // 공유받은 쪽: 내 권한을 지우고 나가요
-  const ok = await ask(`${m.email} 계정과 시트 공유를 그만둘까요?`, {ok: '그만두기', danger: true});
+  const ok = await ask('', {title: `${m.email} 계정과 시트 공유를 그만둘까요?`, ok: '그만두기', danger: true});
   if (!ok) return;
   LS.set('smates', (LS.get('smates', []) || []).filter(e => e !== m.email.toLowerCase()));   // 내가 끊은 건 알림 안 띄우게
   busy('공유를 그만두는 중이에요');
@@ -209,7 +211,7 @@ $('#shStop').onclick = async () => {
       for (const [k, v] of Object.entries(j.appProperties || {})) if (k.startsWith('i.') && v === m.tag) clear[k] = null; } catch(e){} }
     await setProps(own, clear, tok);   // 상대 연결 표시·이름표·남은 초대 코드 지우기 (다시 초대하면 '초대함'부터)   // 상대 연결 표시·이름표 지우기 (다시 초대하면 '초대함'부터)
     toast('공유를 그만뒀어요');
-  } catch(e){ toast(e.message); }
+  } catch(e){ toast(uerr(e)); }
   finally { busy(); shareOpen(); }
 };
 
@@ -272,12 +274,27 @@ async function shareLeave(files){
       catch(e){ console.warn('leave', f.id, e?.message); }
     }
     shareDrop(files); sh.mates = []; sPage('main'); toast('공유를 그만뒀어요');
-  } catch(e){ toast(e.message); }
+  } catch(e){ toast(uerr(e)); }
   finally { busy(); }
 }
 
 /* ───── 공유받기 ───── */
 const jn = {ids: [], from: '', code: ''};
+// 초대 코드 지우기: 실패하면 두 번 더 해 보고, 그래도 안 되면 다음에 앱을 열 때 다시 지워요 (12/3 QA 보안 1: 지우기 실패를 그냥 넘겨 같은 링크를 다시 쓸 수 있었어요)
+async function codeBurn(files, code, tok){
+  if (!code) return;
+  const left = [];
+  for (const f of files){ let ok = false;
+    for (let k = 0; k < 3 && !ok; k++){ try { await drive(`${encodeURIComponent(f.id)}?fields=id`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({appProperties: {['i.' + code]: null}})}, tok); ok = true; } catch(e){ await new Promise(r => setTimeout(r, 1500 * (k + 1))); } }
+    if (!ok) left.push(f.id); }
+  const P = (LS.get('burnLater', []) || []).filter(b => !(b.c === code && files.some(f => f.id === b.id)));
+  LS.set('burnLater', [...P, ...left.map(id => ({id, c: code}))].slice(-50));
+}
+async function codeBurnLater(tok){   // 지난번에 못 지운 초대 코드 (동기화 뒤)
+  const L = LS.get('burnLater', []) || []; if (!L.length) return;
+  LS.set('burnLater', []);
+  for (const b of L) await codeBurn([{id: b.id}], b.c, tok);
+}
 const EXPIRED = '만료된 초대 링크예요.';
 function joinOpen(url){
   const ids = shareIds(url), code = joinCode(url); if (!ids.length) return toast('초대 링크를 확인해 주세요');
@@ -304,7 +321,7 @@ async function joinGo(repaint){
   if (!(await leaveLocalOk())) return;
   if (!S.guser){
     if (!NATIVE){ LS.set('pjoin', jn); return gLogin('join'); }
-    try { await nativeLogin(); } catch(e){ if (!e.canceled) toast(e.message); return; }
+    try { await nativeLogin(); } catch(e){ if (!e.canceled) toast(uerr(e)); return; }
     repaint?.();
   }
   await sharePick(jn.ids);
@@ -327,7 +344,7 @@ async function sharePick(ids){
     if (h.get('alv_nonce') !== nonce) throw new Error('이 기기에서 시작한 요청이 아니에요. 다시 시도해 주세요');
     if (h.has('alv_err')) throw new Error(['access_denied', 'denied', 'none'].includes(h.get('alv_err')) ? '시트를 고르지 않았어요' : '시트를 연결하지 못했어요 (' + h.get('alv_err') + ')');
     await shareFinish(shareIds(h.get('alv_picked')), jn.code);
-  } catch(e){ if (!e.canceled) toast(e.message); }
+  } catch(e){ if (!e.canceled) toast(uerr(e)); }
 }
 function shareReturn(h){   // 웹: 구글에서 돌아왔을 때 (gReturn에서 불러요)
   history.replaceState(null, '', location.pathname + location.search);
@@ -357,16 +374,17 @@ async function shareFinish(ids, code){
     if (n) await syncGoogle(true, true); else toast('이미 연결된 시트예요');
     // 실제로 연결된 시트에만 '연결됨' 표시를 남겨요 (같은 연도 시트 변경을 취소했으면 남기지 않아요)
     const kept = docs.filter(d => S.gfiles.some(f => f.id === d.id));
-    if (!kept.length) return;   // 같은 연도 시트 변경을 취소했으면 링크는 그대로 다시 쓸 수 있어요
+    if (!kept.length){ used(); await codeBurn(docs, code, tok); return; }   // 12/3: 같은 연도 시트 변경을 취소해도 링크는 한 번 열면 끝 (다시 초대받아야 해요)
     used();
     LS.set('sjoinedf', [...new Set([...(LS.get('sjoinedf', []) || []), ...kept.map(d => d.id)])]);   // 내가 공유받은 시트
     if (quiet){ const y = S.gfiles.find(f => f.id === kept[0].id)?.year; toast(y ? `${y}년 가계부를 연결했어요` : '가계부를 연결했어요'); if (typeof nyJoined === 'function') nyJoined(kept.map(d => d.id), tok); render(); }
     else joinDone();
-    const props = {['j.' + MY_TAG]: '1', ['i.' + code]: null};   // 연결됨 표시 + 쓴 초대 코드 지우기 (일회용)
+    const props = {['j.' + MY_TAG]: '1'};   // 연결됨 표시
     if (!shareNames()[MY_TAG]) props['n.' + MY_TAG] = S.guser.split('@')[0];
     await setProps(kept, props, tok);
+    await codeBurn(docs, code, tok);   // 쓴 초대 코드 지우기 (일회용 · 같은 사람도 다른 기기에서 다시 못 써요)
     shareLoadNames(tok);
-  } catch(e){ busy(); toast(e.message || '시트를 연결하지 못했어요'); }
+  } catch(e){ busy(); toast(uerr(e) || '시트를 연결하지 못했어요'); }
 }
 
 // 앱: https://alllever.app/join#… (유니버설 링크·앱 링크) 또는 com.alllever.asset://join#… 으로 열렸을 때

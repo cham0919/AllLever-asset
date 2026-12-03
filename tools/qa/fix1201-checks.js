@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
   const t1 = await ev(() => document.querySelector('.dlg-bg:not(.out) .dlg-t')?.textContent || '');
   await okDlg();
   const after1 = await ev(() => ({src: S.meta.source, mine: Object.values(S.years).some(Y => Y.__mine), gfiles: S.gfiles.length, rt: LS.get('retire2', null)?.st, rt1: LS.get('retire', null), bak: LS.get('demoBak', null), ob: S.ob?.step}));
-  if (inDemo.src !== 'demo' || !inDemo.bak || !/구글 시트로 돌아갈까요/.test(t1) || after1.src !== 'google' || !after1.mine || !after1.gfiles || !after1.rt?.mine || !after1.rt1?.mine || after1.bak || after1.ob === 'intro')
+  if (inDemo.src !== 'demo' || !inDemo.bak || !/내 시트로 돌아갈까요/.test(t1) || after1.src !== 'google' || !after1.mine || !after1.gfiles || !after1.rt?.mine || !after1.rt1?.mine || after1.bak || after1.ob === 'intro')
     P('예시 → 구글 시트 ' + JSON.stringify({inDemo, t1, after1})); else OK(`예시 → '${t1}' → 구글 시트 데이터·연결 그대로, 은퇴 설계 입력도 예시 보기 전으로`);
   // 예시에서 '취소'하면 그대로 예시
   await ev(() => loadDemo()); await wait(1200);

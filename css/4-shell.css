@@ -15,7 +15,7 @@ nav.tabs button.on{color:var(--ink)}
 .sheet h4{font-size:13px;color:var(--sub);margin:18px 4px 8px;font-weight:600}
 .seg{display:flex;background:var(--chip);border-radius:12px;padding:3px}
 .seg button{flex:1;height:34px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
-.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg button.on{background:var(--seg-on);color:var(--seg-ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .field{display:block;margin-bottom:10px}
 .field span{display:block;font-size:12px;color:var(--sub);margin:0 2px 4px}
 .field input{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:14px}
@@ -60,3 +60,7 @@ main:has(.fab){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .srow em + i{margin-left:2px}
 #sheet{min-height:min(600px,78vh)}
 .srow:active{background:var(--chip)}
+/* 12/3 QA V2·V6: + 버튼(fab)이 있는 화면에서는 토스트를 + 버튼 위로 올려 겹치지 않게 */
+body:has(main .fab) .toast{bottom:calc(84px + 66px + env(safe-area-inset-bottom))}
+@media (min-width:600px) and (min-height:521px){body:has(main .fab) .toast{bottom:calc(56px + 66px + env(safe-area-inset-bottom))}}
+html.kb body:has(main .fab) .toast{bottom:calc(84px + env(safe-area-inset-bottom))}

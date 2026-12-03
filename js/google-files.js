@@ -55,10 +55,10 @@ async function gPick(){
     const j = await (await gFetch('https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({q, orderBy: 'modifiedTime desc', pageSize: '100',
       fields: 'files(id,name,mimeType,modifiedTime)'}), {cache: 'no-store'}, tok)).json();
     const files = (j.files || []).filter(f => !S.gfiles.some(g => g.id === f.id));
-    busy(); gChooser(files);
-  } catch(e){ busy(); toast(e.message); }
+    busy(); gChooser(files, !S.gfiles.length);
+  } catch(e){ busy(); toast(uerr(e)); }
 }
-function gChooser(files){
+function gChooser(files, first = false){   // first: 처음 연결(처음 시작·처음 화면으로) → 연결하면 홈으로 (12/3 QA)
   const el = $('#gChooser'), sa = isStandalone() && !NATIVE;
   // 앱(아이폰·안드로이드)도 로그인 서버의 구글 선택 창으로 고를 수 있어요(nativePicker)
   const noPicker = false;
@@ -66,11 +66,16 @@ function gChooser(files){
   // 12/1: 이름에 연도가 있으면 미리 체크할 시트를 골라 두어요(목록은 최근 수정순). 잘못 눌러 쓰던 시트가 바뀌지 않게
   //  - 이미 연결된 해의 다른 시트, 같은 해의 두 번째 시트: 체크 빼고 이유 표시
   //  - 연결된 해보다 앞선 해(일부러 빼 둔 지난 시트일 수 있어요): 체크만 빼요
-  const pre = {}, off = new Set(), have = S.gfiles.map(g => g.year).filter(Boolean), top = have.length ? Math.max(...have) : 0, seen = new Set(have);
+  //  - 12/3: 아무것도 연결 안 된 상태(처음 시작·처음 화면으로)면 올해보다 앞선 해는 체크하지 않아요(예전에 안 쓰던 시트가 따라 붙지 않게)
+  //  - 12/3: 이름에 '개인'이 있는 시트는 개인 시트로 따로 봐요(같은 해 공유 시트와 겹치지 않게). 연결하면 시트의 '시트 종류'로 개인 시트가 돼요
+  const isPn = f => /개인/.test(String(f.name));
+  const G = S.gfiles.filter(g => g.year), have = G.filter(g => g.kind !== 'p').map(g => g.year), haveP = G.filter(g => g.kind === 'p').map(g => g.year);
+  const pre = {}, off = new Set(), note = {}, top = have.length ? Math.max(...have) : new Date().getFullYear(), seen = new Set(have), seenP = new Set(haveP);
   for (const f of files){ const y = +((String(f.name).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/) || [])[1] || 0); if (!y) continue;
+    if (isPn(f)){ if (haveP.includes(y)) pre[f.id] = `${y}년 개인 시트는 이미 연결됨`; else if (seenP.has(y)) pre[f.id] = `같은 ${y}년 개인 시트`; else { note[f.id] = '개인 시트'; if (y < top) off.add(f.id); } seenP.add(y); continue; }
     if (have.includes(y)) pre[f.id] = `${y}년은 이미 연결됨`; else if (seen.has(y)) pre[f.id] = `같은 ${y}년 시트`; else if (y < top) off.add(f.id); seen.add(y); }
   el.innerHTML = `<h5>연결할 시트 고르기</h5>
-    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}"${pre[f.id] || off.has(f.id) ? '' : ' checked'}><span>${esc(f.name)}<small>${day(f.modifiedTime)}${pre[f.id] ? ` · <b class="gcHas">${pre[f.id]}</b>` : ''}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
+    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}"${pre[f.id] || off.has(f.id) ? '' : ' checked'}><span>${esc(f.name)}<small>${day(f.modifiedTime)}${pre[f.id] ? ` · <b class="gcHas">${pre[f.id]}</b>` : note[f.id] ? ` · ${note[f.id]}` : ''}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
       : S.gfiles.length ? `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트는 모두 연결돼 있어요.${noPicker ? '' : ' 다른 시트는 아래 <b>구글 선택 창</b>에서 찾아 주세요.'}</p>`
       : `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트가 아직 없어요. ${noPicker ? '' : '아래 <b>구글 선택 창</b>에서 시트를 고르거나, '}<b>템플릿으로 새 시트 만들기</b>를 눌러 주세요.</p>`}
     <div class="row2">${files.length ? '<button class="btn" id="gcOk">연결하기</button>' : ''}<button class="btn ghost" id="gcCancel">닫기</button></div>
@@ -86,7 +91,7 @@ function gChooser(files){
     if (!ids.length) return toast('연결할 시트를 골라 주세요');
     el.hidden = true;
     const n = gAdd(files.filter(f => ids.includes(f.id)).map(f => ({id: f.id, name: f.name, mime: f.mimeType, ...(f.path != null ? {path: f.path} : {})})));
-    if (n) syncGoogle(true, true);
+    if (n) Promise.resolve(syncGoogle(true, true)).then(() => { if (first && S.gfiles.some(g => g.year)){ go('home'); toast('시트를 연결했어요'); } });
   };
 }
 async function gPicker(){
@@ -106,7 +111,7 @@ async function gPicker(){
         const n = gAdd(docs); if (n) syncGoogle(true, true); else toast('이미 연결된 시트예요');
       }).build();
     picker.setVisible(true);
-  } catch(e){ toast(e.message); }
+  } catch(e){ toast(uerr(e)); }
 }
 // 앱: 공유 초대를 받을 때와 같은 방식으로, 로그인 서버의 구글 선택 창(시스템 로그인 창)을 열어 내 드라이브에서 시트를 고르고
 // 고른 파일 id만 돌려받아요. 아이폰의 사파리 추적 방지에 막히지 않아요. 이름·종류는 앱이 드라이브에서 다시 확인해요.
@@ -126,7 +131,7 @@ async function nativePicker(){
     if (!docs.length) return toast('구글 시트를 골라 주세요');
     $('#gChooser').hidden = true;
     const n = gAdd(docs); if (n) syncGoogle(true, true); else toast('이미 연결된 시트예요');
-  } catch(e){ if (!e.canceled) toast(e.message); }
+  } catch(e){ if (!e.canceled) toast(uerr(e)); }
 }
 // 앱에 들어 있는 빈 템플릿(template.xlsx)을 구글 시트로 변환해서 업로드하고, 기준 연도·전년 말 부채를 채워요.
 function busy(t, sub = ''){   // 전체 화면 로딩창 (t 없으면 닫기)
@@ -225,13 +230,13 @@ async function gCreate(year){
   if (used.has(y)) return toast(`${y}년 시트는 이미 연결돼 있어요`);
   try {
     const tok = await gToken(true, 'create:' + y); if (!S.guser) await gWhoAmI(tok);
-    busy('생성 중입니다', `구글 드라이브 '${FOLDER}' 폴더에 ${y}년 시트를 만들고 있어요`);
+    busy(`${y}년 시트를 만드는 중이에요`);
     const {f, folder} = await gMakeSheet(y, tok);
     gAdd([{id: f.id, name: f.name, mime: f.mimeType}]);
     busy('거의 다 됐어요', '만든 시트를 불러오고 있어요');
     await syncGoogle(true);
     busy(); toast(folder ? `'${FOLDER}' 폴더에 '${f.name}' 시트를 만들었어요` : `'${f.name}' 시트를 만들었어요 (내 드라이브 맨 위)`);
-  } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + e.message); }
+  } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + uerr(e)); }
 }
 async function gRemove(i){
   const f = S.gfiles[i]; if (!(await ask(`'${f.name}' 연결을 해제할까요?`, {ok: '해제', danger: true}))) return;   // 확인 창은 한 문장(디자인 규칙) · 드라이브 파일은 그대로라는 건 해제 뒤 알려 줘요

@@ -545,3 +545,50 @@ async function sheetUpAuto(launch = false){
     if (S.queue.length) flushQueue(false);
   }
 }
+
+/* ───────── 월 시트 요약 수식 고치기 (12/3 QA S2-1) ─────────
+   예전 요약(총 수입·고정비·변동비·저축)은 '항목별 합계' 표(목록에 있는 항목만)를 더해서, 거래 내역에 목록에 없는 이름이 있으면
+   달력에는 잡히는데 총 지출에서는 빠졌어요. 같은 달 달력 칸 수식(거래 내역 기준 SUMIFS)에서 범위를 가져와
+   요약을 거래 내역 구분별 SUMIF로 바꿔요. 데이터 칸은 건드리지 않고, 이미 바꾼 달은 건너뛰어요(여러 번 해도 같음).
+   고칠 게 있을 때만 로딩창을 보여 줘요. 공유받은 시트도 편집 권한이 있으면 고쳐요(시트만 쓰는 사람도 같은 합계를 보게). */
+const SUMFIX_KINDS = [['A6', '수입'], ['B6', '고정비'], ['C6', '변동비'], ['E6', '저축']];
+const sumFixDone = new Set();
+let sumFixBusy = false;
+// 한 달치: 요약 A6:E6 수식과 달력 수식(10~25행)을 보고 고칠 칸 목록을 돌려줘요 (없으면 [])
+function sumFixCells(title, F){
+  const cell = (a1) => { const c = a1.charCodeAt(0) - 65, r = +a1.slice(1) - 1; return str((F[r] || [])[c]); };
+  const old = SUMFIX_KINDS.filter(([a1]) => /^=SUMIF\(\$A\$\d+:\$A\$\d+,/i.test(cell(a1)));
+  if (!old.length) return [];
+  let rng = null;
+  for (const row of F) for (const v of row || []){ const m = /SUMIFS\((\$[A-Z]+\$\d+:\$[A-Z]+\$\d+),\$[A-Z]+\$\d+:\$[A-Z]+\$\d+,[^,]+,(\$[A-Z]+\$\d+:\$[A-Z]+\$\d+),"수입"\)/.exec(str(v)); if (m){ rng = {amt: m[1], kind: m[2]}; break; } }
+  if (!rng) return [];
+  return old.map(([a1, kind]) => ({range: `${qs(title)}!${a1}`, values: [[`=SUMIF(${rng.kind},"${kind}",${rng.amt})`]]}));
+}
+async function sumFixAuto(){
+  if (sumFixBusy || S.meta.source !== 'google' || !navigator.onLine || (typeof gReady === 'function' && !gReady())) return;
+  const files = S.gfiles.filter(f => f.year && (f.mime || MIME_SHEET) === MIME_SHEET && !f.gone && !f.newer && !f.ro && !sumFixDone.has(f.id) && !LS.get('sumfix:' + f.id, false));
+  if (!files.length) return;
+  sumFixBusy = true; let shown = false;
+  try {
+    const tok = await gToken(false); if (!tok) return;
+    for (const f of files){
+      if (upLock.has(f.id)) continue;
+      sumFixDone.add(f.id);
+      try {
+        const meta = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${f.id}?fields=${encodeURIComponent('sheets.properties.title')}`, {cache: 'no-store'}, tok)).json();
+        const names = new Set((meta.sheets || []).map(x => x.properties.title));
+        const ms = Array.from({length: 12}, (_, i) => i + 1).filter(m => names.has(m + '월')), q = new URLSearchParams({valueRenderOption: 'FORMULA'});
+        if (!ms.length){ LS.set('sumfix:' + f.id, true); continue; }
+        ms.forEach(m => q.append('ranges', `${qs(m + '월')}!A6:G26`));
+        const j = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${f.id}/values:batchGet?${q}`, {cache: 'no-store'}, tok)).json();
+        const data = (j.valueRanges || []).flatMap((v, i) => { const F = [[], [], [], [], [], ...(v.values || [])]; return sumFixCells(ms[i] + '월', F); });
+        if (data.length){
+          if (!shown){ shown = true; busy('시트 요약 수식을 고치는 중이에요'); }
+          await writeCells(f.id, data, tok, 'USER_ENTERED');
+        }
+        LS.set('sumfix:' + f.id, true);
+      } catch(e){ console.warn('sum fix', f.year, e?.message); }
+    }
+  } catch(e){ console.warn('sum fix', e?.message); }
+  finally { sumFixBusy = false; if (shown){ busy(); toast('시트 요약 수식을 고쳤어요'); } }
+}

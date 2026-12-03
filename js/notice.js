@@ -67,7 +67,7 @@ function noticeView(id, fromList){
   NT.cur = id; NT.from = fromList ? 'list' : {tab: S.tab, spage: S.spage};
   if (fromList){ syncSheet(); sPage('noticeView'); } else openSheet('noticeView');
   $('#ntvBack').textContent = fromList ? '‹ 공지사항' : '‹ 뒤로';
-  $('#ntvBody').innerHTML = `<div class="d">${esc(ntDate(x.date))}</div><h3>${esc(x.title)}</h3><p>${esc(x.body).replace(/\n/g, '<br>')}</p>`;
+  $('#ntvBody').innerHTML = `<div class="d">${esc(ntDate(x.date))}</div><h3>${esc(x.title)}</h3><p>${x.body.split('\n').map(l => /^\s*[•·]\s*/.test(l) ? `<span class="nbul">${esc(l.replace(/^\s*[•·]\s*/, ''))}</span>` : esc(l) + '<br>').join('')}</p>`;   // 12/3 QA V21: 글머리 줄은 둘째 줄을 들여 써요
   LS.set('noticeRead', [...new Set([...ntRead(), id])].slice(-200)); noticePaint();
 }
 // 상세에서 뒤로 (버튼·밀기·안드로이드 뒤로 모두 여기로)

@@ -30,6 +30,8 @@ const { chromium } = require('playwright');
     ['shareJoin', /보낸 사람[\s\S]*파트너/],
     ['shareCut', /공유가 끊겼어요/],
     ['pShared', /공유돼 있어서 저장을 멈췄어요|저장 안 됨|대기/],
+    ['pOwnerAlone', /연결을 해제했어요/],
+    ['pJoinEnd', /만 이어서 써요/],
     ['accountDel', /계정을 삭제할까요/],
     ['loginExpired', /로그인이 만료됐어요/],
     ['offline', /오프라인/],

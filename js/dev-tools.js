@@ -89,6 +89,8 @@ const DEV_CASES = [
     ['shareJoin', '초대 링크를 연 사람 화면', '연결하기를 눌러도 구글로 안 나가요'],
     ['shareCut', '상대가 공유를 끊었을 때', '공유받은 시트가 막힌 상태로 새로고침'],
     ['pShared', '개인 시트가 다른 사람과 공유됐을 때', '저장 멈춤 안내 · 저장 대기 표시'],
+    ['pOwnerAlone', '공유 없이 개인 시트까지 연결돼 있을 때', '주인: 공유 시트만 남고 개인 연결 해제'],
+    ['pJoinEnd', '초대받은 쪽에서 공유가 끝났을 때', '개인 시트만 남아 보통 시트로'],
   ]],
   ['계정', [
     ['accountDel', '계정 삭제', '확인창 → 진행 → 완료 알림 (실제로 안 지워요)'],
@@ -136,6 +138,11 @@ const DEV_RUN = {
     const g0 = window.gFetch; window.gFetch = async () => ({json: async () => ({permissions: [{role: 'owner'}, {role: 'reader'}]})});
     try { await pShareCheck(pf, 'test-token'); } finally { window.gFetch = g0; DEV.tok = null; }
     S.queue.push({...devQueueOp(pf), err: '개인 시트가 다른 사람과 공유돼 있어 저장하지 않았어요', src: 'p'}); gSave(); updateStatus(); },
+  async pOwnerAlone(){ const fs = devGoogle({personal: true}); if (!fs) return; S.queue = []; LS.del('smates'); LS.del('pshare');
+    const g0 = window.gFetch; window.gFetch = async () => new Response(JSON.stringify({permissions: [{type: 'user', emailAddress: S.guser}]}));
+    try { await pShareVerify('test-token'); } finally { window.gFetch = g0; } go('budget'); },
+  async pJoinEnd(){ const fs = devGoogle({personal: true, joined: true}); if (!fs) return; S.queue = []; LS.del('smates');
+    shareDrop(fs.filter(f => f.kind !== 'p')); go('budget'); },
   async accountDel(){ devGoogle(); openSheet('google'); await new Promise(r => setTimeout(r, 300)); await gSignOut(true); },
   async loginExpired(){ const fs = devGoogle(); if (!fs) return;
     devDownloads(() => { throw Object.assign(new Error('구글 로그인이 만료됐어요'), {auth: true}); }); await devSync(); },

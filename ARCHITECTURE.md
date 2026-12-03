@@ -143,6 +143,7 @@ node tools/qa/files-check.js    # 몇 초: 새 파일 등록·웹 저장본 이�
 
 - `numbers-checks`는 엑셀 원본을 openpyxl로 따로 읽어요(`pip install openpyxl`). 앱 계산 261개·화면 숫자 344개를 원본 계산과 맞춰 봐요.
 - 로컬 서버(8811)가 없으면 `run.js`가 직접 띄워요. playwright가 필요해요(`NODE_PATH=$(npm root -g)` 또는 `npm i -D playwright`).
+- 폰 테스트 전(빌드 전): `node tools/qa/stress-sweep.js`(극단값·좁은 폭·큰 글자·가로 화면·뒤로 가기 흐름) + `node tools/qa/full-census.js --quick`(화면 247종 문구·디자인 규칙). 극단 금액에서만 생기는 지적과 말줄임(…)은 화면을 열어 보고 판단해요.
 - 리팩토링처럼 화면이 그대로여야 하는 작업: 바꾸기 전 코드를 다른 폴더에서 8812로 띄우고 `node tools/qa/pixel-compare.js`(화면 48장 픽셀 비교) + `node tools/qa/retire-text-compare.js`(은퇴 화면 29개 글자 비교).
 
 ## 8. 규칙

@@ -47,7 +47,7 @@ function redText(){
     await p.evaluate(`(${stressData})()`); await p.waitForTimeout(800);
     for (const sc of SCREENS.filter(s => !s.fresh && !/^처음/.test(s.name) && !s.steps)){
       try { if (sc.name === '홈') await p.evaluate(() => go('home')); else await sc.fn(p); } catch (e) { errs.push(`${key} ${sc.name}: ${e.message.split('\n')[0]}`); continue; }
-      await p.waitForTimeout(sc.wait || 700); await p.evaluate(() => __applyScale()); await p.waitForTimeout(200);
+      await p.waitForTimeout(sc.wait || 700); await p.evaluate(() => { __applyScale(); if (typeof calFit === 'function') calFit(); for (const id of ['#aNet', '#bdTot']) if (document.querySelector(id)) fitLine(document.querySelector(id)); }); await p.waitForTimeout(250);   // 글자를 키운 뒤 앱의 글자 맞춤을 다시(실기기는 처음부터 큰 글자)
       const found = await p.evaluate(() => __check()); if (found.length) (issues[sc.name] = issues[sc.name] || []).push(...found.map(x => `[${key}] ${x}`));
       // 아래로 끝까지 내려가며 한 번 더
       for (let k = 0; k < 4; k++){ const more = await p.evaluate(h => { const s = __scroller(); const b0 = s.scrollTop; s.scrollTop += h * 0.85; return s.scrollTop > b0 + 4; }, H); if (!more) break; await p.waitForTimeout(150);
@@ -65,8 +65,10 @@ function redText(){
     st = await left(); if (st.ed || st.tab !== 'budget') flows.push(`[${key}] 거래 입력 → 뒤로 ${JSON.stringify(st)}`);
     await p.evaluate(() => { openSheet(); }); await p.waitForTimeout(300); await p.evaluate(() => sPage('google')); await p.waitForTimeout(300); await p.evaluate(() => history.back()); await p.waitForTimeout(600);
     st = await left(); if (st.spage !== 'main' || st.tab !== 'settings') flows.push(`[${key}] 설정 상세 → 뒤로 ${JSON.stringify(st)}`);
-    await p.evaluate(() => { closeSheet(); go('analysis'); const x = rtxDevSample('couple'); rtClearAll(); RTX.save({done: true, st: x.st, dev: x.app}); rtxResultOpen(); }); await p.waitForTimeout(2500);
-    await p.evaluate(() => rtxDetailOpen()); await p.waitForTimeout(1500); await p.evaluate(() => history.back()); await p.waitForTimeout(600); await p.evaluate(() => history.back()); await p.waitForTimeout(600);
+    // 사람처럼 버튼으로 열어요(코드로 바로 열면 뒤로 가기 기록이 없어서 결과가 남는 것처럼 보여요)
+    await p.evaluate(() => { closeSheet(); const x = rtxDevSample('couple'); rtClearAll(); RTX.save({done: true, st: x.st, dev: x.app}); S.gview = 'retire'; go('analysis'); }); await p.waitForTimeout(800);
+    await p.evaluate(() => document.querySelector('#rtxGo')?.click()); await p.waitForTimeout(2500);
+    await p.evaluate(() => RTX.stack.at(-1)?.el.querySelector('#mTax')?.click()); await p.waitForTimeout(1500); await p.evaluate(() => history.back()); await p.waitForTimeout(700); await p.evaluate(() => history.back()); await p.waitForTimeout(700);
     st = await left(); if (st.rtx) flows.push(`[${key}] 은퇴 결과 → 계산 내역 → 뒤로 두 번 뒤 은퇴 화면 ${st.rtx}개 남음`);
     await p.evaluate(() => { go('budget'); editTx(null); }); await p.waitForTimeout(400); await p.evaluate(() => go('asset')); await p.waitForTimeout(500);
     st = await left(); if (st.ed) flows.push(`[${key}] 거래 입력 중 탭 바꾸면 편집 창이 남음`);

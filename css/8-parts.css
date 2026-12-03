@@ -218,8 +218,9 @@ button.fgrp{padding:8px 0;margin-top:8px;margin-bottom:-2px}button.fgrp:first-ch
 .btop2 .p{flex:none;white-space:nowrap}
 .nbul{display:block;padding-left:1em;text-indent:-1em}.nbul::before{content:"• "}
 /* 12/3 QA V16·V23·V33: 한 단어만 다음 줄로 떨어지지 않게(글 끝 줄 균형). 은퇴·처음 시작 화면은 자체 CSS가 덮어써서 더 구체적으로 */
-body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q){text-wrap:pretty}
-:root .rtx.rtx[data-p] :is(h1,h2,h3,h4,p,small,span,b,.q){text-wrap:pretty}
+/* 12/3 폰 점검 전: text-wrap(줄임말)은 줄바꿈 안 함(nowrap)까지 풀어서 은퇴 레포트 나이 축이 '4/5/세'로 깨졌어요 → 모양(style)만 바꿔요 */
+body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
+:root .rtx.rtx[data-p] :is(h1,h2,h3,h4,p,small,span,b,.q){text-wrap-style:pretty}
 /* 12/3 QA V24: 칩을 고르면 '✓ '가 붙어 칩 폭이 늘고 줄이 바뀌었어요 → 체크는 칩 안쪽 왼쪽 여백에 겹쳐 폭이 그대로 */
 :root .rtx.rtx[data-p] .chips button{position:relative}
 :root .rtx.rtx[data-p] .chips:not(.sg) button.on::before{content:"✓";position:absolute;left:7px;top:50%;transform:translateY(-50%);font-size:.85em}

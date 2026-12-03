@@ -18,7 +18,7 @@ function viewBudget(){
     <div class="t3 num">${[['수입', b.income, pb.income], ['지출', b.expense, pb.expense], ['저축', b.save, pb.save]].map(([n, v, p]) => { const d = pb.has ? v - p : null;
       return `<div><span>${n}</span><b>${money(v)}</b>${d == null ? '' : `<em class="${dir(d)}">${d ? `${d > 0 ? '▲' : '▼'} ${money(Math.abs(d))}` : '변동 없음'}</em>`}</div>`; }).join('')}</div>
     <div class="flow">${[[b.fixed, '--fixed'], [b.variable, '--expense'], [b.save, '--saving'], [Math.max(b.left, 0), '--faint']].map(([a, c]) => `<i style="width:${a / flowTot * 100}%;background:var(${c})"></i>`).join('')}</div>
-    <div class="hmix">${[['고정비', b.fixed, '--fixed'], ['변동비', b.variable, '--expense'], ['저축', b.save, '--saving'], ['남은 돈', b.left, '--faint']].map(([n, a, c]) => `<div><i class="dot" style="background:var(${c})"></i><span>${n}</span><b class="num${a < 0 ? ' up' : ''}">${money(a)}</b><em class="num">${b.income ? pctPlain(a / b.income, 0) : ''}</em></div>`).join('')}</div>
+    <div class="hmix">${[['고정비', b.fixed, '--fixed'], ['변동비', b.variable, '--expense'], ['저축', b.save, '--saving'], ['남은 돈', b.left, '--faint']].map(([n, a, c]) => `<div><i class="dot" style="background:var(${c})"></i><span>${n}</span><b class="num${a < 0 ? ' up' : ''}">${money(a)}</b><em class="num">${b.income && Math.abs(a / b.income) < 10 ? pctPlain(a / b.income, 0) : ''}</em></div>`).join('')}</div>
   </section>${TX ? '<div id="rpStat"></div>' : ''}`;
   if (exItems.length && !TX) html += `
   <section class="card">

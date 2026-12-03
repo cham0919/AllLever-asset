@@ -9,6 +9,7 @@ const ROOT = path.join(__dirname, '..', '..');
 // [파일, 무엇을 보는지, 전체에서만?]
 const SUITES = [
   ['files-check.js', '파일 목록 · 웹 저장본 이름'],
+  ['structure-check.js', '코드 구조 규칙(시트 양식 층·상태 이름·계정 키)'],
   ['personal-checks.js', '개인 시트 · 함께/공유/개인 보기 · 거래·자산 옮기기'],
   ['sheetup-checks.js', '시트 양식 1 → 2 옮기기'],
   ['format-guard-checks.js', '새 양식 시트는 읽기만'],

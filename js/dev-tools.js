@@ -138,10 +138,10 @@ const DEV_RUN = {
     const g0 = window.gFetch; window.gFetch = async () => ({json: async () => ({permissions: [{role: 'owner'}, {role: 'reader'}]})});
     try { await pShareCheck(pf, 'test-token'); } finally { window.gFetch = g0; DEV.tok = null; }
     S.queue.push({...devQueueOp(pf), err: '개인 시트가 다른 사람과 공유돼 있어 저장하지 않았어요', src: 'p'}); gSave(); updateStatus(); },
-  async pOwnerAlone(){ const fs = devGoogle({personal: true}); if (!fs) return; S.queue = []; LS.del('smates'); LS.del('pshare');
+  async pOwnerAlone(){ const fs = devGoogle({personal: true}); if (!fs) return; S.queue = []; Share.setMates([]); Share.forgetChecked();
     const g0 = window.gFetch; window.gFetch = async () => new Response(JSON.stringify({permissions: [{type: 'user', emailAddress: S.guser}]}));
     try { await pShareVerify('test-token'); } finally { window.gFetch = g0; } go('budget'); },
-  async pJoinEnd(){ const fs = devGoogle({personal: true, joined: true}); if (!fs) return; S.queue = []; LS.del('smates');
+  async pJoinEnd(){ const fs = devGoogle({personal: true, joined: true}); if (!fs) return; S.queue = []; Share.setMates([]);
     shareDrop(fs.filter(f => f.kind !== 'p')); go('budget'); },
   async accountDel(){ devGoogle(); openSheet('google'); await new Promise(r => setTimeout(r, 300)); await gSignOut(true); },
   async loginExpired(){ const fs = devGoogle(); if (!fs) return;

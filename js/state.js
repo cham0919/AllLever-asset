@@ -27,6 +27,7 @@ const Share = {
   setMates: list => LS.set('smates', list),
   checked: () => { const k = LS.get('pshare', null); return k && k.u === S.guser ? k : null; },   // 지금 계정으로 확인한 결과만
   setChecked: on => LS.set('pshare', {u: S.guser, on: !!on, at: Date.now()}),
+  forgetChecked: () => LS.del('pshare'),
 };
 const isJoinedFile = id => Share.isJoined(id);
 // 공유 중인지: 남이 공유해 준 시트를 쓰는 중 → 확인한 결과 → (확인 전) 공유 상대 기록·연결된 개인 시트로 짐작

@@ -12,9 +12,22 @@
 
 ```
 구글 시트(xlsx로 내려받기) ─parseWorkbook→ 연도별 데이터 ─합치기(공유+개인)→ S.yAll ─보기(함께/공유/개인)→ S.years → render()
-                                                                         ↑
-화면에서 고치기 → commit(ops) → applyOp(S.yAll)로 화면에 바로 반영 + S.queue(저장 대기열) → flushQueue() → 시트에 쓰기
+        [sheet-read.js]                                                  ↑
+화면에서 고치기 → commit(ops) → applyOp(S.yAll)로 화면에 바로 반영 + S.queue(저장 대기열) → flushQueue() → sheetWrite*() → 시트
+                                                                                  [sync.js: 순서·대기열]  [sheet-write.js: 칸 위치]
 ```
+
+### 층 나누기 (12/3 리팩토링)
+
+| 층 | 파일 | 아는 것 | 모르는 것 |
+|---|---|---|---|
+| 시트 양식(어댑터) | `sheet-read.js` · `sheet-write.js` · `sheetup.js`(옛 양식 옮기기) | 시트 이름·머리글·칸 위치·수식, Sheets API | 화면, `S` 상태 |
+| 상태 | `state.js` (+ `core.js`의 `S`·`LS`) | 데이터 출처·로그인·공유 여부, 계정별 저장값 | 시트 칸 위치 |
+| 데이터·저장 | `personal.js` · `sync.js` · `google*.js` | 앱 데이터(`S.yAll`), 저장 대기열, 로그인·동기화 순서 | 시트 칸 위치 |
+| 화면 | `views*.js` · `ledger*.js` · `editor.js` · `shell.js` … | 앱 데이터와 상태 이름(`S.isGoogle`, `S.shareOn`) | 시트 칸 위치, LS 키 |
+
+- 시트 양식이 바뀌면 **시트 양식 층만** 고쳐요. 화면·계산 코드는 `parseWorkbook`이 만든 앱 데이터 `{year, budget, assets, tx, reps, …}`만 봐요.
+- 시트 쓰기 함수는 앱 상태(`S`)를 직접 보지 않고, 필요한 판단은 `ctx`(콜백)로 받아요. 예: `sheetWriteRow(op, tok, {homeLab, keepRow})`.
 
 ## 2. 꼭 알아야 할 상태 (js/core.js `S`, js/personal.js)
 
@@ -26,15 +39,18 @@
 | `S.scope` | 보기: `'all'` 함께 · `'s'` 공유 · `'p'` 개인. 가계부·자산 탭이 아니면 `'all'`로 돌아가요 |
 | `S.queue` | 시트에 아직 못 쓴 작업(op) 목록. 기기에 저장돼서 앱을 다시 열어도 이어서 저장해요 |
 | `S.gfiles` | 연결된 시트 `[{id, name, year, kind}]`. `kind: 'p'`면 개인 시트 |
-| `S.meta.source` | `'google'` · `'local'`(앱만 사용) · `'demo'`(예시로 둘러보기) · `'file'` |
+| `S.source` · `S.isGoogle` · `S.isLocal` · `S.isDemo` | 데이터 출처(state.js getter). `S.meta.source`를 직접 비교하지 말고 이걸 써요 |
+| `S.signedIn` · `S.shareOn` | 구글 로그인 여부 · 다른 사람과 시트를 함께 쓰는 중인지(개인 시트를 쓸 수 있는지) |
+| `Share.*` | 공유 기록 읽기·쓰기(`joinedIds/setJoined`, `mates/setMates`, `checked/setChecked`). LS 키 `sjoinedf`·`smates`·`pshare`는 여기서만 |
+| `accountForget()` | 계정에 딸린 기기 저장값(`ACCOUNT_KEYS`) 한 번에 지우기. 계정별 값을 새로 저장하면 키를 넣고, 메모리 값은 `onAccountForget(fn)`으로 비우기 |
 | `LS` | localStorage 감싼 것(`LS.get/set/del`). 저장 키 이름은 코드에서 `LS.get('키'` 로 찾으세요 |
 
 **개인 시트 표시(PMK)**: 개인 시트에서 온 항목·거래 이름 끝에 보이지 않는 글자 `⁣`을 붙여 공유 쪽과 구분해요.
 `isP(name)`, `pOn/pOff`, 화면 표시는 `nm(name)`(이름 + '개인' 표시). **시트에 쓸 때는 반드시 뗀 값**이 나가야 해요(`stripOp`, 테스트가 확인).
 
-**개인 시트는 공유 중일 때만(12/3)**: `pShareOn()`이 거짓이면 함께·공유·개인 보기, 새 항목의 공유/개인, 옮기기, 개인 시트 만들기·연결, 다음 해 개인 시트를 막아요.
-공유 여부는 동기화 뒤 `pShareVerify`가 드라이브 권한을 보고 LS `pshare`({u, on, at})에 적어요. 공유가 아니면 `pAutoUnlink`: 같은 해 공유 시트가 있으면(주인) 개인 시트 연결을 풀고, 없으면(초대받았던 사람) 개인 시트를 보통 시트(`solo: true`)로 써요. 드라이브 파일은 그대로예요.
-새 조건 화면을 만들 때 개인 시트 관련 UI는 `pShareOn()`으로 감싸세요. 점검: `fix1203b-checks.js` 11번, 테스트 도구 › 공유.
+**개인 시트는 공유 중일 때만(12/3)**: `S.shareOn`이 거짓이면 함께·공유·개인 보기, 새 항목의 공유/개인, 옮기기, 개인 시트 만들기·연결, 다음 해 개인 시트를 막아요.
+공유 여부는 동기화 뒤 `pShareVerify`가 드라이브 권한을 보고 `Share.setChecked`로 적어요(LS `pshare` {u, on, at}). 공유가 아니면 `pAutoUnlink`: 같은 해 공유 시트가 있으면(주인) 개인 시트 연결을 풀고, 없으면(초대받았던 사람) 개인 시트를 보통 시트(`solo: true`)로 써요. 드라이브 파일은 그대로예요.
+새 조건 화면을 만들 때 개인 시트 관련 UI는 `S.shareOn`으로 감싸세요. 점검: `fix1203b-checks.js` 11번, 테스트 도구 › 공유.
 
 ## 3. 파일 지도 (읽는 순서)
 
@@ -43,7 +59,10 @@
 | `theme-boot.js` | 첫 화면 깜빡임 없이 다크/라이트 정하기 |
 | `css/1-base.css` ~ `css/8-parts.css` | 화면 모양. **번호 순서대로** 읽고 뒤 파일이 앞을 덮어써요. 새 공통 부품은 `8-parts.css` |
 | `js/boot-lock.js` | 앱 잠금(Face ID)을 화면보다 먼저 |
-| `js/core.js` | `S`·`LS`·포맷(`won`, `money`)·엑셀 파싱(`parseWorkbook`)·계산(`aMonth`, `bMonth`, `flowOf`)·차트 |
+| `js/core.js` | `S`·`LS`·포맷(`won`, `money`)·계산(`aMonth`, `bMonth`, `flowOf`)·차트 |
+| `js/state.js` | 상태 getter(`S.isGoogle`·`S.shareOn` …)·공유 기록(`Share`)·계정별 저장값 지우기(`accountForget`) |
+| `js/sheet-read.js` | **시트 → 앱 데이터**: `parseWorkbook`·`sheetFmt`·'N월' 표 읽기(`ledgerCols`·`readTx`·`readReps`)·줄 위치 찾기(`locate*`) |
+| `js/sheet-write.js` | **앱 → 시트**: Sheets API(`readRanges`·`writeCells`·`sheetsBatch`…)·단계별 쓰기(`sheetWriteRow`·`sheetWriteMonth`·`sheetWriteValues`)·엑셀 만들기(`sheetToXlsx`) |
 | `js/personal.js` | 개인 시트: 합치기/나누기, 보기 전환, 대기열 작업 표시 붙이기·떼기, 거래·자산 옮기기 작업 만들기 |
 | `js/period.js` | 한 달 기준(매달 N일 ~) |
 | `js/views.js` · `views-analysis.js` · `views-ledger.js` · `views-asset.js` | 탭 화면 그리기: 홈 · 목표(분석) · 가계부 요약/월별 추이 · 자산 |
@@ -51,7 +70,7 @@
 | `js/google.js` | 구글 로그인·토큰·`gFetch` (토큰은 메모리에만) |
 | `js/google-files.js` | 시트 내려받기(`gDownload`)·고르기·폴더·새 시트 만들기(`gMakeSheet`)·연결 목록 화면·로딩창(`busy`) |
 | `js/google-sync.js` | `syncGoogle()`: 시트들 받아 합치기, 같은 연도 정리, 새 양식 안내, 공통 클릭(`data-act`) |
-| `js/sync.js` | 저장: `commit` → `applyOp` → `flushQueue`(1 항목 줄 → 2 거래·반복·세부분류 → 3 값). `gfileOf(y, 'p'/'s')` |
+| `js/sync.js` | 저장: `commit` → `applyOp` → `flushQueue`(순서·대기열·오류만. 칸 쓰기는 `sheetWrite*`). `gfileOf(y, 'p'/'s')` |
 | `js/editor.js` | 전체 화면 편집(`openEd`/`closeEd`)·뒤로 가기·예산 편집·잔액 입력·자산 항목(옮기기 `assetMove`) |
 | `js/ui2.js` | 공통 부품: `segH`(선택지)·`pickSheet`(아래 고르기 창)·`popForm`(가운데 팝업)·줄 카드 `frow*` |
 | `js/ledger.js` | 가계부 공통(거래 ID·반복 거래 넣기 `applyReps`)·달력 |
@@ -59,7 +78,7 @@
 | `js/ledger-tx.js` | 거래 입력·고치기(`editTx`, 1건 옮기기)·반복 거래 관리 |
 | `js/ledger-cats.js` | 분류 관리·항목 하나의 거래 목록(`openItemTx`, 여러 건 옮기기) |
 | `js/ledger-search.js` | 거래 검색 |
-| `js/onboard.js` | 처음 시작·앱만 사용하기·엑셀 내보내기(`exportYear`) |
+| `js/onboard.js` | 처음 시작·앱만 사용하기·엑셀 내보내기(`exportYear` → `sheetToXlsx`) |
 | `js/native.js` | 확인창(`ask`)·앱 전용(잠금·알림·진동·기기 파일 저장) |
 | `js/notice.js` | 공지사항 |
 | `js/share.js` | 공유(초대 링크·참여·끊기). 개인 시트는 공유 목록에서 빠져요 |
@@ -94,7 +113,7 @@
 - 템플릿: `template.xlsx`(공유)·`template-personal.xlsx`(개인) ← `python3 tools/build_template.py [out] [personal]`
 - '설정' C4/D4 = 양식 버전(지금 2). 앱보다 새 양식이면 읽기만 해요(`sheetFmt`, `SHEET_FMT`).
 - 개인 시트: '설정' E4/F4 = '시트 종류'/'개인'.
-- 양식을 바꾸면: `SHEET_FMT` 올리기 · `parseWorkbook`/`locate*` · `exportYear` · `sheetup.js` 옮기기 · 테스트 픽스처를 함께 봐요.
+- 양식을 바꾸면: `SHEET_FMT` 올리기 · `sheet-read.js`(읽기·`locate*`) · `sheet-write.js`(쓰기·`sheetToXlsx`) · `sheetup.js` 옮기기 · 테스트 픽스처만 봐요. 화면 코드는 고치지 않아요.
 
 ## 6. 고칠 때 영향 범위
 
@@ -102,11 +121,13 @@
 |---|---|---|
 | 화면 모양(css) | 라이트·다크, 폭 360~430 | `npm run qa -- visual`, 바뀐 화면은 눈으로 확인 |
 | `core.js` 계산(`aMonth`, `flowOf` 등) | 홈·목표·자산 숫자, 위젯 | `numbers`(화면 숫자 = 원본 계산), 그다음 `npm run qa` 전체 |
-| `parseWorkbook`, `sync.js` 쓰기 | 공유·개인 시트, 양식 1/2, 옮기기 | `personal` `sheetup` `format-guard` `share` |
+| `sheet-read.js` · `sheet-write.js` · `sync.js` | 공유·개인 시트, 양식 1/2/3, 옮기기 | `personal` `sheetup` `format-guard` `share` `ledger` `app-files` |
+| `state.js` | 계정 삭제·처음 화면으로, 공유 여부 | `fix1203b` `share` `personal` `devtools` |
 | `personal.js` | 표시 기호가 시트로 새지 않는지 | `personal` |
 | 가계부(`ledger*.js`) | 반복 거래, 한 달 기준, 개인 시트 | `ledger` `period` `personal` `fix1201` |
 | 공유(`share.js`) | 개인 시트 제외, 초대·끊기 | `share-scenarios` |
 | 은퇴(`retire*.js`, `rtx*.js`) | 생성 파일은 생성기에서 고치기 | `npm run qa:all` |
+| 구조 규칙 | 시트 양식 층·상태 이름·계정 키 | `structure-check`(몇 초) |
 | 새 js/css 파일 추가·이름 바꾸기 | `index.html` 순서, `sw.js` FILES, `SHELL` 올리기 | `files-check` |
 
 ## 7. 점검 돌리기
@@ -123,6 +144,15 @@ node tools/qa/files-check.js    # 몇 초: 새 파일 등록·웹 저장본 이�
 - 리팩토링처럼 화면이 그대로여야 하는 작업: 바꾸기 전 코드를 다른 폴더에서 8812로 띄우고 `node tools/qa/pixel-compare.js`(화면 48장 픽셀 비교).
 
 ## 8. 규칙
+
+### 코드 구조 규칙 (독립성·확장성)
+- **시트 양식은 시트 양식 층만 알아요.** 시트 이름·머리글·칸 위치·수식·Sheets API 주소는 `sheet-read.js`·`sheet-write.js`(·`sheetup.js`)에만 써요. 다른 파일에서 `'자산관리'!A1` 같은 범위나 `sheets.googleapis.com`을 쓰지 않아요.
+- **시트 층은 앱 상태를 직접 보지 않아요.** 앱 판단이 필요하면 `ctx` 콜백으로 받아요. 그래야 시트 층만 따로 바꾸거나 시험할 수 있어요.
+- **상태 판단은 이름으로.** 데이터 출처는 `S.isGoogle`·`S.isLocal`·`S.isDemo`, 공유 중인지는 `S.shareOn`, 공유 기록은 `Share.*`. 같은 판단 식을 새로 쓰지 말고 필요하면 `state.js`에 getter를 더해요.
+- **계정별로 기기에 저장하는 값**은 `state.js` `ACCOUNT_KEYS`에 넣고, 메모리에 들고 있으면 `onAccountForget(fn)`으로 비우는 함수를 등록해요(다른 계정으로 로그인해도 섞이지 않게).
+- **화면 파일은 그리기만.** 데이터 바꾸기는 `commit(ops)`(→ 저장 대기열)로, 시트에 직접 쓰지 않아요.
+- 새 기능은 이미 있는 부품(`popForm`·`pickSheet`·`segH`·`ask`·`sheetsBatch` 등)을 먼저 찾아 쓰고, 두 곳 이상에서 같은 코드가 생기면 함수로 빼요.
+- 리팩토링은 기능을 바꾸지 않아요: `npm run qa:all` + `pixel-compare.js`(화면 48장 픽셀 같음)로 확인해요.
 
 - 사용자에게 보이는 문구·디자인 규칙: 프로젝트 문서 `claude/design-rules.md`(Claude 프로젝트) — 버튼 색 #4A5FC1, 삭제 글씨 회색, 안내 문장 넣지 않기, 확인창은 한 문장.
 - 보안: 비밀값을 코드·로그에 넣지 않기, 사용자 입력·시트 값은 화면에 넣을 때 `esc()`, 외부 요청은 CSP(`index.html` 맨 위)에 있는 곳만.

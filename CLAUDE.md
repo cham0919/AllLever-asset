@@ -5,5 +5,7 @@
 - 화면 파일(`index.html`, `js/`, `css/`, `theme-boot.js`, 엑셀 템플릿)을 바꾸면 `sw.js`의 `SHELL` 숫자를 올리세요. 새 파일은 `index.html`과 `sw.js` FILES에 둘 다 넣으세요. → `node tools/qa/files-check.js`가 확인해요.
 - 생성 파일은 직접 고치지 말고 생성기에서: `js/rules.js`(tools/rules/gen.py), `js/rtx-css.js`·`js/rtx-report.js`·`js/rtx-xlsx.js`(tools/retire/).
 - 고친 뒤: `npm run qa`(빠른 점검), 큰 변경은 `npm run qa:all`. 화면이 그대로여야 하는 정리 작업은 `tools/qa/pixel-compare.js`.
+- 코드 구조 규칙(ARCHITECTURE.md 8장): 시트 양식(시트 이름·칸 위치·수식·Sheets API)은 `js/sheet-read.js`·`js/sheet-write.js`·`js/sheetup.js`에만 · 상태 판단은 `S.isGoogle`·`S.shareOn`·`Share.*`(js/state.js) · 계정별 저장값은 `ACCOUNT_KEYS`·`onAccountForget` · 화면 파일은 그리기와 `commit(ops)`만.
+- 리팩토링은 기능을 바꾸지 않아요: `npm run qa:all` + `tools/qa/pixel-compare.js`.
 - 개인 시트 표시 글자(`⁣`)가 시트로 나가면 안 돼요. 시트에 쓰는 값은 `stripOp`를 거쳐요.
 - 사용자 문구는 한국어, 출시 노트는 '~습니다' 문체.

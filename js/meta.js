@@ -2,14 +2,16 @@
    - 가계부 항목·자산 항목을 지우면 시트의 기록은 그대로 두고 앱 목록에서만 숨겨요.
    - 구글 시트: 그 해 시트 파일의 앱 전용 속성(appProperties)에 짧은 표시로 저장해요. 같은 시트를 쓰는 사람의 앱도 같은 표시를 읽어요.
        hb0~hb3: 숨긴 가계부 항목, ha0~ha3: 숨긴 자산 항목, mh0~mh1: 중분류의 홈 분류(금융투자·현금·부동산·없음)
+       rr0~rr3: 반복 거래 규칙(12/4) — '해시:u202704'(2027년 4월까지) · '해시:y03'(매년 3월). 없으면 매달.
+         달마다 시트에 적힌 반복 목록이 기준이고, 이 규칙은 다음 해 시트를 만들거나 다음 해까지 넣을 때만 써요.
      값은 이름의 짧은 해시(영문·숫자 6자)라 시트 속성에 이름이 드러나지 않아요. 속성 하나는 124바이트까지라 여러 칸에 나눠 담아요.
    - 이 기기 저장·예시 데이터: 이 기기(LS 'ymeta')에만 저장해요.
    - 앱 전용 속성은 함께 쓰는 사람도 바꿀 수 있어서, 읽을 때 모양을 검사하고 맞지 않는 값은 버려요. 화면에는 쓰지 않아요(해시만 비교). */
-const META_KEYS = {hb: 4, ha: 4, mh: 2}, META_HASH = /^[0-9a-z]{6}$/, META_G = {i: 'invest', c: 'cash', e: 'estate', n: 'none'};
+const META_KEYS = {hb: 4, ha: 4, mh: 2, rr: 4}, META_HASH = /^[0-9a-z]{6}$/, META_RR = /^(u20\d\d(0[1-9]|1[0-2])|y(0[1-9]|1[0-2]))$/, META_G = {i: 'invest', c: 'cash', e: 'estate', n: 'none'};
 let META = LS.get('ymeta', {}) || {};
 onAccountForget(() => { META = {}; });
 const mHash = s => ('000000' + hash36(String(s))).slice(-6);
-const metaOf = y => { const v = META[y] = META[y] || {}; v.hb = Array.isArray(v.hb) ? v.hb : []; v.ha = Array.isArray(v.ha) ? v.ha : []; v.mh = v.mh && typeof v.mh === 'object' ? v.mh : {}; return v; };
+const metaOf = y => { const v = META[y] = META[y] || {}; v.hb = Array.isArray(v.hb) ? v.hb : []; v.ha = Array.isArray(v.ha) ? v.ha : []; v.mh = v.mh && typeof v.mh === 'object' ? v.mh : {}; v.rr = v.rr && typeof v.rr === 'object' ? v.rr : {}; return v; };
 const bHide = (kind, name) => mHash('b|' + kind + '|' + name), aHide = a => mHash('a|' + a.big + '|' + a.mid + '|' + a.small), mhKey = (big, mid) => mHash('m|' + big + '|' + mid);
 const isHidB = (y, kind, name) => !!META[y] && metaOf(y).hb.includes(bHide(kind, name));
 const isHidA = (y, a) => !!META[y] && metaOf(y).ha.includes(aHide(a));
@@ -27,18 +29,20 @@ const hideA = (y, a, on = true) => setHid(y, 'ha', aHide(a), on);
 function metaPack(M){
   const out = {};
   for (const [k, n] of Object.entries(META_KEYS)){
-    const items = k === 'mh' ? Object.entries(M.mh || {}).map(([h, g]) => h + ':' + (Object.keys(META_G).find(c => META_G[c] === g) || 'n')) : (M[k] || []);
-    const per = Math.floor(120 / (k === 'mh' ? 9 : 7));
+    const items = k === 'mh' ? Object.entries(M.mh || {}).map(([h, g]) => h + ':' + (Object.keys(META_G).find(c => META_G[c] === g) || 'n'))
+      : k === 'rr' ? Object.entries(M.rr || {}).filter(([h, c]) => META_HASH.test(h) && META_RR.test(c)).map(([h, c]) => h + ':' + c) : (M[k] || []);
+    const per = Math.floor(120 / (k === 'mh' ? 9 : k === 'rr' ? 15 : 7));
     for (let i = 0; i < n; i++){ const part = items.slice(i * per, (i + 1) * per); out[k + i] = part.length ? part.join(',') : null; }
   }
   return out;
 }
 function metaUnpack(p){
-  const M = {hb: [], ha: [], mh: {}};
+  const M = {hb: [], ha: [], mh: {}, rr: {}};
   for (const [k, n] of Object.entries(META_KEYS)) for (let i = 0; i < n; i++){
     const v = p?.[k + i]; if (typeof v !== 'string' || v.length > 124) continue;
     for (const x of v.split(',')){
       if (k === 'mh'){ const [h, c] = x.split(':'); if (META_HASH.test(h) && META_G[c]) M.mh[h] = META_G[c]; }
+      else if (k === 'rr'){ const [h, c] = x.split(':'); if (META_HASH.test(h) && META_RR.test(c || '')) M.rr[h] = c; }
       else if (META_HASH.test(x) && !M[k].includes(x)) M[k].push(x);
     }
   }
@@ -62,12 +66,14 @@ async function metaFlush(){
 // 개인 시트(personal.js)가 있는 해: 개인 항목의 숨김·개인에만 있는 중분류의 홈 분류는 개인 시트 속성에만 적어요 (공유 시트에 흔적을 남기지 않게)
 function metaSplit(y){
   const M = metaOf(y), Y = S.yAll?.[y];
-  if (!gfileOf(y, 'p') || !Y) return [M, {hb: [], ha: [], mh: {}}];
+  if (!gfileOf(y, 'p') || !Y) return [M, {hb: [], ha: [], mh: {}, rr: {}}];
   const pb = new Set(), pa = new Set(), pm = new Set(), sm = new Set();
   for (const L of Object.values(Y.budget || {})) for (const i of L || []) if (isP(i.name)) pb.add(bHide(i.kind, i.name));
   for (const a of Y.assets || []){ if (isP(a.small)){ pa.add(aHide(a)); pm.add(mhKey(a.big, a.mid)); } else sm.add(mhKey(a.big, a.mid)); }
   const mhS = {}, mhP = {}; for (const [h, g] of Object.entries(M.mh || {})) (pm.has(h) && !sm.has(h) ? mhP : mhS)[h] = g;
-  return [{hb: M.hb.filter(h => !pb.has(h)), ha: M.ha.filter(h => !pa.has(h)), mh: mhS}, {hb: M.hb.filter(h => pb.has(h)), ha: M.ha.filter(h => pa.has(h)), mh: mhP}];
+  const pr = new Set(); for (const L of Object.values(Y.reps || {})) for (const r of L || []) if (isP(r.name)) pr.add(rrKey(r));   // 개인 반복 거래 규칙은 개인 시트에만
+  const rrS = {}, rrP = {}; for (const [h, c] of Object.entries(M.rr || {})) (pr.has(h) ? rrP : rrS)[h] = c;
+  return [{hb: M.hb.filter(h => !pb.has(h)), ha: M.ha.filter(h => !pa.has(h)), mh: mhS, rr: rrS}, {hb: M.hb.filter(h => pb.has(h)), ha: M.ha.filter(h => pa.has(h)), mh: mhP, rr: rrP}];
 }
 // 동기화 뒤 뒤에서: 연결된 시트들의 표시를 읽어요 (바뀌었으면 다시 그려요)
 let metaLoading = false;
@@ -82,7 +88,7 @@ async function metaLoad(){
       if (metaDirty.has(f.year)) continue;   // 아직 저장 전인 내 변경이 있으면 덮지 않아요
       try { const j = await (await drive(`${encodeURIComponent(f.id)}?fields=appProperties`, {cache: 'no-store'}, tok)).json();
         const U = metaUnpack(j.appProperties || {}), G = got[f.year];
-        const M = G ? {hb: [...new Set([...G.hb, ...U.hb])], ha: [...new Set([...G.ha, ...U.ha])], mh: {...G.mh, ...U.mh}} : U; got[f.year] = M; META[f.year] = M;
+        const M = G ? {hb: [...new Set([...G.hb, ...U.hb])], ha: [...new Set([...G.ha, ...U.ha])], mh: {...G.mh, ...U.mh}, rr: {...G.rr, ...U.rr}} : U; got[f.year] = M; META[f.year] = M;
         for (const a of S.years[f.year]?.assets || []){ const g = M.mh[mhKey(a.big, a.mid)]; if (g && MID_HOME[a.big + '|' + a.mid] !== g) MID_HOME[a.big + '|' + a.mid] = g; } }
       catch(e){}
     }
@@ -94,4 +100,20 @@ async function metaLoad(){
 function metaMidHome(big, mid, g){
   for (const y of yearsList()) if ((S.years[y]?.assets || []).some(a => a.big === big && a.mid === mid)){
     const M = metaOf(y), k = mhKey(big, mid); if (g) M.mh[k] = g; else delete M.mh[k]; metaSave(y); }
+}
+
+// 12/4 반복 거래 규칙 (기간·매년). 반복 ID(이름·항목·메모)의 짧은 해시로 저장 — 시트 속성에 이름이 드러나지 않아요
+//  rule: {t: 'm'} 매달 · {t: 'u', y, m} 그 달까지 · {t: 'y', m} 매년 그 달
+const rrKey = r => mHash('r|' + repId(r));
+const rrDec = c => !c || !META_RR.test(c) ? {t: 'm'} : c[0] === 'y' ? {t: 'y', m: +c.slice(1)} : {t: 'u', y: +c.slice(1, 5), m: +c.slice(5)};
+const rrEnc = R => R?.t === 'y' ? 'y' + String(R.m).padStart(2, '0') : R?.t === 'u' ? 'u' + R.y + String(R.m).padStart(2, '0') : null;
+const repRule = (y, r) => rrDec(META[y] ? metaOf(y).rr[rrKey(r)] : null);
+function setRepRule(y, r, R){ if (!S.years?.[y]) return; const M = metaOf(y), k = rrKey(r), c = rrEnc(R);
+  if ((M.rr[k] || null) === c) return; if (c) M.rr[k] = c; else delete M.rr[k]; metaSave(y); }
+// 규칙대로 그 해(Y)에 넣을 달 (from: 그 해에서 처음 넣을 수 있는 달)
+function rrMonths(R, Y, from = 1){
+  const all = Array.from({length: 13 - from}, (_, i) => from + i);
+  if (R.t === 'y') return all.filter(m => m === R.m);
+  if (R.t === 'u') return Y > R.y ? [] : all.filter(m => Y < R.y || m <= R.m);
+  return all;
 }

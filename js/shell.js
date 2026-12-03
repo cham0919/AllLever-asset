@@ -163,6 +163,35 @@ $('#prevM').onclick = () => slideTo(-1); $('#nextM').onclick = () => slideTo(1);
   };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
+// 12/4: 홈·목표·설정(첫 화면)에서는 좌우로 밀면 옆 탭으로 (가계부·자산은 위처럼 달 이동 그대로)
+//  - 화면 가장자리(뒤로 가기 밀기 자리), 가로로 넘기는 칸(차트·칩 줄), 입력칸, 편집 창·은퇴 화면·공지 창이 열려 있을 땐 안 해요
+const TAB_SWIPE = ['home', 'analysis', 'settings'];
+const tabOrder = () => [...document.querySelectorAll('nav.tabs button')].filter(b => !b.hidden && b.offsetParent !== null && tabOn(b.dataset.tab)).map(b => b.dataset.tab);
+const tabNext = n => { const L = tabOrder(), i = L.indexOf(S.tab); return i < 0 ? null : L[i + n] || null; };
+const hScroll = el => { for (let e = el; e && e !== document.body; e = e.parentElement){ const o = getComputedStyle(e).overflowX; if ((o === 'auto' || o === 'scroll') && e.scrollWidth > e.clientWidth + 2) return true; } return false; };
+(() => { let x0 = null, y0 = 0, t0 = 0, dx = 0, lock = '', V = null;
+  const on = () => S.model && TAB_SWIPE.includes(S.tab) && (S.tab !== 'settings' || S.spage === 'main') && !$('#ed').classList.contains('on') && !(typeof RTX === 'object' && RTX.stack.length) && !$('.npop') && !sliding;
+  const pane = () => S.tab === 'settings' ? $('#sheet') : $('#view');
+  document.addEventListener('touchstart', e => { x0 = null;
+    const X = e.touches[0]?.clientX ?? 0;
+    if (e.touches.length > 1 || !on() || X < 28 || X > vw() - 28 || e.target.closest('canvas,select,input,textarea,.swrap,#ed,.npop') || hScroll(e.target)) return;
+    x0 = X; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; lock = ''; V = pane(); }, {passive: true});
+  document.addEventListener('touchmove', e => { if (x0 == null) return;
+    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (!lock){ if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; }
+    if (lock !== 'x') return;
+    if (e.cancelable) e.preventDefault();
+    if (!RMOT.matches) tx(V, dx * (tabNext(dx < 0 ? 1 : -1) ? .35 : .12));   // 갈 탭이 없으면 조금만(고무줄)
+  }, {passive: false});
+  const end = () => { if (x0 == null) return; x0 = null; if (lock !== 'x') return;
+    const n = dx < 0 ? 1 : -1, t = tabNext(n), v = Math.abs(dx) / Math.max(1, Date.now() - t0);
+    if (t && (Math.abs(dx) > vw() * .25 || (v > .45 && Math.abs(dx) > 40))){
+      tx(V, 0); go(t); haptic?.('light');
+      const W = pane(); if (!RMOT.matches && W){ tx(W, n * vw() * .3); W.style.opacity = '.4'; void W.offsetWidth; tx(W, 0, 'transform 260ms cubic-bezier(.25,.85,.3,1), opacity 200ms'); W.style.opacity = ''; setTimeout(() => { tx(W, 0); W.style.transition = ''; }, 300); }
+    } else if (V){ tx(V, 0, 'transform 220ms cubic-bezier(.25,.85,.3,1)'); setTimeout(() => tx(V, 0), 240); }
+  };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+})();
 
 /* ───────── 테마 ───────── */
 const mq = window.matchMedia('(prefers-color-scheme: dark)');

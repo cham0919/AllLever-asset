@@ -239,3 +239,4 @@ body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
 .btn.tlink{background:none;color:var(--accent);height:40px;margin-top:4px;font-weight:600;font-size:14.5px}
 .btn.tdanger{display:flex;width:auto;margin:22px auto 8px;height:40px;background:none;color:var(--sub);font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 #gActs[hidden]{display:none}
+.rrpick h6{margin:14px 20px 4px;font-size:13px;font-weight:600;color:var(--sub)}.rrpick .pli em{margin-left:8px;font-style:normal;font-size:13px;color:var(--sub)}

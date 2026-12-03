@@ -87,8 +87,14 @@ function nyCarry(y, side = 's'){   // side 'p' = 개인 시트 쪽만 (personal.
     if (B.txMode) for (const i of src) if ((i.subs || []).length || i.bud != null)
       for (const m of months) ops.push({t: 'cat', y, m, kind: i.kind, name: i.name, subs: [...(i.subs || [])], bud: i.bud ?? null});
   }
-  const reps = (A.reps?.[lastM] || []).filter(r => r.amt != null && src.some(i => i.kind === r.kind && i.name === r.name));
-  if (B.txMode && reps.length) for (const m of months) ops.push({t: 'reps', y, m, src: side, reps: reps.map(r => ({...r}))});
+  // 반복 거래: 마지막 달 목록(매달·기간)은 규칙대로 달을 골라 넣고, 매년 반복은 올해 어느 달에 있든 같은 달에 넣어요 (12/4 meta.js rr)
+  const okR = r => r.amt != null && src.some(i => i.kind === r.kind && i.name === r.name);
+  const reps = (A.reps?.[lastM] || []).filter(r => okR(r) && repRule(y - 1, r).t !== 'y'), yearly = new Map();
+  for (const mm of months) for (const r of A.reps?.[mm] || []) if (okR(r) && repRule(y - 1, r).t === 'y') yearly.set(repId(r), r);
+  if (B.txMode && (reps.length || yearly.size)) for (const m of months){
+    const L = [...reps, ...yearly.values()].filter(r => rrMonths(repRule(y - 1, r), y).includes(m));
+    if (L.length || reps.length) ops.push({t: 'reps', y, m, src: side, reps: L.map(r => ({...r}))}); }
+  for (const r of [...reps, ...yearly.values()]){ const R = repRule(y - 1, r); if (R.t !== 'm' && rrMonths(R, y).length) setRepRule(y, r, R); }
   const aKey2 = a => a.big + '|' + a.mid + '|' + a.small, srcA = (A.assets || []).filter(a => !(typeof isHidA === 'function' && isHidA(y - 1, a))), tgtA = B.assets || [];
   if (srcA.length){
     for (const a of tgtA) if (!srcA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'delA', y, big: a.big, mid: a.mid, small: a.small, idx: 0});
@@ -188,7 +194,8 @@ function nyMirror1(op, A, B, y1){
     const old = A.reps?.[12] || [], oJ = new Set(old.map(J)), nJ = new Set(op.reps.map(J));
     const added = op.reps.filter(r => !oJ.has(J(r))), gone = new Set(old.filter(r => !nJ.has(J(r))).map(repId));
     if (added.length || gone.size){ const now = new Date(), addIds = new Set(added.map(repId));
-      for (const m of ny12){ const L = B.reps?.[m] || [], L2 = [...L.filter(r => !gone.has(repId(r)) && !addIds.has(repId(r))), ...added.map(r => ({...r}))];
+      // 12/4: 기간·매년 규칙이 있는 반복은 규칙에 맞는 달에만 (없으면 매달)
+      for (const m of ny12){ const L = B.reps?.[m] || [], L2 = [...L.filter(r => !gone.has(repId(r)) && !addIds.has(repId(r))), ...added.filter(r => rrMonths(repRule(y1 - 1, r), y1).includes(m)).map(r => ({...r}))];
         if (JSON.stringify(L2) !== JSON.stringify(L)) out.push({t: 'reps', y: y1, m, reps: L2});
         // 바뀌거나 그만둔 반복으로 미리 넣어 둔 앞날짜 거래는 지워요 (바뀐 내용으로 다시 들어가요)
         for (const t of B.tx?.[m] || []) if ((gone.has(t.id) || addIds.has(t.id)) && !t.skip && new Date(y1, m - 1, t.d) > now) out.push({t: 'tx', y: y1, m, act: 'del', tx: {id: t.id}}); } } }

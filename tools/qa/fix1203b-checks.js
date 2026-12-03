@@ -171,6 +171,23 @@ const fs = require('fs');
   if (ps.keep !== 'S26,P26|true' || ps.owner !== 'S26|0|true|true|true' || ps.inv !== 'P26:solo|P_현금,P_포인트|true' || ps.create !== '개인 시트는 시트를 함께 쓸 때만 만들 수 있어요') P('개인 시트 공유 조건 ' + JSON.stringify(ps));
   else OK('개인 시트: 공유 중이면 그대로 · 공유 상대가 없으면 주인은 공유 시트만 남김(개인 보기·공유/개인 선택·옮기기 숨김) · 초대받은 쪽은 공유가 끊기면 개인 시트만 보통 시트로 · 공유 안 할 때 개인 시트 만들기 막음');
 
+  // 12) 설정에서 구글 해제(계정 삭제·시트 해제) → 같은 화면에서 다시 로그인·시트 연결 → 가계부 탭이 가계부로 열려요 (12/3 폰 제보 확인)
+  const rl = await ev(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); const keep = {}; for (const k of ['gReady', 'gToken', 'sidGet', 'sidDel', 'gWhoAmI', 'gDownload', 'gFetch', 'leaveLocalOk']) keep[k] = window[k];
+    await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const F = {id: 'RL2026xxxxxxxxxxxxxxxxxxxx', name: '가계부_2026', mimeType: MIME_SHEET, modifiedTime: new Date().toISOString()};
+    Object.assign(window, {gReady: () => true, gToken: async () => 'tok', sidGet: async () => null, sidDel: async () => {}, gWhoAmI: async () => { S.guser = 'me@x.com'; }, leaveLocalOk: async () => true,
+      gDownload: async () => JSON.parse(JSON.stringify(md)), gFetch: async u => new Response(JSON.stringify(/drive\/v3\/files\?/.test(u) ? {files: [F]} : /permissions/.test(u) ? {permissions: []} : {}))});
+    const out = [];
+    try { for (const how of ['out', 'remove']){
+      S.guser = 'me@x.com'; S.gfiles = [{id: F.id, name: F.name, year: 2026, mime: MIME_SHEET}]; gSave(); S.queue = []; setYears({2026: JSON.parse(JSON.stringify(md))}, {source: 'google'}); setYear(2026); go('budget'); openSheet('google'); await w(150);
+      const pr = how === 'out' ? gSignOut(true) : gRemove(0); await w(150); document.querySelector('.dlg-bg:not(.out) .dlg-o')?.click(); await pr; await w(200);
+      gPick(); await w(400); document.querySelector('#gcOk')?.click(); await w(1500);
+      document.querySelector('nav.tabs button[data-tab="budget"]').click(); await w(300);
+      out.push(how + ':' + S.tab + '|' + !!S.model + '|' + document.body.classList.contains('onboarding') + '|' + /달력/.test($('#view').innerText)); }
+    } finally { Object.assign(window, keep); S.gfiles = []; S.guser = null; gSave(); }
+    return out.join(','); });
+  if (rl !== 'out:budget|true|false|true,remove:budget|true|false|true') P('구글 해제 후 다시 연결 → 가계부 탭 ' + rl);
+  else OK('설정에서 계정 삭제·시트 해제 → 같은 화면에서 다시 로그인·연결 → 가계부 탭: 처음 화면이 아니라 가계부');
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

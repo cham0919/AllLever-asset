@@ -699,7 +699,7 @@ function simulate(p0, spendOverride, opt = {}) {
   // 개선 3: 해외주식 절반을 배우자 이름으로(증여 시점 가격이 새 원금이 됨, 10년 6억까지 증여세 없음)
   if (opt.giftToSpouse && couple) {
     const f = ppl[0].b.foreign;
-    const move = Math.min(f.bal / 2, R('증여세.배우자공제').한도);
+    const move = Math.min(f.bal / 2, R('증여.배우자공제').한도);
     if (move > 0) {
       const ratio = move / f.bal;
       f.basis *= 1 - ratio; f.bal -= move;

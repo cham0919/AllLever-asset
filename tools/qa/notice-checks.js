@@ -10,9 +10,11 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const shot = n => SH && p.screenshot({path: `${SH}/${n}.png`});
   const real = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {items: [{id: 'r1', date: '2026-11-30', title: '1.0.60 업데이트 안내', body: '• 첫 줄\n• 둘째 줄'}]};
   const fake = {items: [...real.items, {id: 'qa-x', date: '2026-11-29', title: '<img src=x onerror=alert(1)>제목', body: '줄1\n<b>줄2</b>', link: 'https://evil.example.com/'},
-    {id: 'qa-y', date: '2026-11-28', title: '세 번째 글', body: '셋'}, {id: 'qa-z', date: '2026-11-27', title: '네 번째 글', body: '넷'}, {id: 'qa-old', date: '2020-01-01', title: '오래된 글', body: '옛날'}]};
+    {id: 'qa-y', date: '2026-11-28', title: '세 번째 글', body: '셋\n넷\n다섯', imgs: [{src: 'ok-1.png', line: 1, alt: '<b>설명</b>'}, {src: 'missing.png', line: 0}, {src: 'https://evil.example.com/t.png'}, {src: '../x.png'}, {src: 'a.svg'}, {src: 'Up.PNG'}, {src: 'end.webp'}]}, {id: 'qa-z', date: '2026-11-27', title: '네 번째 글', body: '넷'}, {id: 'qa-old', date: '2020-01-01', title: '오래된 글', body: '옛날'}]};
   let hits = 0;
-  await p.route('https://raw.githubusercontent.com/**', r => { hits++; r.fulfill({status: 200, contentType: 'text/plain', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify(fake)}); });
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), imgReq = [];
+  await p.route(u => /\.(png|webp|jpe?g)$/.test(u.pathname) && u.host !== 'localhost:8811', r => { imgReq.push(r.request().url()); return /missing/.test(r.request().url()) ? r.fulfill({status: 404}) : r.fulfill({status: 200, contentType: 'image/png', body: PNG}); });
+  await p.route('https://raw.githubusercontent.com/**/notices.json', r => { hits++; r.fulfill({status: 200, contentType: 'text/plain', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify(fake)}); });
   await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(800);
   await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   await p.evaluate(async () => { const ys = {}; await xlsxReady(); const r = await fetch('demo.xlsx'); const md = parseWorkbook(await r.arrayBuffer()); ys[md.year] = md; finishOb(); setYears(ys, {source: 'local'}); setYear(2026); go('budget'); });
@@ -48,6 +50,14 @@ const { chromium } = require('playwright'); const fs = require('fs');
   if ((await p.evaluate(() => [S.spage, document.querySelectorAll('#ntcList .nrow').length])).join() !== 'notice,' + fake.items.length) P('설정 › 공지사항'); else OK('설정 › 정보 › 공지사항 = 같은 목록');
   await p.reload(); await p.waitForTimeout(300);
   const c = await p.evaluate(() => [NT.items.length, ntUnread()]); if (c[0] !== fake.items.length || c[1]) P('다시 열기 ' + c); else OK('다시 열어도 저장된 글·읽음 유지');
+  // 12/4 이미지: 정해진 폴더의 허용된 이름만, 정해진 줄 뒤에, 못 받은 이미지는 칸째 지움
+  await p.evaluate(() => noticeView('qa-y', false)); await p.waitForTimeout(800);
+  const im = await p.evaluate(() => { const b = document.getElementById('ntvBody'); return {src: [...b.querySelectorAll('.nimg img')].map(i => i.getAttribute('src')), alt: b.querySelector('.nimg img')?.getAttribute('alt'),
+    order: [...b.children].map(e => e.tagName === 'FIGURE' ? 'I' : e.tagName === 'P' ? 'P:' + e.textContent : '').filter(Boolean).join('|'), ref: b.querySelector('.nimg img')?.referrerPolicy}; });
+  const base = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/img/';
+  if (im.src.join() !== [base + 'ok-1.png', base + 'end.webp'].join() || im.order !== 'P:셋|I|P:넷다섯|I' || im.alt !== '<b>설명</b>' || im.ref !== 'no-referrer' || imgReq.some(u => !u.startsWith(base)))
+    P('공지 이미지 ' + JSON.stringify({im, imgReq})); else OK('공지 이미지: 공지 폴더의 허용된 파일만 · 정해진 줄 뒤에 · 다른 주소·svg·../ 무시 · 못 받은 이미지는 지움');
+  await p.evaluate(() => goBack()); await p.waitForTimeout(300);
   console.log('── 확인됨 ──\n' + OKS.map(x => ' ✓ ' + x).join('\n') + '\n── 문제 ──\n' + (PR.length ? PR.map(x => ' ✗ ' + x).join('\n') : ' 없음') + '\n── 오류 ──\n' + (errs.join('\n') || ' 없음'));
   await b.close(); process.exit(PR.length || errs.length ? 1 : 0);
 })();

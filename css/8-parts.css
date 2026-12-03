@@ -217,6 +217,8 @@ button.fgrp{padding:8px 0;margin-top:8px;margin-bottom:-2px}button.fgrp:first-ch
 .btop2 .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}  /* 한 줄 고정. 아주 큰 금액은 fitLine으로 글자를 줄여 숫자가 잘리지 않게 해요 (V14) */
 .btop2 .p{flex:none;white-space:nowrap}
 .nbul{display:block;padding-left:1em;text-indent:-1em}.nbul::before{content:"• "}
+/* 12/4: 공지 이미지 — 화면 폭에 맞춤, 못 받으면 칸째 지워요 */
+.nimg{margin:14px 0}.nimg img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:12px;background:var(--line)}
 /* 12/3 QA V16·V23·V33: 한 단어만 다음 줄로 떨어지지 않게(글 끝 줄 균형). 은퇴·처음 시작 화면은 자체 CSS가 덮어써서 더 구체적으로 */
 /* 12/3 폰 점검 전: text-wrap(줄임말)은 줄바꿈 안 함(nowrap)까지 풀어서 은퇴 레포트 나이 축이 '4/5/세'로 깨졌어요 → 모양(style)만 바꿔요 */
 body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
@@ -231,3 +233,9 @@ body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
 .rtx.rtx.rtx[data-p="result"]:not(.nodock):not(.planning) .wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .rtx.rtx.rtx[data-p="setup"] .body{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 .rtx.rtx.rtx[data-p="setup"] .sum2 .sv{word-break:keep-all;text-wrap:balance}  /* V36: 값이 단어 중간·한 단어만 끊기지 않게 */
+
+/* 12/4: 구글 계정·시트 버튼 구분 — 할 일 하나만 채운 버튼, 다른 방법은 테두리, 덜 쓰는 길은 글자 버튼, 계정 삭제는 카드 밖 회색 글자 */
+.btn.line{background:none;border:1.5px solid var(--line);color:var(--ink)}
+.btn.tlink{background:none;color:var(--accent);height:40px;margin-top:4px;font-weight:600;font-size:14.5px}
+.btn.tdanger{display:flex;width:auto;margin:22px auto 8px;height:40px;background:none;color:var(--sub);font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+#gActs[hidden]{display:none}

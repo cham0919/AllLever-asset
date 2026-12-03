@@ -12,7 +12,7 @@ const TXN = (() => {
     stockBase: R['주식.기본공제'], stockRate: R['주식.해외세율'].일반 * L,
     usDiv: R['해외배당.조세조약세율'].미국, divDom: R['금융소득.원천징수'] * L,
     finHealth: R['건보.지역.소득평가'].금융소득_미반영_이하, finComp: R['금융소득.종합과세기준'],
-    gift: R['증여세.배우자공제'].한도, giftYears: R['증여세.배우자공제'].합산기간_년,
+    gift: R['증여.배우자공제'].한도, giftYears: R['증여.배우자공제'].합산기간_년,
     penLimit: cr.한도_합산, penSaveLimit: cr.한도_연금저축, penCredit: cr.공제율 * L, penCreditLow: cr.공제율_저소득 * L,
     penLowWage: cr.저소득_총급여_이하_근로만, penLowInc: cr.저소득_종합소득금액_이하, penPay: R['연금계좌.납입한도'],
     penSep: R['연금계좌.분리과세기준'].기준, penSepRate: R['연금계좌.분리과세기준'].초과시_분리과세율 * L, penOut: pc.연금외수령 * L,

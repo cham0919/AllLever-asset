@@ -80,21 +80,22 @@ function gChooser(files, first = false){   // first: 처음 연결(처음 시작
       : S.gfiles.length ? `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트는 모두 연결돼 있어요.${noPicker ? '' : ' 다른 시트는 아래 <b>구글 선택 창</b>에서 찾아 주세요.'}</p>`
       : `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트가 아직 없어요. ${noPicker ? '' : '아래 <b>구글 선택 창</b>에서 시트를 고르거나, '}<b>템플릿으로 새 시트 만들기</b>를 눌러 주세요.</p>`}
     <div class="row2">${files.length ? '<button class="btn" id="gcOk">연결하기</button>' : ''}<button class="btn ghost" id="gcCancel">닫기</button></div>
-    ${noPicker ? '' : '<button class="btn ghost" id="gcPicker" style="margin-top:8px">목록에 없는 시트 찾기 (구글 선택 창)</button>'}
+    ${noPicker ? '' : '<button class="btn tlink" id="gcPicker">목록에 없는 시트 찾기 ›</button>'}
     ${sa ? `<p class="note">홈 화면 앱에서는 구글 선택 창이 열리지 않을 수 있어요. 그럴 땐 <b>사파리</b>에서 이 주소를 열고 같은 계정으로 시트를 한 번 고르면, 이 목록에 나타나요.</p>` : ''}`;
-  el.hidden = false;
+  el.hidden = false; $('#gActs').hidden = true;   // 12/4: 고르는 동안 아래 '시트 선택·새 시트' 버튼은 숨겨요(같은 모양 버튼이 겹쳐 헷갈림)
   el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
-  $('#gcCancel').onclick = () => { el.hidden = true; };
+  $('#gcCancel').onclick = gChooserClose;
   gFillPaths(files, () => files.forEach(f => { const i = el.querySelector(`[data-p="${CSS.escape(f.id)}"]`); if (i && f.path) i.textContent = ' · ' + f.path; }));
   if (!noPicker) $('#gcPicker').onclick = () => gPicker();
   if (files.length) $('#gcOk').onclick = () => {
     const ids = [...el.querySelectorAll('input:checked')].map(i => i.value);
     if (!ids.length) return toast('연결할 시트를 골라 주세요');
-    el.hidden = true;
+    gChooserClose();
     const n = gAdd(files.filter(f => ids.includes(f.id)).map(f => ({id: f.id, name: f.name, mime: f.mimeType, ...(f.path != null ? {path: f.path} : {})})));
     if (n) Promise.resolve(syncGoogle(true, true)).then(() => { if (first && S.gfiles.some(g => g.year)){ go('home'); toast('시트를 연결했어요'); } });
   };
 }
+function gChooserClose(){ $('#gChooser').hidden = true; $('#gActs').hidden = false; }
 async function gPicker(){
   if (NATIVE) return nativePicker();
   try {
@@ -108,7 +109,7 @@ async function gPicker(){
       .setCallback(async d => {
         if (d[P.Response.ACTION] !== P.Action.PICKED) return;
         const docs = d[P.Response.DOCUMENTS].map(x => ({id: x[P.Document.ID], name: x[P.Document.NAME], mime: x[P.Document.MIME_TYPE]}));
-        $('#gChooser').hidden = true;
+        gChooserClose();
         const n = gAdd(docs); if (n) syncGoogle(true, true); else toast('이미 연결된 시트예요');
       }).build();
     picker.setVisible(true);
@@ -130,7 +131,7 @@ async function nativePicker(){
     for (const id of ids){ try { const j = await (await gFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,name,mimeType,trashed`, {cache: 'no-store'}, tok)).json();
       if (j.id && !j.trashed && [MIME_SHEET, MIME_XLSX].includes(j.mimeType)) docs.push({id: j.id, name: String(j.name || '').slice(0, 200), mime: j.mimeType}); } catch(e){} }
     if (!docs.length) return toast('구글 시트를 골라 주세요');
-    $('#gChooser').hidden = true;
+    gChooserClose();
     const n = gAdd(docs); if (n) syncGoogle(true, true); else toast('이미 연결된 시트예요');
   } catch(e){ if (!e.canceled) toast(uerr(e)); }
 }

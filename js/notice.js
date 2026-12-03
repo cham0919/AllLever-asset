@@ -2,14 +2,20 @@
 // 글은 GitHub 저장소의 'notices' 브랜치 notices.json 한 파일이에요 (앱 화면에서 쓰는 기능 없음, 앱 업데이트 없이 바뀜).
 //  - 받는 곳은 이 주소 하나뿐(CSP connect-src에도 이것만 열어요). 개인정보·기록은 보내지 않아요(그냥 파일 받기).
 //  - 글은 글자로만 보여줘요(HTML 안 씀). 링크 기능은 없어요.
+//  - 12/4 이미지: 'imgs' 칸에 파일 이름만 적어요. 주소는 앱이 이 브랜치의 img/ 폴더로만 만들어요(다른 사이트 이미지·추적 픽셀 막기).
+//    파일 이름은 영문 소문자·숫자·-·_ + .png/.jpg/.webp, 글마다 6장까지. 'line'은 본문 몇째 줄 뒤에 넣을지(0 = 맨 위, 없으면 맨 끝).
+//    예전 앱은 모르는 칸(imgs)을 버리므로 글자만 그대로 보여요.
 //  - 읽은 글 표시는 이 기기에만 저장해요. 글 상세를 열어야 읽음이에요.
-// notices.json 모양: {"items":[{"id":"2026-12-01-period","date":"2026-12-01","title":"제목","body":"내용\n줄바꿈"}]}
+// notices.json 모양: {"items":[{"id":"2026-12-01-period","date":"2026-12-01","title":"제목","body":"내용\n줄바꿈","imgs":[{"src":"period-1.png","line":2,"alt":"설명"}]}]}
 const NOTICE_URL = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/notices.json';
+const NOTICE_IMG = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/img/';
+const ntImgs = a => (Array.isArray(a) ? a : []).filter(i => typeof i?.src === 'string' && /^[a-z0-9][a-z0-9_-]{0,59}\.(png|jpe?g|webp)$/.test(i.src)).slice(0, 6)
+  .map(i => ({src: i.src, line: Number.isInteger(i.line) && i.line >= 0 && i.line <= 300 ? i.line : 999, alt: ntCtl(i.alt).slice(0, 100)}));
 const NT = {items: LS.get('notices', []) || [], at: LS.get('noticesAt', 0) || 0, busy: false, cur: null, from: null};
 const ntCtl = v => String(v || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
 const ntClean = j => (Array.isArray(j?.items) ? j.items : []).slice(0, 50).map(x => ({
   id: ntCtl(x?.id).slice(0, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : '',
-  title: ntCtl(x?.title).slice(0, 80), body: ntCtl(x?.body).slice(0, 2000)})).filter(x => x.id && x.title)
+  title: ntCtl(x?.title).slice(0, 80), body: ntCtl(x?.body).slice(0, 2000), imgs: ntImgs(x?.imgs)})).filter(x => x.id && x.title)
   .sort((a, z) => z.date.localeCompare(a.date));
 NT.items = ntClean({items: NT.items});
 const ntRead = () => new Set(LS.get('noticeRead', []) || []);
@@ -67,7 +73,15 @@ function noticeView(id, fromList){
   NT.cur = id; NT.from = fromList ? 'list' : {tab: S.tab, spage: S.spage};
   if (fromList){ syncSheet(); sPage('noticeView'); } else openSheet('noticeView');
   $('#ntvBack').textContent = fromList ? '‹ 공지사항' : '‹ 뒤로';
-  $('#ntvBody').innerHTML = `<div class="d">${esc(ntDate(x.date))}</div><h3>${esc(x.title)}</h3><p>${x.body.split('\n').map(l => /^\s*[•·]\s*/.test(l) ? `<span class="nbul">${esc(l.replace(/^\s*[•·]\s*/, ''))}</span>` : esc(l) + '<br>').join('')}</p>`;   // 12/3 QA V21: 글머리 줄은 둘째 줄을 들여 써요
+  // 12/3 QA V21: 글머리 줄은 둘째 줄을 들여 써요 · 12/4: 이미지는 정해진 줄 뒤에(문단을 끊고 넣어요)
+  const L = x.body.split('\n'), line = l => /^\s*[•·]\s*/.test(l) ? `<span class="nbul">${esc(l.replace(/^\s*[•·]\s*/, ''))}</span>` : esc(l) + '<br>';
+  const fig = i => `<figure class="nimg"><img src="${NOTICE_IMG}${i.src}" alt="${esc(i.alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>`;
+  let html = '', p = [];
+  const flush = () => { if (p.length) html += `<p>${p.join('')}</p>`; p = []; };
+  const at = n => (x.imgs || []).filter(i => Math.min(i.line, L.length) === n).forEach(i => { flush(); html += fig(i); });
+  at(0); L.forEach((l, k) => { p.push(line(l)); at(k + 1); }); flush();
+  $('#ntvBody').innerHTML = `<div class="d">${esc(ntDate(x.date))}</div><h3>${esc(x.title)}</h3>${html}`;
+  $('#ntvBody').querySelectorAll('.nimg img').forEach(im => im.addEventListener('error', () => im.parentElement.remove(), {once: true}));
   LS.set('noticeRead', [...new Set([...ntRead(), id])].slice(-200)); noticePaint();
 }
 // 상세에서 뒤로 (버튼·밀기·안드로이드 뒤로 모두 여기로)

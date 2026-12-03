@@ -239,7 +239,9 @@ let sPageShown = null;
 function sPage(key, back, redraw){   // 설정 두 단계: main(목록) ↔ 상세. redraw: 같은 화면을 다시 그릴 때는 스크롤을 맨 위로 올리지 않아요
   const same = redraw && sPageShown === key && S.tab === 'settings'; S.spage = key; if (key === 'noti' && NATIVE){ notiAsked = false; notiSoon(); } if (key !== 'main') hPush(); else if (!$('#ed').classList.contains('on')) hPop();
   $('#sheet').querySelectorAll('.spage').forEach(p => { const on = p.dataset.page === key; p.classList.toggle('on', on); p.classList.toggle('back', on && !!back); });
-  if (!same) window.scrollTo(0, 0); sPageShown = key;
+  if (!same) window.scrollTo(0, 0);
+  if (key === 'google' && sPageShown !== 'google' && typeof gChooserClose === 'function') gChooserClose();   // 12/4: 들어올 때마다 '연결할 시트 고르기'는 닫힌 채로(전에 연 상태가 남지 않게)
+  sPageShown = key;
 }
 function openSheet(page = 'main'){ S.spage = page; go('settings'); }
 $('#sheet').addEventListener('click', e => {

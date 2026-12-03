@@ -30,7 +30,12 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     const old = S.meta.source === 'google' ? (S.yAll || {}) : {}, next = {}, dup = [], fail = [];
     // 개인 시트(personal.js): 해마다 하나, 표시를 붙여 공유 시트 데이터와 합쳐요. 못 받은 해는 이전 데이터의 개인 몫을 써요
     const pnext = {};
-    for (const r of res) if (r.m?.personal && r.f.kind !== 'p' && !isJoinedFile(r.f.id)){ r.f.kind = 'p'; gSave(); }   // 다른 기기에서 고른 개인 시트
+    // 12/3: 공유 중이 아니면 개인 시트는 연결하지 않아요 (같은 해에 시트 두 개가 붙지 않게)
+    const pNew = res.filter(r => r.m?.personal && r.f.kind !== 'p' && !r.f.solo && !isJoinedFile(r.f.id) && !pShareOn());
+    const pBlock = pNew.filter(r => res.some(o => o !== r && o.m && !o.m.personal && o.m.year === r.m.year) || S.gfiles.some(g => g !== r.f && g.year === r.m.year));
+    for (const r of pNew) if (!pBlock.includes(r)){ r.f.solo = true; gSave(); }   // 그해 다른 시트가 없으면 개인 시트를 보통 시트로 써요
+    if (pBlock.length){ S.gfiles = S.gfiles.filter(f => !pBlock.some(r => r.f === f)); res = res.filter(r => !pBlock.includes(r)); gSave(); toast('개인 시트는 시트를 함께 쓸 때만 연결할 수 있어요'); }
+    for (const r of res) if (r.m?.personal && r.f.kind !== 'p' && !r.f.solo && !isJoinedFile(r.f.id)){ r.f.kind = 'p'; gSave(); }   // 다른 기기에서 고른 개인 시트
     for (const r of res.filter(r => r.f.kind === 'p')){
       r.f.gone = !r.m && !!r.e?.gone;
       if (!r.m){ const y = r.f.year; if (y && old[y] && !pnext[y] && hasPersonal(old[y])) pnext[y] = partModel(old[y], true); continue; }
@@ -64,6 +69,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     for (const f of dropped) if (f.year && !S.gfiles.some(g => g.year === f.year)) delete next[f.year];
     if (dropped.length){ if (!res.some(r => r.m)) return; }
     else if (typeof shareWatch === 'function') shareWatch(tok);   // 내가 공유한 상대가 나갔는지 (뒤에서)
+    if (typeof pShareVerify === 'function') setTimeout(() => pShareVerify(tok).catch(() => {}), 1500);   // 공유 중인지 확인 → 아니면 개인 시트 연결 풀기 (personal.js)
     if (!res.some(r => r.m)){   // 하나도 못 받았으면 기존 데이터·동기화 시각을 그대로 둬요
       toast(fail.some(r => r.e.auth) ? '구글 로그인이 만료됐어요. 새로고침 버튼을 눌러 다시 로그인해 주세요' : '불러오기 실패: ' + uerr(fail[0].e)); return; }
     for (const r of [...res, ...pRes]) if (r.m) delete r.m.__cached;

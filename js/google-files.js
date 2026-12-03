@@ -29,7 +29,7 @@ async function gDownload(f, tok){
   if (h[0] !== 0x50 || h[1] !== 0x4B) throw new Error('스프레드시트 파일이 아니에요');
   await xlsxReady(); const M = parseWorkbook(buf); f.mod = f.modNext; delete f.modNext; f.newer = (M.fmt || 1) > SHEET_FMT;
   if (M.movedTo) f.ro = true;   // 새 양식으로 옮긴 예전 파일: 고치지 않아요(새 파일로 연결을 바꿔요 · syncGoogle)
-  if (f.kind !== 'p' && M.personal) await pShareCheck(f, tok);   // 다른 기기에서 고른 개인 시트 (처음)
+  if (f.kind !== 'p' && !f.solo && M.personal) await pShareCheck(f, tok);   // 다른 기기에서 고른 개인 시트 (처음)
   return M;
 }
 function gSave(){ LS.set('gfiles', S.gfiles); }
@@ -70,12 +70,13 @@ function gChooser(files, first = false){   // first: 처음 연결(처음 시작
   //  - 12/3: 이름에 '개인'이 있는 시트는 개인 시트로 따로 봐요(같은 해 공유 시트와 겹치지 않게). 연결하면 시트의 '시트 종류'로 개인 시트가 돼요
   const isPn = f => /개인/.test(String(f.name));
   const G = S.gfiles.filter(g => g.year), have = G.filter(g => g.kind !== 'p').map(g => g.year), haveP = G.filter(g => g.kind === 'p').map(g => g.year);
-  const pre = {}, off = new Set(), note = {}, top = have.length ? Math.max(...have) : new Date().getFullYear(), seen = new Set(have), seenP = new Set(haveP);
+  const blockP = new Set(), pre = {}, off = new Set(), note = {}, top = have.length ? Math.max(...have) : new Date().getFullYear(), seen = new Set(have), seenP = new Set(haveP);
   for (const f of files){ const y = +((String(f.name).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/) || [])[1] || 0); if (!y) continue;
+    if (isPn(f) && !pShareOn() && (have.includes(y) || files.some(o => o !== f && !isPn(o) && String(o.name).includes(String(y))))){ pre[f.id] = '개인 시트는 함께 쓸 때만'; blockP.add(f.id); continue; }   // 12/3: 공유 중이 아니면 같은 해 시트 두 개(공유+개인)를 연결하지 않아요
     if (isPn(f)){ if (haveP.includes(y)) pre[f.id] = `${y}년 개인 시트는 이미 연결됨`; else if (seenP.has(y)) pre[f.id] = `같은 ${y}년 개인 시트`; else { note[f.id] = '개인 시트'; if (y < top) off.add(f.id); } seenP.add(y); continue; }
     if (have.includes(y)) pre[f.id] = `${y}년은 이미 연결됨`; else if (seen.has(y)) pre[f.id] = `같은 ${y}년 시트`; else if (y < top) off.add(f.id); seen.add(y); }
   el.innerHTML = `<h5>연결할 시트 고르기</h5>
-    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}"${pre[f.id] || off.has(f.id) ? '' : ' checked'}><span>${esc(f.name)}<small>${day(f.modifiedTime)}${pre[f.id] ? ` · <b class="gcHas">${pre[f.id]}</b>` : note[f.id] ? ` · ${note[f.id]}` : ''}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
+    ${files.length ? files.map(f => `<label><input type="checkbox" value="${esc(f.id)}"${pre[f.id] || off.has(f.id) ? '' : ' checked'}${blockP.has(f.id) ? ' disabled' : ''}><span>${esc(f.name)}<small>${day(f.modifiedTime)}${pre[f.id] ? ` · <b class="gcHas">${pre[f.id]}</b>` : note[f.id] ? ` · ${note[f.id]}` : ''}<i data-p="${esc(f.id)}"></i></small></span></label>`).join('')
       : S.gfiles.length ? `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트는 모두 연결돼 있어요.${noPicker ? '' : ' 다른 시트는 아래 <b>구글 선택 창</b>에서 찾아 주세요.'}</p>`
       : `<p class="note" style="margin:0 0 4px">이 앱이 볼 수 있는 시트가 아직 없어요. ${noPicker ? '' : '아래 <b>구글 선택 창</b>에서 시트를 고르거나, '}<b>템플릿으로 새 시트 만들기</b>를 눌러 주세요.</p>`}
     <div class="row2">${files.length ? '<button class="btn" id="gcOk">연결하기</button>' : ''}<button class="btn ghost" id="gcCancel">닫기</button></div>

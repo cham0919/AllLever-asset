@@ -97,7 +97,7 @@ function shPaint(){
     $('#shInvite').hidden = !!sh.mates.length; $('#shStop').hidden = !sh.mates.length; $('#shResend').hidden = !sh.mates.length || joinedSide;
     // 개인 시트: 공유 중일 때만 (personal.js)
     const pf = S.gfiles.filter(f => f.kind === 'p' && !f.gone).sort((a, z) => (z.year || 0) - (a.year || 0));
-    $('#shPRow').hidden = $('#shPLine').hidden = !sh.mates.length && !pf.length;
+    $('#shPRow').hidden = $('#shPLine').hidden = !sh.mates.length && !(pf.length && pShareOn());
     $('#shP').innerHTML = pf.length ? esc(pf.map(f => nbP(f.name)).join(' · ')) : '<span class="lk">만들기 ›</span>';
   }
   if (sh.step === 'form'){
@@ -213,6 +213,7 @@ $('#shStop').onclick = async () => {
       for (const [k, v] of Object.entries(j.appProperties || {})) if (k.startsWith('i.') && v === m.tag) clear[k] = null; } catch(e){} }
     await setProps(own, clear, tok);   // 상대 연결 표시·이름표·남은 초대 코드 지우기 (다시 초대하면 '초대함'부터)   // 상대 연결 표시·이름표 지우기 (다시 초대하면 '초대함'부터)
     toast('공유를 그만뒀어요');
+    if (typeof pShareVerify === 'function') await pShareVerify(tok);   // 다른 상대가 없으면 공유 시트만 남겨요 (personal.js)
   } catch(e){ toast(uerr(e)); }
   finally { busy(); shareOpen(); }
 };
@@ -229,6 +230,7 @@ function shareDrop(files){
   for (const f of files) if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; changed = true; }
   if (changed){ saveYears(); scopeRefresh(); setYear(S.year); render(); }
   renderG(); syncSheet();
+  if (typeof pAutoUnlink === 'function' && !(LS.get('sjoinedf', []) || []).length && !(LS.get('smates', []) || []).length){ LS.set('pshare', {u: S.guser, on: false, at: Date.now()}); pAutoUnlink(); }   // 초대받았던 사람: 개인 시트만 남겨요 (personal.js)
 }
 // 공유받은 쪽: 동기화 때 시트를 열 수 없게 됐으면(주인이 공유를 그만둠) 알리고 정리해요
 function shareGone(res){

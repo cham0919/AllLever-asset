@@ -156,6 +156,21 @@ const fs = require('fs');
   if (bad2.length) P('웹 QA 고친 것 ' + bad2.join(' / '));
   else OK("웹 QA: '1억2천만'·'2만3천'·'1억5000' 금액 읽기 · 저장 5번 연타 → 1건 · 목표 시뮬레이터 처음 값 = 위 카드 + '현재 추세와 같아요' · 수익률 999% 막기 · .csv 가져오기 안내 · 탭 두 개 입력 둘 다 남음 · 확인 창 한 문장");
 
+  // 11) 개인 시트는 공유 중일 때만 (12/3 결정): 주인은 공유 시트만, 초대받았던 사람은 개인 시트만 남겨요
+  const ps = await ev(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); const T = []; const t0 = window.toast; window.toast = m => { T.push(m); t0(m); };
+    await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const pm = JSON.parse(JSON.stringify(md)); pm.assets = pm.assets.slice(0, 2); pm.assets.forEach(a => a.small = 'P_' + a.small);
+    const setup = joined => { S.guser = 'me@x.com'; S.gfiles = [{id: joined ? 'J26' : 'S26', name: '가계부_2026', year: 2026, mime: MIME_SHEET}, {id: 'P26', name: '가계부_2026_개인', year: 2026, mime: MIME_SHEET, kind: 'p'}]; gSave();
+      LS.set('sjoinedf', joined ? ['J26'] : []); LS.del('pshare'); LS.del('smates'); S.queue = []; setYears({2026: mergeModel(JSON.parse(JSON.stringify(md)), markModel(pm))}, {source: 'google'}); setYear(2026); };
+    const o = {}, g0 = window.gFetch, perms = L => async () => new Response(JSON.stringify({permissions: L.map(e => ({type: 'user', emailAddress: e}))}));
+    setup(false); window.gFetch = perms(['me@x.com', 'you@x.com']); await pShareVerify('tok'); o.keep = S.gfiles.map(f => f.id).join() + '|' + !!scopeSeg();
+    setup(false); window.gFetch = perms(['me@x.com']); await pShareVerify('tok'); window.gFetch = g0;
+    o.owner = S.gfiles.map(f => f.id).join() + '|' + S.yAll[2026].assets.filter(a => isP(a.small)).length + '|' + !scopeSeg() + '|' + (pSegH(2026) === '') + '|' + !mvOk(2026);
+    setup(true); shareDrop([S.gfiles[0]]); await w(100); o.inv = S.gfiles.map(f => f.id + (f.solo ? ':solo' : '') + (f.kind ? ':' + f.kind : '')).join() + '|' + S.yAll[2026].assets.map(a => a.small).join() + '|' + canEdit(2026);
+    LS.set('pshare', {u: 'me@x.com', on: false}); S.gfiles = [{id: 'S26', name: '가계부_2026', year: 2026, mime: MIME_SHEET}]; await pCreate(); o.create = T.at(-1);
+    window.toast = t0; S.gfiles = []; gSave(); LS.del('pshare'); LS.del('sjoinedf'); return o; });
+  if (ps.keep !== 'S26,P26|true' || ps.owner !== 'S26|0|true|true|true' || ps.inv !== 'P26:solo|P_현금,P_포인트|true' || ps.create !== '개인 시트는 시트를 함께 쓸 때만 만들 수 있어요') P('개인 시트 공유 조건 ' + JSON.stringify(ps));
+  else OK('개인 시트: 공유 중이면 그대로 · 공유 상대가 없으면 주인은 공유 시트만 남김(개인 보기·공유/개인 선택·옮기기 숨김) · 초대받은 쪽은 공유가 끊기면 개인 시트만 보통 시트로 · 공유 안 할 때 개인 시트 만들기 막음');
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

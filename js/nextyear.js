@@ -24,6 +24,7 @@ function nyTargets(now = new Date()){
 // 개인 시트(personal.js) 다음 해: 작년 개인 시트가 있고, 그해 공유 시트는 있는데 개인 시트가 아직 없을 때 (공유받은 사람도 자기 개인 시트는 직접 만들어요)
 function pyTargets(now = new Date()){
   const cy = now.getFullYear(), ys = [cy, ...(now.getMonth() + 1 >= NY_MONTH ? [cy + 1] : [])];
+  if (!pShareOn()) return [];   // 개인 시트는 공유 중일 때만 (personal.js)
   return ys.filter(y => S.gfiles.some(f => f.kind === 'p' && f.year === y - 1 && !f.gone && !f.ro) && !gfileOf(y, 'p') && gfileOf(y));
 }
 async function nyProps(id, tok){ try { return (await (await drive(`${encodeURIComponent(id)}?fields=appProperties,trashed`, {cache: 'no-store'}, tok)).json()); } catch(e){ return null; } }

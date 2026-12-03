@@ -84,5 +84,9 @@ out = R(out, [
   ["  if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'),", "  if (has('국내')) cards.push(['var(--c-stock)', has('국내주식') ? '국내주식' : '국내상장 해외ETF', '모자라는 만큼 팔기', `${has('국내주식') ? '국내 상장 주식은 대주주가 아니면 팔아도 양도세가 없어요. ' : ''}${has('국내상장') ? '국내상장 해외ETF는 판 이익에 15.4%가 붙어요. ' : ''}해외주식을 먼저 쓰고 그다음에 꺼내요.`, '', '']);\n  if (has('해외주식')) cards.push(['var(--c-stock)', T('배당', '배당'),"],
   ["'현금', '해외주식', '배당',", "'현금', '해외주식', '국내', '배당',"],
 ]);
+// 5) 문구 속 세법 숫자 → TX 이름(js/tax-text.js), 계산 속 세법 숫자 → TXN (세법 대장 하나만 고치면 레포트도 같이 바뀌어요)
+{ const {rewrite, verify} = require('../../rules/tx-rewrite.js'), {COMMON} = require('../../rules/tx-rules.js'), {TX} = require('../../../js/tax-text.js');
+  const r = rewrite(out, COMMON); if (!verify(out, r.code, TX)) throw new Error('세법 문구 바꾸기 뒤 글자가 달라졌어요'); out = r.code;
+  out = R(out, [['capReal = a => 15e6 / infl(a)', 'capReal = a => TXN.penSep / infl(a)']]); }
 fs.writeFileSync(path.join(__dirname, '../../../js/rtx-report.js'), out);
 console.log('js/rtx-report.js', out.split('\n').length, '줄');

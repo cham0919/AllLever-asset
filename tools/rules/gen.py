@@ -12,7 +12,7 @@ items = {}
 checked = []
 for x in d['수치']:
     items[x['id']] = x['값']
-    checked.append(x['확인일'])
+    if x.get('확인일'): checked.append(x['확인일'])   # 원문 대조 전(null)은 빼요
 meta = {
     '기준연도': 2026,
     '마지막확인일': max(checked),

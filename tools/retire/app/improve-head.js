@@ -1,5 +1,5 @@
 // 은퇴 설계: 계획 개선하기(11/29 시안). 직접 해야 하는 것 · 결과에 이미 적용된 방법 · 계산 전 안내, 방법마다 상세 보기.
-// 생성 파일: node tools/retire/app/make-improve.js (방법 설명은 시안 tools/retire/mockups/gen-improve2.js의 M·HINT를 그대로 가져와요)
+// (12/3부터 js 파일이 원본 · 이 머리말은 예전 생성용) 생성 파일: node tools/retire/app/make-improve.js (방법 설명은 시안 tools/retire/mockups/gen-improve2.js의 M·HINT를 그대로 가져와요)
 // 무거운 계산(방법 찾기·최대 월 생활비)은 Web Worker에서 해요.
 'use strict';
 function rtxImproveOpen(){

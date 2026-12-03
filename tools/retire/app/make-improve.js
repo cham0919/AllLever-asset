@@ -9,5 +9,6 @@ let MH = part(m0, m1), DT = part(d0, d1);
 if (/sustainableMonthly/.test(MH + DT)) throw new Error('무거운 계산이 섞였어요');
 const H = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const out = H('improve-head.js') + MH + '\n' + H('improve-mid.js') + DT + '\n' + H('improve-tail.js');
-fs.writeFileSync(path.join(__dirname, '../../../js/rtx-improve.js'), out);
+// 12/3: js/rtx-improve.js는 이제 원본이에요(시안 뒤에 앱에서 고친 내용이 있어 다시 만들면 사라져요). 시안과 비교만 할 때 --write 없이 실행
+if (process.argv.includes('--write')) fs.writeFileSync(path.join(__dirname, '../../../js/rtx-improve.js'), out); else console.log('js/rtx-improve.js는 원본이라 쓰지 않았어요(시안 비교용)');
 console.log('js/rtx-improve.js', out.split('\n').length, '줄');

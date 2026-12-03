@@ -160,7 +160,7 @@ function rtxResultOpen(replace){
       const tile = (id, v, v0, f) => { $(id).textContent = f(v); const dl = $(id + 'd'); dl.textContent = diff && Math.abs(v - v0) >= 1e4 ? (v >= v0 ? '+' : '−') + sh(Math.abs(v - v0)) : ''; dl.className = 'dl ' + (v < v0 ? 'neg' : 'pos'); };
       tile('hAt', s.atL, b.atL, sh); tile('hLeft', s.left100, b.left100, sh); tile('hMax', s.maxMonthly, b.maxMonthly, v => v >= 4.99e7 ? '5,000만원 이상' : fmt(v));
       // 결과에 이미 넣은 행동(엔진이 고른 방법)을 첫 화면에 알림
-      const AP = {fillPension: '연금저축·IRP 납입(연 900만원 한도)', harvest: '해외주식 비과세 한도 매도·재매수', openIsa: 'ISA 연 2,000만원 납입', pensionEarly: '연금 연 1,500만원까지 인출', pensionLast: '연금계좌 마지막 인출', giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정'};
+      const AP = {fillPension: `연금저축·IRP 납입(연 ${TX.penLimit} 한도)`, harvest: '해외주식 비과세 한도 매도·재매수', openIsa: `ISA 연 ${TX.isaYear} 납입`, pensionEarly: `연금 연 ${TX.penSep}까지 인출`, pensionLast: '연금계좌 마지막 인출', giftToSpouse: '해외주식 배우자 증여', divMix: '보유 종목 배당 비중 조정'};
       const ap = Object.keys(cur.opt || {}).filter(k => cur.opt[k] && AP[k]);
       $('aply').hidden = !ap.length;
       $('aplyT').innerHTML = ap.length ? `<b>${AP[ap[0]]}</b>${ap.length > 1 ? ` 외 ${ap.length - 1}가지` : ''}를 한다고 보고 계산했어요` : '';

@@ -1,5 +1,5 @@
 // 은퇴 설계: 조건 입력(11/29 시안 v17). 한 화면에 질문 하나. 자산 탭·가계부 숫자로 미리 채워요.
-// 생성 파일: node tools/retire/app/make-setup.js (시안 tools/retire/mockups/client-setup.js의 화면 코드를 그대로 가져와요)
+// (12/3부터 js 파일이 원본 · 이 머리말은 예전 생성용) 생성 파일: node tools/retire/app/make-setup.js (시안 tools/retire/mockups/client-setup.js의 화면 코드를 그대로 가져와요)
 // 입력값은 이 기기에만 저장해요(LS 'retire2'). 시트나 서버로 보내지 않아요.
 'use strict';
 function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {

@@ -48,7 +48,8 @@ rep("${S.couple ? `·배우자 ${S.npsY.sp}년` : ''} 낸 것으로 대신 계�
 rep("...(CA() > NOW - S.by.me ? ['npsStart'] : []), 'work',", "...(NSW().length ? ['npsStart'] : []), 'work',");
 rep("['npsStart', S.npsStart.m === 'normal' ? `국민연금은 <b>${CA()}세</b>부터` : `국민연금은 <b>${CA() + (S.npsStart.m === 'early' ? -S.npsStart.y : S.npsStart.y)}세</b>부터 (${S.npsStart.m === 'early' ? '일찍' : '늦게'})`],", "['npsStart', NSTXT()],");
 const out = fs.readFileSync(path.join(__dirname, 'setup-head.js'), 'utf8') + mid + '\n' + fs.readFileSync(path.join(__dirname, 'setup-tail.js'), 'utf8');
-fs.writeFileSync(path.join(__dirname, '../../../js/rtx-setup.js'), out);
+// 12/3: js/rtx-setup.js는 이제 원본이에요(시안 뒤에 앱에서 고친 내용이 많아 다시 만들면 사라져요). 이 스크립트는 rtx-xlsx.js만 복사해요.
+if (process.argv.includes('--setup')) fs.writeFileSync(path.join(__dirname, '../../../js/rtx-setup.js'), out);
 console.log('js/rtx-setup.js', out.split('\n').length, '줄');
 // 엑셀 만들기는 시안 파일을 그대로 써요
 fs.writeFileSync(path.join(__dirname, '../../../js/rtx-xlsx.js'), '// 생성 파일: tools/retire/mockups/xlsx-build.js 사본 (node tools/retire/app/make-setup.js가 함께 복사)\n' + fs.readFileSync(path.join(__dirname, '../mockups/xlsx-build.js'), 'utf8'));

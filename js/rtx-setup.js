@@ -1,5 +1,6 @@
 // 은퇴 설계: 조건 입력(11/29 시안 v17). 한 화면에 질문 하나. 자산 탭·가계부 숫자로 미리 채워요.
-// 생성 파일: node tools/retire/app/make-setup.js (시안 tools/retire/mockups/client-setup.js의 화면 코드를 그대로 가져와요)
+// 원본 파일(12/3부터 직접 고쳐요). 처음엔 시안 tools/retire/mockups에서 옮겼지만 앱에서 고친 내용이 많아 생성기는 쓰지 않아요.
+// 세법 숫자는 문구에 직접 쓰지 말고 TX.이름(js/tax-text.js), 계산에는 TXN.이름을 써요.
 // 입력값은 이 기기에만 저장해요(LS 'retire2'). 시트나 서버로 보내지 않아요.
 'use strict';
 function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
@@ -116,7 +117,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
 
       ok: () => people().every(incDone)},
     severance: {
-      html: () => `<h1 class="q">회사에서<br>퇴직금을 받나요?</h1><p class="qs">퇴직금은 IRP로 받아 연금으로 나눠 받는다고 계산해요. 그러면 퇴직소득세를 30%(10년차까지)~50%(21년차부터) 덜 내요.</p>
+      html: () => `<h1 class="q">회사에서<br>퇴직금을 받나요?</h1><p class="qs">퇴직금은 IRP로 받아 연금으로 나눠 받는다고 계산해요. 그러면 퇴직소득세를 ${TX.retireCut10}(10년차까지)~${TX.retireCut21}(21년차부터) 덜 내요.</p>
         ${earners().map(w => { const q = S.sev[w]; return `<div class="hc">${S.couple ? `<div class="hch"><b>${WHO[w]}</b></div>` : ''}<div class="chips" style="margin-top:8px">${[['yes', '받아요'], ['dc', '이미 퇴직연금에 쌓여요'], ['no', '안 받아요']].map(([v, t]) => `<button type="button" data-sv="${w}" data-v="${v}" class="${q.m === v ? 'on' : ''}">${t}</button>`).join('')}</div>
           ${q.m === 'yes' ? `${mini('sy_' + w, q.yrs, '년', '지금 회사에서 일한 기간')}
             ${q.unk ? '' : mini('sa_' + w, q.amt, '만원', '지금 그만두면 받을 퇴직금')}
@@ -140,20 +141,20 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         const st = w => `<div class="stepper" style="margin-top:${S.couple ? 8 : 36}px"><button type="button" data-dn="${w}" aria-label="1년 줄이기">−</button><b><span id="ny_${w}">${S.npsY[w]}</span><small>년</small></b><button type="button" data-up="${w}" aria-label="1년 늘리기">+</button></div>`;
         return `<h1 class="q">국민연금을 은퇴할 때까지<br>모두 몇 년 내게 되나요?</h1>
         ${people().map(w => `${S.couple ? `<div class="flab">${WHO[w]}</div>` : ''}${st(w)}${npsIncF(w)}`).join('')}
-        <p class="hint">지금까지 낸 기간과 은퇴까지 남은 기간을 더한 거예요. 10년보다 적으면 연금으로 받을 수 없어요.${people().some(npsIncNeed) ? ` 평균 월급을 비워 두면 전체 가입자 평균(약 ${NPS_A}만원)으로 계산해요. 국민연금에는 월 41만~659만원까지만 반영돼요.` : ''}</p>`; },
+        <p class="hint">지금까지 낸 기간과 은퇴까지 남은 기간을 더한 거예요. 10년보다 적으면 연금으로 받을 수 없어요.${people().some(npsIncNeed) ? ` 평균 월급을 비워 두면 전체 가입자 평균(약 ${NPS_A}만원)으로 계산해요. 국민연금에는 월 ${TX.npsRange}까지만 반영돼요.` : ''}</p>`; },
       bind: () => { ROOT.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { const w = b.dataset.dn; S.npsY[w] = Math.max(0, S.npsY[w] - 1); (S.npsYSet = S.npsYSet || {})[w] = true; $('ny_' + w).textContent = S.npsY[w]; });
         ROOT.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const w = b.dataset.up; S.npsY[w] = Math.min(45, S.npsY[w] + 1); (S.npsYSet = S.npsYSet || {})[w] = true; $('ny_' + w).textContent = S.npsY[w]; }); people().forEach(w => inp('ni_' + w, v => S.npsInc[w] = v)); },
       ok: () => people().every(w => S.npsY[w] != null)},
     npsStart: {
       // 국민연금 받는 시기: 사람마다 따로(이미 받는 나이가 지난 사람은 빼요). 혼자면 큰 선택지, 부부면 사람마다 한 줄 선택(1.0.57 점검)
       html: () => { const ws = NSW(), one = ws.length === 1 && !S.couple;
-        const pctOf = q => q.m === 'early' ? -6 * q.y : q.m === 'late' ? 7.2 * q.y : 0;
+        const pctOf = q => q.m === 'early' ? -TXN.npsEarly * 100 * q.y : q.m === 'late' ? TXN.npsLate * 100 * q.y : 0;
         const hint = (w, q) => q.m !== 'normal' ? `<div class="stepper" style="margin-top:${one ? 24 : 10}px"><button type="button" data-nsd="${w}" aria-label="1년 줄이기">−</button><b><span>${q.y}</span><small>년 ${q.m === 'early' ? '앞당겨' : '미뤄'}</small></b><button type="button" data-nsu="${w}" aria-label="1년 늘리기">+</button></div>
           <p class="hint"><b>${CAw(w) + (q.m === 'early' ? -q.y : q.y)}세</b>부터 받고, 금액은 <b>${pctOf(q) > 0 ? '+' : ''}${Math.round(pctOf(q) * 10) / 10}%</b>가 돼요.</p>` : '';
         if (one) { const q = NSQ('me');
           return `<h1 class="q">국민연금을<br>언제부터 받을까요?</h1><p class="qs">${S.by.me}년생은 <b style="color:var(--ink)">${CAw('me')}세</b>부터 받아요. 최대 5년 앞당기거나 미룰 수 있어요.</p>
-          <div class="opts">${opt('ns0', q.m === 'normal', CAw('me') + '세부터', '정해진 나이에 받아요')}${opt('ns1', q.m === 'early', '일찍 받기', '1년 앞당길 때마다 6%씩 줄어요')}${opt('ns2', q.m === 'late', '늦게 받기', '1년 미룰 때마다 7.2%씩 늘어요')}</div>${hint('me', q)}`; }
-        return `<h1 class="q">국민연금을<br>언제부터 받을까요?</h1><p class="qs">태어난 해마다 받는 나이가 달라요. 사람마다 최대 5년 앞당기거나 미룰 수 있어요. 1년 앞당기면 6%씩 줄고, 미루면 7.2%씩 늘어요.</p>
+          <div class="opts">${opt('ns0', q.m === 'normal', CAw('me') + '세부터', '정해진 나이에 받아요')}${opt('ns1', q.m === 'early', '일찍 받기', `1년 앞당길 때마다 ${TX.npsEarly}씩 줄어요`)}${opt('ns2', q.m === 'late', '늦게 받기', `1년 미룰 때마다 ${TX.npsLate}씩 늘어요`)}</div>${hint('me', q)}`; }
+        return `<h1 class="q">국민연금을<br>언제부터 받을까요?</h1><p class="qs">태어난 해마다 받는 나이가 달라요. 사람마다 최대 5년 앞당기거나 미룰 수 있어요. 1년 앞당기면 ${TX.npsEarly}씩 줄고, 미루면 ${TX.npsLate}씩 늘어요.</p>
           ${people().map(w => { const q = NSQ(w);
             if (!ws.includes(w)) return `<div class="flab">${WHO[w]} · ${S.by[w]}년생</div><p class="hint" style="margin:0">이미 받는 나이(${CAw(w)}세)가 지나서 그대로 계산해요.</p>`;
             return `<div class="flab">${WHO[w]} · ${S.by[w]}년생은 ${CAw(w)}세부터</div>${seg('ns_' + w, [['normal', CAw(w) + '세부터'], ['early', '일찍'], ['late', '늦게']], q.m)}${hint(w, q)}`; }).join('')}`; },
@@ -171,7 +172,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
           return `<div style="margin-top:24px">${ptabs(workDone)}</div>
           ${seg('wk', [...(S.couple ? [['none', '없어요']] : []), ['근로', '월급'], ['사업·프리랜서', '사업·프리랜서']], q.on == null ? null : q.on ? q.kind : 'none')}
           ${q.on ? `<div class="mis">${mini('wa_' + w, q.amt, '만원', q.kind === '근로' ? '한 달 월급(세전)' : '한 달 순수입')}${mini('wt_' + w, q.to, '세', '몇 살까지')}</div>
-          <p class="hint">${q.kind === '근로' ? '세금 떼기 전 월급이에요.' : '매출에서 재료비·가게 임대료·인건비 같은 경비를 뺀 돈이에요. 종합소득세 신고서의 <b>소득금액</b>과 같아요. 3.3% 떼고 받는 프리랜서라면 받은 돈에서 일에 쓴 돈을 빼 주세요.'}</p>` : ''}`; })() : ''}
+          <p class="hint">${q.kind === '근로' ? '세금 떼기 전 월급이에요.' : `매출에서 재료비·가게 임대료·인건비 같은 경비를 뺀 돈이에요. 종합소득세 신고서의 <b>소득금액</b>과 같아요. ${TX.bizWithhold} 떼고 받는 프리랜서라면 받은 돈에서 일에 쓴 돈을 빼 주세요.`}</p>` : ''}`; })() : ''}
         <div class="err" id="err" hidden></div>`; },
       bind: () => { on('w0', () => { S.work = false; render(); }); on('w1', () => { S.work = true; if (!S.couple) S.wk.me.on = true; render(); });
         if (!S.work) return; const w = curP(); bindTabs();
@@ -198,7 +199,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         ROOT.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S.acc[openAcc].k = b.dataset.k; openAcc = -1; render(); }); },
       ok: () => S.acc.every(a => a.k), next: '이대로 좋아요'},
     owner: {
-      html: () => `<h1 class="q">누구 이름으로 된<br>계좌인가요?</h1><p class="qs">세금은 사람마다 따로 매겨져서 명의가 중요해요. 해외주식 이익 250만원 공제, 연금 1년 1,500만원 한도, 금융소득 2,000만원 기준이 한 사람마다 있어요.</p>
+      html: () => `<h1 class="q">누구 이름으로 된<br>계좌인가요?</h1><p class="qs">세금은 사람마다 따로 매겨져서 명의가 중요해요. 해외주식 이익 ${TX.stockBase} 공제, 연금 1년 ${TX.penSep} 한도, 금융소득 ${TX.finComp} 기준이 한 사람마다 있어요.</p>
         <div class="acc">${S.acc.filter(a => a.k !== '빼기').map(a => { const i = S.acc.indexOf(a), joint = a.k === '현금';
           return `<div class="hc"><div class="hch"><b>${esc(a.n)}</b><span class="hint" style="margin:0">${a.k} · ${won(a.v)}</span></div><div class="chips" style="margin-top:8px">${(joint ? ['나', '배우자', '공동명의'] : ['나', '배우자']).map(o => `<button type="button" data-own="${i}" data-o="${o}" class="${(a.o || '나') === o ? 'on' : ''}">${o}</button>`).join('')}</div>
             ${a.o === '공동명의' ? `<div class="mis">${mini('js' + i, a.js ?? 50, '%', '내 몫')}<div class="mi ro"><span>배우자 몫</span><span class="miv"><b id="js${i}_o">${100 - (a.js ?? 50)}</b><em>%</em></span></div></div>` : ''}</div>`; }).join('')}</div>
@@ -215,7 +216,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
             <div id="sy${i}">${syHtml(a, i)}</div>`}
             <div class="chips" style="margin-top:8px"><button type="button" data-pu="${i}" class="${a.pu ? 'on' : ''}">모르겠어요</button></div>
             ${a.pu ? '<p class="hint">전부 세액공제 받은 돈으로 보고 계산해요. 보통 세금이 실제보다 조금 많이 나와서, 결과에 "추정"으로 표시해요.</p>' : `<p class="hint ${rest < 0 ? 'bad' : ''}" id="rest${i}">${rest < 0 ? '잔액보다 많아요. 다시 확인해 주세요.' : `나머지 <b>${won(rest)}</b>은 세액공제 받은 돈과 불어난 몫으로 계산해요.`}</p>`}</div>`; }).join('')}</div>
-        <div class="tax3"><div><b>세액공제 안 받은 돈</b><span>꺼낼 때 세금 없어요</span></div><div><b>퇴직금</b><span>퇴직소득세의 70%만(10년차까지), 11년차부터 60%, 21년차부터 50%</span></div><div><b>나머지</b><span>1년 1,500만원까지 3.3~5.5%, 넘으면 16.5% 또는 종합과세 중 적은 쪽</span></div></div>
+        <div class="tax3"><div><b>세액공제 안 받은 돈</b><span>꺼낼 때 세금 없어요</span></div><div><b>퇴직금</b><span>퇴직소득세의 ${TX.retireRatio10}만(10년차까지), 11년차부터 ${TX.retireRatio20}, 21년차부터 ${TX.retireRatio21}</span></div><div><b>나머지</b><span>1년 ${TX.penSep}까지 ${TX.penRateRange}, 넘으면 ${TX.penSepRate} 또는 종합과세 중 적은 쪽</span></div></div>
         <p class="hint">이연퇴직소득세는 IRP 앱이나 퇴직소득 원천징수영수증에서 볼 수 있어요.</p>`,
       bind: () => { ROOT.querySelectorAll('[data-pu]').forEach(b => b.onclick = () => { const a = S.acc[+b.dataset.pu]; a.pu = !a.pu; render(); });
         S.acc.forEach((a, i) => { if (!PENSION(a.k) || a.pu) return; const upd = () => { const el = $('rest' + i), rest = a.v - (a.sv || 0) - (a.nd || 0); el.classList.toggle('bad', rest < 0); el.innerHTML = rest < 0 ? '잔액보다 많아요. 다시 확인해 주세요.' : `나머지 <b>${won(rest)}</b>은 세액공제 받은 돈과 불어난 몫으로 계산해요.`; };
@@ -297,7 +298,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
               <div class="chips"><button type="button" data-hreg="${i}" class="${h.reg ? 'on' : ''}">주택임대사업자로 등록했어요</button></div>
               <div class="flab2">1년 경비</div>${h.expU === false ? mini('hx' + i, h.exp, '만원', '관리비·수선비·중개수수료·대출이자 등') : ''}
               <div class="chips" style="margin-top:8px"><button type="button" data-hxu="${i}" class="${h.expU !== false ? 'on' : ''}">모르겠어요</button></div>
-              <p class="hint">${h.expU !== false ? '재산세만 경비로 보고 계산해요. 세금이 실제보다 많이 나올 수 있어서 결과에 "추정"으로 표시해요. ' : ''}월세가 1년 2,000만원 이하면 법에서 정한 경비율(50%, 등록 60%)로도 계산해 보고 세금이 적은 쪽을 골라요.</p>` : ''}</div>`).join('')}
+              <p class="hint">${h.expU !== false ? '재산세만 경비로 보고 계산해요. 세금이 실제보다 많이 나올 수 있어서 결과에 "추정"으로 표시해요. ' : ''}월세가 1년 ${TX.rentSepBase} 이하면 법에서 정한 경비율(${TX.rentExp}, 등록 ${TX.rentExpReg})로도 계산해 보고 세금이 적은 쪽을 골라요.</p>` : ''}</div>`).join('')}
           <button type="button" class="hadd" id="hadd">+ 집 추가</button></div>
         <div class="err" id="err" hidden></div>
         <p class="hint">취득 연도는 오래 가진 1주택의 종부세 공제에 써요(모르면 비워 두세요. 올해 취득한 것으로 보고 보수적으로 계산해요). ${S.couple ? '지분은 사람마다 매기는 종부세와 월세 소득에, ' : ''}임대사업자 등록은 월세 세금의 필요경비·공제에 써요.</p>`,
@@ -317,7 +318,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     dependent: {
       html: () => `<h1 class="q">은퇴 후 직장에 다니는<br>자녀나 가족이 있나요?</h1><p class="qs">그 가족의 건강보험 피부양자가 되면 건강보험료를 내지 않아요.</p>
         <div class="opts">${opt('dp0', S.dependent === 'yes', '있어요', '피부양자가 될 수 있는 해에는 건강보험료를 0원으로 계산해요')}${opt('dp1', S.dependent === 'no', '없어요', '지역가입자로 건강보험료를 내요')}</div>
-        <p class="hint">피부양자는 소득(1년 2,000만원 이하)과 재산 조건이 있어요. 해마다 계산해서 조건에 맞는 해만 반영해요.</p>`,
+        <p class="hint">피부양자는 소득(1년 ${TX.depIncome} 이하)과 재산 조건이 있어요. 해마다 계산해서 조건에 맞는 해만 반영해요.</p>`,
       bind: () => { on('dp0', () => { S.dependent = 'yes'; render(); }); on('dp1', () => { S.dependent = 'no'; render(); }); }, ok: () => !!S.dependent},
     review: {
       html: () => { npsYFix(); const tot = S.acc.filter(a => a.k !== '빼기').reduce((t, a) => t + a.v, 0), P = people();
@@ -365,8 +366,8 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   const shareSum = () => saveRows().reduce((q, r) => q + (S.saveShare[r.id] || 0), 0);
   const shareTxt = () => shareSum() === 100 ? '합계 <b>100%</b>' : `합계가 <b>${shareSum()}%</b>예요. 100%가 되게 맞춰 주세요.`;
   const limitHint = (k, v) => { const y = S.saving * (v || 0) / 100;
-    if (k === 'ISA' && y > 2000) return '<p class="hint bad">ISA는 1년에 2,000만원까지 넣을 수 있어요. 넘는 돈은 현금으로 계산해요.</p>';
-    if (PENSION(k) && y > 900) return '<p class="hint">연금저축·IRP는 합쳐서 1년 900만원까지 세금을 돌려받아요. 넘게 넣은 돈은 돌려받지 못하지만, 꺼낼 때 그 돈에는 세금이 없어요.</p>';
+    if (k === 'ISA' && y > TXN.isaYear / 1e4) return `<p class="hint bad">ISA는 1년에 ${TX.finComp}까지 넣을 수 있어요. 넘는 돈은 현금으로 계산해요.</p>`;
+    if (PENSION(k) && y > TXN.penLimit / 1e4) return `<p class="hint">연금저축·IRP는 합쳐서 1년 ${TX.penLimit}까지 세금을 돌려받아요. 넘게 넣은 돈은 돌려받지 못하지만, 꺼낼 때 그 돈에는 세금이 없어요.</p>`;
     return ''; };
   // 이연퇴직소득세를 모를 때: 연봉이 있으면 퇴직금 ÷ (연봉 ÷ 12)로 근속 연수를 추정, 없으면 직접(기본 10년)
   const syHtml = (a, i) => { if (!(a.sv > 0) || a.st != null) return ''; const sal = S.sal[a.o === '배우자' ? 'sp' : 'me'] || 0;

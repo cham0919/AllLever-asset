@@ -71,7 +71,7 @@ const nativePlugin = name => {
   const reg = window.capacitorExports?.registerPlugin; if (!reg) return null;
   return nativePlugins[name] || (nativePlugins[name] = window.capacitorExports[name] || reg(name));   // SystemBars 등 core에 이미 있는 건 그대로
 };
-const DIV_NET = 1 - 0.154;   // 배당소득세 15.4%를 뗀 비율
+const DIV_NET = 1 - TXN.divDom;   // 배당소득세(15.4%)를 뗀 비율 (js/tax-text.js · 세법 대장)
 const PALETTE = ['#4A5FC1','#2A9D74','#F59E0B','#8B5CF6','#F04452','#06B6D4','#EC4899','#84CC16','#F97316','#6366F1','#14B8A6','#A855F7'];
 
 /* ───────── 가계부·자산 기본 분류 (시트 읽기·쓰기는 sheet-read.js · sheet-write.js) ───────── */

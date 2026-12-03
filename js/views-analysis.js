@@ -113,7 +113,7 @@ function viewAnalysis(){
     <div class="res" id="simRes"></div>
   </section>
 
-  <section class="card"><h3>FIRE · 배당으로 바꾸면 <small>연 ${+(DR * 100).toFixed(2)}% · 배당소득세 15.4%만 반영</small></h3>
+  <section class="card"><h3>FIRE · 배당으로 바꾸면 <small>연 ${+(DR * 100).toFixed(2)}% · 배당소득세 ${TX.divDom}만 반영</small></h3>
     <div class="seg" id="segFire" style="margin-bottom:14px"><button data-v="fin">금융자산</button><button data-v="net">순자산 전체</button></div>
     <div class="label">${useNet ? '순자산' : '금융자산'} ${money(principal)} 기준 매달</div>
     <div class="big2 num" style="color:var(--saving);margin-top:4px">${money(divMonth)}</div>

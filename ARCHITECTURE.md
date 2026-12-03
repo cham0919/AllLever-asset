@@ -86,7 +86,8 @@
 | `js/nextyear.js` | 다음 연도 시트 자동 준비·12월 카드 |
 | `js/sheetup.js` | 시트 양식 1 → 2 자동 옮기기(새 파일 복사 → 확인 → 바꾸기) |
 | `js/widget.js` | 홈 화면 위젯 데이터 |
-| `js/rules.js` | **생성 파일** 세법 수치(`tools/rules/gen.py`) — 직접 고치지 않기 |
+| `js/rules.js` | **생성 파일** 세법 수치(`tools/rules/세법수치대장.json` → `tools/rules/gen.py`) — 직접 고치지 않기. `core.js`보다 먼저 읽어요 |
+| `js/tax-text.js` | 화면 문구용 세법 숫자 `TX`('900만원', '16.5%' …)와 계산용 `TXN`. 모두 `RULES`에서 만들어요 |
 | `js/retire.js`, `js/retire-worker.js` | 은퇴 계산 엔진(무거운 계산은 워커) |
 | `js/retireui.js`, `js/rtx*.js` | 은퇴 설계 화면. `rtx-css.js`·`rtx-report.js`·`rtx-xlsx.js`는 **생성 파일**(`tools/retire/`) |
 | `js/rtx-dev.js` | 은퇴 테스트 모드·예시 상황(출시 앱에서는 꺼짐, 테스트가 씀) |
@@ -123,6 +124,7 @@
 | `core.js` 계산(`aMonth`, `flowOf` 등) | 홈·목표·자산 숫자, 위젯 | `numbers`(화면 숫자 = 원본 계산), 그다음 `npm run qa` 전체 |
 | `sheet-read.js` · `sheet-write.js` · `sync.js` | 공유·개인 시트, 양식 1/2/3, 옮기기 | `personal` `sheetup` `format-guard` `share` `ledger` `app-files` |
 | `state.js` | 계정 삭제·처음 화면으로, 공유 여부 | `fix1203b` `share` `personal` `devtools` |
+| 세법 대장·`retire.js`·`tax-text.js` | 은퇴 계산 결과·화면 문구 | `structure-check` `../retire/engine.test.js` `retire-*`(qa:all) |
 | `personal.js` | 표시 기호가 시트로 새지 않는지 | `personal` |
 | 가계부(`ledger*.js`) | 반복 거래, 한 달 기준, 개인 시트 | `ledger` `period` `personal` `fix1201` |
 | 공유(`share.js`) | 개인 시트 제외, 초대·끊기 | `share-scenarios` |
@@ -141,11 +143,16 @@ node tools/qa/files-check.js    # 몇 초: 새 파일 등록·웹 저장본 이�
 
 - `numbers-checks`는 엑셀 원본을 openpyxl로 따로 읽어요(`pip install openpyxl`). 앱 계산 261개·화면 숫자 344개를 원본 계산과 맞춰 봐요.
 - 로컬 서버(8811)가 없으면 `run.js`가 직접 띄워요. playwright가 필요해요(`NODE_PATH=$(npm root -g)` 또는 `npm i -D playwright`).
-- 리팩토링처럼 화면이 그대로여야 하는 작업: 바꾸기 전 코드를 다른 폴더에서 8812로 띄우고 `node tools/qa/pixel-compare.js`(화면 48장 픽셀 비교).
+- 리팩토링처럼 화면이 그대로여야 하는 작업: 바꾸기 전 코드를 다른 폴더에서 8812로 띄우고 `node tools/qa/pixel-compare.js`(화면 48장 픽셀 비교) + `node tools/qa/retire-text-compare.js`(은퇴 화면 29개 글자 비교).
 
 ## 8. 규칙
 
 ### 코드 구조 규칙 (독립성·확장성)
+- **세법 숫자는 세법 대장에만.** 세율·한도·공제액은 `tools/rules/세법수치대장.json`(원본은 옵시디언 대장)에 넣고 `python3 tools/rules/gen.py`로 `js/rules.js`를 만들어요.
+  - 계산(`retire.js`)은 `R('항목')`, 그 밖의 계산은 `TXN.이름`, 화면 문구는 `${TX.이름}`(js/tax-text.js)으로 써요. '900만원'·'16.5%'·`9e6`처럼 직접 쓰지 않아요.
+  - 대장에 숫자가 글(식)로만 있으면 숫자 표를 같이 넣어요(예: '근로소득세액공제'.한도_표, '국민연금.기본연금액'.상수_표).
+  - 세법이 바뀌면: 대장 고치기 → gen.py → `npm run qa:all`(은퇴 계산 경우의 수·화면 문구). 화면 문구도 같이 바뀌어요.
+  - 은퇴 화면 파일(`rtx-setup.js`·`rtx-improve.js`)은 12/3부터 원본이라 직접 고쳐요. `rtx-report.js`는 생성 파일이고 생성기(`make-report.js`)가 문구 속 세법 숫자를 TX로 바꿔요(`tools/rules/tx-rewrite.js`·`tx-rules.js`).
 - **시트 양식은 시트 양식 층만 알아요.** 시트 이름·머리글·칸 위치·수식·Sheets API 주소는 `sheet-read.js`·`sheet-write.js`(·`sheetup.js`)에만 써요. 다른 파일에서 `'자산관리'!A1` 같은 범위나 `sheets.googleapis.com`을 쓰지 않아요.
 - **시트 층은 앱 상태를 직접 보지 않아요.** 앱 판단이 필요하면 `ctx` 콜백으로 받아요. 그래야 시트 층만 따로 바꾸거나 시험할 수 있어요.
 - **상태 판단은 이름으로.** 데이터 출처는 `S.isGoogle`·`S.isLocal`·`S.isDemo`, 공유 중인지는 `S.shareOn`, 공유 기록은 `Share.*`. 같은 판단 식을 새로 쓰지 말고 필요하면 `state.js`에 getter를 더해요.

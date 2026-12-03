@@ -11,7 +11,10 @@ const RULES_ = (typeof RULES !== 'undefined') ? RULES : require('./rules.js').RU
 const R = id => { const v = RULES_[id]; if (v === undefined) throw new Error('세법 수치 없음: ' + id); return v; };
 
 const BASE_YEAR = 2026;   // 세법 기준 연도. 시간 계산의 시작 연도는 p.baseYear(앱은 올해)로 따로 받는다
+// 안내 문구용 세법 숫자 글자(화면은 js/tax-text.js TX를 써요. 엔진은 워커에서도 돌아서 여기서 바로 만들어요)
+const pctT = r => String(+(r * 100).toFixed(1)) + '%', manT = v => (v / 1e4).toLocaleString('ko-KR') + '만원';
 const LOCAL = R('지방소득세.비율');            // 지방소득세 = 국세의 10%
+const US_DIV = R('해외배당.조세조약세율').미국;   // 해외주식은 미국 주식으로 보고 배당에서 미국 세금을 뗀다
 const MAN = 10000;
 
 const ASSUMPTIONS = [
@@ -27,8 +30,8 @@ const ASSUMPTIONS = [
   '부부는 같은 해에 은퇴하고, 생활비는 함께 써요',
   '쓰고 남는 돈은 해외주식에 다시 넣어요(해외주식이 없으면 현금)',
   '빚은 가계부 상환액만큼 해마다 줄고, 은퇴할 때 남은 빚은 모아 둔 돈으로 갚아요. 그래도 남으면 은퇴 후에도 해마다 갚아요',
-  '55세 전에는 다른 돈을 다 쓴 뒤에만 연금계좌를 해지해 꺼내고 16.5%를 내요',
-  '연금저축·IRP에 넣은 돈은 일하는 동안 연봉에 따라 13.2% 또는 16.5%를 돌려받아 다시 넣어요(나만, 한 해 900만원까지)'
+  `${R('연금계좌.수령요건').최소나이}세 전에는 다른 돈을 다 쓴 뒤에만 연금계좌를 해지해 꺼내고 ${pctT(R('연금계좌.세율').연금외수령 * (1 + LOCAL))}를 내요`,
+  `연금저축·IRP에 넣은 돈은 일하는 동안 연봉에 따라 ${pctT(R('연금계좌.세액공제').공제율 * (1 + LOCAL))} 또는 ${pctT(R('연금계좌.세액공제').공제율_저소득 * (1 + LOCAL))}를 돌려받아 다시 넣어요(나만, 한 해 ${manT(R('연금계좌.세액공제').한도_합산)}까지)`
 ];
 
 // ── 공통 도구 ──────────────────────────────────────────────
@@ -63,15 +66,13 @@ function pensionAcctRate(age) {
 // fin: 이자 + 배당(연 2,000만 넘으면 종합과세), foreignDiv: 그중 해외배당, foreignPaid: 해외에서 낸 세금
 // 근로소득: 총급여 → 근로소득금액, 근로소득세액공제 한도
 function wageIncomeAmount(wage) { if (!(wage > 0)) return 0; const t = R('근로소득공제'); return clamp0(wage - Math.min(progressive(wage, t.구간), t.한도)); }
-function wageCreditLimit(w) {   // 대장 '근로소득세액공제'.한도 식
-  if (w <= 33e6) return 740000;
-  if (w <= 70e6) return Math.max(660000, 740000 - (w - 33e6) * 0.008);
-  if (w <= 120e6) return Math.max(500000, 660000 - (w - 70e6) * 0.5);
-  return Math.max(200000, 500000 - (w - 120e6) * 0.5);
+function wageCreditLimit(w) {   // 대장 '근로소득세액공제'.한도_표: [초과, 이하, 기준액, 감소율, 최소액]
+  for (const [lo, hi, base, cut, min] of R('근로소득세액공제').한도_표.표) if (hi === null || w <= hi) return Math.max(min, base - (w - lo) * cut);
+  return 0;
 }
 function comprehensiveTax({ pension = 0, interest = 0, domesticDiv = 0, foreignDiv = 0, age = 65, other = 0, wage = 0 }) {
   const fin = interest + domesticDiv + foreignDiv;
-  const foreignPaid = foreignDiv * 0.15;
+  const foreignPaid = foreignDiv * US_DIV;
   const wr = R('금융소득.원천징수');
   const pensionAmt = clamp0(pension - pensionDeduction(pension));
   const pd = R('인적공제');
@@ -128,7 +129,7 @@ function foreignStockTax(gain) {
 function pensionAnnualLimit(balance, yearNo) {
   const t = R('연금계좌.수령요건');
   if (yearNo >= t.한도없음_연차) return Infinity;
-  return balance / (11 - yearNo) * 1.2;
+  return balance / (t.한도없음_연차 - yearNo) * t.한도_배율;
 }
 
 // 퇴직소득세(국세): 퇴직금 S, 근속 연수 n
@@ -161,7 +162,7 @@ function retireDrawTax(pb, sp, yearNo) {
 // 집 공시가격 → 재산세 과세표준 → 1억 공제 → 등급 점수 × 점수당 금액
 function housePropertyBase(price, one = true) {
   const r = R('재산세.공정시장가액비율');
-  const ratio = !one ? r.일반주택 : price <= 3e8 ? r['1세대1주택_3억이하'] : price <= 6e8 ? r['1세대1주택_6억이하'] : r['1세대1주택_6억초과'];
+  const k = r['1세대1주택_경계'], ratio = !one ? r.일반주택 : price <= k['3억이하'] ? r['1세대1주택_3억이하'] : price <= k['6억이하'] ? r['1세대1주택_6억이하'] : r['1세대1주택_6억초과'];
   return price * ratio;
 }
 function healthPropertyMonthly(price) { return healthPropertyMonthlyBase(price > 0 ? housePropertyBase(price) : 0); }
@@ -181,7 +182,7 @@ function healthInsurance({ publicPension = 0, wage = 0, business = 0, interest =
   const rate = R('건강보험.요율');
   const lim = R('건강보험.상한하한');
   const fin = interest + dividend;
-  const income = publicPension * 0.5 + wage * 0.5 + business + (fin > ev.금융소득_미반영_이하 ? fin : 0);
+  const income = (publicPension + wage) * ev.근로연금_반영비율 + business + (fin > ev.금융소득_미반영_이하 ? fin : 0);
   const incomeMonthly = Math.max(income / 12 * rate, lim.지역_하한);
   const propMonthly = propertyBase != null ? healthPropertyMonthlyBase(propertyBase) : healthPropertyMonthly(housePrice);
   const hi = Math.min(incomeMonthly + propMonthly, lim.보수외소득_및_지역_상한);
@@ -193,7 +194,7 @@ function healthInsurance({ publicPension = 0, wage = 0, business = 0, interest =
 function propertyTax(price, one = true) {
   if (!(price > 0)) return 0;
   const base = housePropertyBase(price, one);
-  const special = one && price <= 9e8;   // 1세대 1주택 특례세율: 시가표준액 9억 이하
+  const special = one && price <= R('재산세.세율_1주택특례').대상_시가표준액_이하;   // 1세대 1주택 특례세율: 시가표준액 9억 이하
   const main = progressive(base, (special ? R('재산세.세율_1주택특례') : R('재산세.세율_일반주택')).구간);
   const sub = R('재산세.부가세목');
   return main + base * sub.도시지역분_세율 + main * sub.지방교육세_재산세대비;
@@ -208,7 +209,7 @@ function jongbuTax(price, { age = 60, holdYears = 0, one = true, many = false } 
   // 재산세 중복분 공제(추정): 재산세 × (종부 과표분 재산세 상당액 ÷ 전체 재산세 상당액)
   const pr = R('재산세.공정시장가액비율')[one ? '1세대1주택_6억초과' : '일반주택'];
   const full = progressive(price * pr, R('재산세.세율_일반주택').구간);
-  const part = base * pr * 0.004;
+  const part = base * pr * R('종부세.재산세중복공제').재산세_표준세율;
   const mainProp = progressive(housePropertyBase(price, one), R('재산세.세율_일반주택').구간);
   if (full > 0) tax = clamp0(tax - mainProp * Math.min(1, part / full));
   if (!one) return tax * (1 + R('종부세.공제와상한').농특세);
@@ -222,25 +223,22 @@ function jongbuTax(price, { age = 60, holdYears = 0, one = true, many = false } 
 // ── 국민연금 자동 계산(추정) ────────────────────────────────
 // 오늘 돈 기준 월 금액. B = 본인 월소득(오늘 기준, 상하한 적용), years = 총 가입 연수
 // 가입 기간은 endYear 에서 거꾸로 이어서 냈다고 본다.
-function npsConstant(year) {
-  if (year >= 2026) return { c: 1.29 };
-  if (year >= 2009) return { c: 1.485 - 0.015 * (year - 2009) };
-  if (year === 2008) return { c: 1.5 };
-  if (year >= 1999) return { c: 1.8 };
-  return { c: 2.4, old: true };   // 1988~1998: 2.4 × (A + 0.75B)
+function npsConstant(year) {   // 대장 '국민연금.기본연금액'.상수_표: [시작, 끝, 상수, 연도당 감소, 옛 방식 B 비율]
+  const T = R('국민연금.기본연금액').상수_표.표;
+  for (const [a, b, c, dec, oldB] of T) if (year >= a && (b === null || year <= b)) return oldB != null ? { c, old: oldB } : { c: c - dec * (year - a) };
+  const [, , c, , oldB] = T[0]; return oldB != null ? { c, old: oldB } : { c };   // 표보다 앞선 연도는 첫 줄
 }
 function npsClaimAge(birthYear) {
   const t = R('국민연금.수급나이');
-  if (birthYear >= 1969) return t['1969~'];
-  if (birthYear <= 1952) return 60;   // 1952년생 이전은 60세(국민연금법 부칙 제8541호 제8조)
-  for (const k of Object.keys(t)) {
-    const [a, b] = k.split('~').map(Number);
-    if (b && birthYear >= a && birthYear <= b) return t[k];
+  for (const k of Object.keys(t)) {   // 'a~b' · 'a~'(그 뒤 모두) · '~b'(그 전 모두, 1952년생 이전 60세: 국민연금법 부칙 제8541호 제8조)
+    const [a, b] = k.split('~').map(v => v === '' ? null : Number(v));
+    if ((a === null || birthYear >= a) && (b === null || birthYear <= b)) return t[k];
   }
-  return 65;
+  return Math.max(...Object.values(t));
 }
 function npsEstimate({ birthYear, years, monthlyIncome, endYear, startAge }) {
-  if (!(years >= 10)) return 0;
+  const yr = R('국민연금.기본연금액').가입기간_비율;
+  if (!(years >= yr.최소_가입연수)) return 0;
   const lim = R('국민연금.기준소득월액');
   const A = R('국민연금.A값')['2026'];
   const B = Math.min(Math.max(monthlyIncome, lim.하한), lim.상한);
@@ -248,12 +246,12 @@ function npsEstimate({ birthYear, years, monthlyIncome, endYear, startAge }) {
   let sum = 0;
   for (let y = from; y <= endYear; y++) {
     const k = npsConstant(y);
-    sum += k.old ? k.c * (A + 0.75 * B) : k.c * (A + B);
+    sum += k.old ? k.c * (A + k.old * B) : k.c * (A + B);
   }
   let annual = sum / years;   // Σ 상수 × (A+B) × P_k/P
   // n = 20년 넘는 개월 수 → (1 + 0.05 × n ÷ 12), 10~20년은 0.5 + 0.05 × (연수 − 10)
-  if (years >= 20) annual *= 1 + 0.05 * ((years - 20) * 12) / 12;
-  else annual *= 0.5 + 0.05 * (years - 10);
+  if (years >= yr.완전_가입연수) annual *= 1 + yr.연당_가산 * ((years - yr.완전_가입연수) * 12) / 12;
+  else annual *= yr['10_20년_기본'] + yr.연당_가산 * (years - yr.최소_가입연수);
   const claim = npsClaimAge(birthYear);
   const s = startAge || claim;
   if (s < claim) {
@@ -524,7 +522,7 @@ function personTax({ age, publicPension, interest, domesticDiv, foreignDiv, take
     const withRent = comprehensiveTax(Object.assign({ other: other + compAmt }, cArgs)).total - ct.total;
     if (rent.gross <= tr.분리과세_수입_이하) {
       const otherAmt = clamp0(publicPension - pensionDeduction(publicPension)) + other;
-      const sep = clamp0(sepAmt - (otherAmt <= 2e7 ? rent.add : 0)) * tr.분리과세_세율 * (1 + LOCAL);
+      const sep = clamp0(sepAmt - (otherAmt <= tr.추가공제_조건_금액 ? rent.add : 0)) * tr.분리과세_세율 * (1 + LOCAL);
       rentTax = Math.min(sep, withRent); rentAmt = sep <= withRent ? sepAmt : compAmt;
     } else { rentTax = withRent; rentAmt = compAmt; }
   }
@@ -602,8 +600,8 @@ function houseYear(houses, { t, year, infl, ages, couple, p }) {
 function healthYear({ ppl, inc, per, work, H, ages, year, p, infl }) {
   const n = ppl.length, ev = R('건보.지역.소득평가'), rate = R('건강보험.요율'), lim = R('건강보험.상한하한'), ltc = R('장기요양.요율').건보료_대비_비율;
   const dep = R('건보.피부양자');
-  const yr = String(Math.min(2033, Math.max(2026, year)));
-  const npsRate = k => { const t = R(k); return t[yr] != null ? t[yr] : t['2033~']; };
+  const npsRate = k => { const t = R(k), ys = Object.keys(t).map(parseFloat), y = String(Math.min(Math.max(...ys), Math.max(Math.min(...ys), year)));   // 표 밖 연도는 첫·마지막 해
+    return t[y] != null ? t[y] : t[Object.keys(t).find(x => x.endsWith('~'))]; };
   let social = 0, health = 0;
   const employee = work.map(w => w.wage > 0);
   // 직장가입자: 본인 부담 = 보수 × 요율 ÷ 2(상한), 장기요양. 국민연금(60세 미만)·고용보험도 낸다
@@ -611,7 +609,7 @@ function healthYear({ ppl, inc, per, work, H, ages, year, p, infl }) {
     if (employee[i]) {
       const m = Math.min(work[i].wage / 12 * rate, lim.직장_보수월액보험료_상한 * infl) / 2;
       health += m * (1 + ltc) * 12;
-      const other = inc[i].publicPension * 0.5 + (per[i].fin > ev.금융소득_미반영_이하 ? per[i].fin : 0) + work[i].biz + (per[i].rentAmt || 0);
+      const other = inc[i].publicPension * ev.근로연금_반영비율 + (per[i].fin > ev.금융소득_미반영_이하 ? per[i].fin : 0) + work[i].biz + (per[i].rentAmt || 0);
       const extra = R('건보.직장_보수외소득').기준;
       if (other > extra) health += Math.min((other - extra) / 12 * rate, lim.보수외소득_및_지역_상한 * infl) * (1 + ltc) * 12;
       if (!work[i].after65) social += work[i].wage * R('고용보험.요율.근로자');
@@ -638,7 +636,7 @@ function healthYear({ ppl, inc, per, work, H, ages, year, p, infl }) {
   // 나머지는 지역가입자로 한 세대
   const loc = others.filter(i => !isDep[i]);
   if (loc.length) {
-    const income = loc.reduce((s, i) => s + inc[i].publicPension * 0.5 + (per[i].fin > ev.금융소득_미반영_이하 ? per[i].fin : 0) + work[i].biz + (per[i].rentAmt || 0), 0);
+    const income = loc.reduce((s, i) => s + inc[i].publicPension * ev.근로연금_반영비율 + (per[i].fin > ev.금융소득_미반영_이하 ? per[i].fin : 0) + work[i].biz + (per[i].rentAmt || 0), 0);
     const base = loc.reduce((s, i) => s + H.propBase[i], 0);
     health += healthInsurance({ business: income, propertyBase: base }).annual;
   }
@@ -701,7 +699,7 @@ function simulate(p0, spendOverride, opt = {}) {
   // 개선 3: 해외주식 절반을 배우자 이름으로(증여 시점 가격이 새 원금이 됨, 10년 6억까지 증여세 없음)
   if (opt.giftToSpouse && couple) {
     const f = ppl[0].b.foreign;
-    const move = Math.min(f.bal / 2, 6e8);
+    const move = Math.min(f.bal / 2, R('증여세.배우자공제').한도);
     if (move > 0) {
       const ratio = move / f.bal;
       f.basis *= 1 - ratio; f.bal -= move;
@@ -744,7 +742,7 @@ function simulate(p0, spendOverride, opt = {}) {
       for (const [pi, pp] of ppl.entries()) {
         const b = pp.b;
         const fInt = b.cash.bal * b.cash.rate, fDom = b.domestic.bal * b.domestic.div + b.kretf.bal * b.kretf.div, fFor = b.foreign.bal * b.foreign.div;
-        const withheld = fInt * wr + fFor * 0.15 + fDom * wr;
+        const withheld = fInt * wr + fFor * US_DIV + fDom * wr;
         workTax += withheld;
         // 금융소득이 2,000만을 넘으면 근로·사업소득과 합쳐 종합과세: 원천징수보다 더 내는 몫을 현금에서 낸다
         const earn = { wage: pp.salary || 0, other: wageIncomeAmount(pp.salary || 0) + (pp.biz || 0), age: ages[pi] };   // comprehensiveTax: other = 과세표준에 넣는 소득금액, wage = 근로세액공제용 총급여
@@ -762,7 +760,7 @@ function simulate(p0, spendOverride, opt = {}) {
         }
         b.cash.bal *= 1 + b.cash.rate * (1 - wr);
         growLots(b.isa, l => 1 + l.r);
-        growLots(b.foreign, l => 1 + l.r - l.d * 0.15);
+        growLots(b.foreign, l => 1 + l.r - l.d * US_DIV);
         growLots(b.domestic, l => 1 + l.r - l.d * wr);
         growLots(b.kretf, l => 1 + l.r - l.d * wr);
         growLots(b.pension, l => 1 + l.r);
@@ -1072,8 +1070,8 @@ function optimize(p0, fixed) {
 }
 // 계획 개선하기: 지금 없는 것을 더하면(계좌 만들기, 배우자 명의) 최적 계산보다 얼마나 좋아지나
 const NEWS = [
-  { id: 'fillPension', acc: 'pension', work: true, title: '연금저축·IRP를 만들어 해마다 900만원까지 넣기' },
-  { id: 'openIsa', acc: 'isa', work: true, title: 'ISA를 만들어 해마다 2,000만원까지 넣고 3년마다 연금계좌로 옮기기' },
+  { id: 'fillPension', acc: 'pension', work: true, title: `연금저축·IRP를 만들어 해마다 ${manT(R('연금계좌.세액공제').한도_합산)}까지 넣기` },
+  { id: 'openIsa', acc: 'isa', work: true, title: `ISA를 만들어 해마다 ${manT(R('ISA').연납입한도)}까지 넣고 ${R('ISA').의무기간_년}년마다 연금계좌로 옮기기` },
   { id: 'giftToSpouse', couple: true, title: '해외주식 절반을 배우자 이름으로' }
 ];
 // base: 지금 결과에 쓰는 방법(사용자가 이미 적용한 방법 포함). 이미 적용한 방법은 후보에서 빼고, 나머지는 base 위에 더했을 때로 잰다

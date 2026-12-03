@@ -11,6 +11,8 @@
      연결할 때 코드가 있고 내 표시와 같아야 연결하고, 연결하면 지워요. 다시 보내기·그만두기 때 예전 코드도 지워요. */
 // '가계부_2027 (2)'처럼 이름 뒤 괄호 번호가 혼자 다음 줄로 떨어지지 않게 앞 칸을 붙여요 (V28)
 const nbP = n => String(n).replace(/ \(/g, '\u00a0(');
+// 시트 이름은 이름 단위로만 줄을 바꿔요('가계부_2026_ / 개인'처럼 이름 가운데서 끊기지 않게, 12/3 폰 QA). 화면용 HTML(esc 거침)
+const nbName = n => `<span style="white-space:nowrap">${esc(nbP(n))}</span>`;
 const JOIN_URL = 'https://alllever.app/join';
 const FILE_ID = /^[\w-]{10,200}$/;
 const shareIds = s => { const m = /[#?&]f=([\w,-]+)/.exec(String(s || '')) || /^([\w-]{10,200}(?:,[\w-]{10,200})*)$/.exec(String(s || '').trim());
@@ -95,13 +97,13 @@ function shPaint(){
   if (sh.step === 'list'){
     $('#shMe').innerHTML = S.guser ? `${esc(myName)} <small>${esc(S.guser)}</small>` : '<small>구글 계정 연결 안 됨</small>';
     $('#shMates').innerHTML = sh.mates.length ? sh.mates.map(m => `<div>${esc(names[m.tag] || m.email.split('@')[0])} <small>${esc(m.email)}</small><small class="st" style="display:block">${!m.own?.length || joined[m.tag] ? '연결됨' : '초대함'}</small></div>`).join('') : '<small>없음</small>';
-    $('#shSheets').textContent = files.length ? files.map(f => nbP(f.name)).join(' · ') : '없음';
+    $('#shSheets').innerHTML = files.length ? files.map(f => nbName(f.name)).join(' · ') : '없음';
     const joinedSide = files.some(f => isJoinedFile(f.id));
     $('#shInvite').hidden = !!sh.mates.length; $('#shStop').hidden = !sh.mates.length; $('#shResend').hidden = !sh.mates.length || joinedSide;
     // 개인 시트: 공유 중일 때만 (personal.js)
     const pf = S.gfiles.filter(f => f.kind === 'p' && !f.gone).sort((a, z) => (z.year || 0) - (a.year || 0));
     $('#shPRow').hidden = $('#shPLine').hidden = !sh.mates.length && !(pf.length && S.shareOn);
-    $('#shP').innerHTML = pf.length ? esc(pf.map(f => nbP(f.name)).join(' · ')) : '<span class="lk">만들기 ›</span>';
+    $('#shP').innerHTML = pf.length ? pf.map(f => nbName(f.name)).join(' · ') : '<span class="lk">만들기 ›</span>';
   }
   if (sh.step === 'form'){
     $('#shPick').innerHTML = files.map(f => { const on = sh.pick[f.id] !== false; return `<button type="button" class="pli${on ? ' on' : ''}" data-id="${esc(f.id)}" aria-pressed="${on}" aria-label="${esc(f.name)} ${on ? '빼기' : '넣기'}"><span>${esc(f.name)}</span><i>✓</i></button>`; }).join('');

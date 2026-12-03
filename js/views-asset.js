@@ -126,18 +126,19 @@ function openMidDetail(big, mid){
   const m = S.month.asset, Y = S.model, its = Y.assets.filter(a => a.big === big && a.mid === mid);
   const ms = Array.from({length: 12}, (_, i) => aMonth(i + 1));
   const d = ms.map(x => x.has ? its.reduce((t, a) => t + x.val(a), 0) : null);
-  const cur = d[m - 1] ?? 0, pv = m > 1 ? d[m - 2] : null, first = d.find(v => v != null);
+  // 비교는 데이터가 있는 달끼리만: 빈 달을 0원으로 보면 '11월 0원 · +500만원'처럼 보여요 (12/3 폰 QA)
+  const cur = d[m - 1] ?? 0, pv = m > 1 ? d[m - 2] : null, fi = d.findIndex(v => v != null), first = fi >= 0 && fi < m - 1 ? d[fi] : null;
   const ch = d.map((v, i) => i && v != null && d[i - 1] != null ? v - d[i - 1] : null);
   const shown = its.filter(a => (a.v[m - 1] || 0) || !isHidA(S.year, a)), IC = PALETTE;
   const sg = v => `<b class="num ${dir(v)}">${signed(v)}</b>`;
   openEd(`<h4>${esc(mid)} <button class="ex" id="edX">닫기</button></h4>
     <section class="card"><div class="lab">${m}월 말 · ${big}</div><div class="big2 num" style="margin-top:2px">${money(cur)}</div>
-      <div class="msub">${pv != null ? `${m - 1}월보다 ${sg(cur - pv)}` : ''}${first != null && m > 1 ? `${pv != null ? ' · ' : ''}1월부터 ${sg(cur - first)}` : ''}</div>
+      <div class="msub">${pv != null ? `${m - 1}월보다 ${sg(cur - pv)}` : ''}${first != null && (pv == null || fi < m - 2) ? `${pv != null ? ' · ' : ''}${fi + 1}월부터 ${sg(cur - first)}` : ''}</div>
       ${svgLine(d, big === '부채' ? 'var(--expense)' : 'var(--accent)')}</section>
     ${ch.some(v => v) ? `<section class="card"><h3>매달 바뀐 금액</h3>${svgBars(ch)}</section>` : ''}
     ${shown.length > 1 ? `<section class="card"><h3>항목별 흐름</h3>${svgStack(shown.map((a, k) => ({c: IC[k % IC.length], d: ms.map(x => x.has ? x.val(a) : null)})))}${lgd2(shown.map((a, k) => [a.small, IC[k % IC.length]]))}</section>` : ''}
     <section class="card"><div class="mhead"><b>항목</b><span class="num">${shown.length}개</span></div>
-      ${shown.map(a => { const v = a.v[m - 1] || 0, p = m > 1 ? (a.v[m - 2] || 0) : null;
+      ${shown.map(a => { const v = a.v[m - 1] || 0, p = m > 1 && ms[m - 2].has ? (a.v[m - 2] || 0) : null;
         return `<div class="arow2"><span class="n">${nm(a.small)}${p != null ? `<small class="num">${m - 1}월 ${money(p)}</small>` : ''}</span><span class="v num"><b>${money(v)}</b>${p != null && v !== p ? `<small class="${dir(v - p)}">${signed(v - p)}</small>` : ''}</span></div>`; }).join('')}</section>`, {tall: true});
   $('#edX').onclick = closeEd;
 }

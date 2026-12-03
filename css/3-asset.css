@@ -158,3 +158,6 @@ select.pick{appearance:none;-webkit-appearance:none;background:var(--chip);borde
 .btn:disabled{opacity:.45}
 .btn + .btn{margin-top:8px}
 
+/* 큰 글씨: 순자산·대분류 합계를 한 줄로 (fitNums가 글자를 줄여요) */
+#view .hero>.big:not(:has(em,br)),.agh2 b{white-space:nowrap;overflow:hidden}
+.agh2 b{min-width:0}

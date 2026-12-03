@@ -14,7 +14,10 @@ function render(){
   if (!S.model) return emptyMonth(null, '');
   ({home:viewHome, budget:viewBudget, asset:viewAsset, analysis:viewAnalysis})[S.tab]();
   if (S.tab === 'home' && typeof nyCard === 'function'){ const c = nyCard(); if (c) $('#view').insertAdjacentHTML('afterbegin', c); }   // 다음 연도 시트 공유 카드
+  fitNums();
 }
+// 큰 금액 한 줄 맞추기: 폰 글자 크기를 크게 하면 '8,900,000 / 원'처럼 줄이 바뀌거나 지출·저축 숫자가 붙었어요 (12/3 폰 QA)
+function fitNums(){ $('#view').querySelectorAll('.hnet .big, .hero > .big:not(:has(em,br)), .hl3 b, .agh2 b').forEach(el => fitLine(el, 11)); }
 function renderHead(){
   if (!tabOn(S.tab)) S.tab = 'home';
   document.body.classList.remove('onboarding');
@@ -28,6 +31,9 @@ function renderHead(){
     const fn = key==='asset' ? aMonth : bMonth;
     const now = new Date();
     if (S.month[key]==null){ const pc = key === 'budget' ? perCur() : {y: now.getFullYear(), m: now.getMonth() + 1};   // 가계부는 한 달 기준(기간)으로 오늘이 들어간 달
+      // 12/3 폰 QA: 한 달 기준을 쓰면 오늘이 든 기간이 다음 해 시트일 수 있어요(시작일 2일 → 12/3은 2027년 1월). 가계부 탭만 그 해로 가요(자산 탭은 보던 연도 그대로)
+      if (S.tab === 'budget' && pc.y !== S.year && (S.year === now.getFullYear() || (S.otherYear?.key === 'asset' && S.otherYear.y === pc.y)) && S.years?.[pc.y]?.txMode && canEdit(pc.y)) ledgerYear(pc.y, pc.m);
+      else
       S.month[key] = S.year === now.getFullYear() && canEdit() && (key === 'asset' || S.model.txMode) ? (pc.y === S.year ? pc.m : pc.y > S.year ? 12 : 1) : lastWith(fn); }   // 올해는 이번 달부터
     const trend = isYearView();
     $('#prevM').disabled = !canShift(-1); $('#nextM').disabled = !canShift(1);
@@ -38,17 +44,33 @@ function renderHead(){
   }
   updateStatus();
 }
-function go(tab){ if (!tabOn(tab)) tab = 'home'; if ($('#ed').classList.contains('on')) closeEd(); if (tab !== 'settings'){ S.spage = 'main'; hPop(); } S.tab = tab; LS.set('tab', tab); window.scrollTo(0,0); render(); }
+function go(tab){ if (!tabOn(tab)) tab = 'home'; if ($('#ed').classList.contains('on')) closeEd(); if (tab !== 'settings'){ S.spage = 'main'; hPop(); } tabYearSwap(tab); S.tab = tab; LS.set('tab', tab); window.scrollTo(0,0); render(); }
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'settings' && S.tab === 'settings'){ syncSheet(); sPage('main', true); return; } go(b.dataset.tab); });
 const yearsList = () => Object.keys(S.years || {}).map(Number).sort((a,b) => b-a);
 const adjYear = n => { const asc = [...yearsList()].reverse(), i = asc.indexOf(S.year); return asc[i+n] ?? null; };
 function defaultYear(){ const ys = yearsList(), cy = new Date().getFullYear(); return ys.includes(cy) ? cy : ys[0]; }
 function setYear(y){
   const ys = yearsList();
-  if (!ys.length){ S.year = null; S.model = null; return; }
+  if (!ys.length){ S.year = null; S.model = null; S.otherYear = null; return; }
   if (!ys.includes(y)) y = defaultYear();
-  if (y !== S.year) S.month = {budget:null, asset:null};
+  if (y !== S.year){ S.month = {budget:null, asset:null}; S.otherYear = null; }   // 직접 연도를 바꾸면 두 탭이 다시 같은 연도
   S.year = y; S.model = S.years[y]; LS.set('year', y);
+}
+// 가계부·자산 탭이 잠깐 다른 연도를 볼 때(ledgerYear): 다른 탭이 보던 {key, y, m}을 기억했다가 그 탭으로 가면 되돌려요. 기기 저장 연도(LS 'year')는 바꾸지 않아요
+S.otherYear = null;
+function ledgerYear(y, m){
+  if (y === S.year){ S.month.budget = m; return; }
+  if (!S.years?.[y]) return;
+  if (S.otherYear?.key === 'asset' && S.otherYear.y === y){ const am = S.otherYear.m; S.otherYear = null; S.year = y; S.model = S.years[y]; S.month = {budget: m, asset: am}; return; }   // 자산 탭과 같은 연도로 돌아옴
+  S.otherYear = {key: 'asset', y: S.year, m: S.month.asset};
+  S.year = y; S.model = S.years[y]; S.month = {budget: m, asset: null};
+}
+function tabYearSwap(tab){   // go()에서: 이 탭이 보던 연도가 따로 있으면 그 연도로
+  const k = tab === 'asset' ? 'asset' : tab === 'budget' ? 'budget' : null, o = S.otherYear;
+  if (!k || !o || o.key !== k || !S.years?.[o.y]) return;
+  const other = k === 'asset' ? 'budget' : 'asset';
+  S.otherYear = {key: other, y: S.year, m: S.month[other]};
+  S.year = o.y; S.model = S.years[o.y]; S.month = {budget: null, asset: null}; S.month[k] = o.m;
 }
 function canShift(n){
   if (isYearView()) return adjYear(n) != null;
@@ -287,7 +309,7 @@ $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) ret
     if (S.isLocal && S.years[md.year] && !(await ask('', {title: `이 기기의 ${md.year}년 데이터를 이 파일 내용으로 바꿀까요?`, ok: '바꾸기', danger: true}))) { e.target.value=''; return; }
     const ys = S.isLocal ? {...S.years} : {}; ys[md.year] = md;   // 이 기기 저장 데이터에 연도별로 합침
     finishOb(); setYears(ys, {source:'local', name:f.name}); setYear(md.year); render(); toast(`${md.year}년 파일을 불러왔어요. 이제 앱에서 입력할 수 있어요`); }
-  catch(err){ toast(/[가-힣]/.test(err.message) ? '파일을 읽지 못했어요: ' + err.message : '엑셀 파일(.xlsx)이 아니라서 읽지 못했어요'); } e.target.value=''; };   // 라이브러리 오류(영어)는 쉬운 말로
+  catch(err){ toast(/시트(를|에서)/.test(err.message) ? '머니머슬 양식 엑셀이 아니라서 읽지 못했어요' : /[가-힣]/.test(err.message) ? '파일을 읽지 못했어요: ' + err.message : '엑셀 파일(.xlsx)이 아니라서 읽지 못했어요'); } e.target.value=''; };   // 라이브러리 오류(영어)는 쉬운 말로 · 12/3 폰 QA: '자산관리 시트를 찾지 못했어요'는 알기 어려워 '양식이 아니에요'로
 $('#syncBtn').onclick = () => S.gfiles.length ? syncNow(true) : openSheet('google');
 
 /* ───────── 같은 앱을 브라우저 탭 두 개로 열었을 때 ─────────

@@ -95,7 +95,8 @@ function pAutoUnlink(){
   else toast(`공유가 끝나서 '${solo.map(f => f.name).join("', '")}'만 이어서 써요.`);
 }
 function scopeRefresh(){
-  const any = S.yAll && Object.values(S.yAll).some(hasPersonal);
+  // 개인 시트가 비어 있어도(항목 없음) 연결돼 있으면 나눠 보여요 — 안 그러면 '개인'에 공유 거래가 그대로 보여요 (12/3 폰 QA)
+  const any = S.yAll && (Object.values(S.yAll).some(hasPersonal) || (S.gfiles || []).some(f => f.kind === 'p'));
   if (S.scope === 'all' || !any || !S.shareOn) S._yv = null;
   else { const v = {}; for (const [y, Y] of Object.entries(S.yAll || {})) v[y] = partModel(Y, S.scope === 'p'); S._yv = v; }
   if (S.year != null) S.model = S.years?.[S.year] || null;

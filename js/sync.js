@@ -9,7 +9,8 @@
 S.queue = LS.get('queue', []);
 const saveQueue = () => LS.set('queue', S.queue);
 const NEWER_ERR = '새 양식 시트라 앱을 업데이트해야 저장할 수 있어요';
-const gfileOf = (y, k) => S.gfiles.find(f => f.year === y && (f.kind === 'p') === (k === 'p'));   // k 'p' = 개인 시트 (personal.js)
+// 같은 연도에 휴지통·삭제로 못 읽는 시트와 새로 연결한 시트가 같이 있으면 읽을 수 있는 쪽을 써요 (12/3 폰 QA: 공유받은 뒤에도 '시트를 찾을 수 없어요'로 입력이 막혔어요)
+const gfileOf = (y, k) => { const L = S.gfiles.filter(f => f.year === y && (f.kind === 'p') === (k === 'p')); return L.find(f => !f.gone) || L[0]; };   // k 'p' = 개인 시트 (personal.js)
 const canEdit = (y = S.year) => S.isLocal ? !!S.years?.[y]
   : S.isGoogle && !!gfileOf(y) && (gfileOf(y).mime || MIME_SHEET) === MIME_SHEET && !gfileOf(y).ro && !gfileOf(y).gone && !gfileOf(y).newer;
 const editNote = y => S.isDemo ? '예시 데이터는 고칠 수 없어요' : !S.isGoogle ? '구글 시트를 연결하거나 "앱만 사용하기"로 시작하면 입력할 수 있어요'

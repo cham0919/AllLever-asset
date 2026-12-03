@@ -115,3 +115,7 @@ body:not(.onboarding) #setBtn{display:none}
 .setpage .slist.pl{border-radius:16px;border:0;box-shadow:var(--shadow)}
 .setpage .slist.pl .srow{padding:0 16px}.setpage .slist.pl .srow + .srow:before{left:16px}
 .srow .chk{margin-left:auto;color:var(--accent);font-size:18px;font-weight:800;visibility:hidden}.srow.on .chk{visibility:visible}
+/* 큰 글씨(폰 글자 크기 최대)에서 숫자가 줄바꿈되거나 옆 칸과 붙지 않게: 한 줄로 두고 fitNums(shell.js)가 글자를 줄여요 (12/3 폰 QA) */
+.hnet .big{white-space:nowrap;overflow:hidden}
+.hl3 b{overflow:hidden;word-break:keep-all}   /* 지출·저축 칸: 금액 한 덩어리는 줄이고, '9,876억 5,743만원'처럼 띄어쓰기가 있으면 두 줄로 */
+.hl3>div{min-width:0}

@@ -202,11 +202,13 @@ function editRep(ri, direct){
     $('#rpDayB').onclick = () => { keep(); repDayPicker(st.day, d => { st.day = d; $('#rpDay').value = d; $('#rpDayB .fv').textContent = repDayTxt(d); }); };
     $('#edX').onclick = direct ? closeEd : openReps;
     if ($('#rpList')) $('#rpList').onclick = openReps;
-    const months = () => Array.from({length: 13 - m}, (_, i) => m + i);
+    // 반복 거래를 만들거나 고치면 이번 달부터 바꿔요(12/3: 지난달을 보며 고쳐도 지난달 반복 목록은 그대로). 다음 해 시트는 보고 있는 달부터
+    const now = new Date(), s0 = y === now.getFullYear() ? Math.max(m, now.getMonth() + 1) : m;
+    const months = () => Array.from({length: 13 - s0}, (_, i) => s0 + i);
     const save = rep => { const oid = old ? repId(old) : null, ops = [];
-      // 새로 만든 반복이 이번 달에 이미 지난 날이면 다음 달부터 넣어요(지난 날짜에 거래가 바로 생기지 않게)
-      const now = new Date(), past = !old && rep && y === now.getFullYear() && m === now.getMonth() + 1 && Math.min(rep.day, daysIn(y, m)) < now.getDate();
-      if (past && m === 12){
+      // 이번 달 날짜가 이미 지났으면 다음 달부터 넣어요(지난 날짜에 거래가 바로 생기지 않게). 고칠 때도 같아요(이름을 바꾸면 이번 달에 거래가 하나 더 생겼어요) — 12월에 고치는 건 그대로 12월부터
+      const past = rep && y === now.getFullYear() && s0 === now.getMonth() + 1 && Math.min(rep.day, daysIn(y, s0)) < now.getDate() && (!old || s0 < 12);
+      if (past && s0 === 12){
         // 다음 해 시트가 있으면 내년 1월부터 넣어요 (12월 날짜는 이미 지났어요)
         if (typeof nyNextOk === 'function' && nyNextOk(y)){ const y1 = y + 1, Y1 = S.years[y1], ops1 = [];
           if (!ny12.some(mm => findBudget(Y1, mm, rep.kind, rep.name, 0))) ops1.push({t: 'addB', y: y1, kind: rep.kind, name: rep.name, months: ny12, ny: 1});
@@ -217,7 +219,7 @@ function editRep(ri, direct){
       if (past) toast(`이번 달 ${rep.day >= 31 ? '말일' : rep.day + '일'}은 지나서 다음 달부터 넣어요`);
       if (rep && st.newSub && rep.sub === st.newSub) for (const mm of months()){ const it = findBudget(Y, mm, rep.kind, rep.name, 0);
         if (it && !(it.subs || []).includes(rep.sub)) ops.push({t: 'cat', y, m: mm, kind: rep.kind, name: rep.name, subs: [...(it.subs || []), rep.sub], bud: it.bud ?? null}); }
-      for (const mm of months().filter(mm => !past || mm > m)){ const L = (Y.reps[mm] || []).filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
+      for (const mm of months().filter(mm => !past || mm > s0)){ const L = (Y.reps[mm] || []).filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
         ops.push({t: 'reps', y, m: mm, reps: rep ? [...L, rep] : L}); }
       // 고치거나 그만두면: 미리 넣어 둔 앞날짜 거래(오늘 이후)는 지우고, 고친 내용으로 다시 넣어요. 지난 거래·건너뛴 달은 그대로
       if (oid) for (const mm of months()) for (const t of Y.tx?.[mm] || [])

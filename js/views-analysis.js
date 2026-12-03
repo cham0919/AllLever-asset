@@ -160,12 +160,13 @@ function viewAnalysis(){
   rt.max = Math.max(30, Math.ceil(inp.rate * 100 / 5) * 5, Math.ceil(sim.rate / 5) * 5); rt.min = Math.min(-5, Math.floor(inp.rate * 100 / 5) * 5);
   sv.value = sim.save; rt.value = sim.rate;
   const upd = () => {
-    const s2 = +sv.value, r2 = +rt.value / 100; S.sim = {save: s2, rate: +rt.value};
+    let s2 = +sv.value, r2 = +rt.value / 100; S.sim = {save: s2, rate: +rt.value};
+    const changed = Math.abs(s2 - inp.save) > 5e4 || Math.abs(r2 - inp.rate) > 0.0026;
+    if (!changed){ s2 = inp.save; r2 = inp.rate; }   // 12/3 웹 QA: 처음 값은 막대 눈금(0.5%·10만원)으로 반올림돼 위 카드와 달성 달이 한 달 달랐어요 → 손대기 전엔 실제 추세 그대로
     $('#simSaveV').textContent = money(s2); $('#simRateV').textContent = (r2 * 100).toFixed(1) + '%';
     const p2 = project(cur.net, r2, s2, T), hit2 = p2.months != null ? curI + p2.months : null;
-    const changed = Math.abs(s2 - inp.save) > 5e4 || Math.abs(r2 - inp.rate) > 0.0026;
     let diff = '';
-    if (hit2 != null && projHit != null && changed){ const d = projHit - hit2; diff = d > 0 ? `현재 추세보다 <b class="down">${durText(d)} 단축</b>` : d < 0 ? `현재 추세보다 <b class="up">${durText(-d)} 지연</b>` : '현재 추세와 같아요'; }
+    if (hit2 != null && projHit != null){ const d = changed ? projHit - hit2 : 0; diff = d > 0 ? `현재 추세보다 <b class="down">${durText(d)} 단축</b>` : d < 0 ? `현재 추세보다 <b class="up">${durText(-d)} 지연</b>` : '현재 추세와 같아요'; }
     $('#simRes').innerHTML = `<div style="font-size:13px;color:var(--sub)">${T / 1e8}억 달성</div>
       <div class="big2 num" style="margin:2px 0">${hit2 != null ? ymText(hit2) : '60년 내 달성 어려워요'}</div>
       <div style="font-size:13px;color:var(--sub)">${hit2 != null ? durText(p2.months) + ' 후' : ''}${diff ? ' · ' + diff : ''}</div>`;

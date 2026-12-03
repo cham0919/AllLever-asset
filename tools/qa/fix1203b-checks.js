@@ -118,6 +118,44 @@ const fs = require('fs');
   if (dc.mig !== 100 || dc.keep !== 95 || !/100세에 남는 돈\|100세까지 최대 한 달/.test(dc.lab) || !dc.neg || dc.eq[0] !== '' || dc.eq[1].replace(/\s/g, ' ') !== '= 1억 2,000만원') P('12/3 결정 ' + JSON.stringify(dc));
   else OK(`12/3 결정: 예전 기본 95세 계획 → 100세(직접 고른 95세는 유지) · '${dc.lab.split('|').slice(1).join("' '")}' · 줄어든 숫자도 기본 글자색 · 연봉 6,000만원엔 '=' 없음, 1억 2,000만원엔 '${dc.eq[1]}'`);
 
+  // 10) 12/3 웹 QA(요청서 기준)에서 고친 것
+  const wq = await ev(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); const o = {};
+    o.won = ['1억2천만', '1억 2000만', '3천만', '2만3천', '1억5000', '1만2억', '1천만5백'].map(v => parseWon(v));
+    // 저장 연타: 거래 1건만
+    go('budget'); S.bview = 'cal'; S.month.budget = 12; render(); await w(200); editTx(null, 3); await w(300);
+    const i = $('#txAmt'); i.value = '4,040'; i.dispatchEvent(new Event('input', {bubbles: true})); $('#txMemo').value = 'QA연타'; for (let k = 0; k < 5; k++) $('#edSave').click(); await w(400);
+    o.dbl = (S.years[2026].tx[12] || []).filter(t => t.memo === 'QA연타').length;
+    // 목표 시뮬레이터 처음 값 = 위 카드 달성 달
+    S.sim = null; go('analysis'); S.gview = 'goal'; render(); await w(400); const t = document.querySelector('main').innerText; const hero = (t.match(/(\d{4}년 \d+월) 달성 예상/) || [])[1];
+    const sim = [...document.querySelectorAll('main section')].find(s => /목표 시뮬레이터/.test(s.innerText))?.innerText || ''; o.sim = !!hero && sim.includes(hero) && /현재 추세와 같아요/.test(sim);
+    // 목표 설정 범위
+    openSheet('goal'); await w(250); const r = $('#gRate'), r0 = S.goal.planRate; r.value = '999'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('blur')); o.rate = S.goal.planRate === r0; go('home');
+    return o; });
+  // 가져오기: 엑셀이 아닌 파일
+  await p.evaluate(() => openSheet('main')); await p.waitForTimeout(200);
+  const tmp = require('os').tmpdir() + '/qa-not-xlsx.csv'; fs.writeFileSync(tmp, 'a,b\n1,2\n');
+  await p.evaluate(() => { window.__T = []; const f = window.toast; window.toast = m => { window.__T.push(m); f(m); }; return 1; });
+  await p.setInputFiles('#fileInput', tmp); await p.waitForTimeout(800); const timp = await p.evaluate(() => window.__T.join());
+  // 같은 앱 탭 두 개: 다른 탭 저장을 받아 와서 덮어쓰지 않음
+  const ctx2 = await b.newContext(), q1 = await ctx2.newPage(); await q1.goto('http://localhost:8811/index.html'); await q1.waitForTimeout(800);
+  await q1.evaluate(async () => { localStorage.clear(); await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; S.ob = {step: 'done', path: 'local', with: 'solo'}; LS.set('ob', S.ob); finishOb(); setYears({2026: md}, {source: 'local'}); });
+  const q2 = await ctx2.newPage(); await q2.goto('http://localhost:8811/index.html'); await q2.waitForTimeout(900);
+  const addQ = (pg, id) => pg.evaluate(id => commit([{t: 'tx', y: 2026, m: 12, act: 'set', tx: {id, d: 2, kind: '변동비', name: '생활비', sub: '', amt: 5000, pay: '', memo: id, skip: false}}], true), id);
+  await addQ(q1, 'TABP'); await q1.waitForTimeout(200); await addQ(q2, 'TABQ'); await q2.waitForTimeout(300);
+  const tabs = await q1.evaluate(() => (JSON.parse(localStorage.getItem('alv.years'))[2026].tx[12] || []).map(t => t.memo).filter(m => /^TAB/.test(m)).sort().join(',')); await ctx2.close();
+  // 확인 창 한 문장
+  const one = !/먼저 저장하려면 취소를 누르세요|설정돼 있지 않아요\. 기기 설정에서/.test(src('js/editor.js') + src('js/native.js'));
+  const bad2 = [];
+  if (!(wq.won[0] === 120000000 && wq.won[1] === 120000000 && wq.won[2] === 30000000 && wq.won[3] === 23000 && wq.won[4] === 150000000 && [5, 6].every(k => wq.won[k] == null || Number.isNaN(wq.won[k])))) bad2.push('금액 단위 ' + JSON.stringify(wq.won));
+  if (wq.dbl !== 1) bad2.push('저장 연타 ' + wq.dbl + '건');
+  if (!wq.sim) bad2.push('시뮬레이터 처음 값');
+  if (!wq.rate) bad2.push('수익률 999% 받음');
+  if (!/엑셀 파일\(\.xlsx\)이 아니라서 읽지 못했어요/.test(timp)) bad2.push('가져오기 안내 ' + timp);
+  if (tabs !== 'TABP,TABQ') bad2.push('탭 두 개 ' + tabs);
+  if (!one) bad2.push('확인 창 두 문장');
+  if (bad2.length) P('웹 QA 고친 것 ' + bad2.join(' / '));
+  else OK("웹 QA: '1억2천만'·'2만3천'·'1억5000' 금액 읽기 · 저장 5번 연타 → 1건 · 목표 시뮬레이터 처음 값 = 위 카드 + '현재 추세와 같아요' · 수익률 999% 막기 · .csv 가져오기 안내 · 탭 두 개 입력 둘 다 남음 · 확인 창 한 문장");
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

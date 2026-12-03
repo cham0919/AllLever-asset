@@ -185,9 +185,10 @@ function goalSet(k, v){ S.goal = {...S.goal, [k]: v}; LS.set('goal', S.goal); S.
   const bind = (id, k, conv, ok = v => v != null, bad = '') => { $(id).oninput = e => { const v = num(e.target); if (ok(v)) goalSet(k, conv(v)); };
     $(id).onblur = e => { if (bad && e.target.value.trim() !== '' && !ok(num(e.target))) toast(bad); goalFields(); }; };   // 12/3 QA: 0을 넣으면 말없이 되돌아갔어요
   bind('#gTarget', 'target', v => v * 1e8, v => v > 0, '목표 금액을 넣어 주세요');
-  bind('#gRate', 'planRate', v => v / 100);
-  bind('#gSave', 'planSave', v => v * 1e4);
-  bind('#gDiv', 'divRate', v => v / 100);
+  // 12/3 웹 QA: 수익률 999% 같은 값도 그대로 받아 계획이 비현실적으로 나왔어요 → 범위를 넘으면 안내하고 이전 값 유지
+  bind('#gRate', 'planRate', v => v / 100, v => v != null && v >= -50 && v <= 100, '수익률은 -50%부터 100% 사이로 넣어 주세요');
+  bind('#gSave', 'planSave', v => v * 1e4, v => v != null && v >= 0 && v < 1e8, '매년 저축은 0원 이상으로 넣어 주세요');
+  bind('#gDiv', 'divRate', v => v / 100, v => v != null && v >= 0 && v <= 30, '배당률은 0%부터 30% 사이로 넣어 주세요');
   bind('#gBase', 'planBase', v => v * 1e4);
   $('#gbAuto').onclick = () => goalSet('planBase', null);
   $('#gbDirect').onclick = () => { if (S.goal.planBase != null) return; const p = S.model ? assetPoints()[0] : null; goalSet('planBase', p ? Math.round(p.net / 1e4) * 1e4 : 0); };
@@ -279,13 +280,28 @@ $('#btnAddYear').onclick = () => addLocalYear();
 $('#btnRestart').onclick = () => restartOb();   // 확인 창은 restartOb가 띄워요(지워지는 것에 맞춰)
 $('#btnFile').onclick = () => $('#fileInput').click();
 $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) return; closeSheet();
-  try { await xlsxReady(); const md = parseWorkbook(await f.arrayBuffer());
+  try { const buf = await f.arrayBuffer(), mg = new Uint8Array(buf.slice(0, 2));
+    if (mg[0] !== 0x50 || mg[1] !== 0x4B) throw new Error('xlsx');   // 12/3 웹 QA: .csv·사진·이름만 .xlsx인 파일도 "'자산관리' 시트를 찾지 못했어요"로 나와 헷갈렸어요 → 엑셀(.xlsx)이 아니면 그렇게 알려요
+    await xlsxReady(); const md = parseWorkbook(buf);
     if (S.meta.source === 'google' && !(await ask('구글 시트 연결은 유지돼요.', {title: '이 파일을 이 기기에 저장해서 쓸까요?', ok: '이 파일 쓰기'}))) { e.target.value=''; return; }
     if (S.meta.source === 'local' && S.years[md.year] && !(await ask('', {title: `이 기기의 ${md.year}년 데이터를 이 파일 내용으로 바꿀까요?`, ok: '바꾸기', danger: true}))) { e.target.value=''; return; }
     const ys = S.meta.source === 'local' ? {...S.years} : {}; ys[md.year] = md;   // 이 기기 저장 데이터에 연도별로 합침
     finishOb(); setYears(ys, {source:'local', name:f.name}); setYear(md.year); render(); toast(`${md.year}년 파일을 불러왔어요. 이제 앱에서 입력할 수 있어요`); }
   catch(err){ toast(/[가-힣]/.test(err.message) ? '파일을 읽지 못했어요: ' + err.message : '엑셀 파일(.xlsx)이 아니라서 읽지 못했어요'); } e.target.value=''; };   // 라이브러리 오류(영어)는 쉬운 말로
 $('#syncBtn').onclick = () => S.gfiles.length ? syncNow(true) : openSheet('google');
+
+/* ───────── 같은 앱을 브라우저 탭 두 개로 열었을 때 ─────────
+   12/3 웹 QA: 탭마다 메모리에 든 데이터로 통째로 저장해서, 다른 탭에서 넣은 거래가 덮어써져 사라졌어요.
+   다른 탭이 저장하면(storage 이벤트) 그 데이터·저장 대기열을 바로 받아 와서 다음 저장이 그 위에 쌓이게 해요. */
+window.addEventListener('storage', e => {
+  if (e.storageArea !== localStorage || !e.key || !e.key.startsWith(LSP)) return;
+  const k = e.key.slice(LSP.length);
+  try {
+    if (k === 'years' && e.newValue){ const y = S.year, mo = {...S.month}; S.years = JSON.parse(e.newValue); if (S.years?.[y]) { S.model = S.years[y]; S.month = mo; } perMemo?.clear?.(); render(); }
+    else if (k === 'queue') S.queue = LS.get('queue', []);
+    else if (k === 'meta' && e.newValue) S.meta = JSON.parse(e.newValue);
+  } catch(err){ console.warn('[alv] storage sync', err); }
+});
 
 /* ───────── 데이터 반영 ───────── */
 function setYears(years, meta, keepView){

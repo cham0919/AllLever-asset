@@ -15,6 +15,8 @@ function openEd(html, opt = {}){
   // 밀려 들어오는 동안 입력칸에 초점을 주면 아이폰이 화면을 엉뚱하게 내려요 → 들어온 뒤, 화면을 움직이지 않고 초점만
   const f = el.querySelector('[autofocus]'); if (f) setTimeout(() => { f.focus({preventScroll: true}); el.scrollTop = 0; }, 340);
 }
+// 12/3 웹 QA: 저장을 빠르게 여러 번 누르면 닫히는 동안 눌린 저장이 또 실행돼 같은 거래가 여러 건 생겼어요 → 닫힌(닫히는) 편집 화면 안의 누르기는 무시
+$('#ed').addEventListener('click', e => { if (!$('#ed').classList.contains('on')){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 function closeEd(){
   $('#ed').classList.remove('on', 'swap');
   // 입력칸에 커서가 있는 채로 닫히면 focusout이 오지 않아 탭 바·+ 버튼이 숨은 채 남았어요 (12/3 QA)
@@ -136,7 +138,7 @@ function editBudgetMonth(m){
   $('#onlyEmpty').onclick = e => { const on = e.target.classList.toggle('on'); rows.forEach(r => r.hidden = on && !!r.querySelector('input').value); };
   $('#ed').querySelectorAll('.eadd').forEach(b => b.onclick = async () => {
     const n = items.filter(it => (it.filled ? it.amt : null) !== val.get(it)).length;
-    if (n && !(await ask(`입력 중인 ${n}개 값은 저장되지 않아요.\n먼저 저장하려면 취소를 누르세요.`, {ok: '저장 안 하고 추가'}))) return;
+    if (n && !(await ask('', {title: `입력 중인 ${n}개 값은 저장하지 않고 추가할까요?`, ok: '저장 안 하고 추가'}))) return;
     addBudgetItem(m, b.dataset.kind); });
   $('#edX').onclick = closeEd;
   $('#edSave').onclick = () => {

@@ -16,7 +16,8 @@ function popForm({title, body = '', ok = '확인', cancel = '취소', extra = ''
     const end = v => { el.classList.add('out'); setTimeout(() => el.remove(), 160); document.removeEventListener('keydown', key, true); prev?.focus?.({preventScroll: true}); done(v); };
     const key = e => { if (e.key === 'Escape'){ e.preventDefault(); end(null); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT'){ e.preventDefault(); el.querySelector('.dlg-o').click(); } };
     document.addEventListener('keydown', key, true);
-    el.querySelector('.dlg-o').onclick = async () => { const v = onOk ? await onOk(el) : true; if (v !== undefined) end(v); };
+    let busy = false;   // 확인을 빠르게 두 번 누르면 같은 항목이 두 번 만들어지지 않게
+    el.querySelector('.dlg-o').onclick = async () => { if (busy || el.classList.contains('out')) return; busy = true; let v; try { v = onOk ? await onOk(el) : true; } finally { busy = false; } if (v !== undefined) end(v); };
     el.querySelector('.dlg-c').onclick = () => end(null);
     const x = el.querySelector('.pf-x'); if (x) x.onclick = () => end('extra');
     el.onclick = e => { if (e.target === el) end(null); };

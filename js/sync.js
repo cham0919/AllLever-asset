@@ -19,8 +19,23 @@ const editNote = y => S.meta.source === 'demo' ? '예시 데이터는 고칠 수
 const colL = i => { let s = ''; i++; while (i){ const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
 const qs = s => `'${String(s).replace(/'/g, "''")}'`;   // 시트 이름 따옴표
 const parseWon = s => { s = String(s ?? '').replace(/[,\s원]/g, ''); if (!s) return null;
-  const m = /^(-?\d+(?:\.\d+)?)(억|만)?$/.exec(s); if (!m) return NaN; const v = Math.round(+m[1] * (m[2] === '억' ? 1e8 : m[2] === '만' ? 1e4 : 1));
-  return Math.abs(v) >= MAX_WON ? NaN : v; };   // 1조 원 이상은 받지 않아요 (그보다 크면 자릿수가 틀어져 시트와 앱 값이 달라져요)
+  const m = /^(-?\d+(?:\.\d+)?)(억|만)?$/.exec(s); let v;
+  if (m) v = Math.round(+m[1] * (m[2] === '억' ? 1e8 : m[2] === '만' ? 1e4 : 1));
+  else v = wonUnits(s);   // 12/3 QA: '1억2천만', '1억 2000만', '3천만', '5천'처럼 단위를 섞어 써도 읽어요
+  return Number.isNaN(v) || Math.abs(v) >= MAX_WON ? NaN : v; };
+// 억 → 천만 → 백만 → 만 → 천 → 원 순서로만(큰 단위부터 한 번씩). 순서가 틀리거나 다른 글자가 있으면 NaN
+function wonUnits(s){
+  const neg = s[0] === '-'; if (neg) s = s.slice(1);
+  const U = [['억', 1e8], ['천만', 1e7], ['백만', 1e6], ['만', 1e4], ['천', 1e3]];
+  let v = 0, k = 0, any = false;
+  while (s){
+    const m = /^(\d+(?:\.\d+)?)(억|천만|백만|만|천)?/.exec(s); if (!m || !m[0]) return NaN;
+    if (!m[2]){ if (m[0] !== s) return NaN; v += +m[1] * (k === 1 && +m[1] < 1e4 ? 1e4 : 1); any = true; break; }   // 끝의 단위 없는 숫자 = 원. 단 '1억5000'처럼 억 바로 뒤 네 자리 이하는 만원
+    const i = U.findIndex(u => u[0] === m[2]); if (i < k) return NaN; k = i + 1;
+    v += +m[1] * U[i][1]; any = true; s = s.slice(m[0].length);
+  }
+  return any ? Math.round(neg ? -v : v) : NaN;
+}   // 1조 원 이상은 받지 않아요 (그보다 크면 자릿수가 틀어져 시트와 앱 값이 달라져요)
 const MAX_WON = 1e12;
 const fmtWon = n => n == null || isNaN(n) ? '' : Math.round(n).toLocaleString('ko-KR');
 const sameVal = (a, b, memo) => memo ? str(a) === str(b) : (toNum(a) ?? null) === (toNum(b) ?? null);

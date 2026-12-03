@@ -91,7 +91,7 @@ async function lockToggle(){
   const c = lockCfg();
   if (c.on){ LS.set('lock', {...c, on: false}); setPrivacy(false); haptic(); return syncSheet(); }
   let st = {}; try { st = await nativePlugin('Biometric').check(); } catch(e){}
-  if (!st.available) return ask('이 기기에 화면 잠금(Face ID·지문·암호)이 설정돼 있지 않아요. 기기 설정에서 먼저 켜 주세요.', {cancel: ''});
+  if (!st.available) return ask('기기 설정에서 화면 잠금(Face ID·지문·암호)을 먼저 켜 주세요.', {cancel: ''});
   try { await nativePlugin('Biometric').authenticate({reason: '앱 잠금을 켜려면 확인해 주세요'}); }
   catch(e){ return; }
   LS.set('lock', {...c, on: true}); setPrivacy(true); haptic(); syncSheet(); toast('앱 잠금을 켰어요');

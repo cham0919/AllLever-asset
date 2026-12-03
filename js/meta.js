@@ -7,6 +7,7 @@
    - 앱 전용 속성은 함께 쓰는 사람도 바꿀 수 있어서, 읽을 때 모양을 검사하고 맞지 않는 값은 버려요. 화면에는 쓰지 않아요(해시만 비교). */
 const META_KEYS = {hb: 4, ha: 4, mh: 2}, META_HASH = /^[0-9a-z]{6}$/, META_G = {i: 'invest', c: 'cash', e: 'estate', n: 'none'};
 let META = LS.get('ymeta', {}) || {};
+onAccountForget(() => { META = {}; });
 const mHash = s => ('000000' + hash36(String(s))).slice(-6);
 const metaOf = y => { const v = META[y] = META[y] || {}; v.hb = Array.isArray(v.hb) ? v.hb : []; v.ha = Array.isArray(v.ha) ? v.ha : []; v.mh = v.mh && typeof v.mh === 'object' ? v.mh : {}; return v; };
 const bHide = (kind, name) => mHash('b|' + kind + '|' + name), aHide = a => mHash('a|' + a.big + '|' + a.mid + '|' + a.small), mhKey = (big, mid) => mHash('m|' + big + '|' + mid);

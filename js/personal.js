@@ -63,23 +63,19 @@ S.yAll = S.years; delete S.years; S._yv = null;
 Object.defineProperty(S, 'years', {configurable: true, enumerable: true,
   get(){ return S._yv || S.yAll; },
   set(v){ S.yAll = v; scopeRefresh(); }});
-// 12/3: 개인 시트는 다른 사람과 시트를 함께 쓸 때만(공유 중) 보이고 쓸 수 있어요.
-//  - 공유 중인지는 동기화 뒤 드라이브 권한을 보고 정해요(pShareVerify → LS 'pshare'). 확인 전에는 공유 상대 기록으로 짐작해요
+// 12/3: 개인 시트는 다른 사람과 시트를 함께 쓸 때만(공유 중, S.shareOn · state.js) 보이고 쓸 수 있어요.
+//  - 공유 중인지는 동기화 뒤 드라이브 권한을 보고 정해요(pShareVerify → Share.setChecked). 확인 전에는 공유 상대 기록으로 짐작해요
 //  - 공유 중이 아니면: 함께·공유·개인 보기, 새 항목의 공유/개인, 옮기기, 개인 시트 만들기·연결·다음 해 개인 시트를 막아요
-const pShareOn = () => { if (S.meta?.source !== 'google') return false;
-  if (S.gfiles.some(f => f.kind !== 'p' && typeof isJoinedFile === 'function' && isJoinedFile(f.id))) return true;   // 남이 공유해 준 시트를 쓰는 중
-  const k = LS.get('pshare', null); if (k && k.u === S.guser) return !!k.on;
-  return (LS.get('smates', []) || []).length > 0 || S.gfiles.some(f => f.kind === 'p'); };   // 아직 확인 전: 이미 개인 시트가 있으면 확인될 때까지 그대로 둬요
 // 동기화 뒤(뒤에서): 내 시트를 나 말고 누가 볼 수 있는지 드라이브 권한으로 확인해요. 공유 중이 아닌데 개인 시트가 연결돼 있으면 연결을 풀어요
 async function pShareVerify(tok){
   if (S.meta?.source !== 'google' || !tok || !S.guser) return;
-  const me = S.guser.toLowerCase(), own = S.gfiles.filter(f => f.kind !== 'p' && f.mime === MIME_SHEET && !f.gone && !(typeof isJoinedFile === 'function' && isJoinedFile(f.id)));
-  let on = S.gfiles.some(f => f.kind !== 'p' && typeof isJoinedFile === 'function' && isJoinedFile(f.id));
+  const me = S.guser.toLowerCase(), own = S.gfiles.filter(f => f.kind !== 'p' && f.mime === MIME_SHEET && !f.gone && !isJoinedFile(f.id));
+  let on = S.gfiles.some(f => f.kind !== 'p' && isJoinedFile(f.id));
   if (!on) for (const f of own){
     try { const j = await (await drive(`${encodeURIComponent(f.id)}/permissions?fields=permissions(type,emailAddress)`, {cache: 'no-store'}, tok)).json();
       if ((j.permissions || []).some(p => p.type === 'user' && p.emailAddress && p.emailAddress.toLowerCase() !== me)){ on = true; break; } }
     catch(e){ return; } }   // 확인을 못 하면 아무것도 바꾸지 않아요
-  const was = pShareOn(); LS.set('pshare', {u: S.guser, on, at: Date.now()});
+  const was = S.shareOn; Share.setChecked(on);
   if (!on) pAutoUnlink(); else if (!was) render();
 }
 // 공유 중이 아닌데 개인 시트가 연결돼 있으면 정리해요 (12/3 결정). 드라이브 파일은 그대로, 저장 못 한 개인 기록이 있으면 다음에
@@ -100,13 +96,13 @@ function pAutoUnlink(){
 }
 function scopeRefresh(){
   const any = S.yAll && Object.values(S.yAll).some(hasPersonal);
-  if (S.scope === 'all' || !any || !pShareOn()) S._yv = null;
+  if (S.scope === 'all' || !any || !S.shareOn) S._yv = null;
   else { const v = {}; for (const [y, Y] of Object.entries(S.yAll || {})) v[y] = partModel(Y, S.scope === 'p'); S._yv = v; }
   if (S.year != null) S.model = S.years?.[S.year] || null;
 }
 function setScope(sc){ if (!['all', 's', 'p'].includes(sc) || sc === S.scope) return; S.scope = sc; LS.set('scope', sc); scopeRefresh(); render(); }
 function saveYears(){ LS.set('years', S.yAll); }
-const scopeSeg = () => S.meta?.source === 'google' && pShareOn() && (hasPersonal(S.yAll?.[S.year]) || !!gfileOf(S.year, 'p'))   // 12/3 QA: 개인 시트가 비어 있어도 연결돼 있으면 보여요
+const scopeSeg = () => S.meta?.source === 'google' && S.shareOn && (hasPersonal(S.yAll?.[S.year]) || !!gfileOf(S.year, 'p'))   // 12/3 QA: 개인 시트가 비어 있어도 연결돼 있으면 보여요
   ? `<div class="scopeseg" role="tablist">${[['all', '함께'], ['s', '공유'], ['p', '개인']].map(([v, l]) => `<button role="tab" aria-selected="${S.scope === v}" data-scope="${v}"${S.scope === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>` : '';
 document.addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) setScope(b.dataset.scope); });
 const pBadge = n => isP(n) ? '<span class="pme">개인</span>' : '';
@@ -149,7 +145,7 @@ function splitRepsOps(ops){
 // 개인 시트 만들기 (설정 › 공유, 공유 중일 때만): 그해 공유 시트가 있어야 해요. 새 양식 템플릿으로 '가계부_2026_개인'을 만들어요
 async function pCreate(){
   const y = S.year || new Date().getFullYear();
-  if (!pShareOn()) return toast('개인 시트는 시트를 함께 쓸 때만 만들 수 있어요');
+  if (!S.shareOn) return toast('개인 시트는 시트를 함께 쓸 때만 만들 수 있어요');
   if (gfileOf(y, 'p')) return toast(`${y}년 개인 시트가 이미 있어요`);
   if (!gfileOf(y)) return toast(`${y}년 공유 시트를 먼저 연결해 주세요`);
   if (!(await ask('상대는 이 시트를 볼 수 없어요.', {title: `${y}년 개인 시트를 만들까요?`, ok: '만들기'}))) return;
@@ -166,8 +162,8 @@ async function pCreate(){
 document.addEventListener('click', e => { if (e.target.closest('#shPRow') && !S.gfiles.some(f => f.kind === 'p' && f.year === (S.year || new Date().getFullYear()))) pCreate(); });
 const nm = s => esc(s) + pBadge(s);   // 화면에 보이는 이름 + 개인 시트 '개인' 표시
 // 새 항목 팝업의 '공유 / 개인' (그해 개인 시트가 있을 때만). '개인' 보기에서 열면 '개인'이 먼저 골라져 있어요
-const pSegH = (y, side0) => gfileOf(y, 'p') && S.meta?.source === 'google' && pShareOn() ? pfLab('시트') + segH('pSide', [['s', '공유'], ['p', '개인']], side0 || (S.scope === 'p' ? 'p' : 's')) : '';
-const pSide = (el, y) => !!gfileOf(y, 'p') && S.meta?.source === 'google' && pShareOn() && segVal(el, 'pSide') === 'p';
+const pSegH = (y, side0) => gfileOf(y, 'p') && S.meta?.source === 'google' && S.shareOn ? pfLab('시트') + segH('pSide', [['s', '공유'], ['p', '개인']], side0 || (S.scope === 'p' ? 'p' : 's')) : '';
+const pSide = (el, y) => !!gfileOf(y, 'p') && S.meta?.source === 'google' && S.shareOn && segVal(el, 'pSide') === 'p';
 
 /* ───── 거래 옮기기 (공유 ↔ 개인, 고른 거래만) ─────
    들어갈 시트에 먼저 쓰고(mv), 그게 저장된 뒤에만 원래 시트에서 지워요(after). 어디서 멈춰도 거래가 사라지지 않아요.
@@ -175,7 +171,7 @@ const pSide = (el, y) => !!gfileOf(y, 'p') && S.meta?.source === 'google' && pSh
 const sideOf = n => isP(n) ? 'p' : 's';
 const sideName = sd => sd === 'p' ? '개인 시트' : '공유 시트';
 // 두 시트가 다 있고 둘 다 쓸 수 있을 때만 옮길 수 있어요
-const mvOk = y => S.meta?.source === 'google' && pShareOn() && ['s', 'p'].every(k => { const f = gfileOf(y, k); return f && !f.ro && !f.pshared && !f.newer && !f.gone; });
+const mvOk = y => S.meta?.source === 'google' && S.shareOn && ['s', 'p'].every(k => { const f = gfileOf(y, k); return f && !f.ro && !f.pshared && !f.newer && !f.gone; });
 // old: 원래 거래(m0월), tx: 들어갈 거래(tx.name = 대상 쪽 이름, toM월) → [추가, 원래 쪽 삭제]
 function mvPair(y, m0, old, toM, tx){
   const key = 'mv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

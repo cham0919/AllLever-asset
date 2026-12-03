@@ -159,6 +159,7 @@ function prinHelp(r, c0){
   return out;
 }
 let sheetIds = {};   // fileId → {시트이름: sheetId}
+onAccountForget(() => { sheetIds = {}; });
 async function sheetIdOf(fileId, title, tok){
   if (!sheetIds[fileId]){
     const j = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}?fields=sheets.properties(sheetId,title)`, {}, tok)).json();

@@ -60,6 +60,7 @@ async function shareLoadNames(tok){
 
 /* ───── 설정 › 공유 ───── */
 const sh = {step: 'list', email: '', pick: {}, mates: [], busy: false};
+onAccountForget(() => { MY_TAG = ''; sh.mates = []; sh.step = 'list'; });   // 계정 삭제·처음 화면으로 (state.js)
 async function shareOpen(){
   sh.step = 'list'; shPaint();
   if (!S.guser || !shareSheets().length) return;
@@ -77,7 +78,7 @@ async function shareOpen(){
     }));
     sh.mates = [];
     for (const m of Object.values(byEmail)) sh.mates.push({...m, tag: await tagOf(m.email)});
-    LS.set('smates', sh.mates.filter(m => m.own.length).map(m => m.email.toLowerCase()));   // 내가 공유한 상대 (나갔는지 알아채려고)
+    Share.setMates(sh.mates.filter(m => m.own.length).map(m => m.email.toLowerCase()));   // 내가 공유한 상대 (나갔는지 알아채려고)
     shPaint();
     await shareLoadNames(tok);   // 상대가 연결했는지(j.표시)·이름표를 새로 받아 다시 그려요
     shPaint();
@@ -97,7 +98,7 @@ function shPaint(){
     $('#shInvite').hidden = !!sh.mates.length; $('#shStop').hidden = !sh.mates.length; $('#shResend').hidden = !sh.mates.length || joinedSide;
     // 개인 시트: 공유 중일 때만 (personal.js)
     const pf = S.gfiles.filter(f => f.kind === 'p' && !f.gone).sort((a, z) => (z.year || 0) - (a.year || 0));
-    $('#shPRow').hidden = $('#shPLine').hidden = !sh.mates.length && !(pf.length && pShareOn());
+    $('#shPRow').hidden = $('#shPLine').hidden = !sh.mates.length && !(pf.length && S.shareOn);
     $('#shP').innerHTML = pf.length ? esc(pf.map(f => nbP(f.name)).join(' · ')) : '<span class="lk">만들기 ›</span>';
   }
   if (sh.step === 'form'){
@@ -198,7 +199,7 @@ $('#shStop').onclick = async () => {
   if (!m.own?.length){ const mine = shareSheets().filter(f => (m.joined || []).includes(f.id)); if (mine.length) return shareLeave(mine); }   // 공유받은 쪽: 내 권한을 지우고 나가요
   const ok = await ask('', {title: `${m.email} 계정과 시트 공유를 그만둘까요?`, ok: '그만두기', danger: true});
   if (!ok) return;
-  LS.set('smates', (LS.get('smates', []) || []).filter(e => e !== m.email.toLowerCase()));   // 내가 끊은 건 알림 안 띄우게
+  Share.setMates(Share.mates().filter(e => e !== m.email.toLowerCase()));   // 내가 끊은 건 알림 안 띄우게
   busy('공유를 그만두는 중이에요');
   try {
     const tok = await gToken(true);
@@ -219,18 +220,17 @@ $('#shStop').onclick = async () => {
 };
 
 /* ───── 공유가 끊겼을 때 ───── */
-const isJoinedFile = id => (LS.get('sjoinedf', []) || []).includes(id);
 // 시트와 그 연도 데이터를 앱에서 빼요 (드라이브 파일은 그대로)
 function shareDrop(files){
   const ids = files.map(f => f.id);
   S.gfiles = S.gfiles.filter(f => !ids.includes(f.id)); gSave();
-  LS.set('sjoinedf', (LS.get('sjoinedf', []) || []).filter(id => !ids.includes(id)));
-  if (!(LS.get('sjoinedf', []) || []).length){ LS.del('snames'); LS.del('sjoined'); }
+  Share.setJoined(Share.joinedIds().filter(id => !ids.includes(id)));
+  if (!Share.joinedIds().length){ LS.del('snames'); LS.del('sjoined'); }
   let changed = false;
   for (const f of files) if (S.meta.source === 'google' && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; changed = true; }
   if (changed){ saveYears(); scopeRefresh(); setYear(S.year); render(); }
   renderG(); syncSheet();
-  if (typeof pAutoUnlink === 'function' && !(LS.get('sjoinedf', []) || []).length && !(LS.get('smates', []) || []).length){ LS.set('pshare', {u: S.guser, on: false, at: Date.now()}); pAutoUnlink(); }   // 초대받았던 사람: 개인 시트만 남겨요 (personal.js)
+  if (typeof pAutoUnlink === 'function' && !Share.joinedIds().length && !Share.mates().length){ Share.setChecked(false); pAutoUnlink(); }   // 초대받았던 사람: 개인 시트만 남겨요 (personal.js)
 }
 // 공유받은 쪽: 동기화 때 시트를 열 수 없게 됐으면(주인이 공유를 그만둠) 알리고 정리해요
 function shareGone(res){
@@ -243,7 +243,7 @@ function shareGone(res){
 // 공유한 쪽: 상대가 나갔으면(내 시트 권한 목록에서 사라짐) 알리고 정리해요
 let watching = false;
 async function shareWatch(tok){
-  const before = LS.get('smates', []) || [];
+  const before = Share.mates();
   const own = shareSheets().filter(g => !isJoinedFile(g.id));
   if (watching || !before.length || !own.length || !tok) return;
   watching = true;
@@ -253,7 +253,7 @@ async function shareWatch(tok){
       for (const p of j.permissions || []) if (p.type === 'user' && p.emailAddress) now.push(p.emailAddress.toLowerCase()); }
     const left = before.filter(e => !now.includes(e));
     if (!left.length) return;
-    LS.set('smates', before.filter(e => now.includes(e)));
+    Share.setMates(before.filter(e => now.includes(e)));
     const props = {};
     for (const e of left){ const tag = await tagOf(e); props['n.' + tag] = null; props['j.' + tag] = null; }
     await setProps(shareSheets().filter(g => !isJoinedFile(g.id)), props, tok);   // 상대 이름표·연결 표시 지우기
@@ -380,7 +380,7 @@ async function shareFinish(ids, code){
     const kept = docs.filter(d => S.gfiles.some(f => f.id === d.id));
     if (!kept.length){ used(); await codeBurn(docs, code, tok); return; }   // 12/3: 같은 연도 시트 변경을 취소해도 링크는 한 번 열면 끝 (다시 초대받아야 해요)
     used();
-    LS.set('sjoinedf', [...new Set([...(LS.get('sjoinedf', []) || []), ...kept.map(d => d.id)])]);   // 내가 공유받은 시트
+    Share.setJoined([...Share.joinedIds(), ...kept.map(d => d.id)]);   // 내가 공유받은 시트
     if (quiet){ const y = S.gfiles.find(f => f.id === kept[0].id)?.year; toast(y ? `${y}년 가계부를 연결했어요` : '가계부를 연결했어요'); if (typeof nyJoined === 'function') nyJoined(kept.map(d => d.id), tok); render(); }
     else joinDone();
     const props = {['j.' + MY_TAG]: '1'};   // 연결됨 표시

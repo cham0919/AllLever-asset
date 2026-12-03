@@ -22,7 +22,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     }
     if (mv.length && !syncGoogle.moving){
       for (const r of mv){ const old = r.f.id; r.f.id = r.m.movedTo; delete r.f.mod; delete r.f.ro; delete r.f.path; for (const o of S.queue) if (o.fileId === old) o.fileId = r.f.id;
-        if (isJoinedFile(old)) LS.set('sjoinedf', (LS.get('sjoinedf', []) || []).map(id => id === old ? r.f.id : id)); }
+        if (isJoinedFile(old)) Share.setJoined(Share.joinedIds().map(id => id === old ? r.f.id : id)); }
       gSave(); if (typeof saveQueue === 'function') saveQueue();
       syncGoogle.moving = true; gSyncing = false;
       try { return await syncGoogle(interactive, show); } finally { syncGoogle.moving = false; }
@@ -31,7 +31,7 @@ async function syncGoogle(interactive, show = false){   // show: 시트를 새�
     // 개인 시트(personal.js): 해마다 하나, 표시를 붙여 공유 시트 데이터와 합쳐요. 못 받은 해는 이전 데이터의 개인 몫을 써요
     const pnext = {};
     // 12/3: 공유 중이 아니면 개인 시트는 연결하지 않아요 (같은 해에 시트 두 개가 붙지 않게)
-    const pNew = res.filter(r => r.m?.personal && r.f.kind !== 'p' && !r.f.solo && !isJoinedFile(r.f.id) && !pShareOn());
+    const pNew = res.filter(r => r.m?.personal && r.f.kind !== 'p' && !r.f.solo && !isJoinedFile(r.f.id) && !S.shareOn);
     const pBlock = pNew.filter(r => res.some(o => o !== r && o.m && !o.m.personal && o.m.year === r.m.year) || S.gfiles.some(g => g !== r.f && g.year === r.m.year));
     for (const r of pNew) if (!pBlock.includes(r)){ r.f.solo = true; gSave(); }   // 그해 다른 시트가 없으면 개인 시트를 보통 시트로 써요
     if (pBlock.length){ S.gfiles = S.gfiles.filter(f => !pBlock.some(r => r.f === f)); res = res.filter(r => !pBlock.includes(r)); gSave(); toast('개인 시트는 시트를 함께 쓸 때만 연결할 수 있어요'); }

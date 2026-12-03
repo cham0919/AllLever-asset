@@ -96,7 +96,7 @@ async function restartOb(){
     if (!r) return;
   }
   // 구글 시트 연결도 앱에서만 풀어요 (드라이브의 시트와 공유는 그대로). 연결이 남아 있으면 처음 화면 대신 '불러오지 못했어요'가 떠요.
-  S.gfiles = []; gSave(); for (const k of ['sjoinedf', 'snames', 'sjoined', 'smates', 'pjoin']) LS.del(k);
+  S.gfiles = []; gSave(); accountForget();   // 공유 기록·시트 캐시도 (state.js) — 로그인은 그대로
   S.years = {}; S.meta = {}; LS.set('years', {}); LS.set('meta', {}); setYear(null);
   if (!(src === 'demo' && demoRestoreRt())) rtClearAll();   // 은퇴 설계 입력값도 지워요 (예시에서 나갈 때는 예시를 보기 전 입력으로 돌려놔요)
   S.ob = {step: 'intro', path: null}; saveOb(); closeSheet(); go('home');

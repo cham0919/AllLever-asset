@@ -72,7 +72,7 @@ function editTx(id, presetDay, at){
   if (id && !old) return;
   const U = usage(y);
   // 개인 시트가 있으면 거래마다 공유/개인 쪽이 있어요. 고친 거래의 쪽을 바꾸면 '옮기기'로 저장해요 (personal.js)
-  const hasPs = S.meta.source === 'google' && !!gfileOf(y, 'p') && pShareOn(), side0 = old ? sideOf(old.name) : S.scope === 'p' ? 'p' : 's';
+  const hasPs = S.meta.source === 'google' && !!gfileOf(y, 'p') && S.shareOn, side0 = old ? sideOf(old.name) : S.scope === 'p' ? 'p' : 's';
   const sideRow = hasPs && (!old || mvOk(y));
   const st = old ? {mode: kindMode(old.kind), amt: old.amt, kind: old.kind, name: old.name, sub: old.sub, m: m0, d: old.d, pay: old.pay, memo: old.memo === '반복' ? '' : old.memo}
     : {mode: 0, amt: null, kind: null, name: null, sub: '', m: m0, d: presetDay || (sd ? sd.getDate() : 1), pay: '', memo: '', rep: false};

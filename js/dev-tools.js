@@ -55,7 +55,7 @@ function devGoogle({personal = false, joined = false} = {}){
   S.guser = 'me.test@example.com'; S.meta.source = 'google'; S.meta.syncedAt = Date.now();
   S.gfiles = ys.map(y => ({id: id('S', y), name: `가계부_${y}`, year: y, mime: MIME_SHEET}));
   if (personal) S.gfiles.push(...ys.map(y => ({id: id('P', y), name: `가계부_${y}_개인`, year: y, mime: MIME_SHEET, kind: 'p'})));
-  if (joined) LS.set('sjoinedf', S.gfiles.filter(f => f.kind !== 'p').map(f => f.id));
+  if (joined) Share.setJoined(S.gfiles.filter(f => f.kind !== 'p').map(f => f.id));
   gSave(); return S.gfiles;
 }
 // 가짜 구글 시트 받기: 지금 화면 데이터를 시트에서 받은 것처럼 돌려줘요. over(f) → 값이 있으면 그걸로(에러는 throw)

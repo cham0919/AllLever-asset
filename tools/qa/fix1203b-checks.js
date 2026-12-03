@@ -188,6 +188,25 @@ const fs = require('fs');
   if (rl !== 'out:budget|true|false|true,remove:budget|true|false|true') P('구글 해제 후 다시 연결 → 가계부 탭 ' + rl);
   else OK('설정에서 계정 삭제·시트 해제 → 같은 화면에서 다시 로그인·연결 → 가계부 탭: 처음 화면이 아니라 가계부');
 
+  // 13) 계정 삭제 뒤 다른 계정으로 로그인: 전 계정의 저장 대기 기록·공유 기록이 섞이지 않아요 (12/3 · state.js accountForget)
+  const ac = await ev(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); const keep = {}; for (const k of ['gReady', 'gToken', 'sidGet', 'sidDel', 'gWhoAmI', 'gDownload', 'gFetch', 'leaveLocalOk']) keep[k] = window[k];
+    await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const D = []; const mo = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.classList?.contains('dlg-bg') && D.push(n.innerText)))); mo.observe(document.body, {childList: true});
+    S.guser = 'a@x.com'; S.gfiles = [{id: 'AAAA2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}]; gSave(); setYears({2026: JSON.parse(JSON.stringify(md))}, {source: 'google'}); setYear(2026);
+    Share.setMates(['partner.a@x.com']); LS.set('snames', {t1: '배우자A'}); Share.setChecked(true);
+    S.queue = [{t: 'tx', y: 2026, m: 3, act: 'set', tx: {id: 'AQ1', d: 5, kind: '변동비', name: 'A의 비밀 지출', amt: 77777}, id: 'q1', fileId: 'AAAA2026xxxxxxxxxxxxxxxx'}]; saveQueue();
+    Object.assign(window, {gReady: () => true, gToken: async () => 'tok', sidGet: async () => null, sidDel: async () => {}, gWhoAmI: async () => { S.guser = 'b@x.com'; }, leaveLocalOk: async () => true,
+      gDownload: async () => JSON.parse(JSON.stringify(md)), gFetch: async u => new Response(JSON.stringify(/drive\/v3\/files\?/.test(u) ? {files: [{id: 'BBBB2026xxxxxxxxxxxxxxxx', name: '가계부_2026', mimeType: MIME_SHEET, modifiedTime: new Date().toISOString()}]} : /permissions/.test(u) ? {permissions: [{type: 'user', emailAddress: 'b@x.com'}]} : {}))});
+    const o = {};
+    try {
+      openSheet('google'); await w(100); const pr = gSignOut(true); await w(150); o.note = /저장하지 못한 기록 1건도 지워져요/.test(document.querySelector('.dlg-bg:not(.out) .dlg-m')?.textContent || ''); document.querySelector('.dlg-bg:not(.out) .dlg-o')?.click(); await pr; await w(200);
+      o.left = [S.queue.length, LS.get('queue', []).length, Share.mates().length, LS.get('snames', null), LS.get('pshare', null), S.guser].map(String).join(',');
+      gPick(); await w(400); document.querySelector('#gcOk')?.click(); await w(2500);
+      o.mix = JSON.stringify(S.yAll[2026]).includes('A의 비밀 지출'); o.falseAlert = D.some(t => /공유가 끊겼어요/.test(t)); o.user = S.guser;
+    } finally { mo.disconnect(); Object.assign(window, keep); S.gfiles = []; S.guser = null; gSave(); }
+    return o; });
+  if (!(ac.note && ac.left === '0,0,0,null,null,null' && !ac.mix && !ac.falseAlert && ac.user === 'b@x.com')) P('계정 삭제 뒤 다른 계정 ' + JSON.stringify(ac));
+  else OK("계정 삭제: 확인 창에 '저장하지 못한 기록 N건도 지워져요' · 저장 대기·공유 상대·공유 확인·로그인 메일 지움 → 다른 계정으로 연결해도 전 계정 기록이 화면에 안 섞이고 '공유가 끊겼어요' 잘못된 안내 없음");
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

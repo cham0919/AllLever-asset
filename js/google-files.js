@@ -72,7 +72,7 @@ function gChooser(files, first = false){   // first: 처음 연결(처음 시작
   const G = S.gfiles.filter(g => g.year), have = G.filter(g => g.kind !== 'p').map(g => g.year), haveP = G.filter(g => g.kind === 'p').map(g => g.year);
   const blockP = new Set(), pre = {}, off = new Set(), note = {}, top = have.length ? Math.max(...have) : new Date().getFullYear(), seen = new Set(have), seenP = new Set(haveP);
   for (const f of files){ const y = +((String(f.name).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/) || [])[1] || 0); if (!y) continue;
-    if (isPn(f) && !pShareOn() && (have.includes(y) || files.some(o => o !== f && !isPn(o) && String(o.name).includes(String(y))))){ pre[f.id] = '개인 시트는 함께 쓸 때만'; blockP.add(f.id); continue; }   // 12/3: 공유 중이 아니면 같은 해 시트 두 개(공유+개인)를 연결하지 않아요
+    if (isPn(f) && !S.shareOn && (have.includes(y) || files.some(o => o !== f && !isPn(o) && String(o.name).includes(String(y))))){ pre[f.id] = '개인 시트는 함께 쓸 때만'; blockP.add(f.id); continue; }   // 12/3: 공유 중이 아니면 같은 해 시트 두 개(공유+개인)를 연결하지 않아요
     if (isPn(f)){ if (haveP.includes(y)) pre[f.id] = `${y}년 개인 시트는 이미 연결됨`; else if (seenP.has(y)) pre[f.id] = `같은 ${y}년 개인 시트`; else { note[f.id] = '개인 시트'; if (y < top) off.add(f.id); } seenP.add(y); continue; }
     if (have.includes(y)) pre[f.id] = `${y}년은 이미 연결됨`; else if (seen.has(y)) pre[f.id] = `같은 ${y}년 시트`; else if (y < top) off.add(f.id); seen.add(y); }
   el.innerHTML = `<h5>연결할 시트 고르기</h5>
@@ -172,6 +172,7 @@ async function gFreeName(base, parent, tok){
 // 시트 경로 (내 드라이브 › 머니머슬): 폴더 이름은 기기에 기억해 두고, 볼 수 없는 폴더는 '…'으로
 const gDirs = LS.get('gdirs', {});
 let gRootId = LS.get('groot', null);
+onAccountForget(() => { for (const k of Object.keys(gDirs)) delete gDirs[k]; gRootId = null; });
 async function gPathOf(id, tok){
   const get = async (fid, fields) => { const r = await gFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fid)}?fields=${fields}&supportsAllDrives=true`, {cache: 'no-store'}, tok); return r.json(); };
   if (!gRootId){   // 내 드라이브(맨 위) 폴더 id: 바로 묻고, 안 되면 앱이 맨 위에 만든 '머니머슬' 폴더의 상위 폴더로 알아내요
@@ -247,14 +248,15 @@ async function gRemove(i){
 }
 async function gSignOut(dry){   // dry === true: 테스트 도구(dev-tools.js) — 확인·진행·완료 화면만, 세션·서버는 건드리지 않아요
   dry = dry === true;
-  if (!(await ask('· 이 앱에 준 구글 권한을 취소해요\n· 로그인 서버에 저장된 로그인 정보를 모든 기기에서 삭제해요\n· 이 기기의 시트 목록을 지워요\n\n구글 드라이브의 시트 파일은 내 파일이라 그대로 남아요.', {title: '계정을 삭제할까요?', ok: '계정 삭제', danger: true}))) return;
+  const nq = S.queue.length;   // 시트에 아직 못 쓴 입력: 권한을 취소하면 저장할 수 없어서 같이 지워져요(다른 계정 화면에 섞이지 않게)
+  if (!(await ask('· 이 앱에 준 구글 권한을 취소해요\n· 로그인 서버에 저장된 로그인 정보를 모든 기기에서 삭제해요\n· 이 기기의 시트 목록과 공유 기록을 지워요' + (nq ? `\n· 시트에 아직 저장하지 못한 기록 ${nq}건도 지워져요` : '') + '\n\n구글 드라이브의 시트 파일은 내 파일이라 그대로 남아요.', {title: '계정을 삭제할까요?', ok: '계정 삭제', danger: true}))) return;
   busy('계정을 삭제하는 중이에요');
   try {
     const sid = dry ? null : await sidGet();
     if (dry) await new Promise(r => setTimeout(r, 900));
     if (sid) await fetch(gServer() + '/logout', {method: 'POST', headers: {Authorization: 'Bearer ' + sid}, signal: AbortSignal.timeout?.(8000)}).catch(() => {});   // 서버 세션 삭제 + 구글 권한 취소
     if (!dry) await sidDel();
-    gTok = null; S.gfiles = []; S.guser = null; gSave(); LS.del('guser'); LS.del('gfolder');
+    gTok = null; S.gfiles = []; gSave(); accountForget({login: true});   // 저장 대기·공유 기록·시트 캐시까지 (state.js)
     if (S.meta.source === 'google'){ S.years = {}; LS.set('years', {}); S.meta = {}; LS.set('meta', {}); setYear(null); rtClearAll(); render(); }
   } finally { busy(); }
   syncSheet(); toast('계정을 삭제했어요');

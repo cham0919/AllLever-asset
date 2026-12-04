@@ -96,6 +96,7 @@ function viewCal(){
   <section class="card">
     <div class="dayhead dh2"><b>${sel.getMonth() + 1}월 ${sel.getDate()}일 ${WD[sel.getDay()]}요일</b><span class="num">${dayT.length ? (dSum > 0 ? '+' : '') + fmtWon(dSum) + '원' : ''}</span></div>
     ${dayT.map(t => txRowHtml(t, canEdit(t._y))).join('') || '<p class="note" style="margin:6px 0">거래 없음</p>'}
+    ${T.length ? `<button type="button" class="badd mtxgo" data-act="monthTx">${m}월 거래 전체 보기<span class="num">${T.length}건 ›</span></button>` : ''}
   </section>
   ${ed ? `<div class="ltools"><button data-act="reps">반복 거래</button><button data-act="cats">분류 관리</button></div>
   <button class="fab" data-act="addTx" aria-label="거래 추가">+</button><div style="height:96px"></div>` : `<p class="note" style="text-align:center">${esc(editNote(y))}</p>`}`;

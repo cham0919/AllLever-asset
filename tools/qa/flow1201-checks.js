@@ -97,16 +97,15 @@ const { chromium } = require('playwright');
   const s11 = await ev(() => { const a = scrollY; render(); return {a, b: scrollY}; });
   if (!s11.a || s11.a !== s11.b) P('설정 스크롤 ' + JSON.stringify(s11)); else OK(`설정을 다시 그려도 스크롤 ${s11.b}px 그대로`);
 
-  // ── 12) 예산 항목 → 거래 목록 → 세부분류 관리 → 뒤로 → 뒤로 ──
+  // ── 12) 예산 항목 → 거래 목록(세부분류 관리 줄 없음) → 거래 → 뒤로 → 뒤로 ──
   await ev(() => { go('budget'); const i = (S.years[S.year].budget[3] || []).findIndex(x => x.name === '생활비'); openBudItem(3, i); }); await wait(400);
   const t0 = await edT(); await p.click('#biTx'); await wait(400); const t1 = await edT();
-  await p.click('#itCat'); await wait(400); const t2 = await edT();
-  await ev(() => edBackAction()); await wait(400); const t3 = await edT();
+  const t2 = await ev(() => !!document.querySelector('#itCat')); const t3 = t1;   // 12/4: 거래 목록 아래 '세부분류 관리' 줄은 뺐어요
   await ev(() => document.querySelector('#ed [data-tx]').click()); await wait(400); const t4 = await edT();
   await ev(() => edBackAction()); await wait(400); const t5b = await edT();
   await ev(() => edBackAction()); await wait(400); const t6 = await edT();
-  if (t2 !== '분류 관리' || t3 !== t1 || t4 !== '거래 고치기' || t5b !== t1 || t6 !== t0) P('예산 항목 흐름 ' + JSON.stringify({t0, t1, t2, t3, t4, t5b, t6}));
-  else OK(`뒤로 흐름: ${t0} → ${t1} → 분류 관리 →(뒤로) ${t3} → 거래 고치기 →(뒤로) ${t5b} →(뒤로) ${t6}`);
+  if (t2 || t3 !== t1 || t4 !== '거래 고치기' || t5b !== t1 || t6 !== t0) P('예산 항목 흐름 ' + JSON.stringify({t0, t1, t2, t3, t4, t5b, t6}));
+  else OK(`뒤로 흐름: ${t0} → ${t1}(세부분류 관리 줄 없음) → 거래 고치기 →(뒤로) ${t5b} →(뒤로) ${t6}`);
 
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   console.log(OKS.map(m => '✓ ' + m).join('\n')); console.log(PR.length ? PR.map(m => '✗ ' + m).join('\n') : '\n문제 없음');

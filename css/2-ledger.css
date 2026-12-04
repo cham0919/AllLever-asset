@@ -137,3 +137,7 @@ input[type=date].tin{font-weight:500}
 .frow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .frow:last-of-type{border-bottom:0}
 .frow .n{flex:1;min-width:0;font-size:14px}.btn.ghost.danger{color:var(--expense)}
+/* 12/4: 가계부 날짜 카드 끝 '○월 거래 전체 보기'(예산 항목 추가 줄과 같은 모양) · 이 달 거래 목록 */
+.badd.mtxgo{display:flex;justify-content:space-between;align-items:center}
+.mtxseg{margin:0 0 12px}
+.mtxl .mtxd{margin-top:16px}.mtxl .mtxd:first-child{margin-top:2px}

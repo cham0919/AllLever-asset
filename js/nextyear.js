@@ -56,7 +56,7 @@ async function nextYearAuto(){
       await setProps([src], {['nx.' + y]: f.id}, tok);
       gAdd([{id: f.id, name: f.name, mime: f.mimeType}]);
       await syncGoogle(false);
-      if (S.years?.[y] && S.years?.[y - 1]) nyCarry(y);
+      if (S.years?.[y] && S.years?.[y - 1]){ nyCarry(y); await nyFlush(); }   // 분류·예산·반복 거래를 시트에 다 쓴 뒤에 끝나요(12/4: 로딩이 먼저 풀려 반복 거래가 한동안 비어 보였어요)
       const mates = await nyShare(src, f, y, tok);
       toast(mates.length ? `${y}년 시트를 만들고 ${mates.join(', ')}님과 공유했어요` : `${y}년 시트를 만들었어요`);
     }
@@ -71,11 +71,15 @@ async function nextYearAuto(){
       await setProps([pv], {['nx.' + y]: f.id}, tok);
       gAdd([{id: f.id, name: f.name, mime: f.mimeType, kind: 'p'}]);
       await syncGoogle(false);
-      if (S.yAll?.[y] && S.yAll?.[y - 1]) nyCarry(y, 'p');
+      if (S.yAll?.[y] && S.yAll?.[y - 1]){ nyCarry(y, 'p'); await nyFlush(); }
     }
   } catch(e){ console.warn('next year', e?.message); }
   finally { nyBusy = false; }
 }
+// 옮긴 내용(대기열)을 시트에 다 쓰고, 반복 거래(그 해 앞날짜 거래)까지 넣어 쓴 뒤에 돌아와요. 오래 걸려도 1분까지
+async function nyFlush(){ const t0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms));
+  const drain = async () => { while (Date.now() - t0 < 60000 && navigator.onLine){ while (flushing && Date.now() - t0 < 60000) await wait(250); await flushQueue(false); if (!S.queue.some(o => !o.err && !o.conflict)) return; await wait(400); } };
+  await drain(); if (typeof applyReps === 'function') applyReps(); await drain(); }
 // 작년 시트의 분류·예산·반복 거래(마지막 달 기준)와 자산 항목 이름을 새 시트로 옮겨요 (저장은 대기열로)
 function nyCarry(y, side = 's'){   // side 'p' = 개인 시트 쪽만 (personal.js)
   const A = partModel(S.yAll[y - 1], side === 'p'), B = partModel(S.yAll[y], side === 'p');
@@ -216,9 +220,11 @@ function nyMirrorOps(ops){
   for (const op of ops){
     out.push(op);
     if (op.ny || !NY_MIRROR.has(op.t) || !nyNextOk(op.y)){ if (C[op.y]) applyOp(C, op); continue; }
-    const A = cp(op.y), B = cp(op.y + 1), M = A && B ? nyMirror1(op, A, B, op.y + 1) : [];
-    applyOp(C, op);
-    for (const m of M){ m.ny = 1; applyOp(C, m); out.push(m); }
+    // 12/4: 다음 해에 옮긴 작업을 그다음 해(이미 만든 시트)에도 이어서 옮겨요 — 반복 거래를 지우면 2027년만 지워지고 2028년엔 남았어요
+    const chain = (o, d) => { const A = cp(o.y), B = cp(o.y + 1), M = d < 20 && A && B && nyNextOk(o.y) ? nyMirror1(o, A, B, o.y + 1) : [];
+      applyOp(C, o); if (d) out.push(o);
+      for (const m of M){ m.ny = 1; chain(m, d + 1); } };
+    chain(op, 0);
   }
   return out;
 }

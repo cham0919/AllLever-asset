@@ -96,15 +96,38 @@ function openItemTx(m, idx, onBack, sel){
       ${so.length > 1 ? `<div class="sbar2 num">${so.map(([k, v], i) => `<div><span>${esc(k)}</span><i style="width:${v / mx * 100}%${i ? ';opacity:.45' : ''}"></i><b>${money(v)}</b></div>`).join('')}</div>` : ''}</section>
     <section class="card" style="padding-top:12px"><div class="mhead"><b>${m}월 거래</b><span class="num">${T.length}건 · ${money(tot)}${canMv ? '<button type="button" class="mvon" id="mvOn">옮기기</button>' : ''}</span></div>
       ${T.map(t => (ed && canEdit(t._y) ? `<div class="swrap txw2">${SDEL}` : '<div>') + txRow2(t, t._y, t._m, `data-tx="${esc(t.id)}"${txAttr(t)}`) + '</div>').join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</section>
-    ${ed ? `<div class="frm">${frowIn('itMemo', '이 달 메모', it.memo || '', '입력', 80)}${frowTap('itCat', '세부분류 관리', '')}</div>` : ''}`, {tall: T.length > 6});
+    ${ed ? `<div class="frm">${frowIn('itMemo', '이 달 메모', it.memo || '', '입력', 80)}</div>` : ''}`, {tall: T.length > 6});
   if (onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = onBack; } else $('#edX').onclick = closeEd;
   $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, {...a, onBack: () => openItemTx(m, idx, onBack)}); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
   // 12/4: 거래 줄 밀어서(갤럭시는 꾹 눌러) 삭제 — 가계부 날짜 아래 거래 줄과 같아요(반복 거래도 다시 안 생겨요)
   $('#ed').querySelectorAll('.txw2').forEach(w => { const el = w.querySelector('[data-tx]'), a = txAt(el);
     rowDel(w, {title: el.querySelector('.tn b')?.textContent || '거래', hold: el, onEdit: () => el.click(), onDel: () => { txDrop(el.dataset.tx, a.y, a.m); openItemTx(m, idx, onBack); }}); });
   if ($('#mvOn')) $('#mvOn').onclick = () => openItemTx(m, idx, onBack, new Set());
-  if (ed){ $('#itCat').onclick = () => { catSel = {kind: it.kind, name: it.name}; openCats(null, () => openItemTx(m, idx, onBack)); };
+  if (ed){   // 12/4: '세부분류 관리' 줄은 뺐어요(요청) — 세부분류는 분류 관리 화면에서
     $('#itMemo').onchange = () => { const v = $('#itMemo').value.trim(); if (v !== str(it.memo)){ commit([{t: 'b', y, m, kind: it.kind, name: it.name, idx: occ(Y.budget[m], it, bKey), f: 'memo', v, o: str(it.memo)}]); toast('메모를 저장했어요'); } }; }
+}
+/* 12/4: 이 달 거래 전체 (가계부 달력 날짜 카드 끝 '○월 거래 전체 보기') — 합계 · 전체/수입/지출/저축 · 날짜별 묶음(최근 날짜부터)
+   줄을 누르면 고치고(뒤로 오면 이 화면), 밀면(갤럭시는 꾹 눌러) 삭제 */
+let mtxKind = 'all';
+function openMonthTx(y, m, keep){
+  if (!keep) mtxKind = 'all';
+  const T = perTx(y, m), R = perRange(y, m), b = pMonth(m, y), EXPK = ['고정비', '변동비'];
+  const pick = t => mtxKind === 'all' || (mtxKind === '지출' ? EXPK.includes(t.kind) : t.kind === mtxKind);
+  const L = T.filter(pick).sort((a, z) => z._dt - a._dt || (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
+  const g = new Map(); for (const t of L){ const k = +t._dt; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
+  const cnt = k => T.filter(t => k === 'all' || (k === '지출' ? EXPK.includes(t.kind) : t.kind === k)).length;
+  const sc = $('#ed').classList.contains('on') ? $('#ed').scrollTop : 0;
+  openEd(`<h4>${m}월 거래${R.cal ? '' : ` <small>(${perShort(R)})</small>`} <button class="ex" id="edX">닫기</button></h4>
+    <section class="card"><div class="sum3 num"><div>수입<b class="inc">${money(b.income)}</b></div><div>지출<b class="exp">${money(b.expense)}</b></div><div>저축<b class="sav">${money(b.save)}</b></div></div></section>
+    <div class="seg mtxseg" id="segMtx">${[['all', '전체'], ['수입', '수입'], ['지출', '지출'], ['저축', '저축']].map(([v, l]) => `<button type="button" data-v="${v}">${l}${v === 'all' ? ` ${cnt('all')}` : ''}</button>`).join('')}</div>
+    <section class="card mtxl">${[...g].map(([k, D]) => { const d = new Date(k), sum = D.reduce((a, t) => a + (t.kind === '수입' ? t.amt : -t.amt), 0);
+      return `<div class="dayhead mtxd"><b>${d.getMonth() + 1 !== m ? `${d.getMonth() + 1}월 ` : ''}${d.getDate()}일 ${WD[d.getDay()]}요일</b><span class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</span></div>` + D.map(t => txRowHtml(t, canEdit(t._y))).join(''); }).join('') || `<p class="note" style="margin:6px 0">${mtxKind === 'all' ? '이 달 거래가 없어요' : `이 달 ${mtxKind} 거래가 없어요`}</p>`}</section>`, {tall: true});
+  $('#ed').scrollTop = keep ? sc : 0;
+  $('#edX').onclick = closeEd;
+  seg('#segMtx', mtxKind, v => { mtxKind = v; openMonthTx(y, m, true); $('#ed').scrollTop = 0; });
+  $('#ed').querySelectorAll('.txw').forEach(w => { const el = w.querySelector('[data-tx]'), a = txAt(el) || {y, m};
+    el.onclick = () => editTx(el.dataset.tx, null, {...a, onBack: () => openMonthTx(y, m, true)});   // 닫지 않고 바로 (뒤로 오면 이 목록)
+    rowDel(w, {title: el.querySelector('.n')?.firstChild?.textContent || '거래', hold: el, onEdit: () => el.click(), onDel: () => { txDrop(el.dataset.tx, a.y, a.m); openMonthTx(y, m, true); }}); });
 }
 // 항목별 거래 목록에서 고른 거래만 반대쪽 시트로 옮겨요 (personal.js mvPair: 들어갈 시트에 먼저 쓰고 원래 시트에서 지워요)
 function itemTxPick(m, idx, onBack, sel, it, T, to){

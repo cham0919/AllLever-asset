@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   const st = () => ev(() => `${S.tab}:${S.tab === 'budget' ? S.month.budget : S.tab === 'asset' ? S.month.asset : S.spage}`);
 
   // 1) 밀어서 옆 화면: 홈 → 가계부(달력 → 예산 → 레포트) → 자산 → 목표 → 설정 · 가계부 달력 칸 위에서는 달 이동
-  const pg = () => ev(() => `${S.tab === 'budget' ? 'budget:' + effView() : S.tab}${S.tab === 'budget' ? '@' + S.month.budget : S.tab === 'settings' ? ':' + S.spage : ''}`);
+  const pg = () => ev(() => `${S.tab === 'budget' ? 'budget:' + effView() : S.tab === 'analysis' ? 'analysis:' + S.gview : S.tab}${S.tab === 'budget' ? '@' + S.month.budget : S.tab === 'settings' ? ':' + S.spage : ''}`);
   const calY = () => ev(() => { const c = document.querySelector('.calcard'); if (!c) return null; const r = c.getBoundingClientRect(); return Math.round(r.y + r.height / 2); });
   const outY = () => ev(() => { const c = document.querySelector('.bseg'); const r = c.getBoundingClientRect(); return Math.round(r.y + r.height / 2); });
   const o = [];
@@ -29,13 +29,16 @@ const { chromium } = require('playwright');
   await swipe(300, 80, by); o.push(await pg());                                         // 예산 → 레포트
   await swipe(300, 80, by); o.push(await pg());                                         // 레포트 → 자산
   await swipe(300, 80); o.push(await pg());                                             // 자산 → 목표(달 이동 아님)
-  await swipe(300, 80); o.push(await pg());                                             // 목표 → 설정
+  await ev(() => { S.gview = 'goal'; render(); });
+  await swipe(300, 80); o.push(await pg());                                             // 목표 순자산 → 은퇴 설계(목표 안쪽 탭 먼저)
+  await swipe(80, 300); o.push(await pg());                                             // 은퇴 설계 → 목표 순자산(뒤로)
+  await swipe(300, 80); await swipe(300, 80); o.push(await pg());                       // → 은퇴 설계 → 설정
   await swipe(300, 80); o.push(await pg());                                             // 설정(마지막): 그대로
   await ev(() => { sPage('google'); }); await swipe(80, 300); o.push(await pg());       // 설정 안쪽: 그대로
   await ev(() => go('home')); await swipe(380, 150); o.push(await pg());               // 가장자리에서 시작: 그대로
   await swipe(150, 330); o.push(await pg());                                            // 홈에서 오른쪽(처음): 그대로
-  const want = ['budget:cal@12', 'budget:cal@11', 'budget:bud@11', 'budget:rep@11', 'asset', 'analysis', 'settings:main', 'settings:main', 'settings:google', 'home', 'home'];
-  if (o.join() !== want.join()) P('밀어서 옆 화면 ' + o.join(' → ')); else OK('밀어서 옆 화면: 홈→가계부 달력→예산→레포트→자산→목표→설정 · 달력 칸 위는 달 이동 · 설정 안쪽·가장자리·끝은 그대로');
+  const want = ['budget:cal@12', 'budget:cal@11', 'budget:bud@11', 'budget:rep@11', 'asset', 'analysis:goal', 'analysis:retire', 'analysis:goal', 'settings:main', 'settings:main', 'settings:google', 'home', 'home'];
+  if (o.join() !== want.join()) P('밀어서 옆 화면 ' + o.join(' → ')); else OK('밀어서 옆 화면: 홈→가계부 달력→예산→레포트→자산→목표 순자산→은퇴 설계→설정(뒤로도) · 달력 칸 위는 달 이동 · 설정 안쪽·가장자리·끝은 그대로');
 
   // 2) 반복 거래 규칙: 11/1에 11월을 보며 추가(날짜 1일) (2026·2027 시트 둘 다 있음)
   await p.clock.setFixedTime(new Date('2026-11-01T09:00:00+09:00'));
@@ -163,19 +166,19 @@ const { chromium } = require('playwright');
     await q.waitForTimeout(400);
     const box = async sel => q.evaluate(sel => { const e = document.querySelector(sel); e?.scrollIntoView({block: 'center'}); const r = e?.getBoundingClientRect(); return r ? {x: r.x, y: r.y + r.height / 2, w: r.width} : null; }, sel);
     const T = (type, x, y) => cd.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
-    const act = async sel => { const r = await box(sel); if (!r) return 'no-row';
-      if (!android){ await T('touchStart', r.x + r.w - 20, r.y); for (let i = 1; i <= 10; i++) await T('touchMove', r.x + r.w - 20 - (r.w - 10) * i / 10, r.y); await T('touchEnd'); await q.waitForTimeout(600); }
+    const o = {}; const act = async sel => { const r = await box(sel); if (!r) return 'no-row';
+      if (!android){ await T('touchStart', r.x + r.w - 20, r.y); for (let i = 1; i <= 10; i++) await T('touchMove', r.x + r.w - 20 - (r.w - 10) * i / 10, r.y); await T('touchEnd'); await q.waitForTimeout(600); o.asked = (o.asked || 0) + (await q.$('.dlg-bg .dlg-o') ? 1 : 0); await q.click('.dlg-bg .dlg-o').catch(() => {}); await q.waitForTimeout(500); }   // 끝까지 밀면 '정말 삭제할까요?'
       else { await T('touchStart', r.x + 60, r.y); await q.waitForTimeout(700); await T('touchEnd'); await q.waitForTimeout(400);
         const d = await q.$('.psh [data-a=d], [data-a=d]'); if (!d) return 'no-menu'; await d.click(); await q.waitForTimeout(500); }
       return 'ok'; };
-    const o = {};
+    o.asked = 0;
     o.tx = await act('.txw [data-tx="Tgest"]'); o.txLeft = await q.evaluate(() => (S.years[2026].tx[12] || []).some(t => t.id === 'Tgest'));
     await q.evaluate(() => { document.querySelector('[data-act="reps"]').click(); }); await q.waitForTimeout(400);
     const n0 = await q.evaluate(() => repsAhead(2026).length), nm = await q.evaluate(() => document.querySelector('.rpw .n')?.firstChild?.textContent);
     o.rep = await act('.rpw [data-ri]'); o.repN = [n0, await q.evaluate(() => repsAhead(2026).length)];
     o.errs = e2; await c2.close(); return o; };
   for (const android of [false, true]){ const g = await gest(android), who = android ? '갤럭시(꾹 누르기)' : '아이폰(왼쪽으로 밀기)';
-    if (g.tx !== 'ok' || g.txLeft || g.rep !== 'ok' || g.repN[1] !== g.repN[0] - 1 || g.errs.length) P(who + ' 삭제 ' + JSON.stringify(g)); else OK(`${who}: 가계부 거래 줄·반복 거래 목록에서 삭제`); }
+    if (g.tx !== 'ok' || g.txLeft || g.rep !== 'ok' || g.repN[1] !== g.repN[0] - 1 || g.errs.length || (!android && g.asked !== 2)) P(who + ' 삭제 ' + JSON.stringify(g)); else OK(`${who}: 가계부 거래 줄·반복 거래 목록에서 삭제${android ? '' : '(끝까지 밀면 확인 창)'}`); }
   // 11) 거래 추가(+) 화면의 '반복': 매년 고르면 반복 거래로 저장 + 규칙
   const tr = await ev(async () => { const w = t => new Promise(r => setTimeout(r, t));
     const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; for (const m in md.reps) md.reps[m] = []; setYears({2026: md}, {source: 'local'}); setYear(2026); go('budget'); S.month.budget = 12; render();
@@ -242,6 +245,95 @@ const { chromium } = require('playwright');
     md.assets[0].v[11] = 1000; const L2 = notiAssetList(now, '21:00');
     return {a, b: L2.map(n => n.id).join(), body: L2[0]?.body, tab: L2[0]?.extra.tab}; });
   if (nt.a !== '2000:12/31 21,2001:1/31 21,2002:2/28 21' || nt.b !== '2000,2001,2002' || !/12월 말 자산 잔액/.test(nt.body || '') || nt.tab !== 'asset') P('자산 알림 ' + JSON.stringify(nt)); else OK('자산 업데이트 알림: 12/31·1/31·2/28 21:00(누르면 자산 탭) · 잔액을 넣어도 그대로 울림');
+  // 17) 예산 편집: 뒤로 버튼·닫기가 멈추지 않음(전엔 닫기↔뒤로가 서로 불러 끝없이 돌았어요) · 예산 항목 삭제는 저장 아래 빨간 버튼 + 확인 · 다크 빨강 완화
+  { await ev(() => { closeEd(); go('budget'); S.bview = 'bud'; render(); }); await p.waitForTimeout(300);
+    const r = {};
+    await ev(() => openBudEdit()); await p.waitForTimeout(300);
+    await p.click('#edBack').catch(e => r.e1 = e.message); await p.waitForTimeout(500); r.back = await ev(() => $('#ed').classList.contains('on'));
+    await ev(() => openBudEdit()); await p.waitForTimeout(300);
+    await ev(() => $('#edX').click()); await p.waitForTimeout(500); r.x = await ev(() => $('#ed').classList.contains('on'));
+    await ev(() => openBudEdit()); await p.waitForTimeout(300);
+    await ev(() => { const i = $('#ed .bin'); i.value = '12,345'; i.dispatchEvent(new Event('input')); });
+    await p.click('#edBack'); await p.waitForTimeout(500); r.ask = await ev(() => document.querySelector('.dlg-bg .dlg-t, .dlg-bg')?.textContent || '');
+    await p.click('.dlg-bg .dlg-o').catch(() => {}); await p.waitForTimeout(500); r.after = await ev(() => $('#ed').classList.contains('on'));
+    const bi = await ev(() => { const m = S.month.budget, L = S.years[S.year].budget[m] || []; const i = L.findIndex(x => x.bud > 0); openBudItem(m, i); const b = $('#biDrop'), s = $('#edSave');
+      return {i, cls: b?.className, txt: b?.textContent, after: !!(s && b && (s.compareDocumentPosition(b) & 4)), name: L[i]?.name, m}; });
+    await p.click('#biDrop'); await p.waitForTimeout(400); r.ask2 = await ev(() => document.querySelector('.dlg-bg')?.textContent || '');
+    await p.click('.dlg-bg .dlg-c, .dlg-bg button:not(.dlg-o)').catch(() => {}); await p.waitForTimeout(400);
+    const still = await ev(([m, i]) => (S.years[S.year].budget[m] || [])[i]?.bud > 0, [bi.m, bi.i]);
+    await ev(() => closeEd());
+    const dk = await ev(() => { const h = document.documentElement, o = h.dataset.theme; h.dataset.theme = 'dark'; const v = getComputedStyle(h).getPropertyValue('--danger').trim(), bg = getComputedStyle(h).getPropertyValue('--danger-bg').trim(); h.dataset.theme = o || ''; if (!o) delete h.dataset.theme; return {v, bg}; });
+    if (r.back || r.x || r.e1 || r.e2 || !/저장하지 않고/.test(r.ask) || r.after) P('예산 편집 뒤로 ' + JSON.stringify(r));
+    else OK('예산 편집: 뒤로 버튼·닫기로 바로 닫힘, 바꾼 게 있으면 "저장하지 않고 나갈까요?" 뒤 닫힘');
+    if (!/bdel/.test(bi.cls || '') || bi.txt !== '삭제' || !bi.after || !/월부터 .+ 예산을 모두 삭제할까요/.test(r.ask2) || !still) P('예산 항목 삭제 버튼 ' + JSON.stringify({bi, ask2: r.ask2, still}));
+    else OK(`예산 항목(${bi.name}): 저장 아래 빨간 '삭제' 버튼 → "${r.ask2.replace(/취소|삭제$/g, '').trim()}" 확인 후 삭제(취소하면 그대로)`);
+    if (dk.v.toUpperCase() !== '#E3878A' || dk.bg.toUpperCase() !== '#4A2B30') P('다크 빨강 ' + JSON.stringify(dk)); else OK('다크 모드 삭제·예산 초과 빨강: 채도를 낮춘 장밋빛(' + dk.v + '), 삭제 버튼은 어두운 바탕');
+  }
+  // 18) 밀어서 삭제 줄 위에서 오른쪽으로 밀면 이전 화면으로(왼쪽으로 밀면 삭제 그대로)
+  { await ev(() => { closeEd(); S.bview = 'bud'; go('budget'); render(); }); await p.waitForTimeout(300);
+    const ry = await ev(() => { const w = document.querySelector('#view .swrap'); if (!w) return null; const r = w.getBoundingClientRect(); return Math.round(r.y + r.height / 2); });
+    if (ry == null) P('예산 줄 없음'); else { await swipe(80, 300, ry); const a = await pg(); if (a !== 'budget:cal@' + (await ev(() => S.month.budget))) P('줄 위 오른쪽 밀기 ' + a); else OK('밀어서 삭제 줄 위에서도 오른쪽으로 밀면 이전 화면(예산 → 달력)'); }
+  }
+  // 17-2) 예산 삭제 범위: 보고 있는 달~12월 + 이미 만든 다음 해 시트 전부 · 레포트 상세 내역에 항목 추가·연필 없음(분류 관리에서) · 예산 항목 추가는 회색 한 줄
+  { const r = await ev(async () => { closeEd(); await xlsxReady(); const buf = await (await fetch('demo.xlsx')).arrayBuffer(); const a = parseWorkbook(buf), b = parseWorkbook(buf); a.year = 2026; b.year = 2027;
+      setYears({2026: a, 2027: b}, {source: 'local'}); setYear(2026);
+      const name = (S.years[2026].budget[3] || []).find(i => i.bud > 0 && i.kind === '변동비')?.name, k = '변동비';
+      for (const y of [2026, 2027]) for (let m = 1; m <= 12; m++){ const f = findBudget(S.years[y], m, k, name, 0); if (f) f.bud = 300000; }
+      budDrop(2026, 3, {kind: k, name}); await new Promise(r => setTimeout(r, 300));
+      const B = (y, m) => findBudget(S.years[y], m, k, name, 0)?.bud ?? null;
+      S.month.budget = 3; S.bview = 'rep'; S.rview = 'm'; go('budget'); render(); await new Promise(r => setTimeout(r, 200));
+      const rep = {eadd: document.querySelectorAll('#view .eadd').length, pen: document.querySelectorAll('#view .dlist .pen').length};
+      S.bview = 'bud'; render(); if (!document.querySelector('.badd')){ (S.years[2026].budget[3] || []).filter(i => i.kind === '변동비' && i.name !== name).forEach(i => i.bud = null); const z = (S.years[2026].budget[3] || []).find(i => i.kind === '변동비' && i.name !== name); if (z) z.bud = 50000; render(); } const bd = document.querySelector('.badd'), cs = bd && getComputedStyle(bd);
+      return {name, feb: B(2026, 2), mar: B(2026, 3), dec: B(2026, 12), n1: B(2027, 1), n12: B(2027, 12), rep, badd: cs ? [cs.borderTopStyle, cs.borderLeftStyle, cs.textAlign] : null}; });
+    if (r.feb !== 300000 || r.mar != null || r.dec != null || r.n1 != null || r.n12 != null) P('예산 삭제 범위 ' + JSON.stringify(r)); else OK(`예산 삭제(${r.name}, 3월): 2월은 그대로 · 2026년 3~12월 + 2027년 1~12월 모두 삭제`);
+    if (r.rep.eadd || r.rep.pen) P('레포트 항목 관리 ' + JSON.stringify(r.rep)); else OK("레포트 상세 내역: '+ 항목 추가'·연필 없음(항목 관리는 분류 관리에서)");
+    if (!r.badd || r.badd.join() !== 'solid,none,left') P('예산 항목 추가 모양 ' + JSON.stringify(r.badd)); else OK("'+ 예산 항목 추가': 목록 끝 회색 한 줄(시안 A)");
+  }
+  // 19) 이 달 거래 전체 보기: 날짜 카드 끝 줄 → 목록(날짜별·최근부터) · 수입만 고르기 · 줄 눌러 고치고 뒤로 오면 목록 · 밀어서 삭제 뒤에도 목록
+  { await ev(async () => { closeEd(); await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; setYears({2026: md}, {source: 'local'}); setYear(2026); S.month.budget = 3; S.sel = {y: 2026, m: 3, d: 25}; S.bview = 'cal'; go('budget'); render(); });
+    await p.waitForTimeout(400);
+    const o = {go: await ev(() => document.querySelector('.mtxgo')?.textContent || '')};
+    await ev(() => document.querySelector('.mtxgo').click()); await p.waitForTimeout(500);
+    Object.assign(o, await ev(() => { const ds = [...$('#ed').querySelectorAll('.mtxd b')].map(b => parseInt(b.textContent)); return {title: $('#edTitle').textContent, rows: $('#ed').querySelectorAll('[data-tx]').length, n: perTx(2026, 3).length, desc: ds.every((d, i) => !i || d < ds[i - 1])}; }));
+    await ev(() => $('#segMtx [data-v="수입"]').click()); await p.waitForTimeout(300);
+    o.inc = await ev(() => [...$('#ed').querySelectorAll('[data-tx]')].length === perTx(2026, 3).filter(t => t.kind === '수입').length);
+    await ev(() => $('#segMtx [data-v="all"]').click()); await p.waitForTimeout(300);
+    await ev(() => $('#ed').querySelector('[data-tx]').click()); await p.waitForTimeout(500); o.edit = await ev(() => $('#edTitle').textContent);
+    await ev(() => edBackAction()); await p.waitForTimeout(500); o.back = await ev(() => $('#edTitle').textContent);
+    await ev(() => closeEd());
+    if (!/3월 거래 전체 보기/.test(o.go) || o.title !== '3월 거래' || o.rows !== o.n || !o.desc || !o.inc || o.edit !== '거래 고치기' || o.back !== '3월 거래') P('이 달 거래 전체 ' + JSON.stringify(o));
+    else OK(`이 달 거래 전체 보기: 날짜 카드 끝 줄 → ${o.n}건 날짜별(최근부터) · 수입만 고르기 · 고치고 뒤로 오면 목록`);
+  }
+  // 20) 반복 거래 그만두기·고치기: 이미 만든 다음 해뿐 아니라 그 뒤 해(2028년)까지 (12/4: 2028년엔 남아 있었어요)
+  { const r = await ev(async () => { closeEd(); await xlsxReady(); const buf = await (await fetch('demo.xlsx')).arrayBuffer(); const Ys = {};
+      for (const y of [2026, 2027, 2028]){ const md = parseWorkbook(buf); md.year = y; Ys[y] = md; }
+      setYears(Ys, {source: 'local'}); setYear(2026);
+      const r0 = (S.years[2026].reps[12] || []).find(r => r.amt != null), id = repId(r0), has = (y, m) => (S.years[y].reps?.[m] || []).some(r => repId(r) === id);
+      const before = [has(2027, 6), has(2028, 6)];
+      const amt2 = r0.amt + 1000, ops1 = repApply(2026, 12, r0, {...r0, amt: amt2}, {t: 'm'}); commit(ops1, true); await new Promise(r => setTimeout(r, 200));
+      const amtOf = (y, m) => (S.years[y].reps?.[m] || []).find(r => repId(r) === id)?.amt;
+      const changed = [amtOf(2027, 6), amtOf(2028, 6)];
+      const cur = (S.years[2026].reps[12] || []).find(r => repId(r) === id);
+      commit(repApply(2026, 12, cur, null), true); await new Promise(r => setTimeout(r, 200));
+      return {name: r0.name, before, amt2, changed, after: [has(2026, 12), has(2027, 1), has(2027, 6), has(2028, 1), has(2028, 12)]}; });
+    if (r.before.join() !== 'true,true' || r.changed.join() !== [r.amt2, r.amt2].join() || r.after.join() !== 'true,false,false,false,false') P('반복 거래 뒤 해 ' + JSON.stringify(r));
+    else OK(`반복 거래(${r.name}) 고치기·그만두기: 2027년과 2028년 시트에도 같이 적용(그만두면 2026년 12월만 남음)`);
+  }
+  // 21) 예산 정하기: 이미 만든 다음 해 시트들에도 같은 예산(예산 편집은 바꾼 항목만)
+  { const r = await ev(async () => { closeEd(); await xlsxReady(); const buf = await (await fetch('demo.xlsx')).arrayBuffer(); const Ys = {};
+      for (const y of [2026, 2027, 2028]){ const md = parseWorkbook(buf); md.year = y; Ys[y] = md; }
+      setYears(Ys, {source: 'local'}); setYear(2026); S.month.budget = 12; S.bview = 'bud'; go('budget'); render();
+      const L = S.years[2026].budget[12] || [], it = L.find(i => i.kind === '변동비'), idx = L.indexOf(it), B = (y, m) => findBudget(S.years[y], m, it.kind, it.name, 0)?.bud ?? null;
+      openBudItem(12, idx); const inp = $('#biAmt'); inp.value = '777,000'; inp.dispatchEvent(new Event('input')); $('#edSave').click(); await new Promise(r => setTimeout(r, 200));
+      const one = [B(2026, 11) === 777000, B(2026, 12), B(2027, 1), B(2027, 12), B(2028, 6)];
+      const other = L.find(i => i.kind === '변동비' && i !== it); const O = (y, m) => findBudget(S.years[y], m, other.kind, other.name, 0)?.bud ?? null;
+      for (let m = 1; m <= 12; m++){ const f = findBudget(S.years[2028], m, other.kind, other.name, 0); if (f) f.bud = 123000; }
+      openBudEdit(); await new Promise(r => setTimeout(r, 200)); const x = [...$('#ed').querySelectorAll('.bin')].find(b => b.closest('.fr').textContent.includes(it.name));
+      x.value = '888,000'; x.dispatchEvent(new Event('input')); $('#edSave').click(); await new Promise(r => setTimeout(r, 200));
+      return {name: it.name, one, two: [B(2027, 3), B(2028, 3)], keep: O(2028, 3)}; });
+    if (r.one.join() !== 'false,777000,777000,777000,777000' || r.two.join() !== '888000,888000' || r.keep !== 123000) P('예산 다음 해 ' + JSON.stringify(r));
+    else OK(`예산 정하기(${r.name}, 12월): 2027·2028년 시트에도 같은 예산(11월은 그대로) · 예산 편집은 바꾼 항목만 다음 해에(안 바꾼 항목의 2028년 예산 그대로)`);
+  }
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

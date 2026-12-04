@@ -231,18 +231,20 @@ function repStart(y, m, day){ const now = new Date(), nY = now.getFullYear(), nM
 function repApply(y, m, old, rep, R, newSub){
   const now = new Date(), nY = now.getFullYear(), nM = now.getMonth() + 1, s0 = y === nY ? Math.max(m, nM) : m;
   const oid = old ? repId(old) : null, ops = [], y1 = y + 1, next = typeof nyNextOk === 'function' && nyNextOk(y);
+  // 12/4: 다음 해뿐 아니라 이미 만든 그 뒤 해 시트(2028년…)도 같이 맞춰요 — 반복을 지우면 2027년만 지워지고 2028년엔 남았어요
+  const later = next ? Object.keys(S.years || {}).map(Number).filter(Yr => Yr > y && S.years[Yr] && canEdit(Yr)).sort((a, b) => a - b) : [];
   R = rep ? (R || {t: 'm'}) : {t: 'm'};
   const a = rep ? repStart(y, m, rep.day) : {y, m: s0};
   // 매년: 그 달이 올해 아직 안 왔으면 올해부터, 지났으면(이번 달인데 날짜가 지난 것 포함) 내년부터
   const firstY = R.t !== 'y' ? a.y : y === nY && (R.m < nM || (R.m === nM && (a.y > y || a.m !== nM))) ? y1 : y;
   // 그만두기(rep 없음)는 이번 달은 그대로 두고 다음 달부터 빼요(이번 달 거래·목록 유지, 12/4). 12월이면 다음 해부터
-  const st0 = rep ? [[y, s0], ...(next ? [[y1, 1]] : [])] : [...(s0 < 12 ? [[y, s0 + 1]] : []), ...(next ? [[y1, 1]] : [])];
+  const st0 = rep ? [[y, s0], ...later.map(Yr => [Yr, 1])] : [...(s0 < 12 ? [[y, s0 + 1]] : []), ...later.map(Yr => [Yr, 1])];
   const plan = st0.map(([Yr, from]) => ({Yr, from,
     put: !rep ? [] : R.t === 'y' ? (Yr >= firstY ? rrMonths(R, Yr, from) : []) : Yr < a.y ? [] : rrMonths(R, Yr, Yr === a.y ? Math.max(from, a.m) : from)}));
   if (rep && !plan.some(p => p.put.length)){ toast(R.t === 'u' && (R.y < a.y || (R.y === a.y && R.m < a.m)) ? '끝나는 달이 시작 달보다 앞이에요'
     : R.t === 'y' ? `올해 ${R.m}월은 지났어요. 내년 시트가 생기면 내년 ${R.m}월에서 추가해 주세요` : '이번 달 날짜가 지나서 올해는 넣을 달이 없어요'); return null; }
-  for (const {Yr, from, put} of plan){ const YY = S.yAll?.[Yr] || S.years[Yr], ny = Yr === y1 ? {ny: 1} : {};
-    if (rep && put.length && Yr === y1 && !ny12.some(mm => findBudget(YY, mm, rep.kind, rep.name, 0))) ops.push({t: 'addB', y: Yr, kind: rep.kind, name: rep.name, months: ny12, ny: 1});
+  for (const {Yr, from, put} of plan){ const YY = S.yAll?.[Yr] || S.years[Yr], ny = Yr > y ? {ny: 1} : {};
+    if (rep && put.length && Yr > y && !ny12.some(mm => findBudget(YY, mm, rep.kind, rep.name, 0))) ops.push({t: 'addB', y: Yr, kind: rep.kind, name: rep.name, months: ny12, ny: 1});
     if (rep && newSub && rep.sub === newSub) for (const mm of put){ const it = findBudget(YY, mm, rep.kind, rep.name, 0);
       if (it && !(it.subs || []).includes(rep.sub)) ops.push({t: 'cat', y: Yr, m: mm, kind: rep.kind, name: rep.name, subs: [...(it.subs || []), rep.sub], bud: it.bud ?? null, ...ny}); }
     for (let mm = from; mm <= 12; mm++){ const L0 = YY.reps?.[mm] || [], L = L0.filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
@@ -255,9 +257,9 @@ function repApply(y, m, old, rep, R, newSub){
   // 새로 넣을 달은 '넣은 달' 표시를 지워요 → applyReps가 그 달 거래를 (다시) 넣어요 (meta.js ra)
   if (rep) for (const {Yr, put} of plan) if (put.length) raSet(Yr, rep, raGet(Yr, rep) & ~put.reduce((b, mm) => b | (1 << (mm - 1)), 0));
   // 규칙 적어 두기 (이름이 바뀌면 옛 규칙은 지워요)
-  for (const Yr of [y, ...(next ? [y1] : [])]){ if (old && (!rep || repId(old) !== repId(rep))) setRepRule(Yr, old, null); if (rep) setRepRule(Yr, rep, R.t === 'm' ? null : R); }
+  for (const Yr of [y, ...later]){ if (old && (!rep || repId(old) !== repId(rep))) setRepRule(Yr, old, null); if (rep) setRepRule(Yr, rep, R.t === 'm' ? null : R); }
   if (!rep && old) setRepRule(y, old, {t: 'u', y, m: s0});   // 그만두기: '이번 달까지'로 적어 둬요 → 목록에서 빠지고, 다음 해 시트를 만들 때도 안 옮겨요
-  const f0 = rep && (plan[0]?.put[0] ? {y, m: plan[0].put[0]} : plan[1]?.put[0] ? {y: y1, m: plan[1].put[0]} : null);
+  const f0 = rep && (plan[0]?.put[0] ? {y, m: plan[0].put[0]} : plan[1]?.put[0] ? {y: plan[1].Yr, m: plan[1].put[0]} : null);
   if (f0 && (f0.y !== y || f0.m !== s0)) toast(f0.y !== y ? `내년 ${f0.m}월부터 넣어요` : R.t === 'y' ? `${f0.m}월에 넣어요` : `이번 달 ${rep.day >= 31 ? '말일' : rep.day + '일'}은 지나서 ${f0.m}월부터 넣어요`);
   return ops;
 }
@@ -320,7 +322,7 @@ function bindTxRows(root){
 //   onEdit가 없으면 갤럭시 메뉴엔 '삭제'만. confirm이 있으면 지우기 전에 확인 창(자산처럼 되돌리기 어려운 것)
 const SDEL = '<button type="button" class="sdel" aria-label="삭제">삭제</button>';
 function rowDel(wrap, {onDel, onEdit, title, confirm, hold}){
-  const go = async () => { if (confirm && !(await ask('', {title: confirm, ok: '삭제'}))){ wrap.classList.remove('gone'); const r = wrap.querySelector('.sdel')?.nextElementSibling; if (r){ r.style.transform = ''; wrap.classList.remove('sw'); } return; } onDel(); };
+  const go = async (o) => { if (confirm && !o?.asked && !(await ask('', {title: confirm, ok: '삭제'}))){ wrap.classList.remove('gone'); const r = wrap.querySelector('.sdel')?.nextElementSibling; if (r){ r.style.transform = ''; wrap.classList.remove('sw'); } return; } onDel(o); };
   if (!IS_ANDROID) return swipeDel(wrap, go);
   wrap.querySelector('.sdel')?.remove();
   longPress(hold || wrap.firstElementChild, () => { haptic('medium');

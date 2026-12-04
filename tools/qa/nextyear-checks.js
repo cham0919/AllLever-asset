@@ -24,7 +24,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(600);
   await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   const setup = (email, joined) => p.evaluate(async ([email, joined, SRC]) => {
-    gToken = async () => 'tok'; flushQueue = async () => {}; S.guser = email; LS.set('guser', email);
+    gToken = async () => 'tok'; window.__fl = []; flushQueue = async () => { window.__fl.push(...S.queue.map(x => x.t + ':' + x.y)); S.queue.length = 0; }; S.guser = email; LS.set('guser', email);
     S.gfiles = [{id: SRC, name: '가계부_2026', mime: MIME_SHEET}]; gSave(); LS.set('sjoinedf', joined ? [SRC] : []); LS.del('nyTry'); LS.del('nyChk'); LS.del('nyInv');
     finishOb(); await syncGoogle(false); }, [email, joined, SRC]);
 
@@ -38,8 +38,9 @@ const { chromium } = require('playwright'); const fs = require('fs');
   // 2) 시트 주인: 자동으로 만들고 이어받고 공유
   await setup('me@example.com', false);
   await p.waitForFunction(() => S.gfiles.some(f => f.year === 2027), null, {timeout: 15000}).catch(() => {});
+  await p.waitForFunction(() => !nyBusy, null, {timeout: 70000}).catch(() => {});   // 12/4: 옮긴 내용을 시트에 다 쓰고 공유까지 끝난 뒤
   await p.waitForTimeout(800);
-  const o = await p.evaluate(() => ({files: S.gfiles.map(f => f.year), q: S.queue.map(x => x.t), toast: document.querySelector('.toast')?.textContent || '',
+  const o = await p.evaluate(() => ({files: S.gfiles.map(f => f.year), q: S.queue.map(x => x.t), fl: window.__fl, toast: document.querySelector('.toast')?.textContent || '',
     items26: S.years[2026].budget[12].map(i => i.name).join(','), items27: S.years[2027].budget[1].map(i => i.name).join(','),
     a26: S.years[2026].assets.map(a => a.small).join(','), a27: S.years[2027].assets.map(a => a.small).join(','),
     reps27: (S.years[2027].reps?.[3] || []).length, reps26: (S.years[2026].reps?.[12] || []).filter(r => r.amt != null).length, tag: MY_TAG}));
@@ -48,7 +49,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   else OK('10월 이후 동기화 뒤 2027년 시트를 자동으로 만듦 (한 번)');
   const sameSet = (a, b) => a.split(',').sort().join() === b.split(',').sort().join();
   if (!sameSet(o.items26, o.items27) || !sameSet(o.a26, o.a27) || o.reps27 !== o.reps26) P('이어받기 ' + JSON.stringify(o));
-  else OK(`분류 ${o.items27.split(',').length}개·반복 거래 ${o.reps27}개·자산 항목 ${o.a27.split(',').length}개를 이어받음 (대기열 ${o.q.length}개로 저장)`);
+  else if (o.q.length || !o.fl.some(x => x === 'tx:2027') || !o.fl.some(x => x === 'cat:2027')) P('만들기가 끝났는데 저장 대기가 남음 ' + JSON.stringify({q: o.q, fl: [...new Set(o.fl)]})); else OK(`분류 ${o.items27.split(',').length}개·반복 거래 ${o.reps27}개·자산 항목 ${o.a27.split(',').length}개를 이어받아 만들기가 끝나기 전에 시트에 다 저장`);
   const pm = log.perm.find(x => x.id === NEW);
   if (!pm || pm.role !== 'writer' || pm.emailAddress !== 'jiwon@example.com' || log.perm.some(x => x.emailAddress === 'me@example.com')) P('공유 ' + JSON.stringify(log.perm));
   else OK('작년 시트에 공유된 사람(지원)에게 같은 권한(수정)으로 공유');

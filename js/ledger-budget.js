@@ -153,7 +153,15 @@ function budCarry(y, m){
   if (ops.length){ commit(ops, true); toast(`${pm}월 예산을 ${m}월에도 적용했어요`); }
 }
 const budCleared = (y, m) => { const done = LS.get('budCarry', []); LS.set('budCarry', [...new Set([...done, ...Array.from({length: 13 - m}, (_, k) => `${y}-${m + k}`)])].slice(-48)); };
-function budDrop(y, m, i){ const ops = budOps(y, m, i, null); if (!ops.length) return render(); budCleared(y, m); commit(ops, true); toast(`${i.name} 예산을 지웠어요 · '+ 예산 항목 추가'로 다시 넣을 수 있어요`); }
+// 12/4: 보고 있는 달부터 12월까지 + 이미 만든 다음 해 시트들의 같은 항목 예산도 모두 지워요(요청)
+const budLater = y => Object.keys(S.years || {}).map(Number).filter(y2 => y2 > y && S.years[y2]?.txMode && canEdit(y2)).sort((a, b) => a - b);
+// 12/4: 사용자가 정하거나 지운 예산은 이미 만든 다음 해 시트들에도 같이 (그 해 1~12월). 예산 이어받기(budCarry)는 그 해만
+function budOpsAll(y, m, i, v){ const ops = budOps(y, m, i, v); for (const y2 of budLater(y)) ops.push(...budOps(y2, 1, {kind: i.kind, name: i.name}, v)); return ops; }
+function budDrop(y, m, i){
+  const ops = budOpsAll(y, m, i, null);
+  if (!ops.length) return render();
+  budCleared(y, m); for (const y2 of budLater(y)) budCleared(y2, 1);
+  commit(ops, true); toast(`${i.name} 예산을 지웠어요 · '+ 예산 항목 추가'로 다시 넣을 수 있어요`); }
 
 // 손가락으로 왼쪽으로 밀면 삭제: 조금 밀면 '삭제' 버튼, 절반 넘게 밀면 바로 삭제
 function swipeDel(wrap, onDel){
@@ -169,7 +177,9 @@ function swipeDel(wrap, onDel){
     dx = Math.min(0, (open ? -BTN : 0) + mx); set(dx); });
   const end = () => { if (x0 == null) return; x0 = null;
     if (mode === 'h'){ const W = wrap.clientWidth;
-      if (dx < -W * 0.5){ set(-W, true); wrap.classList.add('gone'); setTimeout(onDel, 200); }
+      // 12/4: 끝까지 밀어 지울 땐 한 번 묻고 지워요(실수로 쭉 밀었을 때). '삭제' 버튼을 눌러 지울 땐 그대로
+      if (dx < -W * 0.5){ set(-W, true); wrap.classList.add('gone'); haptic('medium');
+        setTimeout(async () => { if (await ask('', {title: '정말 삭제할까요?', ok: '삭제'})) onDel({asked: true}); else { wrap.classList.remove('gone'); close(); } }, 200); }
       else if (dx < -40){ open = true; set(-BTN, true); } else close(); }
     mode = null; };
   row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
@@ -214,7 +224,7 @@ function openBudAdd(){
     $('#edX').onclick = closeEd;
     $('#baItem').onclick = () => budItemPicker(y, m, sel, it => { sel = it; amtTxt = null; draw(); });
     $('#edSave').onclick = () => { if (!sel) return toast('항목을 골라 주세요'); const v = parseWon($('#baAmt').value); if (!(v > 0)) return toast('금액을 넣어 주세요');
-      closeEd(); commit(budOps(y, m, sel, v), true); toast(`${sel.name} 예산 ${money(v)}을 추가했어요`); };
+      closeEd(); commit(budOpsAll(y, m, sel, v), true); toast(`${sel.name} 예산 ${money(v)}을 추가했어요`); };
   };
   draw();
   if (!sel) setTimeout(() => $('#baItem')?.click(), 360);
@@ -226,13 +236,13 @@ function openBudItem(m, idx){
   openEd(`<h4>${nm(it.name)} 예산 <button class="ex" id="edX">닫기</button></h4><div style="height:6px"></div>
     <div class="frm">${frowAmt('biAmt', '한 달 예산', it.bud ? fmtWon(it.bud) : '')}${frowInfo('항목', `${it.kind} <em>· ${esc(it.name)}</em>`)}</div>
     ${budRefRows(y, m, it, R, true)}
-    <button class="dtxt" id="biDrop">예산 빼기</button><button class="btn" id="edSave">저장</button>`);
+    <button class="btn" id="edSave">저장</button><button class="btn bdel" id="biDrop">삭제</button>`);   // 12/4: 거래 삭제처럼 저장 아래 빨간 버튼
   bindWon($('#biAmt'));
   $('#edX').onclick = closeEd;
   $('#edSave').onclick = () => { const v = parseWon($('#biAmt').value); if (!(v > 0)) return toast('금액을 넣어 주세요');
     if (v === it.bud) return closeEd();
-    closeEd(); commit(budOps(y, m, it, v), true); toast(`${it.name} 예산을 ${money(v)}으로 바꿨어요`); };
-  $('#biDrop').onclick = () => { closeEd(); budDrop(y, m, it); };
+    closeEd(); commit(budOpsAll(y, m, it, v), true); toast(`${it.name} 예산을 ${money(v)}으로 바꿨어요`); };
+  $('#biDrop').onclick = async () => { if (!(await ask('', {title: `${m}월부터 ${it.name} 예산을 모두 삭제할까요?`, ok: '삭제'}))) return; closeEd(); budDrop(y, m, it); };
   $('#biTx').onclick = () => openItemTx(m, idx, () => openBudItem(m, idx));   // 거래 목록에서 뒤로 가면 이 화면으로
 }
 // 예산 편집: 위 카드(합계 · 지난달 실제 지출 · 빠르게 채우기), 고정비·변동비 줄(이름 + 작은 지난달·평균, 오른쪽 금액), 밀어서 빼기, '+ 예산 추가'
@@ -286,12 +296,14 @@ function openBudEdit(){
       P.body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const x = +b.dataset.x; P.close(); ed[x] = {v: budSuggest(items[x], ref[x]), rep: false, on: true}; focusX = x; draw(); }); };
     if (focusX != null){ const f = $('#ed').querySelector(`.bin[data-x="${focusX}"]`); focusX = null; if (f){ f.scrollIntoView({block: 'center'}); f.focus(); } }
     $('#bdQuick').onclick = quick;
-    $('#edX').onclick = () => edBackAction();
+    // 12/4: 예전엔 edBackAction을 불렀는데, edBackAction이 다시 이 '닫기'를 눌러 끝없이 돌며 뒤로·밀어서 뒤로가 멈췄어요
+    //   → 직접 누른 닫기만 바뀐 게 있으면 물어보고, 뒤로 가기(edBackAction이 누른 것)는 이미 물어봤으니 바로 닫아요
+    $('#edX').onclick = e => { if (e.isTrusted && nChg()) return ask('', {title: '저장하지 않고 나갈까요?', ok: '나가기'}).then(ok => { if (ok) closeEd(); }); closeEd(); };
     $('#edSave').onclick = () => {
       if (ed.some(e => e.on && Number.isNaN(e.v))) return toast('예산은 숫자로 넣어 주세요');
-      const ops = items.flatMap((i, x) => budOps(y, m, i, ed[x].on && ed[x].v > 0 ? ed[x].v : null));
+      const ops = items.flatMap((i, x) => (JSON.stringify([ed[x].on, ed[x].v]) !== snap0[x] ? budOpsAll : budOps)(y, m, i, ed[x].on && ed[x].v > 0 ? ed[x].v : null));   // 바꾼 항목만 다음 해에도
       closeEd(); if (!ops.length) return toast('바뀐 내용이 없어요');
-      if (ops.some(o => o.bud == null)) budCleared(y, m);
+      if (ops.some(o => o.bud == null)){ budCleared(y, m); for (const y2 of budLater(y)) if (ops.some(o => o.y === y2 && o.bud == null)) budCleared(y2, 1); }
       S.bview = 'bud'; LS.set('bview', 'bud'); commit(ops);
     };
   };

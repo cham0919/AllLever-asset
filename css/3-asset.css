@@ -161,3 +161,4 @@ select.pick{appearance:none;-webkit-appearance:none;background:var(--chip);borde
 /* 큰 글씨: 순자산·대분류 합계를 한 줄로 (fitNums가 글자를 줄여요) */
 #view .hero>.big:not(:has(em,br)),.agh2 b{white-space:nowrap;overflow:hidden}
 .agh2 b{min-width:0}
+.vghost.pghost .bseg,.vghost.pghost .rseg,.vghost.pghost .scopeseg{visibility:visible}.vghost.pghost .setpage{display:block}   /* 12/4: 옆 화면(밀어서 넘기기)은 위쪽 탭까지 그대로 */

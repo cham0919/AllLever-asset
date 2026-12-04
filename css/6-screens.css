@@ -117,3 +117,5 @@ html.locked body > :not(#lockScr):not(.dlg-bg){visibility:hidden}
 .sres .row{cursor:pointer}.sres .row small .dd{color:var(--ink);font-weight:600}
 /* 12/4: 종 팝업은 화면 폭의 절반까지 — 좁아서 제목은 줄바꿈, 미리보기는 두 줄까지 */
 .npop .nrow{padding:11px 14px}.npop .nrow b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.npop .nrow b i{display:inline-block;vertical-align:middle;margin:-2px 6px 0 0}.npop .nrow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.npop .all{position:sticky;bottom:-6px;background:var(--card);z-index:1}   /* 내용도 한 줄 · '전체 보기'는 스크롤해도 아래에 늘 보여요 */.npop h6{margin:10px 14px 6px}
+/* 12/4: 밀어서 뒤로 갈 때 아래에 깔리는 앞 편집 화면(움직이지 않는 그림) */
+.sheet.ed.page.edunder{z-index:60;box-shadow:none;pointer-events:none;animation:none}

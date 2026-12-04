@@ -183,9 +183,13 @@ function swipeDel(wrap, onDel){
     mode = null; };
   row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
   row.addEventListener('click', e => { if (moved || open){ e.stopImmediatePropagation(); e.preventDefault(); if (!moved) close(); moved = false; } }, true);
+  wrap._close = close;   // 12/4: 다른 곳을 건드리면 열린 줄을 닫아요(아래 touchstart)
   wrap.querySelector('.sdel').onclick = () => { haptic('medium'); wrap.classList.add('gone'); set(-wrap.clientWidth, true); setTimeout(onDel, 200); };
 }
 
+// 12/4: 열린 삭제 줄은 다른 곳을 누르거나 밀면 닫혀요(열린 채 남아 있으면 헷갈리고, 예전엔 밀기도 막혔어요)
+document.addEventListener('touchstart', e => { const w = e.target.closest?.('.swrap');
+  document.querySelectorAll('.swrap.sw:not(.gone)').forEach(x => { if (x !== w) x._close?.(); }); }, {passive: true, capture: true});
 // 예산 참고 줄: 'OO 쓴 돈' (지난달 · 최근 N개월 평균 · 이번 달 지금까지)
 function budRefRows(y, m, it, R, link){
   const now = perAmt(y, m, it);   // 예산과 같게 이 달 전체(앞날짜 거래 포함)

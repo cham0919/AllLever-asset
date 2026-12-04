@@ -3,11 +3,20 @@
 /* 입력·편집 화면 */
 // 입력·편집 화면: 오른쪽에서 밀려 들어오는 전체 화면 (위 '‹ 뒤로', 왼쪽 끝에서 오른쪽으로 밀어도 뒤로)
 let edNoClose = false;
-let edDirty = null;   // 저장하지 않은 입력이 있는지 (뒤로 갈 때 '저장하지 않고 나갈까요?')
+let edDirty = null;
+// 12/4: 편집 화면 위에 다른 편집 화면을 열면(반복 거래 관리 → 반복 거래 고치기 등) 앞 화면 모습을 쌓아 둬요.
+//   왼쪽 끝에서 밀어 뒤로 갈 때 그 모습을 아래에 깔아서, 달력이 잠깐 보였다가 앞 화면으로 돌아오던 문제를 없애요
+let edStack = [], edQuiet = false;
+const edTitleOf = html => { const m = /<h4[^>]*>([^<]*)/.exec(html); return (m ? m[1] : '').trim(); };   // 저장하지 않은 입력이 있는지 (뒤로 갈 때 '저장하지 않고 나갈까요?')
 function openEd(html, opt = {}){
   edNoClose = !!opt.noClose; edDirty = opt.dirty || null;
   const el = $('#ed'), was = el.classList.contains('on');
-  el.className = 'sheet ed page on' + (opt.tall ? ' tall' : '') + (was ? ' swap' : '') + (was && edDir === 'back' ? ' back' : ''); edDir = null;
+  if (!was) edStack = [];
+  else { const t0 = ($('#edTitle')?.textContent || '').trim(), t1 = edTitleOf(html), top = edStack[edStack.length - 1];
+    if (top && top.title === t1) edStack.pop();   // 앞 화면으로 돌아옴
+    else if (t0 !== t1){ const snap = document.createElement('div'); [...el.children].forEach(c => snap.append(c.cloneNode(true))); snap.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+      edStack.push({title: t0, node: snap, tall: el.classList.contains('tall'), top: el.scrollTop}); if (edStack.length > 6) edStack.shift(); } }
+  el.className = 'sheet ed page on' + (opt.tall ? ' tall' : '') + (was && !edQuiet ? ' swap' : '') + (was && !edQuiet && edDir === 'back' ? ' back' : ''); edDir = null;
   el.innerHTML = `<div class="phead"><button class="pback" id="edBack"${edNoClose ? ' hidden' : ''}>‹ 뒤로</button><b id="edTitle"></b><span></span></div>` + html;
   const h = el.querySelector('h4'); if (h) $('#edTitle').textContent = (h.childNodes[0]?.textContent || '').trim();
   $('#edBack').onclick = goBack;
@@ -24,7 +33,7 @@ function edLock(on){ const h = document.documentElement;
   if (on && edLockY == null){ edLockY = window.scrollY; h.style.setProperty('--lockY', -edLockY + 'px'); h.classList.add('edlock'); }
   else if (!on && edLockY != null){ const y = edLockY; edLockY = null; h.classList.remove('edlock'); h.style.removeProperty('--lockY'); window.scrollTo(0, y); } }
 function closeEd(){
-  $('#ed').classList.remove('on', 'swap'); edLock(false);
+  $('#ed').classList.remove('on', 'swap'); edLock(false); edStack = [];
   // 입력칸에 커서가 있는 채로 닫히면 focusout이 오지 않아 탭 바·+ 버튼이 숨은 채 남았어요 (12/3 QA)
   if ($('#ed').contains(document.activeElement)) document.activeElement.blur();
   document.documentElement.classList.remove('kb');
@@ -54,21 +63,27 @@ window.addEventListener('popstate', () => { if (H.skip){ H.skip = false; return;
   const target = () => $('#ed').classList.contains('on') ? (edNoClose ? null : $('#ed')) : S.tab === 'settings' && S.spage && S.spage !== 'main' ? $('#sheet .spage.on') : null;
   document.addEventListener('touchstart', e => { x0 = null; if (e.touches.length > 1 || e.touches[0].clientX > 40) return; tgt = target(); if (!tgt) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; drag = false; }, {passive: true});
-  let nested = false;
+  let nested = false, under = null;
+  // 밀어서 뒤로 갈 곳이 쌓아 둔 앞 편집 화면이면 그 모습을 아래에 깔아요(취소·뒤로가 편집 화면을 닫지 않을 때)
+  const underOn = t => { if (t.id !== 'ed' || !edStack.length) return null; const x = $('#edX'); if (!x || x.onclick === closeEd) return null;
+    const top = edStack[edStack.length - 1], u = document.createElement('div'); u.className = 'sheet ed page on edunder' + (top.tall ? ' tall' : '');
+    u.append(...[...top.node.children].map(c => c.cloneNode(true))); t.before(u); u.scrollTop = top.top; return u; };
+  const underOff = () => { under?.remove(); under = null; };
   const move = (t, v, anim) => { if (nested){ t.classList.toggle('kanim', !!anim); t.style.setProperty('--kdx', v); } else { t.style.transition = anim ? 'transform .18s ease-out' : 'none'; t.style.transform = `translateX(${v})`; } };
   const reset = t => { t.classList.remove('kdrag', 'kanim'); t.style.removeProperty('--kdx'); t.style.transition = ''; t.style.transform = ''; };
   document.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
     if (!drag){ if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8){ x0 = null; return; } if (dx < 10) return; drag = true;
-      nested = tgt.id === 'ed' && edNested(); if (nested) tgt.classList.add('kdrag'); }
+      under = underOn(tgt); nested = !under && tgt.id === 'ed' && edNested(); if (nested) tgt.classList.add('kdrag'); }
     move(tgt, Math.max(0, dx) + 'px'); if (e.cancelable) e.preventDefault(); }, {passive: false});
   const end = () => { if (x0 == null) return; x0 = null; const t = tgt;
     if (drag && dx > 80){
       // 저장하지 않은 입력이 있으면 밀어서 치우지 않고 제자리에서 바로 물어요(달력이 잠깐 보였다가 돌아오던 문제)
       let dirty = false; if (t.id === 'ed' && !nested && edDirty){ try { dirty = !!edDirty(); } catch(_){} }
-      if (dirty){ move(t, '0px', true); setTimeout(() => { reset(t); goBack(); }, 180); }
+      if (dirty){ move(t, '0px', true); setTimeout(() => { reset(t); underOff(); goBack(); }, 180); }
+      else if (under){ move(t, '100%', true); setTimeout(() => { edQuiet = true; try { edBackAction(); } finally { edQuiet = false; } reset(t); underOff(); }, 170); }   // 깔아 둔 앞 화면이 그대로 진짜 화면이 돼요
       else if (nested){ move(t, '40%', true); setTimeout(() => { reset(t); edBackAction(); }, 120); }   // 하위 화면 → 상위 편집 화면 (기록은 그대로)
       else { move(t, '100%', true); setTimeout(() => { reset(t); goBack(); }, 170); }
-    } else reset(t);
+    } else { reset(t); if (under){ const u = under; under = null; setTimeout(() => u.remove(), 190); } }
     drag = false; };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();

@@ -24,7 +24,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(600);
   await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   const setup = (email, joined) => p.evaluate(async ([email, joined, SRC]) => {
-    gToken = async () => 'tok'; window.__fl = []; flushQueue = async () => { window.__fl.push(...S.queue.map(x => x.t + ':' + x.y)); S.queue.length = 0; }; S.guser = email; LS.set('guser', email);
+    gToken = async () => 'tok'; sheetUp = sheetUpInPlace = async () => null; window.__fl = [];   /* 12/4: 모의 시트는 양식 바꾸기 대상에서 빼요(저장 대기가 비면 바꾸기를 시도해 '못 바꿨어요' 알림이 끼어들었어요) */ flushQueue = async () => { window.__fl.push(...S.queue.map(x => x.t + ':' + x.y)); S.queue.length = 0; }; S.guser = email; LS.set('guser', email);
     S.gfiles = [{id: SRC, name: '가계부_2026', mime: MIME_SHEET}]; gSave(); LS.set('sjoinedf', joined ? [SRC] : []); LS.del('nyTry'); LS.del('nyChk'); LS.del('nyInv');
     finishOb(); await syncGoogle(false); }, [email, joined, SRC]);
 

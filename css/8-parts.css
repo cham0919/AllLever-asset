@@ -242,7 +242,7 @@ body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
 .rrpick h6{margin:14px 20px 4px;font-size:13px;font-weight:600;color:var(--sub)}.rrpick .pli em{margin-left:8px;font-style:normal;font-size:13px;color:var(--sub)}
 .rpw > .row,.txw > .row{background:var(--card)}
 /* 12/4: 밀어서 삭제(모든 목록 공통) — 바탕은 카드색 그대로, 빨간 글자 '삭제'만. 민 만큼 보이게 줄 오른쪽 끝에 회색 세로선 */
-.swrap .sdel{background:var(--card);color:var(--danger);font-size:15px;font-weight:600}
+.swrap .sdel{background:var(--card);color:var(--sdel);font-size:15px;font-weight:600}
 .swrap > :not(.sdel){background:var(--card)}
 .swrap.sw > :not(.sdel){box-shadow:1px 0 0 var(--line);border-radius:0}
 /* 카드 안 목록은 줄을 카드 끝(화면이 잘리는 곳)까지 늘려서 세로선이 금액 뒤 카드 여백만큼 띄워져요. 줄 사이 구분선은 원래 길이 그대로 */
@@ -266,3 +266,23 @@ html.edlock body{position:fixed;left:0;right:0;top:var(--lockY,0)}   /* 12/4: �
 .rrcnt.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .rrpick .rrhint{margin:8px 22px 0;font-size:13px;color:var(--sub);min-height:18px}
 .rrpick .btn:disabled{opacity:.4}
+/* 12/4: '반복' 창 — 위 좌우 버튼(매달·매년·횟수) + 한 해씩 넘기는 달 표(4×3) */
+.rseg{margin:0 20px 12px;width:calc(100% - 40px);box-sizing:border-box}
+.rcnt{display:flex;align-items:center;justify-content:space-between;margin:0 20px 12px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--accent);font-size:15px;font-weight:600}
+.rcnt input{width:56px;text-align:right;font-size:18px;font-weight:750;border:0;background:transparent;color:var(--ink);font-variant-numeric:tabular-nums}.rcnt input:focus{outline:none}
+.rcnt b{color:var(--sub);font-weight:600;margin-left:4px}
+.myh{display:flex;align-items:center;justify-content:space-between;margin:0 20px 10px}
+.myh b{font-size:16px;font-variant-numeric:tabular-nums}.myh button{width:36px;height:32px;border-radius:9px;background:var(--chip);font-size:16px;color:var(--ink)}.myh button:disabled{opacity:.3}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 20px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mgrid button{position:relative;height:56px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;font-weight:600;color:var(--ink);background:var(--card)}
+.mgrid button:nth-child(4n){border-right:0}.mgrid button:nth-last-child(-n+4){border-bottom:0}
+.mgrid button.on{background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent);font-weight:750}
+.mgrid button.on::after{content:'✓';position:absolute;top:6px;right:8px;font-size:11px}
+.mgrid button.past{color:var(--sub)}.mgrid button.past.on{color:color-mix(in srgb,var(--accent) 70%,var(--sub))}
+.mgrid button.now{box-shadow:inset 0 -3px 0 var(--ink)}
+.msub{display:flex;justify-content:space-between;margin:12px 22px 0;font-size:13px;color:var(--sub)}.msub b{color:var(--ink);font-weight:650}
+.psh .mbtn{margin:14px 20px 0;width:calc(100% - 40px)}
+/* 12/4 시안 C: 다크 모드 아래 창 — 창 바탕은 한 단계 밝게, 뒤 덮개는 진하게, 위 가장자리에 얇은 밝은 선과 그림자(뒤 카드와 같은 색이라 경계가 안 보였어요) */
+:root[data-theme="dark"] .psh-bg{background:rgba(0,0,0,.55)}
+:root[data-theme="dark"] .psh{background:#22262D;box-shadow:0 -1px 0 rgba(255,255,255,.08),0 -12px 32px rgba(0,0,0,.45)}
+:root[data-theme="dark"] .psh *{border-color:#30353D}

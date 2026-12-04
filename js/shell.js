@@ -113,6 +113,9 @@ function ghostAdopt(){
 const curEls = () => [...$('#view').children].filter(el => !el.matches('.bseg,.rseg,.scopeseg'));
 const tx = (el, x, tr) => { el.style.transition = tr || 'none'; el.style.transform = x ? `translate3d(${x}px,0,0)` : ''; };
 let sliding = false;
+// 12/4: 넘기는 중 표시(sliding)가 오류로 안 풀리면 그 뒤로 밀기가 전부 막혔어요(쓰다 보면 갑자기 먹통) → 1.5초 뒤엔 무조건 풀어요
+const slideOn = () => { sliding = true; clearTimeout(slideOn.t); slideOn.t = setTimeout(() => { sliding = false; }, 1500); };
+const slideOff = () => { sliding = false; clearTimeout(slideOn.t); };
 function dragTo(n, dx, els){   // n: 넘어갈 방향(1 다음 달, -1 이전 달), dx: 손가락 이동
   if (!canShift(n)){ ghostClear(); els.forEach(e => tx(e, dx * .25)); return; }   // 더 갈 달이 없으면 고무줄처럼
   const g = ghostBuild(n); els.forEach(e => tx(e, dx)); tx(g, n * vw() + dx);
@@ -120,16 +123,16 @@ function dragTo(n, dx, els){   // n: 넘어갈 방향(1 다음 달, -1 이전 �
 function slideTo(n, fromX = 0, els = curEls()){
   if (!S.model || !canShift(n) || sliding) return;
   if (RMOT.matches){ els.forEach(e => tx(e, 0)); return shift(n); }
-  sliding = true;
+  slideOn();
   const g = ghostBuild(n), W = vw(), ms = fromX ? 300 : 360, ease = `transform ${ms}ms cubic-bezier(.25,.85,.3,1)`;
   els.forEach(e => tx(e, fromX)); tx(g, n * W + fromX); void g.offsetWidth;
   els.forEach(e => tx(e, -n * W, ease)); tx(g, 0, ease);
-  setTimeout(() => { ghostAdopt(); [...$('#view').children].forEach(e => tx(e, 0)); sliding = false; }, ms + 20);
+  setTimeout(() => { try { ghostAdopt(); } catch (e){ console.error(e); ghostClear(); render(); } finally { [...$('#view').children].forEach(e => tx(e, 0)); slideOff(); } }, ms + 20);
 }
 function slideBack(els, n){
-  sliding = true; const ease = 'transform 280ms cubic-bezier(.25,.85,.3,1)';
+  slideOn(); const ease = 'transform 280ms cubic-bezier(.25,.85,.3,1)';
   els.forEach(e => tx(e, 0, ease)); if (GH.el) tx(GH.el, n * vw(), ease);
-  setTimeout(() => { els.forEach(e => tx(e, 0)); ghostClear(); sliding = false; }, 300);
+  setTimeout(() => { try { els.forEach(e => tx(e, 0)); ghostClear(); } finally { slideOff(); } }, 300);
 }
 $('#prevM').onclick = () => slideTo(-1); $('#nextM').onclick = () => slideTo(1);
 // 좌우 스와이프로 월 이동 — 12/4: 가계부 달력(달력 칸 위)에서만. 그 밖은 옆 화면으로(아래)
@@ -191,9 +194,10 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
     pill.style.transform = `translate3d(${r0.left - R.left + (r1.left - r0.left) * p}px,0,0)`; pill.style.width = (r0.width + (r1.width - r0.width) * p) + 'px';
     lab[0].classList.toggle('segnear', p < .5); lab[1].classList.toggle('segnear', p >= .5); };
   pill.style.top = (r0.top - R.top) + 'px'; pill.style.height = r0.height + 'px'; set(0);
-  return {set, drop(){ pill.remove(); bar.classList.remove('segdrag'); lab.forEach(b => b.classList.remove('segnear')); }};
+  return {set, drop(){ pill.remove(); bar.classList.remove('segdrag'); lab.forEach(b => b.classList.remove('segnear')); },
+    done(){ lab[0].classList.remove('on'); lab[1].classList.add('on'); }};   // 12/4: 넘어간 순간 탭 표시도 바로 옆 탭으로(다시 그리는 동안 옛 탭이 잠깐 보이던 0.3초 늦음)
 }
-(() => { let V = null, G = null, top = 0, onRow = false, E = null, pill = null, inT = '';
+(() => { let V = null, G = null, top = 0, onRow = false, rowW = null, E = null, pill = null, inT = '';
   const on = () => S.model && (S.tab !== 'settings' || S.spage === 'main') && !$('#ed').classList.contains('on') && !(typeof RTX === 'object' && RTX.stack.length) && !$('.npop') && !sliding;
   const pane = () => S.tab === 'settings' ? $('#sheet') : $('#view');
   const EASE = 'transform 280ms cubic-bezier(.25,.85,.3,1)';
@@ -201,9 +205,9 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
   const reset = () => { if (E) E.forEach(e => tx(e, 0)); tx(V, 0); pill?.drop(); pill = null; E = null; inT = ''; };
   hSwipe(document, {
     start: (e, X) => { if (!on() || X < 28 || X > vw() - 28 || onCal(e.target) || e.target.closest('select,input,textarea,#ed,.npop') || hScroll(e.target)) return false;   // 차트(canvas) 위에서도 옆 화면으로 (차트는 눌러 보기만 해요)
-      onRow = !IS_ANDROID && !!e.target.closest('.swrap');   // 12/4: 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)만 줄이 쓰고, 오른쪽으로 밀면 이전 화면으로
+      rowW = IS_ANDROID ? null : e.target.closest('.swrap'); onRow = !!rowW;   // 12/4: 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)만 줄이 쓰고, 오른쪽으로 밀면 이전 화면으로
       V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; return true; },
-    lock: dx => !(onRow && dx < 0 || $('.swrap.sw')),
+    lock: dx => !(onRow && (dx < 0 || rowW.classList.contains('sw'))),   // 12/4: 예전엔 어딘가 열린 줄이 하나라도 있으면 모든 밀기가 막혀 먹통처럼 보였어요
     move: dx => { if (RMOT.matches) return;
       const n = dx < 0 ? 1 : -1, t = tabNext(n), same = !!t && t.split(':')[0] === S.tab && t.includes(':');
       if (inT !== (t || '')){ if (E) E.forEach(e => tx(e, 0)); tx(V, 0); pill?.drop(); pill = null; E = null; inT = t || '';   // 방향이 바뀌면 다시 정해요
@@ -215,8 +219,8 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
       if (t && (Math.abs(dx) > W * .25 || (v > .45 && Math.abs(dx) > 40))){
         haptic?.('light');
         if (RMOT.matches || !G){ reset(); pageGhostClear(); return goPage(t); }
-        sliding = true; moveAll(-n * W, EASE); tx(G, 0, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms');
-        setTimeout(() => { try { reset(); goPage(t); } catch (e){ console.error(e); } finally { pageGhostClear(); sliding = false; } }, 300);   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
+        slideOn(); moveAll(-n * W, EASE); tx(G, 0, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms');
+        setTimeout(() => { try { pill?.done(); reset(); goPage(t); } catch (e){ console.error(e); } finally { pageGhostClear(); slideOff(); } }, 300);   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
       } else { moveAll(0, EASE); if (G) tx(G, n * W, EASE); pill?.set(0, 'transform 280ms ease, width 280ms'); setTimeout(() => { reset(); pageGhostClear(); }, 300); } }});
 })();
 

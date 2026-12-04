@@ -115,12 +115,12 @@ let mtxSW = null;
 function mtxSwipe(y, m){
   mtxSW = {y, m};
   const ed = $('#ed'); if (ed.__mtx) return; ed.__mtx = 1;
-  let onRow = false, L = null;
+  let onRow = false, rowW = null, L = null;
   const reset = () => { if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } };
   hSwipe(ed, {
     start: (e, X) => { if (!$('#segMtx') || X < 28 || X > innerWidth - 28 || e.target.closest('input,select,textarea,.dlg-bg')) return false;
-      onRow = !IS_ANDROID && !!e.target.closest('.swrap'); L = $('#ed .mtxl'); if (L) L.style.transition = ''; return true; },
-    lock: dx => !(onRow && dx < 0 || $('#ed .swrap.sw')),
+      rowW = IS_ANDROID ? null : e.target.closest('.swrap'); onRow = !!rowW; L = $('#ed .mtxl'); if (L) L.style.transition = ''; return true; },
+    lock: dx => !(onRow && (dx < 0 || rowW.classList.contains('sw'))),
     move: dx => { const i = MTX_TABS.indexOf(mtxKind), edge = (dx > 0 && i === 0) || (dx < 0 && i === MTX_TABS.length - 1);
       if (L) L.style.transform = `translateX(${edge ? dx / 4 : dx}px)`; },   // 끝 탭이면 살짝만(더 갈 데 없음)
     end: dx => { const i = MTX_TABS.indexOf(mtxKind), n = i + (dx < 0 ? 1 : -1);

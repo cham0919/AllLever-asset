@@ -1,7 +1,7 @@
 // 시트 쓰기 — 시트 양식(칸 위치·수식)을 아는 곳 ②
 // 앱의 저장 작업(op)을 구글 시트 칸 쓰기로 바꾸는 일은 이 파일만 해요. sync.js(flushQueue)는 순서·대기열·오류만 맡고 칸 위치는 몰라요.
 //   readRanges · writeCells · insertRow · insertCells · amtFormat · sheetsBatch  ← Sheets API 기본 동작
-//   sheetWriteRow(op, tok, ctx) · sheetWriteMonth(fileId, m, ops, tok, ctx) · sheetWriteValues(fileId, ops, tok)  ← 단계별 쓰기
+//   sheetWriteRow(op, tok, ctx) · sheetWriteMonth(fileId, m, ops, tok, ctx) · sheetWriteMonths(fileId, [{m, ops}], tok, ctx) · sheetWriteValues(fileId, ops, tok)  ← 단계별 쓰기
 'use strict';
 const colL = i => { let s = ''; i++; while (i){ const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
 const qs = s => `'${String(s).replace(/'/g, "''")}'`;   // 시트 이름 따옴표
@@ -53,6 +53,16 @@ async function insertCells(fileId, title, rowNum, c0, c1, n, tok, fmtRow = rowNu
 }
 // 금액 칸에 시트와 같은 쉼표 서식(#,##0, 0은 '-')을 넣어요. 실패해도 저장은 그대로 (서식만이라)
 const AMT_FMT = '#,##0;-#,##0;"-"';
+// 여러 시트(달)의 금액 서식을 한 번에: [[title, spans], ...]
+async function amtFormatMany(fileId, list, tok){
+  try {
+    const requests = [];
+    for (const [title, spans] of list){ const sid = await sheetIdOf(fileId, title, tok); if (sid == null) continue;
+      for (const [r0, r1, c] of spans) requests.push({repeatCell: {range: {sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1},
+        cell: {userEnteredFormat: {numberFormat: {type: 'NUMBER', pattern: AMT_FMT}}}, fields: 'userEnteredFormat.numberFormat'}}); }
+    if (requests.length) await sheetsBatch(fileId, requests, tok);
+  } catch(e){ console.warn('amount format', e?.message); }
+}
 async function amtFormat(fileId, title, spans, tok){
   try {
     const sid = await sheetIdOf(fileId, title, tok); if (sid == null) return;
@@ -222,10 +232,32 @@ async function sheetWriteRow(op, tok, ctx){
 // 2단계: 그 달 거래 내역·반복 거래·세부분류 — 시트를 읽어 ID로 합친 뒤 블록을 통째로 다시 써요
 //   ctx.catTarget(op) → {to, exists}: 세부분류 입력의 항목이 시트에 없을 때 새 이름·앱에 아직 있는지
 //   → {tx, reps}: 시트에 쓴 그 달 거래(날짜순)·반복 거래(안 바꿨으면 null). 그 달을 못 쓰면 null(op.err에 이유)
+// 12/4: 여러 달을 한 번에 — 시트 읽기 1번(batchGet) · 쓰기 1번(batchUpdate) · 금액 서식 1번. 반복 거래 하나를 넣으면 13~24달이 바뀌어서
+//   예전처럼 달마다 읽고 쓰면 요청이 40번 넘게 나갔어요. 칸을 늘려야 하는 달(insertCells)만 그 자리에서 따로 요청해요.
+//   groups: [{m, ops}] → {[m]: {tx, reps}} (그 달을 못 읽었으면 그 달 ops에 err를 남기고 결과에서 빠져요)
+async function sheetWriteMonths(fileId, groups, tok, ctx){
+  let Vs; try { Vs = await readRanges(fileId, groups.map(g => `${qs(g.m + '월')}!A1:Z2200`), tok); }
+  catch (e){ if (e instanceof TypeError || e.status === 403 || e.status === 404) throw e;
+    const out = {}; for (const g of groups){ const w = await sheetWriteMonth(fileId, g.m, g.ops, tok, ctx); if (w) out[g.m] = w; } return out; }   // 한 달 시트가 없어서 묶음 읽기가 실패하면 달마다 (예전 방식)
+  const data = [], fmt = [], out = {};
+  for (let i = 0; i < groups.length; i++){ const g = groups[i], P = await monthPlan(fileId, g.m, g.ops, Vs[i] || [], tok, ctx); if (!P) continue;
+    data.push(...P.data); if (P.fmt.length) fmt.push([g.m + '월', P.fmt]); out[g.m] = {tx: P.tx, reps: P.reps}; }
+  await writeCells(fileId, data, tok);
+  if (fmt.length) await amtFormatMany(fileId, fmt, tok);
+  return out;
+}
 async function sheetWriteMonth(fileId, m, ops, tok, ctx){
   const title = m + '월';
   let V; try { [V] = await readRanges(fileId, [`${qs(title)}!A1:Z2200`], tok); }
   catch (e){ if (e instanceof TypeError || e.status === 403 || e.status === 404) throw e; ops.forEach(o => o.err = `${title} 시트를 읽지 못했어요`); return null; }
+  const P = await monthPlan(fileId, m, ops, V, tok, ctx); if (!P) return null;
+  await writeCells(fileId, P.data, tok);
+  if (P.fmt.length) await amtFormat(fileId, title, P.fmt, tok);
+  return {tx: P.tx, reps: P.reps};
+}
+// 그 달 시트 값(V)에 ops를 합쳐 쓸 칸(data)·금액 서식 줄(fmt)을 만들어요. 칸이 모자라면 여기서 줄을 넣어요
+async function monthPlan(fileId, m, ops, V, tok, ctx){
+  const title = m + '월';
   const h = V.findIndex(r => str((r || [])[0]).startsWith('구분')), C = h >= 0 ? ledgerCols(V, h) : null;
   if (!C || C.tx < 0 || C.rep < 0 || C.sub < 0){ ops.forEach(o => o.err = `${title} 시트에 거래 내역 칸이 없어요 (새 양식 시트가 필요해요)`); return null; }
   const curTx = readTx(V, C.txH, C.tx, m), curRep = readReps(V, C.repH, C.rep, C.repEnd), L = locateBudget(V);
@@ -261,9 +293,7 @@ async function sheetWriteMonth(fileId, m, ops, tok, ctx){
   if (ops.some(o => o.t === 'tx')){ const b = block(C.tx, C.txH, TX_COLS, tx.map(txRow), Math.min(usedTx, txCap(C))); if (b){ data.push(b); fmt.push([C.txH + 1, C.txH + 1 + b.values.length, C.tx + 4]); } }
   if (reps){ const b = block(C.rep, C.repH, REP_COLS, reps.map(repRow), Math.min(usedRep, repCap(C))); if (b){ data.push(b); fmt.push([C.repH + 1, C.repH + 1 + b.values.length, C.rep + 4]); } }
   if (C.bud >= 0) for (const op of ops) if (op.t === 'cat'){ const hit = L.rows.filter(r => r.kind === op.kind && r.name === op.name)[0]; if (hit) fmt.push([hit.row - 1, hit.row, C.bud]); }
-  await writeCells(fileId, data, tok);
-  if (fmt.length) await amtFormat(fileId, title, fmt, tok);
-  return {tx, reps};
+  return {data, fmt, tx, reps};
 }
 
 // 3단계: 값 쓰기(월 금액·메모·자산 잔액·원금) — 파일·시트별로 한 번 읽고, 이름으로 칸을 찾아 비교 후 쓰기

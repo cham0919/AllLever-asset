@@ -14,7 +14,7 @@ function render(){
   if (!S.model) return emptyMonth(null, '');
   ({home:viewHome, budget:viewBudget, asset:viewAsset, analysis:viewAnalysis})[S.tab]();
   if (S.tab === 'home' && typeof nyCard === 'function'){ const c = nyCard(); if (c) $('#view').insertAdjacentHTML('afterbegin', c); }   // 다음 연도 시트 공유 카드
-  fitNums();
+  fitNums(); if (typeof bindTxRows === 'function') bindTxRows($('#view'));   // 거래 줄 밀어서·꾹 눌러 삭제 (12/4)
 }
 // 큰 금액 한 줄 맞추기: 폰 글자 크기를 크게 하면 '8,900,000 / 원'처럼 줄이 바뀌거나 지출·저축 숫자가 붙었어요 (12/3 폰 QA)
 function fitNums(){ $('#view').querySelectorAll('.hnet .big, .hero > .big:not(:has(em,br)), .hl3 b, .agh2 b').forEach(el => fitLine(el, 11)); }
@@ -390,7 +390,7 @@ async function loadDemo(){
 }
 const fmtTime = t => { const d = new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
 function updateStatus(){
-  const q = S.queue?.length || 0;
+  const q = S.queue?.length ? qBatches().length : 0;   // 12/4: 한 번 저장한 묶음 단위로 세요(반복 거래 하나 = 1건)
   if (q && S.model){ const bad = S.queue.some(o => o.err);
     $('#status').innerHTML = `<button class="pend${bad ? ' bad' : ''}" data-act="pending">${flushing ? '저장 중…' : !navigator.onLine ? '오프라인 · 대기 ' + q + '건' : bad ? '저장 안 됨 ' + q + '건' : '저장 대기 ' + q + '건'}</button>`; return; }
   if (S.model && S.isDemo){ const back = LS.get('demoBak', null)?.src === 'google' && S.gfiles.length; $('#status').innerHTML = `<button class="slink" data-act="obRestart">${back ? '내 시트로 돌아가기' : '내 데이터로 시작'}</button>`; return; }   // 버튼 이름 = 확인 창 질문 (12/3 QA)

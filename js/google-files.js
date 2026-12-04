@@ -248,7 +248,7 @@ async function gRemove(i){
 }
 async function gSignOut(dry){   // dry === true: 테스트 도구(dev-tools.js) — 확인·진행·완료 화면만, 세션·서버는 건드리지 않아요
   dry = dry === true;
-  const nq = S.queue.length;   // 시트에 아직 못 쓴 입력: 권한을 취소하면 저장할 수 없어서 같이 지워져요(다른 계정 화면에 섞이지 않게)
+  const nq = S.queue.length ? qBatches().length : 0;   // 시트에 아직 못 쓴 입력: 권한을 취소하면 저장할 수 없어서 같이 지워져요(다른 계정 화면에 섞이지 않게)
   if (!(await ask('· 이 앱에 준 구글 권한을 취소해요\n· 로그인 서버에 저장된 로그인 정보를 모든 기기에서 삭제해요\n· 이 기기의 시트 목록과 공유 기록을 지워요' + (nq ? `\n· 시트에 아직 저장하지 못한 기록 ${nq}건도 지워져요` : '') + '\n\n구글 드라이브의 시트 파일은 내 파일이라 그대로 남아요.', {title: '계정을 삭제할까요?', ok: '계정 삭제', danger: true}))) return;
   busy('계정을 삭제하는 중이에요');
   try {

@@ -91,10 +91,11 @@ function commit(ops, quiet){
     saveYears(); scopeRefresh(); S.meta.savedAt = Date.now(); LS.set('meta', S.meta); render(); if (!quiet) toast(withNote('저장했어요')); return;
   }
   ops = splitRepsOps(ops);   // 반복 거래 목록은 공유·개인 시트로 나눠요
+  const bt = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // 12/4: 한 번 저장한 묶음 — 저장 대기는 묶음 단위로 세요
   for (const op of ops){
     // 개인 시트 쪽 작업은 표시를 뗀 값으로 대기열에 넣고 개인 시트로만 보내요 (personal.js)
     const src = opSrc(op), q = src === 'p' ? {...stripOp(op), src: 'p'} : op;
-    q.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); q.fileId = gfileOf(op.y, src)?.id;
+    q.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); q.bt = bt; q.fileId = gfileOf(op.y, src)?.id;
     if (q.t === 'renA' || q.t === 'delA'){   // 아직 저장 안 된 같은 항목의 잔액 입력: 이름을 따라가거나(바꾸기) 버려요(삭제)
       const same = o => (o.t === 'a' || o.t === 'p') && o.fileId === q.fileId && o.y === q.y && o.big === q.big && o.mid === q.mid && o.small === q.small && (o.idx || 0) === (q.idx || 0);
       if (q.t === 'renA') S.queue.filter(same).forEach(o => { o.mid = q.to.mid; o.small = q.to.small; });
@@ -154,14 +155,20 @@ async function flushQueue(interactive){
       S.queue = S.queue.filter(o => o !== op); saveQueue(); saved++;
     }
     // 2) 거래 내역·반복 거래·세부분류: 그 달 시트를 읽어 ID로 합친 뒤 블록을 통째로 다시 써요
-    const LT = ['tx', 'reps', 'cat'], byMon = {};
+    const LT = ['tx', 'reps', 'cat'];
+    // 옮기기: 들어갈 쪽(mv)을 쓴 뒤에야 원래 쪽 지우기(after)가 풀려서, 풀린 작업이 없을 때까지 몇 번 돌아요
+    for (let pass = 0, prog = true; prog && pass < 4; pass++){ prog = false; const byMon = {};
     for (const op of S.queue.filter(o => !o.err && LT.includes(o.t))) (byMon[op.fileId + '|' + op.m] = byMon[op.fileId + '|' + op.m] || []).push(op);
     // 거래 옮기기(personal.js mvPair): 들어갈 시트 쪽(mv)을 먼저 쓰고, 원래 시트에서 지우기(after)는 그게 저장된 뒤에만 해요
-    const groups = Object.values(byMon).sort((a, z) => z.some(o => o.mv) - a.some(o => o.mv));
-    for (const all of groups){
+    // 12/4: 같은 시트 파일의 여러 달은 한 번에 읽고 한 번에 써요(sheetWriteMonths). 옮기기(mv)가 있는 파일부터
+    const byFileM = new Map();
+    for (const all of Object.values(byMon).sort((a, z) => z.some(o => o.mv) - a.some(o => o.mv))){
       const ops = all.filter(o => !held(o)); if (!ops.length) continue;
-      const fileId = ops[0].fileId, mm = ops[0].m; curFile = fileId; curOps = ops;
-      const w = await sheetWriteMonth(fileId, mm, ops, tok, {catTarget: op => catTarget(op)}); if (!w) continue;
+      const k = ops[0].fileId; if (!byFileM.has(k)) byFileM.set(k, []); byFileM.get(k).push({m: ops[0].m, ops}); }
+    for (const [fileId, gs] of byFileM){
+      curFile = fileId; curOps = gs.flatMap(g => g.ops);
+      const W = await sheetWriteMonths(fileId, gs, tok, {catTarget: op => catTarget(op)});
+      for (const {m: mm, ops} of gs){ const w = W[mm]; if (!w) continue;
       const {tx, reps} = w;
       const Yl = S.yAll?.[ops[0].y], mk = ops[0].src === 'p';   // 다른 기기·시트에서 넣은 거래도 화면에 바로 반영 (개인 시트면 그쪽만 바꿔요)
       if (Yl?.txMode && ops.some(o => o.t === 'tx')){ const side = t => isP(t.name) === mk, mark = x => ({...x, name: mk ? pOn(x.name) : x.name});
@@ -169,7 +176,9 @@ async function flushQueue(interactive){
         for (const q of S.queue) if (q.fileId === fileId && q.m === mm && (q.t === 'tx' || q.t === 'reps') && !ops.includes(q)) applyOp(S.yAll, markOp(q));   // 아직 기다리는 작업(옮긴 거래 지우기 등)은 화면에 그대로
         recalcMonth(Yl, mm); saveYears(); scopeRefresh(); }
       const done = ops.filter(o => !o.err);
-      S.queue = S.queue.filter(o => !done.includes(o)); saveQueue(); saved += done.length;
+      S.queue = S.queue.filter(o => !done.includes(o)); saveQueue(); saved += done.length; if (done.length) prog = true;
+      }
+    }
     }
     // 3) 값 쓰기: 파일·시트별로 한 번 읽고, 이름으로 칸을 찾아 비교 후 쓰기
     const byFile = {}; for (const op of S.queue.filter(o => !o.err && (o.t === 'b' || o.t === 'a' || o.t === 'p'))) (byFile[op.fileId] = byFile[op.fileId] || []).push(op);
@@ -182,8 +191,8 @@ async function flushQueue(interactive){
     }
     if (S.queue.some(o => o.after && !o.err && !held(o))) again = true;   // 옮기기: 이번에 들어갈 쪽이 저장됐으면 원래 쪽 지우기를 이어서 해요
     const stuck = S.queue.filter(o => o.err);
-    if (stuck.length) toast(`${stuck.length}건을 저장하지 못했어요: ${stuck[0].err}`);
-    else if (saved && interactive) toast(withNote(`구글 시트에 저장했어요${saved > 1 ? ` (${saved}건)` : ''}`));
+    if (stuck.length) toast(`${new Set(stuck.map(o => o.bt || o.id)).size}건을 저장하지 못했어요: ${stuck[0].err}`);   // 건수는 저장 묶음 단위 (12/4)
+    else if (saved && interactive) toast(withNote('구글 시트에 저장했어요'));
     S.meta.savedAt = Date.now(); LS.set('meta', S.meta);
   } catch(e){
     const f = curFile && S.gfiles.find(g => g.id === curFile);
@@ -241,18 +250,21 @@ function opLabel(o){
   }
   return '입력';
 }
+// 저장 대기를 한 번 저장한 묶음(bt)으로 (예전 대기 입력은 하나씩)
+function qBatches(){ const M = new Map(); for (const o of S.queue){ const k = o.bt || o.id; if (!M.has(k)) M.set(k, []); M.get(k).push(o); } return [...M.values()]; }
 function openPending(){
   const draw = () => {
     if (!S.queue.length){ closeEd(); if (S.dropped){ S.dropped = false; syncGoogle(true); } else toast('저장 대기 중인 입력이 없어요'); return; }
     openEd(`<h4>저장 대기 <button class="ex" id="edX">닫기</button></h4>
       <div class="esub">아직 구글 시트에 저장되지 않은 입력이에요. 저장할 수 없는 입력은 삭제하면 시트 내용으로 다시 맞춰요.</div>
-      <div class="ecard">${S.queue.map((o, i) => `<div class="row"><div class="n">${esc(opLabel(o))}<small>${o.y ? o.y + '년 · ' : ''}${o.err ? `<b class="up">${esc(o.err)}</b>` : o.conflict ? '시트 값과 달라 확인이 필요해요' : '저장 대기 중'}</small></div><button class="pq-drop" data-i="${i}">삭제</button></div>`).join('')}</div>
+      <div class="ecard">${qBatches().map((B, i) => { const o = B.find(x => x.err) || B.find(x => x.conflict) || B[0], more = B.length > 1 ? ` 외 ${B.length - 1}건` : '';
+        return `<div class="row"><div class="n">${esc(opLabel(B[0]) + more)}<small>${o.y ? o.y + '년 · ' : ''}${o.err ? `<b class="up">${esc(o.err)}</b>` : o.conflict ? '시트 값과 달라 확인이 필요해요' : '저장 대기 중'}</small></div><button class="pq-drop" data-i="${i}">삭제</button></div>`; }).join('')}</div>
       <button class="btn" id="pqRetry">다시 저장하기</button>`);
     $('#edX').onclick = () => { closeEd(); if (S.dropped){ S.dropped = false; syncGoogle(true); } };
     $('#pqRetry').onclick = () => { closeEd(); flushQueue(true); };
     $('#ed').querySelectorAll('.pq-drop').forEach(b => b.onclick = async () => {
-      const i = +b.dataset.i, o = S.queue[i]; if (!o || !(await ask('앱 화면은 시트 내용으로 다시 맞춰요.', {title: `'${opLabel(o)}' 입력을 삭제할까요?`, ok: '삭제'})) || S.queue[i] !== o) return;
-      S.queue.splice(i, 1); saveQueue(); S.dropped = true; updateStatus(); draw();
+      const B = qBatches()[+b.dataset.i]; if (!B || !(await ask('앱 화면은 시트 내용으로 다시 맞춰요.', {title: `'${opLabel(B[0])}' 입력을 삭제할까요?`, ok: '삭제'}))) return;
+      S.queue = S.queue.filter(o => !B.includes(o)); saveQueue(); S.dropped = true; updateStatus(); draw();
     });
   };
   draw();

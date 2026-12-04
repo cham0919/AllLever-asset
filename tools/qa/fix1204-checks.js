@@ -96,6 +96,102 @@ const { chromium } = require('playwright');
   if (!/2028년 가계부가 없어요/.test(cc.local || '') || !cc.made || cc.nov || !cc.g || cc.g26 || cc.t !== '2028' || cc.t0) P('12월 달력 카드 ' + JSON.stringify(cc));
   else OK('12월 달력 카드: 2026년에 2027년 12월을 보면 2028년 만들기(기기 저장은 바로 추가, 구글은 그 연도만 만들기) · 11월·이미 있는 해는 안 보임');
 
+  // 7) 반복 거래 › 항목 › '+ 세부분류'를 두 번: 두 개 다 바로 저장돼요(저장 안 누르고 닫아도)
+  const sb = await ev(async () => { const w = t => new Promise(r => setTimeout(r, t));
+    const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; setYears({2026: md}, {source: 'local'}); setYear(2026); go('budget'); S.month.budget = 12; render();
+    editRep(null, true); await w(250); let it0;
+    for (const nm of ['테스트가', '테스트나']){
+      document.querySelector('#ed #rpItemB').click(); await w(300);
+      const k = document.querySelector('.pk2-l .on')?.dataset.k; it0 = k; document.querySelector('[data-sadd]').click(); await w(300);
+      const inp = document.querySelector('#nsName'); inp.value = nm; inp.dispatchEvent(new Event('input', {bubbles: true}));
+      [...document.querySelectorAll('button')].filter(b => b.offsetParent && b.textContent.trim() === '추가').pop().click(); await w(400); }
+    closeEd(); await w(200);
+    const [kind, ...n] = it0.split('|'), name = n.join('|');
+    return [1, 6, 12].map(m => (findBudget(S.years[2026], m, kind, name, 0)?.subs || []).filter(x => x.startsWith('테스트')).join('+')).join(','); });
+  if (sb !== '테스트가+테스트나,테스트가+테스트나,테스트가+테스트나') P('세부분류 두 개 추가 ' + sb); else OK('반복 거래에서 세부분류를 두 번 추가해도 둘 다 저장(1·6·12월 모두, 저장 버튼 안 눌러도)');
+
+  // 8) 저장 묶음: 반복 거래처럼 여러 달을 바꿔도 시트 읽기 1번·쓰기 1번, 저장 대기는 '1건' (구글 요청은 가짜로)
+  const bt = await ev(async () => {
+    const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const {wb} = sheetToXlsx(md, 2026);
+    const V = {}; for (const n of wb.SheetNames) V[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: ''});
+    const calls = [], g0 = window.gFetch, t0 = window.gToken, q0 = S.queue, f0 = S.gfiles, s0 = window.toast, src0 = S.meta.source;
+    window.toast = () => {}; window.gToken = async () => 'tok';
+    window.gFetch = async (url, opt = {}) => { calls.push({url, body: opt.body ? JSON.parse(opt.body) : null});
+      if (url.includes('values:batchGet')){ const rs = new URL(url).searchParams.getAll('ranges'); return {json: async () => ({valueRanges: rs.map(r => ({values: V[r.split('!')[0].replace(/'/g, '')] || []}))})}; }
+      if (url.includes('fields=sheets.properties')) return {json: async () => ({sheets: wb.SheetNames.map((t, i) => ({properties: {title: t, sheetId: i + 1}}))})};
+      return {json: async () => ({})}; };
+    const out = {};
+    try {
+      sheetIds = {}; S.meta.source = 'google'; setYears({2026: md}, {source: 'google'}); S.meta.source = 'google'; S.gfiles = [{id: 'BATCHxxxxxxxxxxxxxxxx', year: 2026, mime: MIME_SHEET}]; S.queue = []; setYear(2026);
+      const it = md.budget[12][0], rep = {day: 3, kind: it.kind, name: it.name, sub: '', amt: 7000, pay: '', memo: '묶음'};
+      flushing = true; commit(Array.from({length: 12}, (_, i) => ({t: 'reps', y: 2026, m: i + 1, reps: [...(md.reps[i + 1] || []), rep]})), true);
+      out.n = S.queue.length; flushing = false; navigator.__on = true; const on0 = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine'); Object.defineProperty(navigator, 'onLine', {get: () => false, configurable: true}); updateStatus(); out.status = document.getElementById('status').innerText.trim(); delete navigator.onLine;
+      await flushQueue(true);
+      out.get = calls.filter(c => c.url.includes('values:batchGet') && /%EC%9B%94|월/.test(c.url)).length; out.put = calls.filter(c => c.url.includes('values:batchUpdate')).length;
+      out.months = new Set(calls.filter(c => c.url.includes('values:batchUpdate')).flatMap(c => c.body.data.map(d => d.range.split('!')[0]))).size; out.left = S.queue.length;
+    } finally { flushing = false; window.gFetch = g0; window.gToken = t0; window.toast = s0; S.queue = q0; S.gfiles = f0; S.meta.source = src0; }
+    return out; });
+  if (bt.n !== 12 || !/대기 1건/.test(bt.status) || bt.get !== 1 || bt.put !== 1 || bt.months !== 12 || bt.left) P('저장 묶음 ' + JSON.stringify(bt));
+  else OK('반복 거래 12달 변경: 저장 대기 1건으로 표시 · 시트 읽기 1번·쓰기 1번(12달 한꺼번에)');
+
+  // 9) 반복 거래 관리: 가계부 아래 '반복 거래' → 올해 남은 달 전체 목록(매년 3월 반복도 12월에 보여요) → 누르면 그 반복 고치기
+  const mg = await ev(async () => { const w = t => new Promise(r => setTimeout(r, t));
+    const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2027; for (const m in md.reps) md.reps[m] = [];
+    const it = md.budget[3][0], y3 = {day: 9, kind: it.kind, name: it.name, sub: '', amt: 33000, pay: '', memo: '연회비'};
+    md.reps[3] = [y3]; setYears({2027: md}, {source: 'local'}); setYear(2027); setRepRule(2027, y3, {t: 'y', m: 3}); go('budget'); S.bview = 'cal'; S.month.budget = 12; render(); await w(200);
+    document.querySelector('[data-act="reps"]').click(); await w(300);
+    const row = [...document.querySelectorAll('#ed [data-ri]')].find(e => e.innerText.includes('연회비')), txt = row?.innerText.replace(/\s+/g, ' ');
+    row?.click(); await w(300); const t2 = document.querySelector('#ed h4')?.innerText, amt = document.querySelector('#ed #rpAmt')?.value, rule = document.querySelector('#ed #rpRuleB .fv')?.innerText;
+    closeEd(); return {txt, t2, amt, rule}; });
+  if (!/매년 3월 9일/.test(mg.txt || '') || !/고치기/.test(mg.t2 || '') || mg.amt !== '33,000' || mg.rule !== '매년 3월') P('반복 거래 관리 ' + JSON.stringify(mg));
+  else OK("반복 거래 관리: 12월에서도 '매년 3월' 반복이 목록에 보이고, 누르면 그 반복을 고쳐요");
+
+  // 10) 거래 줄·반복 거래 목록 지우기 제스처: 아이폰(웹)은 왼쪽으로 끝까지 밀기, 갤럭시는 꾹 누르기 → 삭제
+  const gest = async (android) => {
+    const c2 = await b.newContext({viewport: {width: 390, height: 800}, hasTouch: true, isMobile: true, userAgent: android ? 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' : 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'});
+    const q = await c2.newPage(); await q.clock.setFixedTime(new Date('2026-12-04T09:00:00+09:00')); const cd = await c2.newCDPSession(q), e2 = [];
+    q.on('pageerror', e => e2.push(e.message)); q.on('dialog', d => d.accept());
+    await q.goto('http://localhost:8811/index.html'); await q.waitForTimeout(600); await q.evaluate(() => localStorage.clear()); await q.reload(); await q.waitForTimeout(600);
+    await q.evaluate(async () => { await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; finishOb(); setYears({2026: md}, {source: 'local'}); setYear(2026);
+      const it = md.budget[12].find(i => i.kind === '변동비'); md.tx[12] = [...(md.tx[12] || []), {id: 'Tgest', d: 2, kind: it.kind, name: it.name, sub: '', amt: 4321, pay: '', memo: '지울거래'}];
+      go('budget'); S.bview = 'cal'; S.month.budget = 12; S.sel = {y: 2026, m: 12, d: 2}; render(); });
+    await q.waitForTimeout(400);
+    const box = async sel => q.evaluate(sel => { const e = document.querySelector(sel); e?.scrollIntoView({block: 'center'}); const r = e?.getBoundingClientRect(); return r ? {x: r.x, y: r.y + r.height / 2, w: r.width} : null; }, sel);
+    const T = (type, x, y) => cd.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+    const act = async sel => { const r = await box(sel); if (!r) return 'no-row';
+      if (!android){ await T('touchStart', r.x + r.w - 20, r.y); for (let i = 1; i <= 10; i++) await T('touchMove', r.x + r.w - 20 - (r.w - 10) * i / 10, r.y); await T('touchEnd'); await q.waitForTimeout(600); }
+      else { await T('touchStart', r.x + 60, r.y); await q.waitForTimeout(700); await T('touchEnd'); await q.waitForTimeout(400);
+        const d = await q.$('.psh [data-a=d], [data-a=d]'); if (!d) return 'no-menu'; await d.click(); await q.waitForTimeout(500); }
+      return 'ok'; };
+    const o = {};
+    o.tx = await act('.txw [data-tx="Tgest"]'); o.txLeft = await q.evaluate(() => (S.years[2026].tx[12] || []).some(t => t.id === 'Tgest'));
+    await q.evaluate(() => { document.querySelector('[data-act="reps"]').click(); }); await q.waitForTimeout(400);
+    const n0 = await q.evaluate(() => repsAhead(2026).length), nm = await q.evaluate(() => document.querySelector('.rpw .n')?.firstChild?.textContent);
+    o.rep = await act('.rpw [data-ri]'); o.repN = [n0, await q.evaluate(() => repsAhead(2026).length)];
+    o.errs = e2; await c2.close(); return o; };
+  for (const android of [false, true]){ const g = await gest(android), who = android ? '갤럭시(꾹 누르기)' : '아이폰(왼쪽으로 밀기)';
+    if (g.tx !== 'ok' || g.txLeft || g.rep !== 'ok' || g.repN[1] !== g.repN[0] - 1 || g.errs.length) P(who + ' 삭제 ' + JSON.stringify(g)); else OK(`${who}: 가계부 거래 줄·반복 거래 목록에서 삭제`); }
+  // 11) 거래 추가(+) 화면의 '반복': 매년 고르면 반복 거래로 저장 + 규칙
+  const tr = await ev(async () => { const w = t => new Promise(r => setTimeout(r, t));
+    const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; for (const m in md.reps) md.reps[m] = []; setYears({2026: md}, {source: 'local'}); setYear(2026); go('budget'); S.month.budget = 12; render();
+    editTx(null, 20); await w(400); const a = document.querySelector('#txAmt'); a.value = '12000'; a.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('#txMemo').value = '매년테스트';
+    document.querySelector('#txRuleB').click(); await w(300); const opts = [...document.querySelectorAll('[data-r]')].map(x => x.dataset.r);
+    document.querySelector('[data-r="y12"]').click(); await w(300); const lab = document.querySelector('#txRuleB .fv')?.innerText;
+    document.querySelector('#edSave').click(); await w(500);
+    const r = (S.years[2026].reps[12] || []).find(x => x.memo === '매년테스트');
+    return {opts: opts.slice(0, 3).join(), lab, has: !!r, rule: r ? rrEnc(repRule(2026, r)) : null, tx: (S.years[2026].tx[12] || []).filter(t => t.memo === '매년테스트').length}; });
+  if (tr.opts !== 'none,m,y12' || tr.lab !== '매년 12월' || !tr.has || tr.rule !== 'y12' || tr.tx !== 1) P('거래 추가 반복 ' + JSON.stringify(tr)); else OK("거래 추가(+) 화면 '반복': 안 함·매달·매년·기간 중 매년 → 반복 거래·규칙 저장, 거래는 1건");
+
+  // 12) 반복 그만두기: 이번 달(12월)은 목록·거래 그대로, 다음 해부터 빠지고 목록에서는 사라져요
+  const sp = await ev(async () => { const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const y27 = JSON.parse(JSON.stringify(md)); y27.year = 2027;
+    const it = md.budget[12][0], r = {day: 20, kind: it.kind, name: it.name, sub: '', amt: 9000, pay: '', memo: '구독'};
+    for (const Y of [md, y27]) for (let m = 1; m <= 12; m++){ Y.reps[m] = [r]; Y.tx[m] = (Y.tx[m] || []).filter(t => t.id !== repId(r)); }
+    setYears({2026: md, 2027: y27}, {source: 'local'}); setYear(2026); applyReps();
+    const ops = repApply(2026, 12, r, null); commit(ops, true); applyReps();
+    const has = (y, m) => (S.years[y].reps[m] || []).some(x => x.memo === '구독'), tx = (y, m) => (S.years[y].tx[m] || []).some(t => t.id === repId(r) && !t.skip);
+    return {dec: has(2026, 12), decTx: tx(2026, 12), jan: has(2027, 1), janTx: tx(2027, 1), rule: rrEnc(repRule(2026, r)), list: repsAhead(2026).some(x => x.r.memo === '구독')}; });
+  if (!sp.dec || !sp.decTx || sp.jan || sp.janTx || sp.rule !== 'u202612' || sp.list) P('반복 그만두기 ' + JSON.stringify(sp)); else OK('반복 그만두기: 이번 달(12월) 목록·거래는 그대로, 다음 달(2027년 1월)부터 빠짐 · 반복 거래 목록에서는 사라짐');
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

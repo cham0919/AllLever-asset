@@ -53,14 +53,14 @@ const W = +(process.argv.includes('--w') ? process.argv[process.argv.indexOf('--
   // 4) 수정: 42,000 → 47,000
   if (tx) { await ev(id => editTx(id), tx.id); await wait(300); await p.fill('#txAmt', '47000'); await p.click('#edSave'); await wait(400);
     const t2 = await ev(({Y, M, id}) => (S.years[Y].tx[M] || []).find(t => t.id === id), {Y, M, id: tx.id}); if (!t2 || t2.amt !== 47000) P('거래 수정이 저장되지 않음'); else OK('거래 수정');
-    // 5) 삭제: 앱 확인 창 → 지우기
+    // 5) 삭제: 앱 확인 창 → 지우기 (12/4: 거래 줄의 밀어서 삭제 버튼('삭제')과 헷갈리지 않게 확인 창 안에서만 찾아요)
     await ev(id => editTx(id), tx.id); await wait(300); await p.click('#txDel'); await wait(300);
     const dlg = await ev(() => { const d = document.querySelector('.dlg, .dialog, [role="dialog"]'); return d ? d.innerText.slice(0, 40) : null; });
-    if (!dlg) P('삭제 확인 창이 안 보임'); else { await ev(() => { const bt = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '삭제' && x.offsetParent); bt && bt.click(); }); await wait(400); }
+    if (!dlg) P('삭제 확인 창이 안 보임'); else { await ev(() => { const bt = [...document.querySelectorAll('.dlg-bg button, .dlg button')].find(x => x.textContent.trim() === '삭제' && x.offsetParent); bt && bt.click(); }); await wait(400); }
     const gone = await ev(({Y, M, id}) => !(S.years[Y].tx[M] || []).some(t => t.id === id), {Y, M, id: tx.id}); if (!gone) P('거래 삭제가 안 됨'); else OK('거래 삭제(확인 창)'); }
   // 6) 반복 거래 추가: 지난 날짜면 다음 달부터
   if (M < 12 && D > 1) {
-    const ok6 = await ev(async ({M, D}) => { S.month.budget = M; const btn = document.querySelector('[data-act="addRep"]'); if (btn) btn.click(); else return 'no-btn'; await new Promise(r => setTimeout(r, 300));
+    const ok6 = await ev(async ({M, D}) => { S.month.budget = M; const btn = document.querySelector('[data-act="reps"]'); if (btn) btn.click(); else return 'no-btn'; await new Promise(r => setTimeout(r, 300)); document.querySelector('#rpAdd')?.click(); await new Promise(r => setTimeout(r, 300));   // 12/4: 가계부 아래 '반복 거래' → 목록 → 추가
       const amt = document.querySelector('#rpAmt'); if (!amt) return 'no-form'; amt.value = '500000'; amt.dispatchEvent(new Event('input', {bubbles: true}));
       const day = document.querySelector('#rpDay'); day.value = String(D - 1); day.dispatchEvent(new Event('input', {bubbles: true}));
       const memo = document.querySelector('#rpMemo'); memo.value = '점검용 반복'; document.querySelector('#edSave').click(); await new Promise(r => setTimeout(r, 400));

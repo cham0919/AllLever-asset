@@ -52,7 +52,12 @@ function itemPicker({y, m, mode, cur, U, onPick, kinds, side}){
       // 세부분류가 없는 새 항목은 바로 고르고 창을 닫아요 (다시 살린 항목처럼 세부분류가 있으면 열어 둬서 고를 수 있게)
       const i3 = itemsFor(y, m, mode, side).find(i => i.kind === act.kind && i.name === act.name); if (!(i3?.subs || []).length) return pick(act.kind, act.name, '');
       onPick({...act, sub: '', keep: true}); draw(); };
-    const sa = P.body.querySelector('[data-sadd]'); if (sa) sa.onclick = async () => { const s = await newSubPop(act.kind, act.name, subs); if (s) pick(act.kind, act.name, s, true); };
+    // 12/4: 새 세부분류는 추가하는 즉시 저장해요(그 해 항목이 있는 모든 달). 전에는 거래·반복 거래를 저장할 때 마지막에 고른 것만 저장돼서, 두 개를 추가하면 앞의 것이 사라졌어요
+    const sa = P.body.querySelector('[data-sadd]'); if (sa) sa.onclick = async () => { const s = await newSubPop(act.kind, act.name, subs); if (!s) return;
+      const YA = S.yAll?.[y] || S.years[y], ops = [];
+      for (let mm = 1; mm <= 12; mm++){ const f = findBudget(YA, mm, act.kind, act.name, 0); if (f && !(f.subs || []).includes(s)) ops.push({t: 'cat', y, m: mm, kind: act.kind, name: act.name, subs: [...(f.subs || []), s], bud: f.bud ?? null}); }
+      if (ops.length) commit(ops);
+      pick(act.kind, act.name, s, true); };
   };
   const pick = (kind, name, sub, isNew) => { picked = true; P.close(); onPick({kind, name, sub, newSub: isNew ? sub : null}); };
   draw();
@@ -85,7 +90,7 @@ function editTx(id, presetDay, at){
     if (!st.name || !(S.yAll[y].budget[st.m] || []).some(i => i.kind === st.kind && i.name === st.name) || kindMode(st.kind) !== st.mode || (st.side && sideOf(st.name) !== st.side)){ const f = its[0]; st.kind = f?.kind; st.name = f?.name; st.sub = ''; } };
   // 처음 연 때와 달라졌는지 (뒤로 가면 '저장하지 않고 나갈까요?')
   const snapTx = () => JSON.stringify([st.side, Number.isNaN(st.amt) ? 'nan:' + (st.amtTxt || '') : st.amt ?? null,   // 12/3 QA: 숫자 아닌 글자가 섞이면(NaN) 바뀐 걸로 못 봤어요
-    st.kind, st.name, st.sub || '', st.m, st.d, st.pay || '', st.memo || '', !!st.rep]);
+    st.kind, st.name, st.sub || '', st.m, st.d, st.pay || '', st.memo || '', st.rule ? rrEnc(st.rule) || 'm' : '']);
   let keepNow = () => {}, init = null;
   const dirtyTx = () => { keepNow(); return init != null && snapTx() !== init; };
   const draw = () => {
@@ -99,14 +104,14 @@ function editTx(id, presetDay, at){
         ${st.mode ? '' : frowTap('txPayB', '결제수단', st.pay ? esc(st.pay) : '<span class="ph">선택 안 함</span>')}
         <label class="fr"><span class="fl">날짜</span><input type="date" id="txDate" class="fin" min="${y}-01-01" max="${y}-12-31" value="${y}-${pad(st.m)}-${pad(st.d)}"></label>
         ${frowIn('txMemo', '메모', st.memo)}
-        ${old ? '' : `<label class="fr"><span class="fl">매달 반복<span class="fsub" id="txRepNote">${repSpan(y, st.m, st.d)}</span></span><input type="checkbox" class="tgl" id="txRep"${st.rep ? ' checked' : ''}></label>`}</div>
+        ${old ? '' : frowTap('txRuleB', '반복', st.rule ? repRuleTxt(st.rule) : '<span class="ph">안 함</span>')}</div>
       <div class="fhint" id="txHint"></div>
       ${old ? '<button class="dtxt" id="txDel">거래 삭제</button>' : ''}<button class="btn" id="edSave">저장</button>`, {dirty: dirtyTx});
     const inp = $('#txAmt'), hint = v => $('#txHint').textContent = v == null ? '' : isNaN(v) ? '숫자만 넣어 주세요 (예: 1.2만)' : fmtWon(v) === inp.value.replace(/\s/g, '') ? '' : '= ' + fmtWon(v) + '원';
     bindWon(inp, hint); hint(parseWon(inp.value));
     if (!old && !st.drawn) setTimeout(() => inp.focus({preventScroll: true}), 340);
     st.drawn = true;
-    const keep = () => { st.amtTxt = inp.value; st.amt = parseWon(inp.value); st.memo = $('#txMemo').value.trim(); if ($('#txRep')) st.rep = $('#txRep').checked;
+    const keep = () => { st.amtTxt = inp.value; st.amt = parseWon(inp.value); st.memo = $('#txMemo').value.trim();
       const dv = $('#txDate').value.split('-'); if (dv.length === 3 && +dv[0] === y){ st.m = +dv[1]; st.d = +dv[2]; } };
     keepNow = () => { if ($('#txAmt') === inp) keep(); };
     $('#txKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); if (st.mode === +b.dataset.v) return; st.mode = +b.dataset.v; st.name = null; st.mk = false; st.pay = st.mode ? '' : (st.pay || favPay); draw(); });
@@ -120,7 +125,9 @@ function editTx(id, presetDay, at){
       else { st.mk = false; st.name = null; st.sub = ''; draw(); openPick(); } });
     if ($('#txPayB')) $('#txPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
     $('#txDate').onchange = () => { if (!$('#txDate').value){ $('#txDate').value = `${y}-${pad(st.m)}-${pad(st.d)}`; return toast('날짜는 비울 수 없어요'); }   // 12/3 QA: 날짜를 지우면 말없이 이전 날짜로 저장됐어요
-      const pm = st.m; keep(); if (st.m !== pm) draw(); else if ($('#txRepNote')) $('#txRepNote').textContent = repSpan(y, st.m, st.d); };
+      const pm = st.m; keep(); if (st.rule?.t === 'y' && st.rule.m !== st.m) st.rule = {t: 'y', m: st.m}; if (st.m !== pm) draw(); };
+    // 12/4: 반복 — 안 함 · 매달 · 매년(이 거래 달) · 기간(○월까지). 반복 거래 화면과 같은 규칙으로 저장해요
+    if ($('#txRuleB')) $('#txRuleB').onclick = () => { keep(); repRulePicker(st.rule, repStart(y, st.m, st.d), st.m, R => { st.rule = R; draw(); }, true); };
     if (at?.onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = at.onBack; } else $('#edX').onclick = closeEd;   // 검색·항목 거래 목록에서 열었으면 뒤로 가면 그 화면으로
     $('#edSave').onclick = () => { keep(); saveTx(); };
     if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 삭제할까요?', ok: '삭제'}))) return; closeEd();
@@ -134,9 +141,9 @@ function editTx(id, presetDay, at){
     const ops = [], tx = {id: old ? old.id : newTxId(), d: st.d, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : st.pay, memo: st.memo, skip: false};
     if (st.newSub && st.sub === st.newSub) for (let mm = st.m; mm <= 12; mm++){ const it = findBudget(YA, mm, st.kind, st.name, 0);
       if (it && !(it.subs || []).includes(st.sub)) ops.push({t: 'cat', y, m: mm, kind: st.kind, name: st.name, subs: [...(it.subs || []), st.sub], bud: it.bud ?? null}); }
-    if (st.rep){ const rep = {day: st.d, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : st.pay, memo: st.memo};
-      tx.id = repId(rep); if (!tx.memo) tx.memo = '반복';
-      for (let mm = st.m; mm <= 12; mm++){ const L = (YA.reps[mm] || []).filter(r => repId(r) !== tx.id); ops.push({t: 'reps', y, m: mm, reps: [...L, rep]}); } }
+    if (st.rule){ const rep = {day: st.d, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : st.pay, memo: st.memo};
+      const R = st.rule.t === 'y' ? {t: 'y', m: st.m} : st.rule, rops = repApply(y, st.m, null, rep, R, st.newSub); if (!rops) return;
+      tx.id = repId(rep); if (!tx.memo) tx.memo = '반복'; ops.push(...rops.filter(o => o.t !== 'cat')); }
     // 공유 ↔ 개인으로 바꿨으면 옮기기: 들어갈 시트에 먼저 쓰고 원래 시트에서 지워요 (personal.js mvPair)
     const moved = old && sideOf(old.name) !== sideOf(st.name);
     const to = sideOf(st.name), T = moved ? mvTarget(y, [st.m], st.kind, st.name, to) : null;
@@ -152,33 +159,60 @@ function editTx(id, presetDay, at){
     closeEd(); if (lb.y !== S.year) setYear(lb.y); S.month.budget = lb.m; S.sel = {y, m: st.m, d: st.d};
     if (!st.mode && !moved) S.saveNote = () => budNote(lb.y, lb.m, st.kind, st.name);
     if (moved){ commit(ops, true); toast(mvDone(T, to, 1)); return; }
-    commit(ops); if (st.rep) applyReps();   // 매달 반복: 다음 달부터의 거래도 미리 넣어요
+    commit(ops); if (st.rule) applyReps();   // 반복: 다음 달부터의 거래도 미리 넣어요
   };
   draw();
 }
 
-/* 반복 거래 관리 */
+/* 반복 거래 관리 (12/4: 가계부 아래 '반복 거래' 버튼) — 보고 있는 달만이 아니라 올해 남은 달 전체에서 모아요
+   (매년·기간 반복은 그 달에만 있어서, 보고 있는 달 목록만 보면 안 보였어요). 지난달에만 있던(끝난) 반복은 빼요 */
+function repsAhead(y){
+  const Y = S.years[y], now = new Date(), from = y === now.getFullYear() ? now.getMonth() + 1 : y < now.getFullYear() ? 12 : 1, M = new Map();
+  const done = r => { const R = repRule(y, r); return R.t === 'u' && R.y * 12 + R.m <= y * 12 + from; };   // 이번 달로 끝나는(그만둔) 반복은 빼요
+  for (let mm = from; mm <= 12; mm++) (Y.reps?.[mm] || []).forEach((r, i) => { const k = repId(r); if (!M.has(k) && !done(r)) M.set(k, {r, m: mm, i}); });
+  return [...M.values()];
+}
 function openReps(){
-  const y = S.year, m = S.month.budget, Y = S.years[y]; if (!canEdit(y)) return toast(editNote(y));
-  const L = Y.reps[m] || [];
+  const y = S.year, Y = S.years[y]; if (!canEdit(y)) return toast(editNote(y));
+  const L = repsAhead(y);
   openEd(`<h4>반복 거래 <button class="ex" id="edX">닫기</button></h4>
-    ${KINDS.map(k => { const R = L.filter(r => r.kind === k); return R.length ? `<div class="ecard"><div class="etitle">${k}</div>${R.map(r => `<div class="row tap" data-ri="${L.indexOf(r)}"><div class="n">${esc(r.memo || r.sub || r.name)}<small>${nm(r.name)}${r.sub ? ' › ' + esc(r.sub) : ''} · ${repDayTxt(r.day, repRule(y, r))}${r.pay ? ' · ' + esc(r.pay) : ''}</small></div><div class="a num">${r.amt == null ? '금액 없음' : fmtWon(r.amt)}</div></div>`).join('')}</div>` : ''; }).join('') || ''}
+    ${KINDS.map(k => { const R = L.filter(x => x.r.kind === k); return R.length ? `<div class="ecard"><div class="etitle">${k}</div>${R.map(({r, m, i}) => `<div class="swrap rpw"><button class="sdel" aria-label="${esc(r.memo || r.name)} 반복 그만하기">삭제</button><div class="row tap" data-rm="${m}" data-ri="${i}"><div class="n">${esc(r.memo || r.sub || r.name)}<small>${nm(r.name)}${r.sub ? ' › ' + esc(r.sub) : ''} · ${repDayTxt(r.day, repRule(y, r))}${r.pay ? ' · ' + esc(r.pay) : ''}</small></div><div class="a num">${r.amt == null ? '금액 없음' : fmtWon(r.amt)}</div></div></div>`).join('')}</div>` : ''; }).join('') || '<div class="esub">등록된 반복 거래가 없어요.</div>'}
     <button class="btn" id="rpAdd">+ 반복 거래 추가</button>`, {tall: L.length > 4});
   $('#edX').onclick = closeEd; $('#rpAdd').onclick = () => editRep(null);
-  $('#ed').querySelectorAll('[data-ri]').forEach(el => el.onclick = () => editRep(+el.dataset.ri));
+  // 누르면 고치기 · 삭제는 기기에 맞게: 아이폰(웹)은 왼쪽으로 밀어 '삭제'(끝까지 밀면 바로), 갤럭시는 꾹 누르면 고치기·삭제 메뉴 (12/4)
+  const stop = (m, i) => { const r = (S.years[y].reps[m] || [])[i]; if (!r) return openReps(); const ops = repApply(y, m, r, null); if (ops?.length){ commit(ops, true); applyReps(); toast(`${r.memo || r.sub || r.name} 반복을 그만했어요`); } openReps(); };
+  $('#ed').querySelectorAll('.rpw').forEach(w => { const el = w.querySelector('[data-ri]'), m = +el.dataset.rm, i = +el.dataset.ri;
+    el.onclick = () => editRep(i, false, m);
+    if (!IS_ANDROID){ swipeDel(w, () => stop(m, i)); return; }
+    w.querySelector('.sdel').remove(); longPress(el, () => { haptic('medium');
+      const P = pickSheet({title: el.querySelector('.n').firstChild.textContent, html: `<button type="button" class="pli" data-a="e"><span>고치기</span></button><button type="button" class="pli" data-a="d"><span>삭제</span></button>`});
+      P.body.querySelector('[data-a=e]').onclick = () => { P.close(); editRep(i, false, m); };
+      P.body.querySelector('[data-a=d]').onclick = () => { P.close(); stop(m, i); }; }); });
 }
+// 갤럭시(안드로이드)인지: 앱이면 Capacitor, 웹이면 브라우저 정보로
+const IS_ANDROID = (() => { try { return window.Capacitor?.getPlatform?.() === 'android' || /Android/i.test(navigator.userAgent); } catch(e){ return false; } })();
+// 꾹 누르기(0.5초, 손가락이 움직이면 취소). 누른 뒤 손을 떼도 일반 누르기(click)는 막아요
+function longPress(el, fn){ let t = null, x0 = 0, y0 = 0, fired = false;
+  el.addEventListener('pointerdown', e => { fired = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(t); t = setTimeout(() => { fired = true; fn(); }, 500); });
+  el.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) clearTimeout(t); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => el.addEventListener(k, () => clearTimeout(t)));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('click', e => { if (fired){ e.stopImmediatePropagation(); e.preventDefault(); fired = false; } }, true);
+  // 손을 뗄 때 생기는 누르기가 방금 연 메뉴(바깥 누르면 닫힘)에 닿지 않게, 메뉴를 연 직후 0.6초 동안의 누르기 한 번은 버려요
+  el.addEventListener('pointerup', () => { if (!fired) return; const eat = e => { e.stopImmediatePropagation(); e.preventDefault(); };
+    document.addEventListener('click', eat, {capture: true, once: true}); setTimeout(() => document.removeEventListener('click', eat, true), 600); }); }
 // 반복 날짜: 1~28일 + 말일(31로 저장 · 그 달 마지막 날에 들어가요). 예전에 고른 29·30일은 그대로 써요
 // 12/4: 규칙(기간·매년)이 있으면 함께 적어요 — '매년 3월 15일' · '매달 15일 · 2027년 4월까지'
 const repDayTxt = (d, R) => { const dd = d >= 31 ? '말일' : `${d}일`;
   return R?.t === 'y' ? `매년 ${R.m}월 ${dd}` : `매달 ${dd}${R?.t === 'u' ? ` · ${R.y}년 ${R.m}월까지` : ''}`; };
 const repRuleTxt = R => R?.t === 'y' ? `매년 ${R.m}월` : R?.t === 'u' ? `${R.y}년 ${R.m}월까지` : '매달';
 // 반복 고르기: 매달 · 매년(이 달) · 끝나는 달(시작 달부터 3년 안, 횟수 함께)
-function repRulePicker(cur, start, mYear, onPick){
+function repRulePicker(cur, start, mYear, onPick, none){   // none: '안 함'도 보여요(거래 추가 화면)
   const L = Array.from({length: 36}, (_, i) => { const t = start.y * 12 + start.m - 1 + i; return {y: Math.floor(t / 12), m: t % 12 + 1, n: i + 1}; });
-  const it = (r, R, t, em = '') => `<button type="button" class="pli${rrEnc(R) === rrEnc(cur) ? ' on' : ''}" data-r="${r}"><span>${t}${em ? `<em>${em}</em>` : ''}</span><i>✓</i></button>`;
-  const P = pickSheet({title: '반복', html: `<div class="rrpick">${it('m', {t: 'm'}, '매달')}${it('y' + String(mYear).padStart(2, '0'), {t: 'y', m: mYear}, `매년 ${mYear}월`)}
+  const it = (r, R, t, em = '') => `<button type="button" class="pli${cur && rrEnc(R) === rrEnc(cur) ? ' on' : ''}" data-r="${r}"><span>${t}${em ? `<em>${em}</em>` : ''}</span><i>✓</i></button>`;
+  const P = pickSheet({title: '반복', html: `<div class="rrpick">${none ? `<button type="button" class="pli${!cur ? ' on' : ''}" data-r="none"><span>안 함</span><i>✓</i></button>` : ''}${it('m', {t: 'm'}, '매달')}${it('y' + String(mYear).padStart(2, '0'), {t: 'y', m: mYear}, `매년 ${mYear}월`)}
     <h6>기간 정하기</h6>${L.map(o => it(`u${o.y}${String(o.m).padStart(2, '0')}`, {t: 'u', y: o.y, m: o.m}, `${o.y}년 ${o.m}월까지`, `${o.n}회`)).join('')}</div>`});
-  P.body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { P.close(); onPick(rrDec(b.dataset.r === 'm' ? null : b.dataset.r)); });
+  P.body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { P.close(); onPick(b.dataset.r === 'none' ? null : rrDec(b.dataset.r === 'm' ? null : b.dataset.r)); });
 }
 // 매달 반복 안내: 다음 해 시트가 있으면 다음 해까지 이어져요
 function repSpan(y, m, d){ const next = typeof nyNextOk === 'function' && nyNextOk(y);
@@ -187,8 +221,46 @@ function repDayPicker(cur, onPick){
   const P = pickSheet({title: '반복 날짜', html: `<div class="dgrid num">${Array.from({length: 28}, (_, i) => `<button type="button" data-d="${i + 1}"${i + 1 === cur ? ' class="on"' : ''}>${i + 1}</button>`).join('')}${cur === 29 || cur === 30 ? `<button type="button" data-d="${cur}" class="on">${cur}</button>` : ''}<button type="button" class="last${cur >= 31 ? ' on' : ''}" data-d="31">말일</button></div>`});
   P.body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { P.close(); onPick(+b.dataset.d); });
 }
-function editRep(ri, direct){
-  const y = S.year, m = S.month.budget, Y = S.years[y], old = ri != null ? (Y.reps[m] || [])[ri] : null;
+// 반복 거래를 만들거나 고치거나 그만둘 때 바꿀 내용(ops) — 반복 거래 화면·거래 추가(+) 화면·목록 밀어서 삭제가 같이 써요 (12/4)
+//   이번 달부터 바꿔요(12/3: 지난달을 보며 고쳐도 지난달 반복 목록은 그대로). 올해(보고 있는 달 m부터)와 다음 해 시트(있으면 열두 달)를 규칙(매달·기간·매년)대로 맞춰요.
+//   이번 달 날짜가 이미 지났으면 다음 달부터(12월이면 내년 1월부터). 매년은 m월(지났으면 내년 그 달)
+//   규칙은 시트 파일 속성(구글)·이 기기(기기 저장)에 적어 두었다가 다음 해 시트를 만들 때 써요 (meta.js rr). 넣을 달이 없으면 안내하고 null
+function repStart(y, m, day){ const now = new Date(), nY = now.getFullYear(), nM = now.getMonth() + 1, s0 = y === nY ? Math.max(m, nM) : m;
+  const past = y === nY && s0 === nM && Math.min(day, daysIn(y, s0)) < now.getDate();
+  return !past ? {y, m: s0} : s0 < 12 ? {y, m: s0 + 1} : {y: y + 1, m: 1}; }
+function repApply(y, m, old, rep, R, newSub){
+  const now = new Date(), nY = now.getFullYear(), nM = now.getMonth() + 1, s0 = y === nY ? Math.max(m, nM) : m;
+  const oid = old ? repId(old) : null, ops = [], y1 = y + 1, next = typeof nyNextOk === 'function' && nyNextOk(y);
+  R = rep ? (R || {t: 'm'}) : {t: 'm'};
+  const a = rep ? repStart(y, m, rep.day) : {y, m: s0};
+  // 매년: 그 달이 올해 아직 안 왔으면 올해부터, 지났으면(이번 달인데 날짜가 지난 것 포함) 내년부터
+  const firstY = R.t !== 'y' ? a.y : y === nY && (R.m < nM || (R.m === nM && (a.y > y || a.m !== nM))) ? y1 : y;
+  // 그만두기(rep 없음)는 이번 달은 그대로 두고 다음 달부터 빼요(이번 달 거래·목록 유지, 12/4). 12월이면 다음 해부터
+  const st0 = rep ? [[y, s0], ...(next ? [[y1, 1]] : [])] : [...(s0 < 12 ? [[y, s0 + 1]] : []), ...(next ? [[y1, 1]] : [])];
+  const plan = st0.map(([Yr, from]) => ({Yr, from,
+    put: !rep ? [] : R.t === 'y' ? (Yr >= firstY ? rrMonths(R, Yr, from) : []) : Yr < a.y ? [] : rrMonths(R, Yr, Yr === a.y ? Math.max(from, a.m) : from)}));
+  if (rep && !plan.some(p => p.put.length)){ toast(R.t === 'u' && (R.y < a.y || (R.y === a.y && R.m < a.m)) ? '끝나는 달이 시작 달보다 앞이에요'
+    : R.t === 'y' ? `올해 ${R.m}월은 지났어요. 내년 시트가 생기면 내년 ${R.m}월에서 추가해 주세요` : '이번 달 날짜가 지나서 올해는 넣을 달이 없어요'); return null; }
+  for (const {Yr, from, put} of plan){ const YY = S.yAll?.[Yr] || S.years[Yr], ny = Yr === y1 ? {ny: 1} : {};
+    if (rep && put.length && Yr === y1 && !ny12.some(mm => findBudget(YY, mm, rep.kind, rep.name, 0))) ops.push({t: 'addB', y: Yr, kind: rep.kind, name: rep.name, months: ny12, ny: 1});
+    if (rep && newSub && rep.sub === newSub) for (const mm of put){ const it = findBudget(YY, mm, rep.kind, rep.name, 0);
+      if (it && !(it.subs || []).includes(rep.sub)) ops.push({t: 'cat', y: Yr, m: mm, kind: rep.kind, name: rep.name, subs: [...(it.subs || []), rep.sub], bud: it.bud ?? null, ...ny}); }
+    for (let mm = from; mm <= 12; mm++){ const L0 = YY.reps?.[mm] || [], L = L0.filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
+      const L2 = put.includes(mm) ? [...L, rep] : L;
+      if (L2.length !== L0.length || put.includes(mm)) ops.push({t: 'reps', y: Yr, m: mm, reps: L2, ny: 1}); }   // 다음 해도 여기서 직접 맞춰요(12월 기준 따라가기 안 씀)
+    // 고치거나 그만두면: 미리 넣어 둔 앞날짜 거래(오늘 이후)는 지우고, 고친 내용으로 다시 넣어요. 지난 거래·건너뛴 달은 그대로
+    if (oid) for (let mm = from; mm <= 12; mm++) for (const t of YY.tx?.[mm] || [])
+      if (t.id === oid && !t.skip && new Date(Yr, mm - 1, t.d) > now) ops.push({t: 'tx', y: Yr, m: mm, act: 'del', tx: {id: t.id}});
+  }
+  // 규칙 적어 두기 (이름이 바뀌면 옛 규칙은 지워요)
+  for (const Yr of [y, ...(next ? [y1] : [])]){ if (old && (!rep || repId(old) !== repId(rep))) setRepRule(Yr, old, null); if (rep) setRepRule(Yr, rep, R.t === 'm' ? null : R); }
+  if (!rep && old) setRepRule(y, old, {t: 'u', y, m: s0});   // 그만두기: '이번 달까지'로 적어 둬요 → 목록에서 빠지고, 다음 해 시트를 만들 때도 안 옮겨요
+  const f0 = rep && (plan[0]?.put[0] ? {y, m: plan[0].put[0]} : plan[1]?.put[0] ? {y: y1, m: plan[1].put[0]} : null);
+  if (f0 && (f0.y !== y || f0.m !== s0)) toast(f0.y !== y ? `내년 ${f0.m}월부터 넣어요` : R.t === 'y' ? `${f0.m}월에 넣어요` : `이번 달 ${rep.day >= 31 ? '말일' : rep.day + '일'}은 지나서 ${f0.m}월부터 넣어요`);
+  return ops;
+}
+function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 때 그 반복이 있는 달 (12/4)
+  const y = S.year, m = atM || S.month.budget, Y = S.years[y], old = ri != null ? (Y.reps[m] || [])[ri] : null;
   const st = old ? {...old, mode: kindMode(old.kind)} : {mode: 0, day: 1, kind: null, name: null, sub: '', amt: null, pay: '', memo: ''};
   st.rule = old ? repRule(y, old) : {t: 'm'};
   const U = usage(y);
@@ -196,7 +268,7 @@ function editRep(ri, direct){
     const its = itemsFor(y, m, st.mode);
     if (!(S.years[y].budget[m] || []).some(i => i.kind === st.kind && i.name === st.name) || kindMode(st.kind) !== st.mode){ st.kind = its[0]?.kind; st.name = its[0]?.name; st.sub = ''; }
     const amtV = st.amtTxt ?? (st.amt != null ? fmtWon(st.amt) : '');
-    const nRep = (Y.reps[m] || []).length;
+    const nRep = repsAhead(y).length;
     openEd(`<h4>${old ? '반복 거래 고치기' : '반복 거래 추가'} <button class="ex" id="edX">취소</button></h4>
       ${!old && nRep ? `<button class="elink" id="rpList">등록된 반복 거래 ${nRep}개 보기 ›</button>` : '<div style="height:6px"></div>'}
       ${modeSeg('rpKind', st.mode)}
@@ -216,40 +288,26 @@ function editRep(ri, direct){
     $('#rpRuleB').onclick = () => { keep(); repRulePicker(st.rule, startAt(st.day), st.rule.t === 'y' ? st.rule.m : m, R => { st.rule = R; draw(); }); };
     $('#edX').onclick = direct ? closeEd : openReps;
     if ($('#rpList')) $('#rpList').onclick = openReps;
-    // 반복 거래를 만들거나 고치면 이번 달부터 바꿔요(12/3: 지난달을 보며 고쳐도 지난달 반복 목록은 그대로). 다음 해 시트는 보고 있는 달부터
-    // 12/4: 반복 규칙(매달·기간·매년). 올해(보고 있는 달부터)와 다음 해 시트(있으면 열두 달)의 반복 목록을 규칙대로 맞춰요.
-    //   이번 달 날짜가 이미 지났으면 다음 달부터(12월이면 내년 1월부터). 매년은 보고 있는 달(지났으면 내년 그 달)
-    //   규칙은 시트 파일 속성(구글)·이 기기(기기 저장)에 적어 두었다가 다음 해 시트를 만들 때 써요 (meta.js rr)
-    const now = new Date(), nY = now.getFullYear(), nM = now.getMonth() + 1, s0 = y === nY ? Math.max(m, nM) : m;
-    const startAt = day => { const past = y === nY && s0 === nM && Math.min(day, daysIn(y, s0)) < now.getDate();
-      return !past ? {y, m: s0} : s0 < 12 ? {y, m: s0 + 1} : {y: y + 1, m: 1}; };
-    const save = rep => { const oid = old ? repId(old) : null, ops = [], R = rep ? st.rule : {t: 'm'}, y1 = y + 1, next = typeof nyNextOk === 'function' && nyNextOk(y);
-      const a = rep ? startAt(rep.day) : {y, m: s0};
-      // 매년: 그 달이 올해 아직 안 왔으면 올해부터, 지났으면(이번 달인데 날짜가 지난 것 포함) 내년부터
-      const firstY = R.t !== 'y' ? a.y : y === nY && (R.m < nM || (R.m === nM && (a.y > y || a.m !== nM))) ? y1 : y;
-      const plan = [[y, s0], ...(next ? [[y1, 1]] : [])].map(([Yr, from]) => ({Yr, from,
-        put: !rep ? [] : R.t === 'y' ? (Yr >= firstY ? rrMonths(R, Yr, from) : []) : Yr < a.y ? [] : rrMonths(R, Yr, Yr === a.y ? Math.max(from, a.m) : from)}));
-      if (rep && !plan.some(p => p.put.length)) return toast(R.t === 'u' && (R.y < a.y || (R.y === a.y && R.m < a.m)) ? '끝나는 달이 시작 달보다 앞이에요'
-        : R.t === 'y' ? `올해 ${R.m}월은 지났어요. 내년 시트가 생기면 내년 ${R.m}월에서 추가해 주세요` : '이번 달 날짜가 지나서 올해는 넣을 달이 없어요');
-      for (const {Yr, from, put} of plan){ const YY = S.years[Yr], ny = Yr === y1 ? {ny: 1} : {};
-        if (rep && put.length && Yr === y1 && !ny12.some(mm => findBudget(YY, mm, rep.kind, rep.name, 0))) ops.push({t: 'addB', y: Yr, kind: rep.kind, name: rep.name, months: ny12, ny: 1});
-        if (rep && st.newSub && rep.sub === st.newSub) for (const mm of put){ const it = findBudget(YY, mm, rep.kind, rep.name, 0);
-          if (it && !(it.subs || []).includes(rep.sub)) ops.push({t: 'cat', y: Yr, m: mm, kind: rep.kind, name: rep.name, subs: [...(it.subs || []), rep.sub], bud: it.bud ?? null, ...ny}); }
-        for (let mm = from; mm <= 12; mm++){ const L0 = YY.reps?.[mm] || [], L = L0.filter(r => repId(r) !== oid && (!rep || repId(r) !== repId(rep)));
-          const L2 = put.includes(mm) ? [...L, rep] : L;
-          if (L2.length !== L0.length || put.includes(mm)) ops.push({t: 'reps', y: Yr, m: mm, reps: L2, ny: 1}); }   // 다음 해도 여기서 직접 맞춰요(12월 기준 따라가기 안 씀)
-        // 고치거나 그만두면: 미리 넣어 둔 앞날짜 거래(오늘 이후)는 지우고, 고친 내용으로 다시 넣어요. 지난 거래·건너뛴 달은 그대로
-        if (oid) for (let mm = from; mm <= 12; mm++) for (const t of YY.tx?.[mm] || [])
-          if (t.id === oid && !t.skip && new Date(Yr, mm - 1, t.d) > now) ops.push({t: 'tx', y: Yr, m: mm, act: 'del', tx: {id: t.id}});
-      }
-      // 규칙 적어 두기 (이름이 바뀌면 옛 규칙은 지워요)
-      for (const Yr of [y, ...(next ? [y1] : [])]){ if (old && (!rep || repId(old) !== repId(rep))) setRepRule(Yr, old, null); if (rep) setRepRule(Yr, rep, R.t === 'm' ? null : R); }
-      const f0 = rep && (plan[0].put[0] ? {y, m: plan[0].put[0]} : plan[1]?.put[0] ? {y: y1, m: plan[1].put[0]} : null);
-      if (f0 && (f0.y !== y || f0.m !== s0)) toast(f0.y !== y ? `내년 ${f0.m}월부터 넣어요` : R.t === 'y' ? `${f0.m}월에 넣어요` : `이번 달 ${rep.day >= 31 ? '말일' : rep.day + '일'}은 지나서 ${f0.m}월부터 넣어요`);
-      closeEd(); commit(ops); applyReps(); };
+    const startAt = day => repStart(y, m, day);
+    const save = rep => { const ops = repApply(y, m, old, rep, rep ? st.rule : {t: 'm'}, st.newSub); if (!ops) return; closeEd(); commit(ops); applyReps(); };
     $('#edSave').onclick = () => { keep(); if (st.amt == null || Number.isNaN(st.amt) || st.amt <= 0) return toast('금액을 넣어 주세요'); if (!st.name) return toast('항목을 골라 주세요');
       save({day: st.day, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : (st.pay || ''), memo: st.memo}); };
     if (old) $('#rpDel').onclick = async () => { if (await ask('', {title: '이 반복 거래를 그만할까요?', ok: '그만하기'})) save(null); };
   };
   draw();
+}
+
+// 12/4: 가계부 날짜 아래 거래 줄 — 아이폰(웹)은 왼쪽으로 밀어 '삭제', 갤럭시는 꾹 누르면 고치기·삭제 메뉴. 누르면 고치기(그대로)
+//   반복 거래로 들어간 거래는 지우지 않고 '건너뜀'으로 남겨요(거래 화면의 '거래 삭제'와 같아요)
+function txDrop(id, y, m){ const t = (S.years[y]?.tx?.[m] || []).find(x => x.id === id); if (!t) return render();
+  commit([id.startsWith('R') ? {t: 'tx', y, m, act: 'set', tx: {...t, amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y, m, act: 'del', tx: {id}}], true);
+  toast(`${t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name)} 거래를 삭제했어요`); }
+function bindTxRows(root){
+  root.querySelectorAll('.txw').forEach(w => { const el = w.querySelector('[data-tx]'); if (!el || w.dataset.b) return; w.dataset.b = 1;
+    const a = txAt(el) || {y: S.year, m: S.month.budget}, del = () => txDrop(el.dataset.tx, a.y, a.m);
+    if (!IS_ANDROID) return swipeDel(w, del);
+    w.querySelector('.sdel').remove(); longPress(el, () => { haptic('medium');
+      const P = pickSheet({title: el.querySelector('.n')?.firstChild?.textContent || '거래', html: `<button type="button" class="pli" data-a="e"><span>고치기</span></button><button type="button" class="pli" data-a="d"><span>삭제</span></button>`});
+      P.body.querySelector('[data-a=e]').onclick = () => { P.close(); editTx(el.dataset.tx, null, a); };
+      P.body.querySelector('[data-a=d]').onclick = () => { P.close(); del(); }; }); });
 }

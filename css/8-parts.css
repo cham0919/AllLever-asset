@@ -240,3 +240,12 @@ body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
 .btn.tdanger{display:flex;width:auto;margin:22px auto 8px;height:40px;background:none;color:var(--sub);font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 #gActs[hidden]{display:none}
 .rrpick h6{margin:14px 20px 4px;font-size:13px;font-weight:600;color:var(--sub)}.rrpick .pli em{margin-left:8px;font-style:normal;font-size:13px;color:var(--sub)}
+.rpw > .row,.txw > .row{background:var(--card)}
+/* 12/4: 거래 줄·반복 거래 목록의 밀어서 삭제 — 바탕은 카드색 그대로, 빨간 글자 '삭제'만 */
+.rpw .sdel,.txw .sdel{background:var(--card);color:var(--expense);font-size:15px;font-weight:600}
+/* 민 만큼 보이게: 줄을 카드 끝(화면이 잘리는 곳)까지 늘리고 그 끝에 회색 세로선 — 금액 뒤 카드 여백만큼 띄워져요. 줄 사이 구분선은 원래 길이 그대로 */
+.txw{margin-right:-18px;border-top:0}.txw > .row{padding-right:18px}
+.rpw{margin-right:-14px;border-top:0}.rpw > .row{padding-right:14px}
+.txw::before,.rpw::before{content:"";position:absolute;top:0;left:0;z-index:2;border-top:1px solid var(--line)}.txw::before{right:18px}.rpw::before{right:14px}
+.rpw:first-of-type::before{display:none}
+.rpw.sw > .row,.txw.sw > .row{box-shadow:1px 0 0 var(--line);border-radius:0}.rpw:first-of-type{border-top:0}

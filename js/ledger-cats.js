@@ -99,7 +99,7 @@ function openItemTx(m, idx, onBack, sel){
     ${ed ? `<div class="frm">${frowIn('itMemo', '이 달 메모', it.memo || '', '입력', 80)}${frowTap('itCat', '세부분류 관리', '')}</div>` : ''}`, {tall: T.length > 6});
   if (onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = onBack; } else $('#edX').onclick = closeEd;
   $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, {...a, onBack: () => openItemTx(m, idx, onBack)}); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
-  // 12/4: 거래 줄 밀어서(갤럭시는 꾹 눌러) 삭제 — 가계부 날짜 아래 거래 줄과 같아요(반복 거래는 '건너뜀')
+  // 12/4: 거래 줄 밀어서(갤럭시는 꾹 눌러) 삭제 — 가계부 날짜 아래 거래 줄과 같아요(반복 거래도 다시 안 생겨요)
   $('#ed').querySelectorAll('.txw2').forEach(w => { const el = w.querySelector('[data-tx]'), a = txAt(el);
     rowDel(w, {title: el.querySelector('.tn b')?.textContent || '거래', hold: el, onEdit: () => el.click(), onDel: () => { txDrop(el.dataset.tx, a.y, a.m); openItemTx(m, idx, onBack); }}); });
   if ($('#mvOn')) $('#mvOn').onclick = () => openItemTx(m, idx, onBack, new Set());

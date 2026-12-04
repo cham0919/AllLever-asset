@@ -115,9 +115,10 @@ async function fixCheck(y, m, it, row){
   const later = mine.filter(t => t._dt > at).sort((a, z) => a._dt - z._dt);
   haptic('success');
   if (later.length){ const t = later[0]; S.sel = {y: ay, m: am, d: day};
-    // 같은 달이면 날짜만 바꾸고, 다른 달(기간이 두 달에 걸칠 때)이면 원래 달은 건너뜀으로 두고 오늘 달에 새로 넣어요(반복 거래가 원래 달에 다시 들어가지 않게)
+    // 같은 달이면 날짜만 바꾸고, 다른 달(기간이 두 달에 걸칠 때)이면 원래 달에서 지우고 오늘 달에 새로 넣어요(반복 거래는 '넣은 달' 표시로 원래 달에 다시 안 들어가요, 12/4)
+    if (!(t._y === ay && t._m === am)) repMarkDone(t._y, t._m, t.id);
     commit(t._y === ay && t._m === am ? [{t: 'tx', y: ay, m: am, act: 'set', tx: {...txBare(t), d: day}}]
-      : [t.id.startsWith('R') ? {t: 'tx', y: t._y, m: t._m, act: 'set', tx: {...txBare(t), amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y: t._y, m: t._m, act: 'del', tx: {id: t.id}},
+      : [{t: 'tx', y: t._y, m: t._m, act: 'del', tx: {id: t.id}},
          {t: 'tx', y: ay, m: am, act: 'set', tx: {...txBare(t), id: newTxId(), d: day, memo: t.memo === '반복' ? '' : t.memo}}]);
     return toast(`${it.name} ${R.cal ? '' : t._m + '월 '}${t.d}일 거래를 오늘로 당겼어요`); }
   const need = Math.max(0, it.bud - (row ? row.paidAmt : it.amt)); if (!need) return;

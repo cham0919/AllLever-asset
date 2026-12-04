@@ -200,7 +200,10 @@ function nyMirror1(op, A, B, y1){
       for (const m of ny12){ const L = B.reps?.[m] || [], L2 = [...L.filter(r => !gone.has(repId(r)) && !addIds.has(repId(r))), ...added.filter(r => rrMonths(repRule(y1 - 1, r), y1).includes(m)).map(r => ({...r}))];
         if (JSON.stringify(L2) !== JSON.stringify(L)) out.push({t: 'reps', y: y1, m, reps: L2});
         // 바뀌거나 그만둔 반복으로 미리 넣어 둔 앞날짜 거래는 지워요 (바뀐 내용으로 다시 들어가요)
-        for (const t of B.tx?.[m] || []) if ((gone.has(t.id) || addIds.has(t.id)) && !t.skip && new Date(y1, m - 1, t.d) > now) out.push({t: 'tx', y: y1, m, act: 'del', tx: {id: t.id}}); } } }
+        for (const t of B.tx?.[m] || []) if ((gone.has(t.id) || addIds.has(t.id)) && !t.skip && new Date(y1, m - 1, t.d) > now) out.push({t: 'tx', y: y1, m, act: 'del', tx: {id: t.id}}); }
+      // 12/4: 바뀐 반복은 앞으로 올 달의 '넣은 달' 표시를 지워 다시 넣게 해요 (meta.js ra)
+      const fut = ny12.filter(m => new Date(y1, m, 0) > now).reduce((b, m) => b | (1 << (m - 1)), 0);
+      if (typeof raSet === 'function') for (const r of added) raSet(y1, r, raGet(y1, r) & ~fut); } }
   else if (op.t === 'addA'){ if (!findAsset(B, op.big, op.mid, op.small)) out.push({t: 'addA', y: y1, big: op.big, mid: op.mid, small: op.small}); }
   else if (op.t === 'renA'){ if (findAsset(B, op.big, op.mid, op.small, 0) && !findAsset(B, op.big, op.to.mid, op.to.small)) out.push({t: 'renA', y: y1, big: op.big, mid: op.mid, small: op.small, idx: 0, to: {...op.to}}); }
   else if (op.t === 'delA'){ const a = findAsset(B, op.big, op.mid, op.small, 0); if (a && a.v.every(v => v == null || v === 0)) out.push({t: 'delA', y: y1, big: op.big, mid: op.mid, small: op.small, idx: 0}); }

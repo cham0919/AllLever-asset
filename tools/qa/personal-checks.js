@@ -182,7 +182,7 @@ const { chromium } = require('playwright');
   if (mB.sharedTouched || mB.held !== 1 || mB.failed !== 1 || mB.after || !mB.second) P('옮기기 실패 안전장치 ' + JSON.stringify(mB));
   else OK('들어갈 시트에 저장이 막히면 원래 시트에서도 안 지움 → 다시 저장되면 그때 지움');
 
-  // C) 개인 → 공유는 한 번 확인 · 반복 거래로 들어간 거래는 원래 쪽 '건너뜀'
+  // C) 개인 → 공유는 한 번 확인 · 반복 거래로 들어간 거래도 원래 쪽 줄을 지워요(넣은 달 표시)
   const mC = await ev(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms)); S.queue = []; saveQueue();
     const hb = S.yAll[2026].budget[3].find(i => isP(i.name) && i.kind === '변동비');
@@ -197,10 +197,10 @@ const { chromium } = require('playwright');
     document.querySelector('.dlg-bg .dlg-o').click(); await sleep(250);
     const q = S.queue.map(o => ({f: o.fileId.slice(0, 6), mv: !!o.mv, after: !!o.after, act: o.act, skip: !!o.tx?.skip, id: o.tx?.id}));
     const src = S.yAll[2026].tx[3].find(x => x.id === r.id);
-    S.queue = []; saveQueue(); return {dlg, q, srcSkip: !!src?.skip && isP(src.name)}; });
+    S.queue = []; saveQueue(); return {dlg, q, srcLeft: !!src && isP(src.name)}; });   // 12/4: 반복 거래도 원래 쪽 줄을 지워요('넣은 달' 표시로 다시 안 생겨요)
   const qc = mC.q || [];
-  if (mC.noR || !/공유 시트로 옮길까요/.test(mC.dlg) || qc.find(o => o.mv)?.f !== 'SHARED' || !qc.find(o => o.after && o.f === 'PERSON' && o.skip && o.id.startsWith('R')) || !mC.srcSkip) P('개인 → 공유·반복 거래 ' + JSON.stringify(mC));
-  else OK("개인 → 공유는 '공유 시트로 옮길까요?' 확인 · 반복 거래로 들어간 건은 원래 쪽에 '건너뜀'으로 남아요");
+  if (mC.noR || !/공유 시트로 옮길까요/.test(mC.dlg) || qc.find(o => o.mv)?.f !== 'SHARED' || !qc.find(o => o.after && o.f === 'PERSON' && o.act === 'del' && o.id.startsWith('R')) || mC.srcLeft) P('개인 → 공유·반복 거래 ' + JSON.stringify(mC));
+  else OK("개인 → 공유는 '공유 시트로 옮길까요?' 확인 · 반복 거래로 들어간 건도 원래 쪽 줄을 지워요(다시 안 생겨요)");
 
   // D) 여러 건: 항목별 거래 목록에서 2건 골라 옮기기
   const mD = await ev(async () => {

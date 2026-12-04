@@ -27,7 +27,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   // 종 → 한 줄 목록
   await p.click('#ntcBtn'); await p.waitForTimeout(300); await shot('2-pop');
   const pop = await p.evaluate(() => ({rows: document.querySelectorAll('.npop .nrow').length, all: !!document.querySelector('.npop .all'), dots: document.querySelectorAll('.npop .nrow b i').length, img: !!document.querySelector('.npop img'), exp: document.getElementById('ntcBtn').getAttribute('aria-expanded')}));
-  if (pop.rows !== 3 || !pop.all || pop.img || pop.exp !== 'true') P('한 줄 목록 ' + JSON.stringify(pop)); else OK('종 → 최근 3개 한 줄 목록 + 전체 보기');
+  if (pop.rows !== Math.min(10, fake.items.length) || !pop.all || pop.img || pop.exp !== 'true') P('한 줄 목록 ' + JSON.stringify(pop)); else OK('종 → 최근 글 목록(10개까지, 넘치면 스크롤) + 전체 보기');
   await p.click('.ndim', {position: {x: 20, y: 700}}); await p.waitForTimeout(200); if ((await st()).pop) P('바깥을 눌러도 안 닫힘'); else OK('바깥 누르면 닫힘');
   await p.click('#ntcBtn'); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(150); if ((await st()).pop) P('Esc로 안 닫힘');
   // 한 줄 목록 → 상세 → 뒤로 = 원래 화면(가계부)

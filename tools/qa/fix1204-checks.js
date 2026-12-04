@@ -219,6 +219,22 @@ const { chromium } = require('playwright');
     return {y0, on, top, fixed, back, off: !document.documentElement.classList.contains('edlock'), warn: /이 속도면/.test(document.body.innerText)}; });
   if (!lk.on || lk.fixed !== 'fixed' || lk.top !== -lk.y0 + 'px' || lk.back !== lk.y0 || !lk.off || lk.warn) P('편집 화면 뒤 고정 ' + JSON.stringify(lk)); else OK(`편집 화면이 열린 동안 뒤 문서 고정(스크롤 ${lk.y0} → 닫으면 그대로) · 예산 '이 속도면' 경고 없음`);
 
+  // 15) 반복 거래 지우기: 앱에서 지우면 줄이 없어지고, 엑셀에서 줄을 지워도 다시 안 생겨요(넣은 달 표시) · 반복을 고치면 앞으로 달은 다시 들어가요
+  const rd = await ev(async () => { const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; for (const m in md.reps) md.reps[m] = []; for (const m in md.tx) md.tx[m] = (md.tx[m] || []).filter(t => !/^R/.test(t.id));
+    META = {}; LS.set('ymeta', {}); setYears({2026: md}, {source: 'local'}); setYear(2026); go('budget'); S.month.budget = 12; render();
+    const it = md.budget[12].find(i => i.kind === '변동비'), r = {day: 20, kind: it.kind, name: it.name, sub: '', amt: 5000, pay: '', memo: '구독료'};
+    commit(repApply(2026, 12, null, r, {t: 'm'}), true); applyReps();
+    const n = () => (S.yAll[2026].tx[12] || []).filter(t => t.id === repId(r)).length, o = {add: n(), bit: raGet(2026, r).toString(16)};
+    txDrop(repId(r), 2026, 12); o.del = n(); o.skipRow = (S.yAll[2026].tx[12] || []).some(t => t.memo === '건너뜀'); applyReps(); o.again = n();
+    // 엑셀에서 줄을 지운 것처럼: 표시를 지우고 다시 넣은 뒤, 시트에서 줄만 사라짐
+    raSet(2026, r, 0); applyReps(); o.re = n(); S.yAll[2026].tx[12] = S.yAll[2026].tx[12].filter(t => t.id !== repId(r)); saveYears(); scopeRefresh(); applyReps(); o.excel = n();
+    // 반복 금액을 고치면 12월 거래가 다시 들어가요
+    const r2 = {...r, amt: 7000}; commit(repApply(2026, 12, r, r2, {t: 'm'}), true); applyReps(); o.edit = (S.yAll[2026].tx[12] || []).filter(t => t.id === repId(r2)).map(t => t.amt).join();
+    o.pack = JSON.stringify(metaUnpack(metaPack(META[2026])).ra) === JSON.stringify(Object.fromEntries(Object.entries(META[2026].ra).filter(([, c]) => c !== '000')));
+    return o; });
+  if (rd.add !== 1 || rd.bit !== '800' || rd.del !== 0 || rd.skipRow || rd.again !== 0 || rd.re !== 1 || rd.excel !== 0 || rd.edit !== '7000' || !rd.pack) P('반복 거래 지우기 ' + JSON.stringify(rd));
+  else OK('반복 거래 지우기: 앱에서 지우면 줄 삭제(건너뜀 줄 없음)·다시 안 생김 · 엑셀에서 줄을 지워도 안 생김 · 반복을 고치면 다시 들어감 · 시트 속성 묶기/풀기 같음');
+
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

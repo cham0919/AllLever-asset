@@ -177,8 +177,8 @@ const mvOk = y => S.isGoogle && S.shareOn && ['s', 'p'].every(k => { const f = g
 function mvPair(y, m0, old, toM, tx){
   const key = 'mv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const add = {t: 'tx', y, m: toM, act: 'set', tx: {...tx, id: newTxId(), skip: false}, mv: key};
-  const del = String(old.id).startsWith('R') ? {t: 'tx', y, m: m0, act: 'set', tx: {...old, amt: 0, skip: true, memo: '건너뜀'}, after: key}
-    : {t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}, after: key};
+  if (typeof repMarkDone === 'function') repMarkDone(y, m0, old.id);   // 12/4: 반복 거래는 '넣은 달' 표시를 남기고 줄을 지워요(다시 안 생겨요)
+  const del = {t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}, after: key};
   return [add, del];
 }
 // 대상 항목에 없는 세부분류를 m월~12월에 더해요

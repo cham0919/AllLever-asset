@@ -43,10 +43,10 @@ function noticePaint(){
 const ntDate = d => d ? d.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$1. $2. $3.') : '';
 const ntFirst = x => x.body.split('\n').map(s => s.replace(/^[•·\-\s]+/, '').trim()).find(Boolean) || '';
 const ntRow = (x, r) => `<button class="nrow" data-n="${esc(x.id)}"><div><b>${r.has(x.id) ? '' : '<i aria-label="안 읽음"></i>'}${esc(x.title)}</b><span>${esc(ntFirst(x))}</span><em>${esc(ntDate(x.date))}</em></div></button>`;
-// 종: 최근 3개 한 줄 목록
+// 종: 최근 글 목록(12/4: 10개까지, 넘치면 팝업 안에서 스크롤)
 function noticePopFill(){
   const el = $('.npop'), r = ntRead();
-  el.innerHTML = `<h6>공지사항</h6>${NT.items.slice(0, 3).map(x => ntRow(x, r)).join('') || '<p class="ne">공지사항이 없어요</p>'}${NT.items.length ? '<button class="all">전체 보기</button>' : ''}`;
+  el.innerHTML = `<h6>공지사항</h6>${NT.items.slice(0, 10).map(x => ntRow(x, r)).join('') || '<p class="ne">공지사항이 없어요</p>'}${NT.items.length ? '<button class="all">전체 보기</button>' : ''}`;
   el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { noticePopClose(); noticeView(b.dataset.n, false); });
   el.querySelector('.all')?.addEventListener('click', () => { noticePopClose(); noticeAll(); });
 }

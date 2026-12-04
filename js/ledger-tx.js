@@ -131,7 +131,7 @@ function editTx(id, presetDay, at){
     if (at?.onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = at.onBack; } else $('#edX').onclick = closeEd;   // 검색·항목 거래 목록에서 열었으면 뒤로 가면 그 화면으로
     $('#edSave').onclick = () => { keep(); saveTx(); };
     if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 삭제할까요?', ok: '삭제'}))) return; closeEd();
-      commit([old.id.startsWith('R') ? {t: 'tx', y, m: m0, act: 'set', tx: {...old, amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}]); };
+      repMarkDone(y, m0, old.id); commit([{t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}]); };   // 12/4: 반복 거래도 줄을 지워요(넣은 달 표시가 있어서 다시 안 생겨요)
   };
   const saveTx = async () => {
     const YA = S.yAll[y];   // 반복 거래 목록·세부분류는 보기와 상관없이 전체에서 (보기 사본으로 쓰면 다른 쪽 반복 거래가 지워져요)
@@ -152,7 +152,7 @@ function editTx(id, presetDay, at){
       mvEnsure(y, T);   // 반대쪽에 항목이 없으면 같은 이름으로 만들어요
       ops.length = 0; ops.push(...mvSubOps(y, st.m, st.kind, st.name, [st.sub]), ...mvPair(y, m0, old, st.m, tx));
     } else {
-      if (old && st.m !== m0) ops.push({t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}});
+      if (old && st.m !== m0){ repMarkDone(y, m0, old.id); ops.push({t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}); }   // 반복 거래를 다른 달로 옮기면 원래 달에 다시 안 생기게
       ops.push({t: 'tx', y, m: st.m, act: 'set', tx});
     }
     const lb = perLabel(D0(y, st.m, st.d));   // 저장한 날짜가 들어가는 기간으로 가요
@@ -252,6 +252,8 @@ function repApply(y, m, old, rep, R, newSub){
     if (oid) for (let mm = from; mm <= 12; mm++) for (const t of YY.tx?.[mm] || [])
       if (t.id === oid && !t.skip && new Date(Yr, mm - 1, t.d) > now) ops.push({t: 'tx', y: Yr, m: mm, act: 'del', tx: {id: t.id}});
   }
+  // 새로 넣을 달은 '넣은 달' 표시를 지워요 → applyReps가 그 달 거래를 (다시) 넣어요 (meta.js ra)
+  if (rep) for (const {Yr, put} of plan) if (put.length) raSet(Yr, rep, raGet(Yr, rep) & ~put.reduce((b, mm) => b | (1 << (mm - 1)), 0));
   // 규칙 적어 두기 (이름이 바뀌면 옛 규칙은 지워요)
   for (const Yr of [y, ...(next ? [y1] : [])]){ if (old && (!rep || repId(old) !== repId(rep))) setRepRule(Yr, old, null); if (rep) setRepRule(Yr, rep, R.t === 'm' ? null : R); }
   if (!rep && old) setRepRule(y, old, {t: 'u', y, m: s0});   // 그만두기: '이번 달까지'로 적어 둬요 → 목록에서 빠지고, 다음 해 시트를 만들 때도 안 옮겨요
@@ -298,9 +300,11 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
 }
 
 // 12/4: 가계부 날짜 아래 거래 줄 — 아이폰(웹)은 왼쪽으로 밀어 '삭제', 갤럭시는 꾹 누르면 고치기·삭제 메뉴. 누르면 고치기(그대로)
-//   반복 거래로 들어간 거래는 지우지 않고 '건너뜀'으로 남겨요(거래 화면의 '거래 삭제'와 같아요)
+//   반복 거래로 들어간 거래도 줄을 지우고 '넣은 달' 표시만 남겨요(다시 안 생겨요, 거래 화면의 '삭제'와 같아요)
+// 반복 거래로 들어간 거래를 지우면: 그 달을 '넣은 달'로 표시해 두고 줄을 지워요 → 앱·엑셀 어디서 봐도 지워져 있고 다시 생기지 않아요 (12/4)
+function repMarkDone(y, m, id){ if (!String(id).startsWith('R')) return; const r = (S.yAll?.[y]?.reps?.[m] || []).find(x => repId(x) === id); if (r) raSet(y, r, raGet(y, r) | (1 << (m - 1))); }
 function txDrop(id, y, m){ const t = (S.years[y]?.tx?.[m] || []).find(x => x.id === id); if (!t) return render();
-  commit([id.startsWith('R') ? {t: 'tx', y, m, act: 'set', tx: {...t, amt: 0, skip: true, memo: '건너뜀'}} : {t: 'tx', y, m, act: 'del', tx: {id}}], true);
+  repMarkDone(y, m, id); commit([{t: 'tx', y, m, act: 'del', tx: {id}}], true);
   toast(`${t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name)} 거래를 삭제했어요`); }
 function bindTxRows(root){
   root.querySelectorAll('.txw').forEach(w => { const el = w.querySelector('[data-tx]'); if (!el || w.dataset.b) return; w.dataset.b = 1;

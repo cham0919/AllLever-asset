@@ -28,23 +28,30 @@ S.payOff = []; LS.del('payOff');   // 결제수단 끄기 설정은 없앴어요
 const groupKey = t => t.sub || t.name;
 const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
 
-// 반복 거래: 등록된 달이면 앞으로 올 날짜까지 미리 거래 내역에 넣어요 (같은 반복은 ID로 한 번만, 지운 달은 건너뜀 표시로 다시 안 넣음)
+// 반복 거래: 등록된 달이면 앞으로 올 날짜까지 미리 거래 내역에 넣어요 (같은 반복은 ID로 한 번만, 넣은 달은 시트 속성에 표시해서 지운 달엔 다시 안 넣음)
 // 미리 넣은 앞날짜 거래는 예산의 '쓴 돈'·고정비 '냈어요'에는 그날이 되어야 들어가요(budState의 toDate)
+// 반복 거래 자동 입력. 12/4: 넣은 달을 시트 속성에 적어 둬요(meta.js ra) — 넣은 뒤 그 달 거래를 지우면(앱이든 엑셀이든) 다시 넣지 않아요.
+//   예전에 넣은 거래(표시 전)는 지금 시트에 있으면 '넣은 달'로 표시만 해요. 반복을 새로 만들거나 고치면 그 달들 표시를 지워 다시 넣어요(ledger-tx.js repApply)
 function applyReps(){
-  const ops = [];
+  if (S.isGoogle && !metaReady && navigator.onLine) return;   // 시트 속성(넣은 달)을 읽은 뒤에 (meta.js metaLoad가 끝나면 다시 불러요)
+  const ops = [], touched = new Set();
   for (const y of yearsList()){
     const Y = S.yAll[y]; if (!Y?.txMode || !canEdit(y)) continue;   // 개인 시트 반복 거래도 (보기와 관계없이)
     for (let m = 1; m <= 12; m++){
       for (const r of Y.reps?.[m] || []){
         if (r.amt == null) continue;
-        const id = repId(r), d = Math.min(r.day, daysIn(y, m)); if ((Y.tx?.[m] || []).some(t => t.id === id)) continue;
-        // 같은 반복이 다른 ID(예전 이름 기준)로 이미 들어가 있으면 다시 넣지 않아요 (그날·구분·항목·금액이 같고 ID가 R로 시작)
-        if ((Y.tx?.[m] || []).some(t => /^R/.test(t.id) && t.d === d && t.kind === r.kind && t.name === r.name && (t.sub || '') === (r.sub || '') && t.amt === r.amt)) continue;
+        const id = repId(r), d = Math.min(r.day, daysIn(y, m)), bit = 1 << (m - 1), done = raGet(y, r) & bit;
+        // 같은 반복이 이미 있으면(ID가 같거나, 예전 이름 기준 ID로 그날·구분·항목·금액이 같으면) 넣은 달로 표시만
+        const has = (Y.tx?.[m] || []).some(t => t.id === id) || (Y.tx?.[m] || []).some(t => /^R/.test(t.id) && t.d === d && t.kind === r.kind && t.name === r.name && (t.sub || '') === (r.sub || '') && t.amt === r.amt);
+        if (has){ if (!done){ raSet(y, r, raGet(y, r) | bit, false); touched.add(y); } continue; }
+        if (done) continue;   // 넣었다가 지운 달
         if (!(Y.budget[m] || []).some(i => i.kind === r.kind && i.name === r.name)) continue;
         ops.push({t: 'tx', y, m, act: 'set', tx: {id, d, kind: r.kind, name: r.name, sub: r.sub, amt: r.amt, pay: r.pay, memo: r.memo || '반복', skip: false}});
+        raSet(y, r, raGet(y, r) | bit, false); touched.add(y);
       }
     }
   }
+  touched.forEach(y => metaSave(y));
   if (ops.length){ commit(ops, true); toast(`반복 거래 ${ops.length}건을 넣었어요`); }
 }
 

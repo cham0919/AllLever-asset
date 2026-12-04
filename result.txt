@@ -1,0 +1,5 @@
+version 1.0.64 build 201 · Xcode 27.1 · iOS SDK 27.1
+entitlements: applinks added
+entitlements: widget app group added
+uploaded OK
+entitlements: applinks NOT in archive

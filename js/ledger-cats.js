@@ -18,7 +18,7 @@ function openCats(kind, onBack){
     openEd(`<h4>분류 관리 <button class="ex" id="edX">닫기</button></h4>
       <div class="frm cat2"><div class="pk2"><div class="pk2-l"><button type="button" class="add" id="ciAdd">+ 항목</button>${L.map(i => `<button type="button" data-ci="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${nm(i.name)}<small>${i.kind}</small></button>`).join('')}</div>
         <div class="pk2-r">${it ? `<div class="pr-h"><b>${nm(it.name)}</b><button type="button" id="ciRen">이름 바꾸기</button></div>
-          ${subs.map((s, j) => { const a = amtOf(it, s); return `<button type="button" data-sj="${j}"><span>${esc(s)}</span><span class="num">${a ? shortWon(a) : '-'}</span></button>`; }).join('')}
+          ${subs.map((s, j) => { const a = amtOf(it, s); return `<div class="swrap subw">${SDEL}<button type="button" data-sj="${j}"><span>${esc(s)}</span><span class="num">${a ? shortWon(a) : '-'}</span></button></div>`; }).join('')}
           <button type="button" class="add" id="csAdd">+ 세부분류</button><button type="button" class="dl" id="ciDel">항목 삭제</button>` : '<div class="em">항목이 없어요</div>'}</div></div></div>`, {tall: true});
     { const pl = $('#ed .pk2-l'); if (pl){ pl.scrollTop = lsc; pl.querySelector('.on')?.scrollIntoView({block: 'nearest'}); } }   // 고른 항목(새로 만든 항목 포함)이 보이게
     if (onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = onBack; } else $('#edX').onclick = closeEd;
@@ -50,6 +50,9 @@ function openCats(kind, onBack){
       saveSubs(subs.map(x => x === s ? r : x), extra);
       toast(n ? `세부분류 이름과 거래 ${n}건을 바꿨어요` : '세부분류 이름을 바꿨어요');
     });
+    // 12/4: 세부분류 줄 밀어서(갤럭시는 꾹 눌러) 삭제 — 목록에서만 빼요, 지난 거래는 그대로
+    $('#ed').querySelectorAll('.subw').forEach(w => { const b = w.querySelector('[data-sj]'), s = subs[+b.dataset.sj];
+      rowDel(w, {onDel: () => { saveSubs(subs.filter(x => x !== s)); toast(`${s} 세부분류를 뺐어요`); }, onEdit: () => b.click(), title: s, hold: b}); });
     $('#ciRen').onclick = async () => {
       const n = catTxCount(Y, it);
       const to = await popForm({title: '이름 바꾸기', ok: '저장', body: pfLab('위치') + fixBox(it.kind) + pfLab('항목명') + pfName('irName', it.name) + (n ? pfNote(`기존 거래 ${n}건도 함께 바뀌어요.`) : ''),
@@ -92,10 +95,13 @@ function openItemTx(m, idx, onBack, sel){
       ${it.bud ? `<div class="btrack" style="margin:10px 0 4px"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i></div>` : ''}
       ${so.length > 1 ? `<div class="sbar2 num">${so.map(([k, v], i) => `<div><span>${esc(k)}</span><i style="width:${v / mx * 100}%${i ? ';opacity:.45' : ''}"></i><b>${money(v)}</b></div>`).join('')}</div>` : ''}</section>
     <section class="card" style="padding-top:12px"><div class="mhead"><b>${m}월 거래</b><span class="num">${T.length}건 · ${money(tot)}${canMv ? '<button type="button" class="mvon" id="mvOn">옮기기</button>' : ''}</span></div>
-      ${T.map(t => txRow2(t, t._y, t._m, `data-tx="${esc(t.id)}"${txAttr(t)}`)).join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</section>
+      ${T.map(t => (ed && canEdit(t._y) ? `<div class="swrap txw2">${SDEL}` : '<div>') + txRow2(t, t._y, t._m, `data-tx="${esc(t.id)}"${txAttr(t)}`) + '</div>').join('') || '<p class="note" style="margin:0">이 달 거래가 없어요</p>'}</section>
     ${ed ? `<div class="frm">${frowIn('itMemo', '이 달 메모', it.memo || '', '입력', 80)}${frowTap('itCat', '세부분류 관리', '')}</div>` : ''}`, {tall: T.length > 6});
   if (onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = onBack; } else $('#edX').onclick = closeEd;
   $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, {...a, onBack: () => openItemTx(m, idx, onBack)}); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
+  // 12/4: 거래 줄 밀어서(갤럭시는 꾹 눌러) 삭제 — 가계부 날짜 아래 거래 줄과 같아요(반복 거래는 '건너뜀')
+  $('#ed').querySelectorAll('.txw2').forEach(w => { const el = w.querySelector('[data-tx]'), a = txAt(el);
+    rowDel(w, {title: el.querySelector('.tn b')?.textContent || '거래', hold: el, onEdit: () => el.click(), onDel: () => { txDrop(el.dataset.tx, a.y, a.m); openItemTx(m, idx, onBack); }}); });
   if ($('#mvOn')) $('#mvOn').onclick = () => openItemTx(m, idx, onBack, new Set());
   if (ed){ $('#itCat').onclick = () => { catSel = {kind: it.kind, name: it.name}; openCats(null, () => openItemTx(m, idx, onBack)); };
     $('#itMemo').onchange = () => { const v = $('#itMemo').value.trim(); if (v !== str(it.memo)){ commit([{t: 'b', y, m, kind: it.kind, name: it.name, idx: occ(Y.budget[m], it, bKey), f: 'memo', v, o: str(it.memo)}]); toast('메모를 저장했어요'); } }; }

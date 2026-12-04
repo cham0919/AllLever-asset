@@ -200,8 +200,8 @@ function editAssetMonth(m, bigSel){
       <input inputmode="numeric" autocomplete="off" placeholder="${last != null ? fmtWon(last) : ''}" value="${v != null ? fmtWon(v) : ''}" aria-label="${esc(a.small)} 원금"></label>`; };
   const its = list.filter(a => a.big === big && (!isHidA(y, a) || V.get(a))), mids = [...new Set(its.map(a => a.mid))];
   const rowH = a => { const p = pv.has ? pv.val(a) : null, v = V.get(a), k = list.indexOf(a);
-    return `<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 고치기">${nm(a.small)} <i>›</i></button>${p != null && pv.has ? `<span class="fsub num">${pv.m}월 ${money(p)}</span>` : ''}</span>
-      <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"></label>${prinH(a)}`; };
+    return `<div class="swrap asw">${SDEL}<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 고치기">${nm(a.small)} <i>›</i></button>${p != null && pv.has ? `<span class="fsub num">${pv.m}월 ${money(p)}</span>` : ''}</span>
+      <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"></label></div>${prinH(a)}`; };
   const net = () => { let t = 0; for (const a of list){ const v = V.get(a) ?? 0; t += a.big === '부채' ? -v : v; } return t; };
   const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length + list.filter(a => P.get(a) !== P.o(a)).length;
   const canFill = pv.has && list.some(a => !isHidA(y, a) && V.get(a) == null && pv.val(a) != null);
@@ -223,6 +223,11 @@ function editAssetMonth(m, bigSel){
     const a = list[+r.dataset.k], inp = r.querySelector('input');
     bindWon(inp, v => { V.set(a, Number.isNaN(v) ? null : v); r.classList.toggle('edited', V.get(a) !== a.v[m - 1]); upd(); });
     r.querySelector('.an').onclick = e => { e.preventDefault(); assetItemMenu(m, big, a); };
+    // 12/4: 밀어서(갤럭시는 이름을 꾹 눌러) 삭제 — 항목 메뉴의 '항목 삭제'와 같아요(잔액이 남아 있으면 안내, 지우기 전에 확인 창)
+    rowDel(r.parentElement, {title: pOff(a.small), hold: r.querySelector('.an'), onEdit: () => assetItemMenu(m, big, a), onDel: async () => {
+      if (!assetEmpty(a, m)){ toast('잔액을 0원으로 바꾼 뒤 삭제해 주세요.'); return editAssetMonth(m, big); }
+      if (!(await ask(assetNone(a) ? '' : '지난달 잔액은 그대로 남아요.', {title: `${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return editAssetMonth(m, big);
+      assetDrop(y, m, [a]); render(); editAssetMonth(m, big); }});
   });
   $('#ed').querySelectorAll('.fr[data-pk]').forEach(r => {
     const a = list[+r.dataset.pk], inp = r.querySelector('input');

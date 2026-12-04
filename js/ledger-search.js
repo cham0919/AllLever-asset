@@ -28,8 +28,11 @@ function openSearch(init){   // init: 거래를 고치고 뒤로 왔을 때 검�
     el.innerHTML = segH('sfil', [['', '전체'], ['지출', '지출'], ['수입', '수입'], ['저축', '저축']], st.kind, 'k')
       + `<div class="ssum"><span>${hit.length ? `${hit.length}건` : '찾은 거래가 없어요'}</span>${hit.length ? `<b class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</b>` : ''}</div>
       ${groups.map(g => `<section class="card" style="padding-top:12px"><div class="mhead"><b>${multiYear ? g.y + '년 ' : ''}${g.m}월</b><span class="num">${g.L.length}건 · ${fmtWon(g.L.reduce((a, x) => a + sign(x.t), 0))}원</span></div>
-        ${g.L.map(x => txRow2(x.t, x.y, x.m, `data-sy="${x.y}" data-sm="${x.m}" data-sid="${esc(x.t.id)}" data-sd="${x.t.d}"`)).join('')}</section>`).join('')}`;
+        ${g.L.map(x => (canEdit(x.y) ? `<div class="swrap txw2">${SDEL}` : '<div>') + txRow2(x.t, x.y, x.m, `data-sy="${x.y}" data-sm="${x.m}" data-sid="${esc(x.t.id)}" data-sd="${x.t.d}"`) + '</div>').join('')}</section>`).join('')}`;
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; draw(); });
+    // 12/4: 검색 결과 거래도 밀어서(갤럭시는 꾹 눌러) 삭제
+    el.querySelectorAll('.txw2').forEach(w => { const r = w.querySelector('[data-sid]');
+      rowDel(w, {title: r.querySelector('.tn b')?.textContent || '거래', hold: r, onEdit: () => r.click(), onDel: () => { txDrop(r.dataset.sid, +r.dataset.sy, +r.dataset.sm); draw(); }}); });
     el.querySelectorAll('[data-sid]').forEach(r => r.onclick = () => {   // 그 날짜의 달력으로 가서, 고칠 수 있으면 거래 수정 화면
       const y = +r.dataset.sy, m = +r.dataset.sm, d = +r.dataset.sd, lb = perLabel(D0(y, m, d));
       setYear(lb.y); S.month.budget = lb.m; S.sel = {y, m, d}; S.bview = 'cal'; LS.set('bview', 'cal'); render();

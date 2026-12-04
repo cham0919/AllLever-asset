@@ -241,11 +241,15 @@ body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
 #gActs[hidden]{display:none}
 .rrpick h6{margin:14px 20px 4px;font-size:13px;font-weight:600;color:var(--sub)}.rrpick .pli em{margin-left:8px;font-style:normal;font-size:13px;color:var(--sub)}
 .rpw > .row,.txw > .row{background:var(--card)}
-/* 12/4: 거래 줄·반복 거래 목록의 밀어서 삭제 — 바탕은 카드색 그대로, 빨간 글자 '삭제'만 */
-.rpw .sdel,.txw .sdel{background:var(--card);color:var(--expense);font-size:15px;font-weight:600}
-/* 민 만큼 보이게: 줄을 카드 끝(화면이 잘리는 곳)까지 늘리고 그 끝에 회색 세로선 — 금액 뒤 카드 여백만큼 띄워져요. 줄 사이 구분선은 원래 길이 그대로 */
-.txw{margin-right:-18px;border-top:0}.txw > .row{padding-right:18px}
+/* 12/4: 밀어서 삭제(모든 목록 공통) — 바탕은 카드색 그대로, 빨간 글자 '삭제'만. 민 만큼 보이게 줄 오른쪽 끝에 회색 세로선 */
+.swrap .sdel{background:var(--card);color:var(--expense);font-size:15px;font-weight:600}
+.swrap > :not(.sdel){background:var(--card)}
+.swrap.sw > :not(.sdel){box-shadow:1px 0 0 var(--line);border-radius:0}
+/* 카드 안 목록은 줄을 카드 끝(화면이 잘리는 곳)까지 늘려서 세로선이 금액 뒤 카드 여백만큼 띄워져요. 줄 사이 구분선은 원래 길이 그대로 */
+.card .swrap,.txw{margin-right:-18px;border-top:0}.card .swrap > :not(.sdel),.txw > .row{padding-right:18px}
 .rpw{margin-right:-14px;border-top:0}.rpw > .row{padding-right:14px}
-.txw::before,.rpw::before{content:"";position:absolute;top:0;left:0;z-index:2;border-top:1px solid var(--line)}.txw::before{right:18px}.rpw::before{right:14px}
+.card .swrap::before,.txw::before,.rpw::before{content:"";position:absolute;top:0;left:0;right:18px;z-index:2;border-top:1px solid var(--line)}.rpw::before{right:14px}.rpw:first-of-type{border-top:0}
+/* 12/4: 입력칸이 있는 팝업은 처음부터 화면 위쪽에 — 아이폰은 키보드가 다 올라온 뒤(약 0.5초) 화면 높이가 줄어서,
+   가운데 정렬이면 그때 팝업이 한 번 더 튀어 올라갔어요. 위쪽에 고정하면 화면 높이가 바뀌어도 그 자리 그대로예요 */
+.dlg-bg:has(.dlg input:not([type=checkbox]):not([type=radio]):not([type=hidden]), .dlg textarea){place-items:start center;padding-top:calc(env(safe-area-inset-top, 0px) + 96px)}
 .rpw:first-of-type::before{display:none}
-.rpw.sw > .row,.txw.sw > .row{box-shadow:1px 0 0 var(--line);border-radius:0}.rpw:first-of-type{border-top:0}

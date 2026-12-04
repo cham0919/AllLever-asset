@@ -311,3 +311,16 @@ function bindTxRows(root){
       P.body.querySelector('[data-a=e]').onclick = () => { P.close(); editTx(el.dataset.tx, null, a); };
       P.body.querySelector('[data-a=d]').onclick = () => { P.close(); del(); }; }); });
 }
+
+// 12/4: 줄 지우기 — 아이폰(웹)은 왼쪽으로 밀어 '삭제', 갤럭시는 꾹 누르면 메뉴(고치기·삭제). wrap = .swrap(안에 .sdel + 줄)
+//   onEdit가 없으면 갤럭시 메뉴엔 '삭제'만. confirm이 있으면 지우기 전에 확인 창(자산처럼 되돌리기 어려운 것)
+const SDEL = '<button type="button" class="sdel" aria-label="삭제">삭제</button>';
+function rowDel(wrap, {onDel, onEdit, title, confirm, hold}){
+  const go = async () => { if (confirm && !(await ask('', {title: confirm, ok: '삭제'}))){ wrap.classList.remove('gone'); const r = wrap.querySelector('.sdel')?.nextElementSibling; if (r){ r.style.transform = ''; wrap.classList.remove('sw'); } return; } onDel(); };
+  if (!IS_ANDROID) return swipeDel(wrap, go);
+  wrap.querySelector('.sdel')?.remove();
+  longPress(hold || wrap.firstElementChild, () => { haptic('medium');
+    const P = pickSheet({title: title || '', html: `${onEdit ? '<button type="button" class="pli" data-a="e"><span>고치기</span></button>' : ''}<button type="button" class="pli" data-a="d"><span>삭제</span></button>`});
+    if (onEdit) P.body.querySelector('[data-a=e]').onclick = () => { P.close(); onEdit(); };
+    P.body.querySelector('[data-a=d]').onclick = () => { P.close(); go(); }; });
+}

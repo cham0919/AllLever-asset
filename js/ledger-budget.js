@@ -75,12 +75,12 @@ function viewBud(){
   const L = S.model.budget[m] || [], ORD = {over: 0, warn: 1, fit: 2, ok: 3};
   const left = (i, a) => a > i.bud ? `<span class="up">${won(a - i.bud)} 넘음</span>` : `${won(i.bud - a)} 남음`;
   const varRow = x => { const i = x.it, a = x.amt, rr = a / i.bud;
-    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit" data-bi="${L.indexOf(srcOf(i))}">
+    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기">삭제</button><button class="bit" data-bi="${L.indexOf(srcOf(i))}">
       <div class="r1"><span class="nm">${nm(i.name)}</span><span class="lf num">${left(i, a)}</span></div>
       <div class="btrack sm"><i class="${bClass(rr)}" style="width:${Math.min(rr, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${bs.frac * 100}%"></b>` : ''}</div>
       <div class="bsub num"><span>${won(a)} 씀</span><span>예산 ${won(i.bud)}</span></div></button></div>`; };
   const fixRow = x => { const i = x.it, a = x.paidAmt, paid = a >= i.bud, fs = paid ? null : fixState(y, m, i);
-    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><button class="bit bfx${paid ? ' paid' : ''}" data-bi="${L.indexOf(srcOf(i))}">
+    return `<div class="swrap"><button class="sdel" aria-label="${esc(i.name)} 예산 빼기">삭제</button><button class="bit bfx${paid ? ' paid' : ''}" data-bi="${L.indexOf(srcOf(i))}">
       <span class="ck" data-ck="1" role="checkbox" aria-checked="${paid}" aria-label="${esc(i.name)} ${paid ? '냈어요' : '아직 안 냈어요'}">${paid ? '✓' : ''}</span><span class="nm">${esc(i.name)}${paid ? '' : `<small>${fs.plan ? `${fs.plan.m}월 ${fs.plan.d}일 ${won(fs.plan.amt)} 예정` : fs.skip ? '이번 달 건너뜀' : a ? `${won(a)} 냈어요` : '아직 안 냈어요'}</small>`}</span>
       <span class="am num">${a > i.bud ? `<span class="up">${won(a - i.bud)} 넘음</span>` : won(i.bud)}</span></button></div>`; };
   const V = bs.rows.filter(x => x.it.kind === '변동비').sort((a, z) => ORD[a.st] - ORD[z.st] || z.amt / z.it.bud - a.amt / a.it.bud);
@@ -93,7 +93,7 @@ function viewBud(){
   $('#view').querySelectorAll('.swrap').forEach(w => { const el = w.querySelector('[data-bi]'), it = (S.model.budget[m] || [])[+el.dataset.bi];
     el.onclick = e => { if (e.target.closest('[data-ck]')) return fixCheck(y, m, it, bs.rows.find(x => srcOf(x.it) === it));   // 고정비 동그라미: 냈어요 체크
       ed ? openBudItem(m, +el.dataset.bi) : openItemTx(m, +el.dataset.bi); };
-    if (ed) swipeDel(w, () => budDrop(y, m, it)); else w.querySelector('.sdel').remove(); });
+    if (ed) rowDel(w, {onDel: () => budDrop(y, m, it), onEdit: () => openBudItem(m, +el.dataset.bi), title: pOff(it.name), hold: el}); else w.querySelector('.sdel').remove(); });
 }
 // 고정비 '냈어요' 체크: 동그라미를 누르면 (y, m = 기간 이름)
 //  - 안 냈을 때: 이 기간에 미리 넣어 둔 앞날짜 거래(반복)가 있으면 오늘 날짜로 당기고, 없으면 남은 금액을 오늘(지난 기간은 마지막 날) 거래로 넣어요
@@ -270,7 +270,7 @@ function openBudEdit(){
       ${['고정비', '변동비'].map(k => { const L = items.filter(i => i.kind === k && ed[items.indexOf(i)].on); if (!L.length) return '';
         const sum = L.reduce((a, i) => { const e = ed[items.indexOf(i)]; return a + (e.v > 0 ? e.v : 0); }, 0);
         return `<div class="fgrp"><span>${k}</span><span class="num" data-gs="${k}">${won(sum)}</span></div><div class="frm">` + L.map(i => { const x = items.indexOf(i), e = ed[x], R = ref[x], h = [R.last != null ? `지난달 ${shortAmt(R.last)}` : '', R.avgN >= 2 ? `평균 ${shortAmt(R.avg)}` : ''].filter(Boolean).join(' · ');
-          return `<div class="swrap ber-w fwrap"><button class="sdel" aria-label="${esc(i.name)} 빼기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button><label class="fr famt bre"><span class="fl"><b>${nm(i.name)}</b>${h ? `<span class="fsub">${esc(h)}</span>` : ''}</span><input class="bin${e.rep ? ' rep' : ''}" data-x="${x}" inputmode="numeric" placeholder="금액" value="${e.v ? fmtWon(e.v) : ''}"></label></div>`; }).join('') + '</div>'; }).join('')}
+          return `<div class="swrap ber-w fwrap"><button class="sdel" aria-label="${esc(i.name)} 빼기">삭제</button><label class="fr famt bre"><span class="fl"><b>${nm(i.name)}</b>${h ? `<span class="fsub">${esc(h)}</span>` : ''}</span><input class="bin${e.rep ? ' rep' : ''}" data-x="${x}" inputmode="numeric" placeholder="금액" value="${e.v ? fmtWon(e.v) : ''}"></label></div>`; }).join('') + '</div>'; }).join('')}
       ${off.length ? '<button type="button" class="addrow2" id="bdAdd">+ 예산 추가</button>' : ''}
       <div class="ebar"><div class="t" id="bdSum"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true, dirty: () => JSON.stringify(ed.map(e => [e.on, e.v])) !== snap});
     $('#ed').scrollTop = sc;

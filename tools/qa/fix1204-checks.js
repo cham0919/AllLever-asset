@@ -17,20 +17,25 @@ const { chromium } = require('playwright');
     await T('touchStart', x0); for (let i = 1; i <= 8; i++) await T('touchMove', x0 + (x1 - x0) * i / 8); await T('touchEnd'); await p.waitForTimeout(450); };
   const st = () => ev(() => `${S.tab}:${S.tab === 'budget' ? S.month.budget : S.tab === 'asset' ? S.month.asset : S.spage}`);
 
-  // 1) 밀어서 탭 이동
+  // 1) 밀어서 옆 화면: 홈 → 가계부(달력 → 예산 → 레포트) → 자산 → 목표 → 설정 · 가계부 달력 칸 위에서는 달 이동
+  const pg = () => ev(() => `${S.tab === 'budget' ? 'budget:' + effView() : S.tab}${S.tab === 'budget' ? '@' + S.month.budget : S.tab === 'settings' ? ':' + S.spage : ''}`);
+  const calY = () => ev(() => { const c = document.querySelector('.calcard'); if (!c) return null; const r = c.getBoundingClientRect(); return Math.round(r.y + r.height / 2); });
+  const outY = () => ev(() => { const c = document.querySelector('.bseg'); const r = c.getBoundingClientRect(); return Math.round(r.y + r.height / 2); });
   const o = [];
-  await swipe(300, 80); o.push(await st());                                   // 홈 → 가계부
-  const m0 = await st(); await swipe(80, 300); o.push(await st());            // 가계부: 이전 달로(탭 그대로)
-  await ev(() => go('analysis')); await swipe(80, 300); o.push(await st());   // 목표 → 자산
-  await ev(() => go('analysis')); await swipe(300, 80); o.push(await st());   // 목표 → 설정
-  await swipe(300, 80); o.push(await st());                                   // 설정(마지막): 그대로
-  await ev(() => { sPage('google'); }); await swipe(80, 300); o.push(await st());   // 설정 안쪽: 그대로
-  await ev(() => go('home')); await swipe(380, 150); o.push(await st());     // 가장자리에서 시작: 그대로
-  await swipe(150, 330); o.push(await st());                                  // 홈에서 오른쪽(첫 탭): 그대로
-  const want = ['budget', 'budget', 'asset', 'settings:main', 'settings:main', 'settings:google', 'home:main', 'home:main'];
-  const got = o.map((s, i) => i === 1 ? (s.startsWith('budget:') && s !== m0 ? 'budget' : s) : i === 0 ? s.split(':')[0] : i === 2 ? s.split(':')[0] : s);
-  if (got.join() !== want.join()) P('밀어서 탭 이동 ' + o.join(' → ') + ' (처음 가계부 ' + m0 + ')'); else OK('홈·목표·설정에서 밀면 옆 탭 · 가계부는 달 이동 그대로 · 설정 안쪽·가장자리·끝 탭은 그대로');
-
+  await ev(() => { S.bview = 'cal'; go('home'); }); await p.waitForTimeout(200);
+  await swipe(300, 80); o.push(await pg());                                            // 홈 → 가계부 달력
+  const cy = await calY(); await swipe(80, 300, cy); o.push(await pg());                // 달력 칸 위: 이전 달(화면 그대로)
+  const by = await outY(); await swipe(300, 80, by); o.push(await pg());                // 달력 밖: → 예산
+  await swipe(300, 80, by); o.push(await pg());                                         // 예산 → 레포트
+  await swipe(300, 80, by); o.push(await pg());                                         // 레포트 → 자산
+  await swipe(300, 80); o.push(await pg());                                             // 자산 → 목표(달 이동 아님)
+  await swipe(300, 80); o.push(await pg());                                             // 목표 → 설정
+  await swipe(300, 80); o.push(await pg());                                             // 설정(마지막): 그대로
+  await ev(() => { sPage('google'); }); await swipe(80, 300); o.push(await pg());       // 설정 안쪽: 그대로
+  await ev(() => go('home')); await swipe(380, 150); o.push(await pg());               // 가장자리에서 시작: 그대로
+  await swipe(150, 330); o.push(await pg());                                            // 홈에서 오른쪽(처음): 그대로
+  const want = ['budget:cal@12', 'budget:cal@11', 'budget:bud@11', 'budget:rep@11', 'asset', 'analysis', 'settings:main', 'settings:main', 'settings:google', 'home', 'home'];
+  if (o.join() !== want.join()) P('밀어서 옆 화면 ' + o.join(' → ')); else OK('밀어서 옆 화면: 홈→가계부 달력→예산→레포트→자산→목표→설정 · 달력 칸 위는 달 이동 · 설정 안쪽·가장자리·끝은 그대로');
 
   // 2) 반복 거래 규칙: 11/1에 11월을 보며 추가(날짜 1일) (2026·2027 시트 둘 다 있음)
   await p.clock.setFixedTime(new Date('2026-11-01T09:00:00+09:00'));
@@ -191,6 +196,28 @@ const { chromium } = require('playwright');
     const has = (y, m) => (S.years[y].reps[m] || []).some(x => x.memo === '구독'), tx = (y, m) => (S.years[y].tx[m] || []).some(t => t.id === repId(r) && !t.skip);
     return {dec: has(2026, 12), decTx: tx(2026, 12), jan: has(2027, 1), janTx: tx(2027, 1), rule: rrEnc(repRule(2026, r)), list: repsAhead(2026).some(x => x.r.memo === '구독')}; });
   if (!sp.dec || !sp.decTx || sp.jan || sp.janTx || sp.rule !== 'u202612' || sp.list) P('반복 그만두기 ' + JSON.stringify(sp)); else OK('반복 그만두기: 이번 달(12월) 목록·거래는 그대로, 다음 달(2027년 1월)부터 빠짐 · 반복 거래 목록에서는 사라짐');
+
+  // 13) 자산 이어 보기: 11월까지 입력, 12월·다음 해는 비어 있음, 2027년 3월만 다르게 입력
+  const ac = await ev(async () => { const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const y27 = JSON.parse(JSON.stringify(md)); y27.year = 2027;
+    for (const a of md.assets) a.v = a.v.map((v, i) => i <= 10 ? (i + 1) * 1000 : null); for (const a of y27.assets) a.v = Array(12).fill(null); y27.assets[0].v[2] = 999999;
+    for (const a of y27.assets.slice(1)) a.v[2] = 11000;
+    setYears({2026: md, 2027: y27}, {source: 'local'}); setYear(2026); const o = {}, net = () => Chart.getChart(document.getElementById('cNet'))?.data.datasets[1].data;
+    S.month.asset = 11; go('asset'); render(); o.nov = net()?.slice(9).map(v => v == null ? '-' : v > 0 ? '+' : 0).join('');
+    S.month.asset = 12; render(); o.dec = net()?.slice(9).map(v => v == null ? '-' : '+').join(''); o.lab = document.querySelector('.hero .label')?.innerText;
+    o.same = Chart.getChart(document.getElementById('cNet')).data.datasets[1].data[11] === Chart.getChart(document.getElementById('cNet')).data.datasets[1].data[10];
+    setYear(2027); S.month.asset = 2; go('asset'); render(); const d27 = net(); o.feb = d27.slice(0, 3).map(v => v == null ? '-' : '+').join(''); o.febSame = d27[0] === d27[1];
+    S.month.asset = 3; render(); const d3 = net(); o.mar = d3[2] !== d3[1];
+    o.home = assetPoints().filter(x => x.y === 2026 && x.m === 12).length;   // 홈 '현재'는 실제 입력만
+    return o; });
+  if (ac.nov !== '++-' || ac.dec !== '+++' || !/11월 잔액 그대로/.test(ac.lab || '') || !ac.same || ac.feb !== '+++' || !ac.febSame || !ac.mar || ac.home)
+    P('자산 이어 보기 ' + JSON.stringify(ac)); else OK('자산 이어 보기: 11월을 보면 12월 비어 있음 · 12월로 가면 11월 값 그대로(표시) · 2027년 1~2월도 이어지고 3월 입력값에서 바뀜 · 홈 현재는 실제 입력만');
+
+  // 14) 편집 화면이 열린 동안 뒤 문서 고정(아이폰 흔들림) · 닫으면 스크롤 위치 그대로 · 예산 초과 경고 없음
+  const lk = await ev(async () => { const w = t => new Promise(r => setTimeout(r, t)); go('budget'); S.bview = 'cal'; render(); await w(200); window.scrollTo(0, 300); await w(100); const y0 = window.scrollY;
+    editTx(null); await w(400); const on = document.documentElement.classList.contains('edlock'), top = getComputedStyle(document.body).top, fixed = getComputedStyle(document.body).position;
+    closeEd(); await w(300); const back = window.scrollY; S.bview = 'bud'; render(); await w(100);
+    return {y0, on, top, fixed, back, off: !document.documentElement.classList.contains('edlock'), warn: /이 속도면/.test(document.body.innerText)}; });
+  if (!lk.on || lk.fixed !== 'fixed' || lk.top !== -lk.y0 + 'px' || lk.back !== lk.y0 || !lk.off || lk.warn) P('편집 화면 뒤 고정 ' + JSON.stringify(lk)); else OK(`편집 화면이 열린 동안 뒤 문서 고정(스크롤 ${lk.y0} → 닫으면 그대로) · 예산 '이 속도면' 경고 없음`);
 
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));

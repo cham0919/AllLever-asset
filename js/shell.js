@@ -143,11 +143,12 @@ function slideBack(els, n){
   setTimeout(() => { els.forEach(e => tx(e, 0)); ghostClear(); sliding = false; }, 300);
 }
 $('#prevM').onclick = () => slideTo(-1); $('#nextM').onclick = () => slideTo(1);
-// 좌우 스와이프로 월 이동
+// 좌우 스와이프로 월 이동 — 12/4: 가계부 달력(달력 칸 위)에서만. 그 밖은 옆 화면으로(아래)
+const onCal = el => S.tab === 'budget' && typeof effView === 'function' && effView() === 'cal' && !!el.closest?.('.calcard');
 (() => { let x0 = null, y0 = 0, t0 = 0, dx = 0, lock = '', els = [];
-  const on = () => S.model && (S.tab === 'budget' || S.tab === 'asset') && !$('#ed').classList.contains('on') && !sliding;
+  const on = () => S.model && S.tab === 'budget' && !$('#ed').classList.contains('on') && !sliding;
   document.addEventListener('touchstart', e => { x0 = null;
-    if (e.touches.length > 1 || !on() || e.target.closest('canvas,.sheet,select,input,textarea,.swrap,#ed')) return;
+    if (e.touches.length > 1 || !on() || !onCal(e.target) || e.target.closest('canvas,.sheet,select,input,textarea,.swrap,#ed')) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; lock = ''; }, {passive: true});
   document.addEventListener('touchmove', e => { if (x0 == null) return;
     dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
@@ -163,18 +164,20 @@ $('#prevM').onclick = () => slideTo(-1); $('#nextM').onclick = () => slideTo(1);
   };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
-// 12/4: 홈·목표·설정(첫 화면)에서는 좌우로 밀면 옆 탭으로 (가계부·자산은 위처럼 달 이동 그대로)
-//  - 화면 가장자리(뒤로 가기 밀기 자리), 가로로 넘기는 칸(차트·칩 줄), 입력칸, 편집 창·은퇴 화면·공지 창이 열려 있을 땐 안 해요
-const TAB_SWIPE = ['home', 'analysis', 'settings'];
+// 12/4: 좌우로 밀면 옆 화면으로 — 홈 → 가계부(달력 → 예산 → 레포트) → 자산 → 목표 → 설정. 가계부 달력 칸 위에서는 달 이동(위)
+//  - 화면 가장자리(뒤로 가기 밀기 자리), 밀어서 삭제 줄, 가로로 넘기는 칸(차트·칩 줄), 입력칸, 편집 창·은퇴 화면·공지 창이 열려 있을 땐 안 해요. 설정은 첫 화면에서만
 const tabOrder = () => [...document.querySelectorAll('nav.tabs button')].filter(b => !b.hidden && b.offsetParent !== null && tabOn(b.dataset.tab)).map(b => b.dataset.tab);
-const tabNext = n => { const L = tabOrder(), i = L.indexOf(S.tab); return i < 0 ? null : L[i + n] || null; };
+const pageList = () => tabOrder().flatMap(t => t === 'budget' && S.model?.txMode ? ['budget:cal', 'budget:bud', 'budget:rep'] : [t]);
+const pageNow = () => S.tab === 'budget' && S.model?.txMode ? 'budget:' + effView() : S.tab;
+const tabNext = n => { const L = pageList(), i = L.indexOf(pageNow()); return i < 0 ? null : L[i + n] || null; };
+function goPage(p){ const [t, v] = p.split(':'); if (v){ S.bview = v; LS.set('bview', v); } if (S.tab === t) render(); else go(t); }
 const hScroll = el => { for (let e = el; e && e !== document.body; e = e.parentElement){ const o = getComputedStyle(e).overflowX; if ((o === 'auto' || o === 'scroll') && e.scrollWidth > e.clientWidth + 2) return true; } return false; };
 (() => { let x0 = null, y0 = 0, t0 = 0, dx = 0, lock = '', V = null;
-  const on = () => S.model && TAB_SWIPE.includes(S.tab) && (S.tab !== 'settings' || S.spage === 'main') && !$('#ed').classList.contains('on') && !(typeof RTX === 'object' && RTX.stack.length) && !$('.npop') && !sliding;
+  const on = () => S.model && (S.tab !== 'settings' || S.spage === 'main') && !$('#ed').classList.contains('on') && !(typeof RTX === 'object' && RTX.stack.length) && !$('.npop') && !sliding;
   const pane = () => S.tab === 'settings' ? $('#sheet') : $('#view');
   document.addEventListener('touchstart', e => { x0 = null;
     const X = e.touches[0]?.clientX ?? 0;
-    if (e.touches.length > 1 || !on() || X < 28 || X > vw() - 28 || e.target.closest('canvas,select,input,textarea,.swrap,#ed,.npop') || hScroll(e.target)) return;
+    if (e.touches.length > 1 || !on() || X < 28 || X > vw() - 28 || onCal(e.target) || e.target.closest('select,input,textarea,.swrap,#ed,.npop') || hScroll(e.target)) return;   // 차트(canvas) 위에서도 옆 화면으로 (차트는 눌러 보기만 해요)
     x0 = X; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; lock = ''; V = pane(); }, {passive: true});
   document.addEventListener('touchmove', e => { if (x0 == null) return;
     dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
@@ -186,7 +189,7 @@ const hScroll = el => { for (let e = el; e && e !== document.body; e = e.parentE
   const end = () => { if (x0 == null) return; x0 = null; if (lock !== 'x') return;
     const n = dx < 0 ? 1 : -1, t = tabNext(n), v = Math.abs(dx) / Math.max(1, Date.now() - t0);
     if (t && (Math.abs(dx) > vw() * .25 || (v > .45 && Math.abs(dx) > 40))){
-      tx(V, 0); go(t); haptic?.('light');
+      tx(V, 0); goPage(t); haptic?.('light');
       const W = pane(); if (!RMOT.matches && W){ tx(W, n * vw() * .3); W.style.opacity = '.4'; void W.offsetWidth; tx(W, 0, 'transform 260ms cubic-bezier(.25,.85,.3,1), opacity 200ms'); W.style.opacity = ''; setTimeout(() => { tx(W, 0); W.style.transition = ''; }, 300); }
     } else if (V){ tx(V, 0, 'transform 220ms cubic-bezier(.25,.85,.3,1)'); setTimeout(() => tx(V, 0), 240); }
   };

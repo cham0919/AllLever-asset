@@ -106,7 +106,7 @@ function editTx(id, presetDay, at){
         ${frowIn('txMemo', '메모', st.memo)}
         ${old ? '' : frowTap('txRuleB', '반복', st.rule ? repRuleTxt(st.rule) : '<span class="ph">안 함</span>')}</div>
       <div class="fhint" id="txHint"></div>
-      ${old ? '<button class="dtxt" id="txDel">거래 삭제</button>' : ''}<button class="btn" id="edSave">저장</button>`, {dirty: dirtyTx});
+      <button class="btn" id="edSave">저장</button>${old ? '<button class="btn bdel" id="txDel">삭제</button>' : ''}`, {dirty: dirtyTx});   // 12/4: 자주 지우는 거래는 저장 아래 빨간 버튼(계정 삭제처럼 민감한 건 회색 글자 그대로)
     const inp = $('#txAmt'), hint = v => $('#txHint').textContent = v == null ? '' : isNaN(v) ? '숫자만 넣어 주세요 (예: 1.2만)' : fmtWon(v) === inp.value.replace(/\s/g, '') ? '' : '= ' + fmtWon(v) + '원';
     bindWon(inp, hint); hint(parseWon(inp.value));
     if (!old && !st.drawn) setTimeout(() => inp.focus({preventScroll: true}), 340);
@@ -278,7 +278,7 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
         ${frowTap('rpRuleB', '반복', repRuleTxt(st.rule))}
         ${frowTap('rpDayB', '날짜', repDayTxt(st.day, st.rule.t === 'y' ? st.rule : null))}<input type="hidden" id="rpDay" value="${st.day}">
         ${frowIn('rpMemo', '이름', st.memo || '', '예: 넷플릭스, 적금')}</div>
-      ${old ? '<button class="dtxt" id="rpDel">반복 그만하기</button>' : ''}<button class="btn" id="edSave">저장</button>`);
+      <button class="btn" id="edSave">저장</button>${old ? '<button class="btn bdel" id="rpDel">반복 그만하기</button>' : ''}`);
     bindWon($('#rpAmt'));
     const keep = () => { st.amtTxt = $('#rpAmt').value; st.amt = parseWon($('#rpAmt').value); st.day = Math.min(Math.max(+$('#rpDay').value || 1, 1), 31); st.memo = $('#rpMemo').value.trim(); };
     $('#rpKind').querySelectorAll('button').forEach(b => b.onclick = () => { keep(); if (st.mode === +b.dataset.v) return; st.mode = +b.dataset.v; st.name = null; if (st.mode) st.pay = ''; draw(); });

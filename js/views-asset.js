@@ -1,6 +1,7 @@
 // 화면: 자산 탭 · 중분류 상세 (views-ledger.js 다음에 읽어요)
 /* ───────── 화면: 자산 ───────── */
-function viewAsset(){
+function viewAsset(){ ACARRY = {y: S.year, m: S.month.asset}; try { return viewAsset1(); } finally { ACARRY = null; } }
+function viewAsset1(){
   const m = S.month.asset, A = analysis(m), c = A.c, p = A.p;
   if (!c.has) return emptyMonth(m, '자산');
   const edA = canEdit();
@@ -25,7 +26,7 @@ function viewAsset(){
   const gl = grow.filter(Boolean), growAvg = gl.length ? gl.reduce((t, g) => t + g.sv + g.ot, 0) / gl.length : 0;
 
   let html = `${scopeSeg()}${edA ? `<div class="ebtnrow"><button class="btn" data-act="editAsset">✎ ${m}월 말 잔액 입력</button></div>` : ''}
-  <section class="card hero"><div class="label">${m}월 말 순자산</div>
+  <section class="card hero"><div class="label">${m}월 말 순자산${c.carried ? ` <span class="muted">· ${c.carried.y !== S.year ? c.carried.y + '년 ' : ''}${c.carried.m}월 잔액 그대로</span>` : ''}</div>
     <div class="big num">${money(c.net)}</div>
     ${A.prevOk ? `<div class="sub">${m === 1 ? '지난달' : (m - 1) + '월'}보다 <span class="num ${dir(A.dNet)}">${signed(A.dNet)}</span></div>` : ''}
     <div class="heq num">총자산 <b>${money(c.total)}</b>${c.debt ? ` − 부채 <b>${money(c.debt)}</b>` : ''}</div>
@@ -124,12 +125,12 @@ function svgStack(layers, h = 170){
 const lgd2 = L => `<div class="lgd2">${L.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>`;
 function openMidDetail(big, mid){
   const m = S.month.asset, Y = S.model, its = Y.assets.filter(a => a.big === big && a.mid === mid);
-  const ms = Array.from({length: 12}, (_, i) => aMonth(i + 1));
+  ACARRY = {y: S.year, m}; const ms = Array.from({length: 12}, (_, i) => aMonth(i + 1)); ACARRY = null;   // 12/4: 보고 있는 달까지 이어 보기
   const d = ms.map(x => x.has ? its.reduce((t, a) => t + x.val(a), 0) : null);
   // 비교는 데이터가 있는 달끼리만: 빈 달을 0원으로 보면 '11월 0원 · +500만원'처럼 보여요 (12/3 폰 QA)
   const cur = d[m - 1] ?? 0, pv = m > 1 ? d[m - 2] : null, fi = d.findIndex(v => v != null), first = fi >= 0 && fi < m - 1 ? d[fi] : null;
   const ch = d.map((v, i) => i && v != null && d[i - 1] != null ? v - d[i - 1] : null);
-  const shown = its.filter(a => (a.v[m - 1] || 0) || !isHidA(S.year, a)), IC = PALETTE;
+  const shown = its.filter(a => (ms[m - 1].has ? ms[m - 1].val(a) : 0) || !isHidA(S.year, a)), IC = PALETTE;
   const sg = v => `<b class="num ${dir(v)}">${signed(v)}</b>`;
   openEd(`<h4>${esc(mid)} <button class="ex" id="edX">닫기</button></h4>
     <section class="card"><div class="lab">${m}월 말 · ${big}</div><div class="big2 num" style="margin-top:2px">${money(cur)}</div>
@@ -138,7 +139,7 @@ function openMidDetail(big, mid){
     ${ch.some(v => v) ? `<section class="card"><h3>매달 바뀐 금액</h3>${svgBars(ch)}</section>` : ''}
     ${shown.length > 1 ? `<section class="card"><h3>항목별 흐름</h3>${svgStack(shown.map((a, k) => ({c: IC[k % IC.length], d: ms.map(x => x.has ? x.val(a) : null)})))}${lgd2(shown.map((a, k) => [a.small, IC[k % IC.length]]))}</section>` : ''}
     <section class="card"><div class="mhead"><b>항목</b><span class="num">${shown.length}개</span></div>
-      ${shown.map(a => { const v = a.v[m - 1] || 0, p = m > 1 && ms[m - 2].has ? (a.v[m - 2] || 0) : null;
+      ${shown.map(a => { const v = ms[m - 1].has ? ms[m - 1].val(a) : 0, p = m > 1 && ms[m - 2].has ? ms[m - 2].val(a) : null;
         return `<div class="arow2"><span class="n">${nm(a.small)}${p != null ? `<small class="num">${m - 1}월 ${money(p)}</small>` : ''}</span><span class="v num"><b>${money(v)}</b>${p != null && v !== p ? `<small class="${dir(v - p)}">${signed(v - p)}</small>` : ''}</span></div>`; }).join('')}</section>`, {tall: true});
   $('#edX').onclick = closeEd;
 }

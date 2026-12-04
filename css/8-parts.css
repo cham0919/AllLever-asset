@@ -253,3 +253,6 @@ body :is(h1,h2,h3,h4,h5,h6,p,small,label,.q,.nm,.n){text-wrap-style:pretty}
    가운데 정렬이면 그때 팝업이 한 번 더 튀어 올라갔어요. 위쪽에 고정하면 화면 높이가 바뀌어도 그 자리 그대로예요 */
 .dlg-bg:has(.dlg input:not([type=checkbox]):not([type=radio]):not([type=hidden]), .dlg textarea){place-items:start center;padding-top:calc(env(safe-area-inset-top, 0px) + 96px)}
 .rpw:first-of-type::before{display:none}
+/* 12/4: 자주 지우는 것(거래·반복 거래)은 저장 아래 빨간 버튼. 계정 삭제·항목 삭제처럼 민감한 건 회색 글자(.dtxt) 그대로 */
+.btn.bdel{background:var(--expense);color:#fff;margin-top:8px}
+html.edlock body{position:fixed;left:0;right:0;top:var(--lockY,0)}   /* 12/4: 편집 화면이 열린 동안 뒤 문서 고정(아이폰 입력칸 누를 때 화면 흔들림) */

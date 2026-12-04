@@ -64,9 +64,8 @@ function viewBud(){
     $('#view').innerHTML = html + `<section class="card bempty"><b>${m}월 예산</b>
       ${ed ? `<button class="btn" data-act="budEdit">예산 정하기</button>` : `<p class="note">${esc(editNote(y))}</p>`}</section>`; return; }
   const rem = bs.total - bs.spent, r = bs.spent / bs.total;
-  const tops = bs.rows.filter(x => !x.fixed && x.amt > x.exp).sort((a, z) => (z.amt - z.exp) - (a.amt - a.exp)).slice(0, 2).map(x => x.it.name);
   // 월말에 넘을 것 같을 때만 경고
-  const alert = bs.canProj && bs.proj > bs.total ? `<div class="balert bad">이 속도면 월말에 <b>${won(bs.proj - bs.total)} 초과</b>해요.${tops.length ? ` ${tops.map(esc).join('·')}${josa(tops.at(-1), '을', '를')} 줄이면 맞출 수 있어요.` : ''}</div>` : '';
+  const alert = '';   // 12/4: '이 속도면 월말에 … 초과해요' 경고는 빼요(사용자 요청)
   html += `<section class="card bhero"><div class="lab">${bs.cur ? '이번 달' : `${m}월`}${bs.R.cal ? '' : `(${perShort(bs.R)})`} 예산 ${won(bs.total)} 중</div>
     <div class="big num">${rem >= 0 ? `${won(rem)} 남았어요` : `<span class="up">${won(-rem)} 넘었어요</span>`}</div>
     <div class="btrack"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${Math.min(bs.okLine / bs.total, 1) * 100}%" data-l="적정선"></b>` : ''}</div>

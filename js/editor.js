@@ -11,14 +11,20 @@ function openEd(html, opt = {}){
   el.innerHTML = `<div class="phead"><button class="pback" id="edBack"${edNoClose ? ' hidden' : ''}>‹ 뒤로</button><b id="edTitle"></b><span></span></div>` + html;
   const h = el.querySelector('h4'); if (h) $('#edTitle').textContent = (h.childNodes[0]?.textContent || '').trim();
   $('#edBack').onclick = goBack;
-  if (!was){ el.scrollTop = 0; hPush(); }
+  if (!was){ el.scrollTop = 0; hPush(); edLock(true); }
   // 밀려 들어오는 동안 입력칸에 초점을 주면 아이폰이 화면을 엉뚱하게 내려요 → 들어온 뒤, 화면을 움직이지 않고 초점만
   const f = el.querySelector('[autofocus]'); if (f) setTimeout(() => { f.focus({preventScroll: true}); el.scrollTop = 0; }, 340);
 }
 // 12/3 웹 QA: 저장을 빠르게 여러 번 누르면 닫히는 동안 눌린 저장이 또 실행돼 같은 거래가 여러 건 생겼어요 → 닫힌(닫히는) 편집 화면 안의 누르기는 무시
 $('#ed').addEventListener('click', e => { if (!$('#ed').classList.contains('on')){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+// 12/4: 편집 화면이 열린 동안 뒤 화면(문서) 스크롤을 고정해요. 아이폰은 입력칸을 누를 때마다 뒤 문서를 움직여서
+//   편집 화면 전체가 위에서 아래로 잠깐 흔들렸어요(자산 잔액 입력 등). 닫으면 원래 스크롤 위치로 돌려놔요
+let edLockY = null;
+function edLock(on){ const h = document.documentElement;
+  if (on && edLockY == null){ edLockY = window.scrollY; h.style.setProperty('--lockY', -edLockY + 'px'); h.classList.add('edlock'); }
+  else if (!on && edLockY != null){ const y = edLockY; edLockY = null; h.classList.remove('edlock'); h.style.removeProperty('--lockY'); window.scrollTo(0, y); } }
 function closeEd(){
-  $('#ed').classList.remove('on', 'swap');
+  $('#ed').classList.remove('on', 'swap'); edLock(false);
   // 입력칸에 커서가 있는 채로 닫히면 focusout이 오지 않아 탭 바·+ 버튼이 숨은 채 남았어요 (12/3 QA)
   if ($('#ed').contains(document.activeElement)) document.activeElement.blur();
   document.documentElement.classList.remove('kb');
@@ -57,7 +63,10 @@ window.addEventListener('popstate', () => { if (H.skip){ H.skip = false; return;
     move(tgt, Math.max(0, dx) + 'px'); if (e.cancelable) e.preventDefault(); }, {passive: false});
   const end = () => { if (x0 == null) return; x0 = null; const t = tgt;
     if (drag && dx > 80){
-      if (nested){ move(t, '40%', true); setTimeout(() => { reset(t); edBackAction(); }, 120); }   // 하위 화면 → 상위 편집 화면 (기록은 그대로)
+      // 저장하지 않은 입력이 있으면 밀어서 치우지 않고 제자리에서 바로 물어요(달력이 잠깐 보였다가 돌아오던 문제)
+      let dirty = false; if (t.id === 'ed' && !nested && edDirty){ try { dirty = !!edDirty(); } catch(_){} }
+      if (dirty){ move(t, '0px', true); setTimeout(() => { reset(t); goBack(); }, 180); }
+      else if (nested){ move(t, '40%', true); setTimeout(() => { reset(t); edBackAction(); }, 120); }   // 하위 화면 → 상위 편집 화면 (기록은 그대로)
       else { move(t, '100%', true); setTimeout(() => { reset(t); goBack(); }, 170); }
     } else reset(t);
     drag = false; };
@@ -174,7 +183,7 @@ function addBudgetItem(m, kind, fromCats){
 // 자산 첫 화면 '전월 불러오기': 이번 달 빈 칸을 전월 값으로 채운 입력 화면을 열어요 (저장 전 확인·수정). 숨긴 항목은 건너뛰어요
 function loadPrevAsset(m){
   const y = S.year; if (!canEdit(y)) return toast(editNote(y));
-  const pv = aMonth(m - 1); if (!pv.has) return toast(`${pv.m}월 자산 데이터가 없어요`);
+  ACARRY = {y: S.year, m}; const pv = aMonth(m - 1); ACARRY = null; if (!pv.has) return toast(`${pv.m}월 자산 데이터가 없어요`);
   // 1월: 작년 12월에 잔액이 있는데 올해 시트에 없는 항목(다음 해 시트가 생긴 뒤 만든 항목)은 먼저 올해에도 만들어요
   if (m === 1 && S.years[y - 1]){ const add = S.years[y - 1].assets.filter(a => (a.v[11] || 0) && !isHidA(y - 1, a) && !findAsset(S.years[y], a.big, a.mid, a.small));
     if (add.length) commit(add.map(a => ({t: 'addA', y, big: a.big, mid: a.mid, small: a.small, ny: 1})), true); }
@@ -188,7 +197,7 @@ const homeTag = (big, mid) => big === '부채' ? '' : (g => g ? HOME_KEYS[g] : '
 function editAssetMonth(m, bigSel){
   const y = S.year; if (!canEdit(y)) return toast(editNote(y));
   { const n = new Date(); if (y * 12 + m > n.getFullYear() * 12 + n.getMonth() + 1) return toast('아직 오지 않은 달이에요'); }   // 12/3 QA: 미래 달 잔액 입력 막기 (가계부 예산과 같게)
-  const big = bigSel || '유동자산', list = S.years[y].assets, pv = aMonth(m - 1);
+  ACARRY = {y, m}; const big = bigSel || '유동자산', list = S.years[y].assets, pv = aMonth(m - 1); ACARRY = null;   // 12/4: 지난달이 비어 있으면 그 앞 마지막 입력 값으로 비교·채우기
   const st = editAssetMonth.state && editAssetMonth.state.m === m && editAssetMonth.state.y === y ? editAssetMonth.state : (editAssetMonth.state = {y, m, val: new Map()});
   const V = {get: a => st.val.has(a) ? st.val.get(a) : a.v[m - 1], set: (a, v) => st.val.set(a, v)};   // 탭을 바꿔도 입력값 유지
   // 투자 원금(양식 2): 홈 분류 '금융투자' 항목만. 빈 달은 지난달 원금을 써요(prinAt)
@@ -197,7 +206,7 @@ function editAssetMonth(m, bigSel){
   const prinOk = assetPrinOk(y), isInv = a => a.big !== '부채' && homeGroupOf(a) === 'invest';
   const prinH = a => { if (!prinOk || !isInv(a)) return ''; const v = P.get(a), k = list.indexOf(a), last = prinAt(a, m - 1, y);
     return `<label class="fr famt bre fprin${v !== P.o(a) ? ' edited' : ''}" data-pk="${k}"><span class="fl"><span class="pn">원금</span>${last != null ? `<span class="fsub num">${m === 1 ? '작년 말' : (m - 1) + '월'} ${money(last)}</span>` : ''}</span>
-      <input inputmode="numeric" autocomplete="off" placeholder="${last != null ? fmtWon(last) : ''}" value="${v != null ? fmtWon(v) : ''}" aria-label="${esc(a.small)} 원금"></label>`; };
+      <input inputmode="numeric" autocomplete="off" placeholder="원금" value="${v != null ? fmtWon(v) : ''}" aria-label="${esc(a.small)} 원금"></label>`; };   // 12/4: 잔액 칸처럼 빈 칸엔 회색 '원금'(지난 원금은 왼쪽에 작게 보여요)
   const its = list.filter(a => a.big === big && (!isHidA(y, a) || V.get(a))), mids = [...new Set(its.map(a => a.mid))];
   const rowH = a => { const p = pv.has ? pv.val(a) : null, v = V.get(a), k = list.indexOf(a);
     return `<div class="swrap asw">${SDEL}<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 고치기">${nm(a.small)} <i>›</i></button>${p != null && pv.has ? `<span class="fsub num">${pv.m}월 ${money(p)}</span>` : ''}</span>

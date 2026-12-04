@@ -137,12 +137,24 @@ function bMonth(m, y = S.year){
   const save = sum('저축'), left = income - expense - save;   // 저축 = 가계부에 '저축'으로 입력한 금액, 남은 돈 = 수입 − 지출 − 저축
   return {m, y, items, has, income, fixed, variable, expense, save, left, saving: save, rate: income ? save/income : 0};
 }
+/* 12/4 자산 이어 보기: 잔액을 입력하지 않은 달은 그 앞에서 마지막으로 입력한 달 값을 그대로 보여줘요(작년 포함, 화면에만 · 시트엔 안 써요).
+   자산 탭에서 보고 있는 달까지만 이어요(ACARRY) — 11월을 보면 12월은 비어 있고, 12월로 가면 11월 값이 이어져 보여요.
+   그 뒤 달에 실제로 입력한 값은 지금처럼 보여요. 홈·목표의 '현재'·증가율 계산은 실제 입력한 달만 써요(ACARRY 없음) */
+let ACARRY = null;   // {y, m}: 이 달까지(포함) 이어 보기
+const aReal = (y, m) => !!S.years?.[y]?.assets?.some(a => a.v[m - 1] != null);
+function aSrc(y, m){   // (y, m) 앞에서 마지막으로 입력한 달
+  for (let k = m - 1; k >= 1; k--) if (aReal(y, k)) return {y, m: k};
+  for (const py of yearsList().filter(v => v < y).sort((a, z) => z - a)) for (let k = 12; k >= 1; k--) if (aReal(py, k)) return {y: py, m: k};
+  return null;
+}
 function aMonth(m, y = S.year){
   [m, y] = wrapYM(m, y);
   const M = S.years?.[y];
   if (!M) return {has:false, m, y};
   const idx = m-1, list = M.assets;
   const has = list.some(a => a.v[idx] != null);
+  if (!has && ACARRY && y * 12 + m <= ACARRY.y * 12 + ACARRY.m){ const s = aSrc(y, m);
+    if (s){ const r = aMonth(s.m, s.y); if (r.has) return {...r, m, y, carried: s}; } }
   // 다른 연도 파일의 같은 항목은 대분류|중분류|소분류 이름으로 맞춰 찾고,
   // 이름이 바뀌어 못 찾으면 같은 대분류·중분류 안에서 같은 순서의 항목으로 맞춘다.
   const key = a => a.big + '|' + a.mid + '|' + a.small, byKey = new Map();

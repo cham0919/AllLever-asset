@@ -162,3 +162,10 @@ select.pick{appearance:none;-webkit-appearance:none;background:var(--chip);borde
 #view .hero>.big:not(:has(em,br)),.agh2 b{white-space:nowrap;overflow:hidden}
 .agh2 b{min-width:0}
 .vghost.pghost .bseg,.vghost.pghost .rseg,.vghost.pghost .scopeseg{visibility:visible}.vghost.pghost .setpage{display:block}   /* 12/4: 옆 화면(밀어서 넘기기)은 위쪽 탭까지 그대로 */
+/* 12/4: 같은 메뉴 안 탭끼리 밀 때 — 옆 화면은 탭 막대를 숨기고(진짜 탭 막대가 그 자리에 그대로), 선택 표시는 손가락을 따라 움직여요 */
+.vghost.pghost.pin .bseg,.vghost.pghost.pin .scopeseg,.vghost.pghost.pin .rt-top{visibility:hidden}
+.bseg,.rt-top{position:relative}
+.segpill{position:absolute;left:0;border-radius:9px;background:var(--seg-on);box-shadow:var(--shadow);pointer-events:none;z-index:0}
+.segdrag button{position:relative;z-index:1}
+.segdrag button.on{background:transparent;box-shadow:none}
+.segdrag button.on:not(.segnear){color:var(--sub)}.segdrag button.segnear{color:var(--seg-ink)}

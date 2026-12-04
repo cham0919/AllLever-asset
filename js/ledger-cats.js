@@ -37,7 +37,7 @@ function openCats(kind, onBack){
         body: pfLab('위치') + fixBox(`${it.kind} › ${it.name}`) + pfLab('세부분류명') + pfName('sbName', s) + (n ? pfNote(`기존 거래 ${n}건도 함께 바뀌어요.`) : ''),
         onOk: el => { const to = subClean(el.querySelector('#sbName').value); if (!to) return toast('세부분류명을 넣어 주세요'); if (to !== s && subs.includes(to)) return toast('이미 있는 세부분류예요'); return to; }});
       if (r === 'extra'){
-        if (!(await ask(n ? `기존 거래 ${n}건은 그대로 남아요.` : '', {title: `${s}${josa(s, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+        if (!(await askDel(`${s}${josa(s, '을', '를')} 삭제할까요?`, n ? `기존 거래 ${n}건은 그대로 남아요.` : ''))) return;
         return saveSubs(subs.filter(x => x !== s));
       }
       if (!r || r === s) return;
@@ -65,7 +65,7 @@ function openCats(kind, onBack){
     };
     $('#ciDel').onclick = async () => {
       const n = catTxCount(Y, it);
-      if (!(await ask(n ? `기존 거래 ${n}건은 그대로 남아요.` : '', {title: `${it.name}${josa(it.name, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+      if (!(await askDel(`${it.name}${josa(it.name, '을', '를')} 삭제할까요?`, n ? `기존 거래 ${n}건은 그대로 남아요.` : ''))) return;
       const hasTx = mm => (Y.tx?.[mm] || []).some(t => !t.skip && t.kind === it.kind && t.name === it.name);
       const ops = [], del = months.filter(mm => findBudget(Y, mm, it.kind, it.name, 0) && !hasTx(mm));
       if (del.length) ops.push({t: 'delB', y, kind: it.kind, name: it.name, months: del});
@@ -101,17 +101,41 @@ function openItemTx(m, idx, onBack, sel){
   $('#ed').querySelectorAll('[data-tx]').forEach(el => el.onclick = () => { const a = txAt(el); if (canEdit(a.y)) editTx(el.dataset.tx, null, {...a, onBack: () => openItemTx(m, idx, onBack)}); });   // 닫지 않고 바로 바꿔요 (닫은 뒤 열면 뒤로 가기 기록이 꼬여요)
   // 12/4: 거래 줄 밀어서(갤럭시는 꾹 눌러) 삭제 — 가계부 날짜 아래 거래 줄과 같아요(반복 거래도 다시 안 생겨요)
   $('#ed').querySelectorAll('.txw2').forEach(w => { const el = w.querySelector('[data-tx]'), a = txAt(el);
-    rowDel(w, {title: el.querySelector('.tn b')?.textContent || '거래', hold: el, onEdit: () => el.click(), onDel: () => { txDrop(el.dataset.tx, a.y, a.m); openItemTx(m, idx, onBack); }}); });
+    txRowDel(w, el, {id: el.dataset.tx, ...a, refresh: () => openItemTx(m, idx, onBack)}); });
   if ($('#mvOn')) $('#mvOn').onclick = () => openItemTx(m, idx, onBack, new Set());
   if (ed){   // 12/4: '세부분류 관리' 줄은 뺐어요(요청) — 세부분류는 분류 관리 화면에서
     $('#itMemo').onchange = () => { const v = $('#itMemo').value.trim(); if (v !== str(it.memo)){ commit([{t: 'b', y, m, kind: it.kind, name: it.name, idx: occ(Y.budget[m], it, bKey), f: 'memo', v, o: str(it.memo)}]); toast('메모를 저장했어요'); } }; }
+}
+/* 12/4: 이 달 거래 전체 화면도 옆으로 밀면 전체 → 수입 → 지출 → 저축 (가계부 화면 밀기와 같은 규칙)
+   - 목록이 손가락을 따라 움직이고, 충분히 밀면 다음/이전 탭. 끝 탭에서는 제자리로
+   - 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)은 줄이 쓰고, 오른쪽으로 밀면 이전 탭 (갤럭시는 꾹 눌러 삭제라 양쪽 다 탭 이동)
+   - 왼쪽 가장자리는 뒤로 가기 밀기에 양보 */
+const MTX_TABS = ['all', '수입', '지출', '저축'];
+let mtxSW = null;
+function mtxSwipe(y, m){
+  mtxSW = {y, m};
+  const ed = $('#ed'); if (ed.__mtx) return; ed.__mtx = 1;
+  let onRow = false, L = null;
+  const reset = () => { if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } };
+  hSwipe(ed, {
+    start: (e, X) => { if (!$('#segMtx') || X < 28 || X > innerWidth - 28 || e.target.closest('input,select,textarea,.dlg-bg')) return false;
+      onRow = !IS_ANDROID && !!e.target.closest('.swrap'); L = $('#ed .mtxl'); if (L) L.style.transition = ''; return true; },
+    lock: dx => !(onRow && dx < 0 || $('#ed .swrap.sw')),
+    move: dx => { const i = MTX_TABS.indexOf(mtxKind), edge = (dx > 0 && i === 0) || (dx < 0 && i === MTX_TABS.length - 1);
+      if (L) L.style.transform = `translateX(${edge ? dx / 4 : dx}px)`; },   // 끝 탭이면 살짝만(더 갈 데 없음)
+    end: dx => { const i = MTX_TABS.indexOf(mtxKind), n = i + (dx < 0 ? 1 : -1);
+      if (Math.abs(dx) < Math.min(90, innerWidth * .22) || n < 0 || n >= MTX_TABS.length || !mtxSW) return reset();
+      mtxKind = MTX_TABS[n]; openMonthTx(mtxSW.y, mtxSW.m, true); $('#ed').scrollTop = 0;
+      const N = $('#ed .mtxl'); if (N){ N.style.transition = ''; N.style.transform = `translateX(${dx < 0 ? 40 : -40}px)`; N.style.opacity = '.4';
+        requestAnimationFrame(() => { N.style.transition = 'transform .2s ease, opacity .2s ease'; N.style.transform = ''; N.style.opacity = ''; }); } },
+    cancel: reset});
 }
 /* 12/4: 이 달 거래 전체 (가계부 달력 날짜 카드 끝 '○월 거래 전체 보기') — 합계 · 전체/수입/지출/저축 · 날짜별 묶음(최근 날짜부터)
    줄을 누르면 고치고(뒤로 오면 이 화면), 밀면(갤럭시는 꾹 눌러) 삭제 */
 let mtxKind = 'all';
 function openMonthTx(y, m, keep){
   if (!keep) mtxKind = 'all';
-  const T = perTx(y, m), R = perRange(y, m), b = pMonth(m, y), EXPK = ['고정비', '변동비'];
+  const T = perTx(y, m), R = perRange(y, m), b = pMonth(m, y), EXPK = EXP_KINDS;
   const pick = t => mtxKind === 'all' || (mtxKind === '지출' ? EXPK.includes(t.kind) : t.kind === mtxKind);
   const L = T.filter(pick).sort((a, z) => z._dt - a._dt || (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
   const g = new Map(); for (const t of L){ const k = +t._dt; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
@@ -125,9 +149,10 @@ function openMonthTx(y, m, keep){
   $('#ed').scrollTop = keep ? sc : 0;
   $('#edX').onclick = closeEd;
   seg('#segMtx', mtxKind, v => { mtxKind = v; openMonthTx(y, m, true); $('#ed').scrollTop = 0; });
+  mtxSwipe(y, m);
   $('#ed').querySelectorAll('.txw').forEach(w => { const el = w.querySelector('[data-tx]'), a = txAt(el) || {y, m};
     el.onclick = () => editTx(el.dataset.tx, null, {...a, onBack: () => openMonthTx(y, m, true)});   // 닫지 않고 바로 (뒤로 오면 이 목록)
-    rowDel(w, {title: el.querySelector('.n')?.firstChild?.textContent || '거래', hold: el, onEdit: () => el.click(), onDel: () => { txDrop(el.dataset.tx, a.y, a.m); openMonthTx(y, m, true); }}); });
+    txRowDel(w, el, {id: el.dataset.tx, ...a, refresh: () => openMonthTx(y, m, true)}); });
 }
 // 항목별 거래 목록에서 고른 거래만 반대쪽 시트로 옮겨요 (personal.js mvPair: 들어갈 시트에 먼저 쓰고 원래 시트에서 지워요)
 function itemTxPick(m, idx, onBack, sel, it, T, to){

@@ -19,6 +19,10 @@ const { chromium } = require('playwright');
     setPeriod({day: 25, hol: true}); o.h25 = [rg(2026, 2), rg(2026, 10), rg(2026, 11)];
     setPeriod({day: 0, hol: false}); o.last = [rg(2026, 3), rg(2026, 2)];
     setPeriod({day: 28, hol: false}); o.d28 = rg(2026, 3);
+    // 12/4: 이름은 더 많이 든 달 — 2~16일 시작이면 시작한 달, 17일부터는 끝나는 달
+    setPeriod({day: 2, hol: false}); o.d2 = [rg(2026, 1), rg(2026, 2), rg(2026, 12)]; o.d2l = ['2026-02-01', '2026-02-02', '2026-12-03', '2026-01-01'].map(s => { const L = perLabel(new Date(s + 'T00:00')); return L.y + '.' + L.m; });
+    setPeriod({day: 16, hol: false}); o.d16 = [rg(2026, 3), perStartName()];
+    setPeriod({day: 17, hol: false}); o.d17 = [rg(2026, 3), perStartName()];
     o.hol = ['2026-05-01', '2026-06-03', '2026-07-17', '2027-02-09', '2027-12-27', '2028-01-27', '2028-10-05', '2028-04-12', '2026-05-02', '2028-01-29'].map(s => isHoliday(new Date(s + 'T00:00')));
     return o;`));
   const eq = (a, b, m) => JSON.stringify(a) === JSON.stringify(b) ? OK(m) : P(`${m}: ${JSON.stringify(a)} (기대 ${JSON.stringify(b)})`);
@@ -30,9 +34,13 @@ const { chromium } = require('playwright');
   eq(calc.h25, ['1/23~2/24', '9/23~10/22', '10/23~11/24'], '휴일이면 직전 평일: 주말·추석 연휴 건너뛰기');
   eq(calc.last, ['2/28~3/30', '1/31~2/27'], '말일 시작');
   eq(calc.d28, '2/28~3/27', '28일 시작');
+  eq(calc.d2, ['1/1~2/1', '2/2~3/1', '12/2~12/31'], '2일 시작: 1.2~2.1은 더 많이 든 1월(작년 파일 없으면 1/1부터, 내년 파일 없으면 12/31까지)');
+  eq(calc.d2l, ['2026.1', '2026.2', '2026.12', '2026.1'], '2일 시작: 2/1은 1월, 2/2는 2월, 12/3은 12월');
+  eq(calc.d16, ['3/16~4/15', true], '16일 시작: 한 해로 보면 시작한 달 쪽이 더 많아 시작한 달 이름');
+  eq(calc.d17, ['2/17~3/16', false], '17일 시작: 끝나는 달 쪽이 더 많아 끝나는 달 이름(예전과 같음)');
   eq(calc.hol, [true, true, true, true, true, true, true, true, false, false], '공휴일 표(노동절·지방선거·제헌절·2027 대체공휴일·2028 설·추석 대체·총선)');
   // 2) 거래는 기간 하나에만
-  for (const [day, hol] of [[25, true], [0, false], [10, true]]){
+  for (const [day, hol] of [[25, true], [0, false], [10, true], [2, false], [16, true]]){
     const part = await ev(({day, hol}) => { setPeriod({day, hol}); const all = new Map(); let n = 0;
       for (const y of [2025, 2026]) for (let m = 1; m <= 12; m++) for (const t of S.years[y].tx?.[m] || []) if (!t.skip){ all.set(y + '-' + m + '-' + t.id, 0); n++; }
       for (const y of [2025, 2026]) for (let m = 1; m <= 12; m++) for (const t of perTx(y, m)){ const k = t._y + '-' + t._m + '-' + t.id; all.set(k, (all.get(k) || 0) + 1); }

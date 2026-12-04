@@ -109,7 +109,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
   else if (a === 'eb'){ const [m, k] = b.dataset.k.split('|').map(Number), L = S.years[S.year].budget[m], it = L[k];
     if (S.years[S.year].txMode) openItemTx(m, k); else editBudgetItem(m, it.kind, it.name, occ(L, it, bKey)); }
   else if (a === 'addTx') editTx(null); else if (a === 'reps') openReps(); else if (a === 'addRep') editRep(null, true); else if (a === 'cats') openCats(); else if (a === 'budEdit') openBudEdit(); else if (a === 'monthTx') openMonthTx(S.year, S.month.budget);
-  else if (a === 'homeLedger' || a === 'homeBud' || a === 'homeAddTx'){ const P = homeLedgerPos(); if (!P) return; if (S.tab !== 'budget') tabYearSwap('budget'); ledgerYear(P.y, P.m);   // 가계부만 그 해로 (자산 탭 연도는 그대로)
+  else if (a === 'homeLedger' || a === 'homeBud' || a === 'homeAddTx'){ const P = homeLedgerPos(); if (!P) return; ledgerYear(P.y, P.m);   // 가계부만 그 해로 (자산 탭 연도는 그대로)
     if (a === 'homeAddTx') return editTx(null);
     if (a === 'homeLedger' && P.cur){ const n = new Date(); S.sel = {y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate()}; }   // 홈 '오늘 ›': 오늘 날짜를 골라 둔 달력으로
     S.bview = a === 'homeBud' ? 'bud' : 'cal'; LS.set('bview', S.bview); go('budget'); if (a === 'homeBud') openBudEdit(); }

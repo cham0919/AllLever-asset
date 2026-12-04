@@ -120,3 +120,4 @@ body:not(.onboarding) #setBtn{display:none}
 .hl3 b{overflow:hidden;word-break:keep-all}   /* 지출·저축 칸: 금액 한 덩어리는 줄이고, '9,876억 5,743만원'처럼 띄어쓰기가 있으면 두 줄로 */
 .hl3>div{min-width:0}
 .bhero .up,.bit .up,.bmeta2 .up,.hbud .up{color:var(--danger)}   /* 12/4: 예산 넘음 글자도 다크에서 덜 눈부신 빨강 */
+.dk.dk0{padding:10px 0}.dk.dk0 .dkh{margin-bottom:0;align-items:center}   /* 12/4: 항목이 없는 구분 줄은 위아래 여백을 같게(아래로 처져 보였어요) */

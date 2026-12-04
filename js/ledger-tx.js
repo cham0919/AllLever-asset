@@ -130,7 +130,7 @@ function editTx(id, presetDay, at){
     if ($('#txRuleB')) $('#txRuleB').onclick = () => { keep(); repRulePicker(st.rule, repStart(y, st.m, st.d), st.m, R => { st.rule = R; draw(); }, true); };
     if (at?.onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = at.onBack; } else $('#edX').onclick = closeEd;   // 검색·항목 거래 목록에서 열었으면 뒤로 가면 그 화면으로
     $('#edSave').onclick = () => { keep(); saveTx(); };
-    if (old) $('#txDel').onclick = async () => { if (!(await ask('', {title: '이 거래를 삭제할까요?', ok: '삭제'}))) return; closeEd();
+    if (old) $('#txDel').onclick = async () => { if (!(await askDel('이 거래를 삭제할까요?'))) return; closeEd();
       repMarkDone(y, m0, old.id); commit([{t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}]); };   // 12/4: 반복 거래도 줄을 지워요(넣은 달 표시가 있어서 다시 안 생겨요)
   };
   const saveTx = async () => {
@@ -208,10 +208,20 @@ const repDayTxt = (d, R) => { const dd = d >= 31 ? '말일' : `${d}일`;
 const repRuleTxt = R => R?.t === 'y' ? `매년 ${R.m}월` : R?.t === 'u' ? `${R.y}년 ${R.m}월까지` : '매달';
 // 반복 고르기: 매달 · 매년(이 달) · 끝나는 달(시작 달부터 3년 안, 횟수 함께)
 function repRulePicker(cur, start, mYear, onPick, none){   // none: '안 함'도 보여요(거래 추가 화면)
-  const L = Array.from({length: 36}, (_, i) => { const t = start.y * 12 + start.m - 1 + i; return {y: Math.floor(t / 12), m: t % 12 + 1, n: i + 1}; });
-  const it = (r, R, t, em = '') => `<button type="button" class="pli${cur && rrEnc(R) === rrEnc(cur) ? ' on' : ''}" data-r="${r}"><span>${t}${em ? `<em>${em}</em>` : ''}</span><i>✓</i></button>`;
+  // 12/4: 기간은 달 목록(36줄) 대신 '몇 번 반복'만 숫자로 받아요 → 시작 달부터 n번째 달까지로 적어 둬요(규칙은 그대로 'u' = ○년 ○월까지)
+  const s0 = start.y * 12 + start.m - 1, endOf = n => { const t = s0 + n - 1; return {t: 'u', y: Math.floor(t / 12), m: t % 12 + 1}; };
+  const n0 = cur?.t === 'u' ? Math.max(1, cur.y * 12 + cur.m - 1 - s0 + 1) : '';
+  const it = (r, R, t) => `<button type="button" class="pli${cur && rrEnc(R) === rrEnc(cur) ? ' on' : ''}" data-r="${r}"><span>${t}</span><i>✓</i></button>`;
   const P = pickSheet({title: '반복', html: `<div class="rrpick">${none ? `<button type="button" class="pli${!cur ? ' on' : ''}" data-r="none"><span>안 함</span><i>✓</i></button>` : ''}${it('m', {t: 'm'}, '매달')}${it('y' + String(mYear).padStart(2, '0'), {t: 'y', m: mYear}, `매년 ${mYear}월`)}
-    <h6>기간 정하기</h6>${L.map(o => it(`u${o.y}${String(o.m).padStart(2, '0')}`, {t: 'u', y: o.y, m: o.m}, `${o.y}년 ${o.m}월까지`, `${o.n}회`)).join('')}</div>`});
+    <div class="rrcnt${cur?.t === 'u' ? ' on' : ''}"><span>매달, 정한 횟수만</span><label><input id="rrN" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="0" value="${n0}"><b>회</b></label></div>
+    <p class="rrhint" id="rrHint"></p><button type="button" class="btn" id="rrGo">횟수로 정하기</button></div>`});
+  const N = P.body.querySelector('#rrN'), H = P.body.querySelector('#rrHint'), G = P.body.querySelector('#rrGo');
+  const val = () => { const n = parseInt(N.value.replace(/\D/g, ''), 10); return n >= 1 && n <= 120 ? n : null; };
+  const hint = () => { const n = val(), e = n && endOf(n); N.value = N.value.replace(/\D/g, '');
+    H.textContent = n ? `${start.y}년 ${start.m}월부터 ${e.y}년 ${e.m}월까지 ${n}번` : N.value ? '1~120 사이로 입력해 주세요' : `${start.y}년 ${start.m}월부터 넣어요`; G.disabled = !n; };
+  N.oninput = hint; hint();
+  N.onkeydown = e => { if (e.key === 'Enter' && val()){ e.preventDefault(); G.click(); } };
+  G.onclick = () => { const n = val(); if (!n) return; P.close(); onPick(endOf(n)); };
   P.body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { P.close(); onPick(b.dataset.r === 'none' ? null : rrDec(b.dataset.r === 'm' ? null : b.dataset.r)); });
 }
 // 매달 반복 안내: 다음 해 시트가 있으면 다음 해까지 이어져요
@@ -232,7 +242,7 @@ function repApply(y, m, old, rep, R, newSub){
   const now = new Date(), nY = now.getFullYear(), nM = now.getMonth() + 1, s0 = y === nY ? Math.max(m, nM) : m;
   const oid = old ? repId(old) : null, ops = [], y1 = y + 1, next = typeof nyNextOk === 'function' && nyNextOk(y);
   // 12/4: 다음 해뿐 아니라 이미 만든 그 뒤 해 시트(2028년…)도 같이 맞춰요 — 반복을 지우면 2027년만 지워지고 2028년엔 남았어요
-  const later = next ? Object.keys(S.years || {}).map(Number).filter(Yr => Yr > y && S.years[Yr] && canEdit(Yr)).sort((a, b) => a - b) : [];
+  const later = next ? laterYears(y) : [];
   R = rep ? (R || {t: 'm'}) : {t: 'm'};
   const a = rep ? repStart(y, m, rep.day) : {y, m: s0};
   // 매년: 그 달이 올해 아직 안 왔으면 올해부터, 지났으면(이번 달인데 날짜가 지난 것 포함) 내년부터
@@ -310,19 +320,19 @@ function txDrop(id, y, m){ const t = (S.years[y]?.tx?.[m] || []).find(x => x.id 
   toast(`${t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name)} 거래를 삭제했어요`); }
 function bindTxRows(root){
   root.querySelectorAll('.txw').forEach(w => { const el = w.querySelector('[data-tx]'); if (!el || w.dataset.b) return; w.dataset.b = 1;
-    const a = txAt(el) || {y: S.year, m: S.month.budget}, del = () => txDrop(el.dataset.tx, a.y, a.m);
-    if (!IS_ANDROID) return swipeDel(w, del);
-    w.querySelector('.sdel').remove(); longPress(el, () => { haptic('medium');
-      const P = pickSheet({title: el.querySelector('.n')?.firstChild?.textContent || '거래', html: `<button type="button" class="pli" data-a="e"><span>고치기</span></button><button type="button" class="pli" data-a="d"><span>삭제</span></button>`});
-      P.body.querySelector('[data-a=e]').onclick = () => { P.close(); editTx(el.dataset.tx, null, a); };
-      P.body.querySelector('[data-a=d]').onclick = () => { P.close(); del(); }; }); });
+    const a = txAt(el) || {y: S.year, m: S.month.budget};
+    txRowDel(w, el, {id: el.dataset.tx, ...a, onEdit: () => editTx(el.dataset.tx, null, a)}); });
 }
 
 // 12/4: 줄 지우기 — 아이폰(웹)은 왼쪽으로 밀어 '삭제', 갤럭시는 꾹 누르면 메뉴(고치기·삭제). wrap = .swrap(안에 .sdel + 줄)
 //   onEdit가 없으면 갤럭시 메뉴엔 '삭제'만. confirm이 있으면 지우기 전에 확인 창(자산처럼 되돌리기 어려운 것)
 const SDEL = '<button type="button" class="sdel" aria-label="삭제">삭제</button>';
+// 12/4 리팩토링: 거래 줄 하나 밀어서(갤럭시는 꾹 눌러) 삭제 — 가계부 날짜 아래·항목 거래 목록·이 달 거래 전체·검색 결과가 같이 써요
+//   id·y·m: 지울 거래, refresh: 지운 뒤 다시 그릴 화면, onEdit: 고치기(없으면 줄을 누른 것과 같아요)
+const txRowTitle = el => el.querySelector('.tn b')?.textContent || el.querySelector('.n')?.firstChild?.textContent || '거래';
+const txRowDel = (wrap, el, {id, y, m, refresh, onEdit}) => rowDel(wrap, {title: txRowTitle(el), hold: el, onEdit: onEdit || (() => el.click()), onDel: () => { txDrop(id, y, m); refresh?.(); }});
 function rowDel(wrap, {onDel, onEdit, title, confirm, hold}){
-  const go = async (o) => { if (confirm && !o?.asked && !(await ask('', {title: confirm, ok: '삭제'}))){ wrap.classList.remove('gone'); const r = wrap.querySelector('.sdel')?.nextElementSibling; if (r){ r.style.transform = ''; wrap.classList.remove('sw'); } return; } onDel(o); };
+  const go = async (o) => { if (confirm && !o?.asked && !(await askDel(confirm))){ wrap.classList.remove('gone'); const r = wrap.querySelector('.sdel')?.nextElementSibling; if (r){ r.style.transform = ''; wrap.classList.remove('sw'); } return; } onDel(o); };
   if (!IS_ANDROID) return swipeDel(wrap, go);
   wrap.querySelector('.sdel')?.remove();
   longPress(hold || wrap.firstElementChild, () => { haptic('medium');

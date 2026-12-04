@@ -1,5 +1,5 @@
 // 한 달 기준: 가계부의 한 달을 '매달 N일 ~ 다음 달 N−1일'로 볼 수 있어요 (설정 › 화면 › 한 달 기준, 이 기기에 저장)
-// - 이름은 끝나는 달: 시작일 25일이면 11.25 ~ 12.24 = 12월
+// - 이름은 더 많이 들어 있는 달(12/4): 시작일 25일이면 11.25 ~ 12.24 = 12월, 2일이면 1.2 ~ 2.1 = 1월 (perStartName)
 // - 가계부(달력·예산·레포트·홈 가계부 카드·검색·예산 알림)만 바뀌어요. 시트·엑셀 파일, 자산, 목표, 은퇴 설계는 그대로 달력 달
 // - 거래는 그대로 달력 달 시트에 저장되고, 화면에서만 기간으로 모아요
 // - 1월: 작년 파일이 없으면 1월 1일부터 · 12월: 내년 파일이 없으면 12월 31일까지
@@ -39,14 +39,18 @@ function startIn(y, m){
   if (PERIOD.hol) for (let k = 0; k < 10 && isOffDay(dt); k++) dt = addD(dt, -1);
   return dt;
 }
+// 12/4: 기간 이름은 그 기간에 더 많이 들어 있는 달로 — 시작일 2~16일이면 시작한 달(1.2~2.1 = 1월), 17일 이후·말일이면 끝나는 달(지금처럼)
+//   달마다 따로 고르면 이름이 겹치거나 빠지는 달이 생겨서(16일 시작: 2.16~3.15와 3.16~4.15가 둘 다 3월) 한 해 전체로 셈해요:
+//   시작일 N일이면 기간마다 시작한 달에 (그 달 일수 − N + 1)일, 끝나는 달에 (N − 1)일 → 한 해 합계 365 − 12(N − 1) 대 12(N − 1). 같으면 지금처럼 끝나는 달
+const perStartName = () => PERIOD.day >= 2 && 365 - 12 * (PERIOD.day - 1) > 12 * (PERIOD.day - 1);
 // 이름이 y년 m월인 기간: {s, e, n(일수)} — 기간을 쓰지 않으면 달력 달
 function perRange(y, m){
   [m, y] = wrapYM(m, y);
   if (!perOn(y)) return {y, m, s: D0(y, m, 1), e: D0(y, m, daysIn(y, m)), n: daysIn(y, m), cal: true};
   const k = `${perVer}|${y}|${m}|${!!S.years?.[y - 1]?.txMode}|${!!S.years?.[y + 1]?.txMode}`;
   if (perMemo.has(k)) return perMemo.get(k);
-  const [pm, py] = wrapYM(m - 1, y);
-  let s = startIn(py, pm), e = addD(startIn(y, m), -1);
+  const sn = perStartName(), [pm, py] = wrapYM(m - 1, y), [nm, ny] = wrapYM(m + 1, y);
+  let s = sn ? startIn(y, m) : startIn(py, pm), e = addD(sn ? startIn(ny, nm) : startIn(y, m), -1);
   if (m === 1 && !S.years?.[y - 1]?.txMode) s = D0(y, 1, 1);
   if (m === 12 && !S.years?.[y + 1]?.txMode) e = D0(y, 12, 31);
   const r = {y, m, s, e, n: Math.round((e - s) / 864e5) + 1};

@@ -32,7 +32,7 @@ function openSearch(init){   // init: 거래를 고치고 뒤로 왔을 때 검�
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; draw(); });
     // 12/4: 검색 결과 거래도 밀어서(갤럭시는 꾹 눌러) 삭제
     el.querySelectorAll('.txw2').forEach(w => { const r = w.querySelector('[data-sid]');
-      rowDel(w, {title: r.querySelector('.tn b')?.textContent || '거래', hold: r, onEdit: () => r.click(), onDel: () => { txDrop(r.dataset.sid, +r.dataset.sy, +r.dataset.sm); draw(); }}); });
+      txRowDel(w, r, {id: r.dataset.sid, y: +r.dataset.sy, m: +r.dataset.sm, refresh: draw}); });
     el.querySelectorAll('[data-sid]').forEach(r => r.onclick = () => {   // 그 날짜의 달력으로 가서, 고칠 수 있으면 거래 수정 화면
       const y = +r.dataset.sy, m = +r.dataset.sm, d = +r.dataset.sd, lb = perLabel(D0(y, m, d));
       setYear(lb.y); S.month.budget = lb.m; S.sel = {y, m, d}; S.bview = 'cal'; LS.set('bview', 'cal'); render();

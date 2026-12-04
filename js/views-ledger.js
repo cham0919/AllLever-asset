@@ -37,7 +37,7 @@ function viewBudget(){
     const all = b.items.filter(i=>i.kind===k), its = (S.showZero ? all : all.filter(i => !zero(i))).slice().sort((a,z)=>z.amt-a.amt); if (!all.length || (!its.length && !ed)) return '';
     const tot = its.reduce((a,i)=>a+i.amt,0);
     const prevMap = {}; pb.items.filter(i=>i.kind===k).forEach(i=>prevMap[i.name]=(prevMap[i.name]||0)+i.amt);
-    return `<div class="dk"><div class="dkh"><span><i class="dot" style="background:var(${KC[k]})"></i>${k}${k !== '수입' && b.income > 0 ? `<small>수입의 ${pctPlain(tot / b.income, 0)}</small>` : ''}</span><b class="num">${money(tot)}</b></div>
+    return `<div class="dk${its.length || (ed && !TX) ? '' : ' dk0'}"><div class="dkh"><span><i class="dot" style="background:var(${KC[k]})"></i>${k}${k !== '수입' && b.income > 0 ? `<small>수입의 ${pctPlain(tot / b.income, 0)}</small>` : ''}</span><b class="num">${money(tot)}</b></div>
       ${its.map(i=>{ const d = pb.has && prevMap[i.name]!=null ? i.amt - prevMap[i.name] : null, pend = pendOf(i);
         if (d && i.filled) anyD = true;
         return `<div class="row dit${(ed || TX) && !i._x ? ' tap' : ''}${i.filled ? '' : ' unfilled'}"${(ed || TX) && !i._x ? ` data-act="eb" data-k="${m}|${b.items.indexOf(i)}" role="button" tabindex="0"` : ''}><div class="n">${nm(i.name)}${pend ? '<span class="memo pend">저장 대기</span>' : i.memo?`<span class="memo">${esc(i.memo)}</span>`:''}</div>

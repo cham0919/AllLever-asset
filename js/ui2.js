@@ -32,6 +32,8 @@ const pfName = (id, v = '', ph = '') => `<input class="pf-in" id="${id}" maxleng
 const pfLab = t => `<div class="pf-l">${esc(t)}</div>`;
 const pfNote = t => `<div class="pf-n">${esc(t)}</div>`;
 // 아래에서 올라오는 고르기 창
+// 12/4: 삭제 확인 창 공통 — 제목 한 문장 + (있으면) 안내 한 줄, 확인 버튼은 '삭제'
+const askDel = (title, body = '') => ask(body, {title, ok: '삭제'});
 function pickSheet({title = '', html = '', cls = '', onOpen}){
   const prev = document.activeElement, el = document.createElement('div');
   el.className = 'psh-bg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
@@ -43,9 +45,23 @@ function pickSheet({title = '', html = '', cls = '', onOpen}){
   const key = e => { if (e.key === 'Escape' && !document.querySelector('.dlg-bg')){ e.preventDefault(); P.close(); } };
   document.addEventListener('keydown', key, true);
   el.onclick = e => { if (e.target === el) P.close(); };
+  sheetDrag(el.querySelector('.psh'), P);
   onOpen?.(P);
   requestAnimationFrame(() => el.classList.add('on'));
   return P;
+}
+// 12/4: 아래에서 올라온 창은 아래로 끌어 내리면 닫혀요(손잡이·제목이나, 목록이 맨 위일 때 안쪽 어디서든)
+function sheetDrag(sh, P){
+  let y0 = null, dy = 0, t0 = 0, live = false;
+  const B = sh.querySelector('.psh-b');
+  sh.addEventListener('touchstart', e => { if (e.touches.length > 1 || e.target.closest('input,textarea,select')) return;
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); live = false; }, {passive: true});
+  sh.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0;
+    if (!live){ const top = !B || B.scrollTop <= 0 || !B.contains(e.target); if (dy < 6 || !top){ if (Math.abs(dy) > 6) y0 = null; return; } live = true; sh.style.transition = 'none'; }
+    sh.style.transform = `translateY(${Math.max(0, dy)}px)`; if (e.cancelable) e.preventDefault(); }, {passive: false});
+  const end = () => { if (y0 == null) return; y0 = null; if (!live) return; live = false; sh.style.transition = '';
+    if (dy > Math.min(120, sh.offsetHeight * .3) || (dy > 40 && dy / Math.max(1, Date.now() - t0) > .5)){ sh.style.transform = ''; P.close(); } else sh.style.transform = ''; };
+  sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
 }
 // 줄 카드 한 줄
 const frowTap = (id, lab, val, cls = '') => `<button type="button" class="fr tap ${cls}" id="${id}"><span class="fl">${esc(lab)}</span><span class="fv">${val}</span><i class="fc">›</i></button>`;

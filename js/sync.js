@@ -263,7 +263,7 @@ function openPending(){
     $('#edX').onclick = () => { closeEd(); if (S.dropped){ S.dropped = false; syncGoogle(true); } };
     $('#pqRetry').onclick = () => { closeEd(); flushQueue(true); };
     $('#ed').querySelectorAll('.pq-drop').forEach(b => b.onclick = async () => {
-      const B = qBatches()[+b.dataset.i]; if (!B || !(await ask('앱 화면은 시트 내용으로 다시 맞춰요.', {title: `'${opLabel(B[0])}' 입력을 삭제할까요?`, ok: '삭제'}))) return;
+      const B = qBatches()[+b.dataset.i]; if (!B || !(await askDel(`'${opLabel(B[0])}' 입력을 삭제할까요?`, '앱 화면은 시트 내용으로 다시 맞춰요.'))) return;
       S.queue = S.queue.filter(o => !B.includes(o)); saveQueue(); S.dropped = true; updateStatus(); draw();
     });
   };

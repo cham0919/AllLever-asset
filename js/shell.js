@@ -32,7 +32,7 @@ function renderHead(){
     const now = new Date();
     if (S.month[key]==null){ const pc = key === 'budget' ? perCur() : {y: now.getFullYear(), m: now.getMonth() + 1};   // 가계부는 한 달 기준(기간)으로 오늘이 들어간 달
       // 12/3 폰 QA: 한 달 기준을 쓰면 오늘이 든 기간이 다음 해 시트일 수 있어요(시작일 2일 → 12/3은 2027년 1월). 가계부 탭만 그 해로 가요(자산 탭은 보던 연도 그대로)
-      if (S.tab === 'budget' && pc.y !== S.year && (S.year === now.getFullYear() || (S.otherYear?.key === 'asset' && S.otherYear.y === pc.y)) && S.years?.[pc.y]?.txMode && canEdit(pc.y)) ledgerYear(pc.y, pc.m);
+      if (S.tab === 'budget' && pc.y !== S.year && S.year === now.getFullYear() && S.years?.[pc.y]?.txMode && canEdit(pc.y)) ledgerYear(pc.y, pc.m);
       else
       S.month[key] = S.year === now.getFullYear() && canEdit() && (key === 'asset' || S.model.txMode) ? (pc.y === S.year ? pc.m : pc.y > S.year ? 12 : 1) : lastWith(fn); }   // 올해는 이번 달부터
     const trend = isYearView();
@@ -44,33 +44,22 @@ function renderHead(){
   }
   updateStatus();
 }
-function go(tab){ if (!tabOn(tab)) tab = 'home'; if ($('#ed').classList.contains('on')) closeEd(); if (tab !== 'settings'){ S.spage = 'main'; hPop(); } tabYearSwap(tab); S.tab = tab; LS.set('tab', tab); window.scrollTo(0,0); render(); }
+function go(tab){ if (!tabOn(tab)) tab = 'home'; if ($('#ed').classList.contains('on')) closeEd(); if (tab !== 'settings'){ S.spage = 'main'; hPop(); } S.tab = tab; LS.set('tab', tab); window.scrollTo(0,0); render(); }
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'settings' && S.tab === 'settings'){ syncSheet(); sPage('main', true); return; } go(b.dataset.tab); });
 const yearsList = () => Object.keys(S.years || {}).map(Number).sort((a,b) => b-a);
 const adjYear = n => { const asc = [...yearsList()].reverse(), i = asc.indexOf(S.year); return asc[i+n] ?? null; };
 function defaultYear(){ const ys = yearsList(), cy = new Date().getFullYear(); return ys.includes(cy) ? cy : ys[0]; }
 function setYear(y){
   const ys = yearsList();
-  if (!ys.length){ S.year = null; S.model = null; S.otherYear = null; return; }
+  if (!ys.length){ S.year = null; S.model = null; return; }
   if (!ys.includes(y)) y = defaultYear();
-  if (y !== S.year){ S.month = {budget:null, asset:null}; S.otherYear = null; }   // 직접 연도를 바꾸면 두 탭이 다시 같은 연도
+  if (y !== S.year) S.month = null;   // 연도를 바꾸면 달은 다시 정해요(가계부·자산 같은 달)
   S.year = y; S.model = S.years[y]; LS.set('year', y);
 }
-// 가계부·자산 탭이 잠깐 다른 연도를 볼 때(ledgerYear): 다른 탭이 보던 {key, y, m}을 기억했다가 그 탭으로 가면 되돌려요. 기기 저장 연도(LS 'year')는 바꾸지 않아요
-S.otherYear = null;
+// 가계부의 한 달 기준(기간)이 다음 해 시트에 들어갈 때 그 해·달로 (12/4부터 자산 탭도 같은 해·달을 봐요). 기기 저장 연도(LS 'year')는 바꾸지 않아요
 function ledgerYear(y, m){
-  if (y === S.year){ S.month.budget = m; return; }
-  if (!S.years?.[y]) return;
-  if (S.otherYear?.key === 'asset' && S.otherYear.y === y){ const am = S.otherYear.m; S.otherYear = null; S.year = y; S.model = S.years[y]; S.month = {budget: m, asset: am}; return; }   // 자산 탭과 같은 연도로 돌아옴
-  S.otherYear = {key: 'asset', y: S.year, m: S.month.asset};
-  S.year = y; S.model = S.years[y]; S.month = {budget: m, asset: null};
-}
-function tabYearSwap(tab){   // go()에서: 이 탭이 보던 연도가 따로 있으면 그 연도로
-  const k = tab === 'asset' ? 'asset' : tab === 'budget' ? 'budget' : null, o = S.otherYear;
-  if (!k || !o || o.key !== k || !S.years?.[o.y]) return;
-  const other = k === 'asset' ? 'budget' : 'asset';
-  S.otherYear = {key: other, y: S.year, m: S.month[other]};
-  S.year = o.y; S.model = S.years[o.y]; S.month = {budget: null, asset: null}; S.month[k] = o.m;
+  if (y !== S.year){ if (!S.years?.[y]) return; S.year = y; S.model = S.years[y]; }
+  S.month.budget = m;
 }
 function canShift(n){
   if (isYearView()) return adjYear(n) != null;
@@ -101,14 +90,14 @@ function ghostClear(){
 function ghostBuild(n){
   if (GH.el && GH.n === n) return GH.el;
   ghostClear();
-  const view = $('#view'), snap = {year: S.year, model: S.model, month: {...S.month}, sel: S.sel};
+  const view = $('#view'), snap = viewSnap();
   const el = document.createElement('main'); el.className = 'vghost'; el.setAttribute('aria-hidden', 'true'); el.inert = true;
   view.before(el);   // 앞에 둬야 같은 id의 차트 캔버스를 이쪽에서 먼저 찾아요
   stepState(n); S.ghost = true; view.id = 'viewCur'; el.id = 'view';
   try { ({budget: viewBudget, asset: viewAsset})[S.tab](); } catch (e){ console.error(e); }
   el.id = ''; view.id = 'view'; S.ghost = false;
   GH.st = {year: S.year, month: {...S.month}};
-  S.year = snap.year; S.model = snap.model; S.month = snap.month; S.sel = snap.sel; LS.set('year', snap.year);
+  viewRestore(snap);
   el.style.top = (view.getBoundingClientRect().top + scrollY) + 'px';
   GH.el = el; GH.n = n;
   return el;
@@ -145,24 +134,15 @@ function slideBack(els, n){
 $('#prevM').onclick = () => slideTo(-1); $('#nextM').onclick = () => slideTo(1);
 // 좌우 스와이프로 월 이동 — 12/4: 가계부 달력(달력 칸 위)에서만. 그 밖은 옆 화면으로(아래)
 const onCal = el => S.tab === 'budget' && typeof effView === 'function' && effView() === 'cal' && !!el.closest?.('.calcard');
-(() => { let x0 = null, y0 = 0, t0 = 0, dx = 0, lock = '', els = [];
+(() => { let els = [];
   const on = () => S.model && S.tab === 'budget' && !$('#ed').classList.contains('on') && !sliding;
-  document.addEventListener('touchstart', e => { x0 = null;
-    if (e.touches.length > 1 || !on() || !onCal(e.target) || e.target.closest('canvas,.sheet,select,input,textarea,.swrap,#ed')) return;
-    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; lock = ''; }, {passive: true});
-  document.addEventListener('touchmove', e => { if (x0 == null) return;
-    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
-    if (!lock){ if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; if (lock === 'x') els = curEls(); }
-    if (lock !== 'x') return;
-    if (e.cancelable) e.preventDefault();
-    dragTo(dx < 0 ? 1 : -1, dx, els);
-  }, {passive: false});
-  const end = () => { if (x0 == null) return; x0 = null; if (lock !== 'x') return;
-    const n = dx < 0 ? 1 : -1, v = Math.abs(dx) / Math.max(1, Date.now() - t0);
-    if (canShift(n) && (Math.abs(dx) > vw() * .3 || (v > .45 && Math.abs(dx) > 30))) slideTo(n, dx, els);
-    else slideBack(els, n);
-  };
-  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+  hSwipe(document, {min: 8, ratio: 1,
+    start: e => on() && onCal(e.target) && !e.target.closest('canvas,.sheet,select,input,textarea,.swrap,#ed'),
+    lock: () => { els = curEls(); },
+    move: dx => dragTo(dx < 0 ? 1 : -1, dx, els),
+    end: (dx, v) => { const n = dx < 0 ? 1 : -1;
+      if (canShift(n) && (Math.abs(dx) > vw() * .3 || (v > .45 && Math.abs(dx) > 30))) slideTo(n, dx, els);
+      else slideBack(els, n); }});
 })();
 // 12/4: 좌우로 밀면 옆 화면으로 — 홈 → 가계부(달력 → 예산 → 레포트) → 자산 → 목표 → 설정. 가계부 달력 칸 위에서는 달 이동(위)
 //  - 화면 가장자리(뒤로 가기 밀기 자리), 밀어서 삭제 줄, 가로로 넘기는 칸(차트·칩 줄), 입력칸, 편집 창·은퇴 화면·공지 창이 열려 있을 땐 안 해요. 설정은 첫 화면에서만
@@ -185,47 +165,59 @@ function pageGhostBuild(p, top){
     const c = $('#sheet').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
     c.style.display = 'block'; c.querySelectorAll('.spage').forEach(x => x.classList.toggle('on', x.dataset.page === 'main')); el.append(c); view.before(el);
   } else {
-    const snap = {gview: S.gview, tab: S.tab, bview: S.bview, year: S.year, model: S.model, month: {...S.month}, sel: S.sel, other: S.otherYear, scope: S.scope};
+    const snap = viewSnap();
     view.before(el); view.id = 'viewCur'; el.id = 'view'; S.ghost = true;
-    try { tabYearSwap(t); S.tab = t; if (v && t === 'analysis') S.gview = v; else if (v) S.bview = v; if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
+    try { S.tab = t; if (v && t === 'analysis') S.gview = v; else if (v) S.bview = v; if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
       renderHead(); ({home: viewHome, budget: viewBudget, asset: viewAsset, analysis: viewAnalysis})[t]();
       if (t === 'home' && typeof nyCard === 'function'){ const c = nyCard(); if (c) el.insertAdjacentHTML('afterbegin', c); }
     } catch (e){ console.error(e); }
     el.id = ''; view.id = 'view'; S.ghost = false;
-    Object.assign(S, {gview: snap.gview, tab: snap.tab, bview: snap.bview, year: snap.year, model: snap.model, month: snap.month, sel: snap.sel, otherYear: snap.other, scope: snap.scope}); LS.set('year', snap.year);
+    el.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));   // 12/4: 미리 그린 화면의 id를 지워요 — 남아 있으면 진짜 화면이 차트를 그릴 때 이쪽 캔버스를 먼저 찾아 차트가 빈칸이 되거나 멈췄어요
+    viewRestore(snap);
     renderHead();
   }
   PG.el = el; PG.t = p; return el;
 }
-(() => { let x0 = null, y0 = 0, t0 = 0, dx = 0, lock = '', V = null, G = null, top = 0, onRow = false;
+// 12/4: 한 메뉴 안의 탭(가계부 달력·예산·레포트, 목표 순자산·은퇴 설계)끼리는 위쪽 탭 막대는 그대로 두고 아래 화면만 넘어가요.
+//   탭 막대의 '선택됨' 표시는 손가락을 따라 옆 탭으로 미끄러져요(segPill). 다른 메뉴로 넘어갈 때는 화면 전체가 넘어가요
+const PIN = '.bseg,.scopeseg,.rt-top';
+function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택 표시. set(p): 0 = 지금 탭, 1 = 옆 탭
+  const bar = V.querySelector('.bseg, .rt-top'), B = bar && [...bar.querySelectorAll('button')], i = B ? B.findIndex(b => b.classList.contains('on')) : -1;
+  if (i < 0 || !B[i + n]) return null;
+  const R = bar.getBoundingClientRect(), r0 = B[i].getBoundingClientRect(), r1 = B[i + n].getBoundingClientRect();
+  const pill = document.createElement('i'); pill.className = 'segpill'; bar.classList.add('segdrag'); bar.append(pill);
+  const lab = [B[i], B[i + n]];
+  const set = (p, tr) => { pill.style.transition = tr || 'none';
+    pill.style.transform = `translate3d(${r0.left - R.left + (r1.left - r0.left) * p}px,0,0)`; pill.style.width = (r0.width + (r1.width - r0.width) * p) + 'px';
+    lab[0].classList.toggle('segnear', p < .5); lab[1].classList.toggle('segnear', p >= .5); };
+  pill.style.top = (r0.top - R.top) + 'px'; pill.style.height = r0.height + 'px'; set(0);
+  return {set, drop(){ pill.remove(); bar.classList.remove('segdrag'); lab.forEach(b => b.classList.remove('segnear')); }};
+}
+(() => { let V = null, G = null, top = 0, onRow = false, E = null, pill = null, inT = '';
   const on = () => S.model && (S.tab !== 'settings' || S.spage === 'main') && !$('#ed').classList.contains('on') && !(typeof RTX === 'object' && RTX.stack.length) && !$('.npop') && !sliding;
   const pane = () => S.tab === 'settings' ? $('#sheet') : $('#view');
   const EASE = 'transform 280ms cubic-bezier(.25,.85,.3,1)';
-  document.addEventListener('touchstart', e => { x0 = null;
-    const X = e.touches[0]?.clientX ?? 0;
-    if (e.touches.length > 1 || !on() || X < 28 || X > vw() - 28 || onCal(e.target) || e.target.closest('select,input,textarea,#ed,.npop') || hScroll(e.target)) return;   // 차트(canvas) 위에서도 옆 화면으로 (차트는 눌러 보기만 해요)
-    onRow = !IS_ANDROID && !!e.target.closest('.swrap');   // 12/4: 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)만 줄이 쓰고, 오른쪽으로 밀면 이전 화면으로
-    x0 = X; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; lock = ''; V = pane(); G = null; top = V.getBoundingClientRect().top + scrollY; }, {passive: true});
-  document.addEventListener('touchmove', e => { if (x0 == null) return;
-    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
-    if (!lock){ if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; if (lock === 'x' && onRow && dx < 0 || lock === 'x' && $('.swrap.sw')){ x0 = null; return; } }
-    if (lock !== 'x') return;
-    if (e.cancelable) e.preventDefault();
-    if (RMOT.matches) return;
-    const n = dx < 0 ? 1 : -1, t = tabNext(n);
-    if (!t){ if (G){ pageGhostClear(); G = null; } tx(V, dx * .15); return; }   // 갈 화면이 없으면 고무줄처럼 조금만
-    G = pageGhostBuild(t, top); tx(V, dx); tx(G, n * vw() + dx);   // 옆 화면이 손가락을 따라 이어서 들어와요
-  }, {passive: false});
-  const end = () => { if (x0 == null) return; x0 = null; if (lock !== 'x') return;
-    const n = dx < 0 ? 1 : -1, t = tabNext(n), v = Math.abs(dx) / Math.max(1, Date.now() - t0), W = vw();
-    if (t && (Math.abs(dx) > W * .25 || (v > .45 && Math.abs(dx) > 40))){
-      haptic?.('light');
-      if (RMOT.matches || !G){ tx(V, 0); pageGhostClear(); return goPage(t); }
-      sliding = true; tx(V, -n * W, EASE); tx(G, 0, EASE);
-      setTimeout(() => { tx(V, 0); goPage(t); pageGhostClear(); sliding = false; }, 300);   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요)
-    } else { tx(V, 0, EASE); if (G) tx(G, n * W, EASE); setTimeout(() => { tx(V, 0); pageGhostClear(); }, 300); }
-  };
-  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+  const moveAll = (x, tr) => E ? E.forEach(e => tx(e, x, tr)) : tx(V, x, tr);   // 같은 메뉴 안이면 탭 막대 빼고
+  const reset = () => { if (E) E.forEach(e => tx(e, 0)); tx(V, 0); pill?.drop(); pill = null; E = null; inT = ''; };
+  hSwipe(document, {
+    start: (e, X) => { if (!on() || X < 28 || X > vw() - 28 || onCal(e.target) || e.target.closest('select,input,textarea,#ed,.npop') || hScroll(e.target)) return false;   // 차트(canvas) 위에서도 옆 화면으로 (차트는 눌러 보기만 해요)
+      onRow = !IS_ANDROID && !!e.target.closest('.swrap');   // 12/4: 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)만 줄이 쓰고, 오른쪽으로 밀면 이전 화면으로
+      V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; return true; },
+    lock: dx => !(onRow && dx < 0 || $('.swrap.sw')),
+    move: dx => { if (RMOT.matches) return;
+      const n = dx < 0 ? 1 : -1, t = tabNext(n), same = !!t && t.split(':')[0] === S.tab && t.includes(':');
+      if (inT !== (t || '')){ if (E) E.forEach(e => tx(e, 0)); tx(V, 0); pill?.drop(); pill = null; E = null; inT = t || '';   // 방향이 바뀌면 다시 정해요
+        if (same){ E = [...V.children].filter(el => !el.matches(PIN)); pill = segPill(V, n); } }
+      if (!t){ if (G){ pageGhostClear(); G = null; } tx(V, dx * .15); return; }   // 갈 화면이 없으면 고무줄처럼 조금만
+      G = pageGhostBuild(t, top); G.classList.toggle('pin', same); moveAll(dx); tx(G, n * vw() + dx);   // 옆 화면이 손가락을 따라 이어서 들어와요
+      pill?.set(Math.min(1, Math.abs(dx) / vw())); },
+    end: (dx, v) => { const n = dx < 0 ? 1 : -1, t = tabNext(n), W = vw();
+      if (t && (Math.abs(dx) > W * .25 || (v > .45 && Math.abs(dx) > 40))){
+        haptic?.('light');
+        if (RMOT.matches || !G){ reset(); pageGhostClear(); return goPage(t); }
+        sliding = true; moveAll(-n * W, EASE); tx(G, 0, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms');
+        setTimeout(() => { try { reset(); goPage(t); } catch (e){ console.error(e); } finally { pageGhostClear(); sliding = false; } }, 300);   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
+      } else { moveAll(0, EASE); if (G) tx(G, n * W, EASE); pill?.set(0, 'transform 280ms ease, width 280ms'); setTimeout(() => { reset(); pageGhostClear(); }, 300); } }});
 })();
 
 /* ───────── 테마 ───────── */

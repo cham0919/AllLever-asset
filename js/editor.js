@@ -235,7 +235,7 @@ function editAssetMonth(m, bigSel){
     // 12/4: 밀어서(갤럭시는 이름을 꾹 눌러) 삭제 — 항목 메뉴의 '항목 삭제'와 같아요(잔액이 남아 있으면 안내, 지우기 전에 확인 창)
     rowDel(r.parentElement, {title: pOff(a.small), hold: r.querySelector('.an'), onEdit: () => assetItemMenu(m, big, a), onDel: async (o) => {
       if (!assetEmpty(a, m)){ toast('잔액을 0원으로 바꾼 뒤 삭제해 주세요.'); return editAssetMonth(m, big); }
-      if (!o?.asked && !(await ask(assetNone(a) ? '' : '지난달 잔액은 그대로 남아요.', {title: `${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return editAssetMonth(m, big);
+      if (!o?.asked && !(await askDel(`${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, assetNone(a) ? '' : '지난달 잔액은 그대로 남아요.'))) return editAssetMonth(m, big);
       assetDrop(y, m, [a]); render(); editAssetMonth(m, big); }});
   });
   $('#ed').querySelectorAll('.fr[data-pk]').forEach(r => {
@@ -322,7 +322,7 @@ async function midMenu(m, big, mid){
   if (!r) return;
   if (r === 'extra'){
     if (!its.every(a => assetEmpty(a, m))) return toast('잔액을 0원으로 바꾼 뒤 삭제해 주세요.');
-    if (!(await ask(its.every(assetNone) ? '' : '지난달 잔액은 그대로 남아요.', {title: `${mid}${josa(mid, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+    if (!(await askDel(`${mid}${josa(mid, '을', '를')} 삭제할까요?`, its.every(assetNone) ? '' : '지난달 잔액은 그대로 남아요.'))) return;
     assetDrop(y, m, its); render(); return editAssetMonth(m, big);
   }
   if (big !== '부채' && r.g !== (homeGroupOf({big, mid}) || 'none')){ setHome(big, r.to, r.g); haptic(); }
@@ -347,7 +347,7 @@ async function assetItemMenu(m, big, a){
   if (r !== 'extra' && r.mv) return assetMove(m, big, a, r.side, {mid: r.mid, small: pOff(r.small)});
   if (r === 'extra'){
     if (!assetEmpty(a, m)) return toast('잔액을 0원으로 바꾼 뒤 삭제해 주세요.');
-    if (!(await ask(assetNone(a) ? '' : '지난달 잔액은 그대로 남아요.', {title: `${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, ok: '삭제'}))) return;
+    if (!(await askDel(`${a.small}${josa(a.small, '을', '를')} 삭제할까요?`, assetNone(a) ? '' : '지난달 잔액은 그대로 남아요.'))) return;
     assetDrop(y, m, [a]); render(); return editAssetMonth(m, big);
   }
   if (r.small === a.small && r.mid === a.mid) return;

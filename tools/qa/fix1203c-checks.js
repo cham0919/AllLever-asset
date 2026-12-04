@@ -38,13 +38,14 @@ const fs = require('fs');
     const r = gfileOf(2026)?.id; S.gfiles = g0; return r; });
   if (gf !== 'JOIN') P('같은 연도 시트 고르기 ' + gf); else OK('같은 연도에 휴지통 시트가 있어도 읽을 수 있는 시트를 골라요');
 
-  // 4) 한 달 기준 2일(12/3 → 2027년 1월): 가계부만 2027년, 자산 탭은 2026년 12월
+  // 4) 한 달 기준 2일(12/3 → 2027년 1월): 가계부 2027년 1월, 자산 탭도 같은 달(12/4: 가계부·자산 같은 달)
   const pd = await ev(() => { const s = () => `${S.tab}:${S.year}:${S.tab === 'asset' ? S.month.asset : S.month.budget}`, o = [];
     go('asset'); o.push(s()); setPeriod({day: 2, hol: false}); periodChanged(); go('budget'); o.push(s()); go('asset'); o.push(s()); go('budget'); o.push(s());
     go('home'); document.querySelector('[data-act=homeLedger]')?.click(); o.push(s()); go('budget'); shift(-1); o.push(s()); go('asset'); o.push(s());
     setPeriod({day: 1, hol: false}); periodChanged(); go('budget'); o.push(s()); return o; });
-  const want = ['asset:2026:12', 'budget:2027:1', 'asset:2026:12', 'budget:2027:1', 'budget:2027:1', 'budget:2026:12', 'asset:2026:12', 'budget:2026:12'];
-  if (pd.join() !== want.join()) P('한 달 기준 연도 ' + pd.join(' → ')); else OK('한 달 기준이 다음 해로 넘어가면 가계부만 2027년 1월, 자산 탭은 2026년 12월 그대로 · 달을 되돌리면 같은 해');
+  // 12/4: 기간 이름이 더 많이 든 달로 바뀌어 시작일 2일이면 12.2~1.1 = 12월 → 12/3은 2026년 12월(다음 해로 안 넘어가요)
+  const want = ['asset:2026:12', 'budget:2026:12', 'asset:2026:12', 'budget:2026:12', 'budget:2026:12', 'budget:2026:11', 'asset:2026:11', 'budget:2026:12'];
+  if (pd.join() !== want.join()) P('한 달 기준 연도 ' + pd.join(' → ')); else OK('한 달 기준 2일: 12/3은 2026년 12월(더 많이 든 달) · 가계부·자산 같은 달 · 달을 되돌리면 둘 다 11월');
   await boot();
 
   // 5) 반복 거래: 9월을 보며 고쳐도 지난달(9·10월)은 그대로, 이번 달(12월)부터

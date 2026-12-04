@@ -27,13 +27,42 @@ const S = {
   year: LS.get('year', null),
   model: null,                           // 현재 선택 연도의 데이터
   meta: LS.get('meta', {}),
-  month: { budget:null, asset:null },
   assetPick: LS.get('assetPick','__net'),
   goal: Object.assign({target:1e9, planRate:0.06, planSave:2.4e7, planYear:new Date().getFullYear(), planBase:null, divRate:0.04}, LS.get('goal', {})),
   sim: null,   // 시뮬레이터 값 (앱 안에서만, 저장 안 함)
   fireBase: LS.get('fireBase', 'fin'),   // FIRE 배당 원금: fin 금융자산 / net 순자산
 };
+// 12/4: 보고 있는 달은 한 곳(VIEW_M)에서만 관리해요 — 가계부·자산 탭이 같은 달을 봐요.
+//   S.month.budget·S.month.asset은 같은 값을 가리키는 이름일 뿐이라(읽고 쓰는 코드는 그대로) 한쪽을 바꾸면 다른 쪽도 바뀌어요.
+//   S.month = {...}로 통째로 넣어도 budget(없으면 asset) 값 하나로 맞춰요. 연도는 원래부터 S.year 하나
+const VIEW_M = {v: null};
+const MONTH_REF = Object.freeze(Object.create(null, Object.fromEntries(['budget', 'asset'].map(k => [k, {enumerable: true, get: () => VIEW_M.v, set: x => { VIEW_M.v = x ?? null; }}]))));
+Object.defineProperty(S, 'month', {enumerable: true, get: () => MONTH_REF, set: o => { VIEW_M.v = o == null ? null : (o.budget ?? o.asset ?? null); }});
 const $ = s => document.querySelector(s);
+/* ───────── 공통 도우미 (12/4 리팩토링: 여러 화면이 같이 쓰는 것은 여기 한 곳) ───────── */
+// 지금 연도 뒤에 이미 만든(고칠 수 있는) 거래 기록 시트들 — 예산·반복 거래를 다음 해들까지 같이 바꿀 때
+const laterYears = y => Object.keys(S.years || {}).map(Number).filter(y2 => y2 > y && S.years[y2]?.txMode && canEdit(y2)).sort((a, b) => a - b);
+// 화면 상태 잠깐 바꿔 그리기(옆 화면·옆 달 미리 그리기)용: 지금 보는 탭·달·연도 등을 담아 두었다 되돌려요
+const viewSnap = () => ({tab: S.tab, bview: S.bview, gview: S.gview, year: S.year, model: S.model, month: {...S.month}, sel: S.sel, scope: S.scope});
+const viewRestore = v => { Object.assign(S, v); LS.set('year', v.year); };
+// 가로 밀기 공통: 손가락이 가로로 움직인 게 확실해지면(lock) move, 놓으면 end(밀린 거리, 빠르기). 세로면 아무것도 안 해요
+//   o.start(e, X): 이 터치를 받을지 · o.lock(dx): 가로로 정해진 순간 계속할지(false면 그만) · o.min/o.ratio: 가로·세로 판단 기준
+function hSwipe(target, o){
+  let x0 = null, y0 = 0, t0 = 0, dx = 0, lock = '';
+  const min = o.min ?? 10, ratio = o.ratio ?? 1.2;
+  target.addEventListener('touchstart', e => { x0 = null; if (e.touches.length > 1) return;
+    const X = e.touches[0]?.clientX ?? 0; if (!o.start(e, X)) return;
+    x0 = X; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; lock = ''; }, {passive: true});
+  target.addEventListener('touchmove', e => { if (x0 == null) return;
+    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (!lock){ if (Math.abs(dx) < min && Math.abs(dy) < min) return; lock = Math.abs(dx) > Math.abs(dy) * ratio ? 'x' : 'y'; if (lock === 'x' && o.lock?.(dx) === false){ x0 = null; return; } }
+    if (lock !== 'x') return;
+    if (e.cancelable) e.preventDefault();
+    o.move(dx, e); }, {passive: false});
+  const end = () => { if (x0 == null) return; x0 = null; if (lock !== 'x') return; o.end(dx, Math.abs(dx) / Math.max(1, Date.now() - t0)); };
+  target.addEventListener('touchend', end);
+  target.addEventListener('touchcancel', o.cancel ? () => { const was = x0 != null && lock === 'x'; x0 = null; if (was) o.cancel(); } : end);
+}
 // 화면에 보여 줄 오류 문구: 한국어 문구면 그대로, 영어 원문(브라우저·플러그인 오류 등)이면 쉬운 말로 바꾸고 원문은 로그에만 (12/3 QA 보안 3)
 const uerr = e => { const m = String(e?.message || ''); if (/[가-힣]/.test(m)) return m; if (m) console.warn('[alv] error', m); return '잠시 뒤 다시 해 주세요'; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

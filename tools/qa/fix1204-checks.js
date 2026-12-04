@@ -235,6 +235,13 @@ const { chromium } = require('playwright');
   if (rd.add !== 1 || rd.bit !== '800' || rd.del !== 0 || rd.skipRow || rd.again !== 0 || rd.re !== 1 || rd.excel !== 0 || rd.edit !== '7000' || !rd.pack) P('반복 거래 지우기 ' + JSON.stringify(rd));
   else OK('반복 거래 지우기: 앱에서 지우면 줄 삭제(건너뜀 줄 없음)·다시 안 생김 · 엑셀에서 줄을 지워도 안 생김 · 반복을 고치면 다시 들어감 · 시트 속성 묶기/풀기 같음');
 
+  // 16) 자산 업데이트 알림: 매달 마지막 날(앞으로 3번), 잔액을 입력해도 울려요
+  const nt = await ev(async () => { const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; for (const a of md.assets) a.v = a.v.map((v, i) => i < 11 ? v : null);
+    setYears({2026: md}, {source: 'local'}); setYear(2026); const now = new Date(2026, 11, 4, 9, 0);
+    const L1 = notiAssetList(now, '21:00'), a = L1.map(n => `${n.id}:${n.schedule.at.getMonth() + 1}/${n.schedule.at.getDate()} ${n.schedule.at.getHours()}`).join();
+    md.assets[0].v[11] = 1000; const L2 = notiAssetList(now, '21:00');
+    return {a, b: L2.map(n => n.id).join(), body: L2[0]?.body, tab: L2[0]?.extra.tab}; });
+  if (nt.a !== '2000:12/31 21,2001:1/31 21,2002:2/28 21' || nt.b !== '2000,2001,2002' || !/12월 말 자산 잔액/.test(nt.body || '') || nt.tab !== 'asset') P('자산 알림 ' + JSON.stringify(nt)); else OK('자산 업데이트 알림: 12/31·1/31·2/28 21:00(누르면 자산 탭) · 잔액을 넣어도 그대로 울림');
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   OKS.forEach(m => console.log('✓ ' + m)); PR.forEach(m => console.log('✗ ' + m));
   console.log(PR.length ? `\n${PR.length}개 문제` : '\n문제 없음');

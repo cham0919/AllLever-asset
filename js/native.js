@@ -116,7 +116,7 @@ function lockInit(){
 }
 
 /* ───────── 알림 (휴대폰 안에서 예약하는 알림 · 서버 없음) ───────── */
-const notiCfg = () => Object.assign({daily: false, time: '21:00'}, LS.get('noti', {}));
+const notiCfg = () => { const c = Object.assign({daily: false, asset: false, time: '21:00'}, LS.get('noti', {})); if (!c.atime) c.atime = c.time; return c; };   // atime: 자산 알림 시간(12/4, 기록 알림과 따로)
 const NOTI_IDS = n => n >= 1000 && n < 4000;
 /* ───────── 앱 데이터 보관 (앱에서만) ─────────
    앱 화면의 저장 공간(localStorage)은 아이폰 저장 공간이 부족할 때 iOS가 지울 수 있어요.
@@ -150,12 +150,12 @@ let notiAsked = false;   // 알림 화면에 들어올 때마다 한 번만 '설
 const ymdKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 async function notiSchedule(){
   const LN = nativePlugin('LocalNotifications'); if (!LN) return;
-  const c0 = notiCfg(), c = {...c0, daily: c0.daily && S.use.ledger}, perm = await LN.checkPermissions().catch(() => ({}));
+  const c0 = notiCfg(), c = {...c0, daily: c0.daily && S.use.ledger, asset: c0.asset && S.use.asset}, perm = await LN.checkPermissions().catch(() => ({}));
   const pend = await LN.getPending().catch(() => ({notifications: []}));
   const mine = (pend.notifications || []).filter(n => NOTI_IDS(n.id)).map(n => ({id: n.id}));
   if (mine.length) await LN.cancel({notifications: mine}).catch(() => {});
-  if (perm.display !== 'granted' || !c.daily){
-    if (c.daily && S.tab === 'settings' && S.spage === 'noti' && !notiAsked){ notiAsked = true; notiAskSettings(); }
+  if (perm.display !== 'granted' || !(c.daily || c.asset)){
+    if ((c.daily || c.asset) && S.tab === 'settings' && S.spage === 'noti' && !notiAsked){ notiAsked = true; notiAskSettings(); }
     return; }
   const now = new Date(), list = [], at = (d, h, mi) => { const x = new Date(d); x.setHours(h, mi, 0, 0); return x; };
   if (c.daily){   // 기록 알림: 앞으로 14일, 오늘 이미 입력했으면 오늘은 건너뛰어요
@@ -164,7 +164,16 @@ async function notiSchedule(){
       if (t <= now || (i === 0 && today)) continue;
       list.push({id: 1000 + i, title: '머니머슬', body: '오늘 쓴 돈을 기록해 볼까요?', schedule: {at: t, allowWhileIdle: true}, isExactNotification: false, extra: {tab: 'budget'}}); }   // 정확한 알람 권한 없이 예약 (권한을 매니페스트에서 뺐어요 — true면 안드로이드 12+에서 설정 화면이 계속 열림)
   }
+  if (c.asset) list.push(...notiAssetList(now, c.atime));
   if (list.length) await LN.schedule({notifications: list});
+}
+// 12/4 자산 업데이트 알림: 앞으로 3번의 달 마지막 날(잔액을 입력했어도 울려요)
+function notiAssetList(now, time){
+  const [h, mi] = time.split(':').map(Number), out = [];
+  for (let i = 0; i < 3; i++){ const last = new Date(now.getFullYear(), now.getMonth() + i + 1, 0), t = new Date(last); t.setHours(h, mi, 0, 0);
+    if (t <= now) continue;
+    out.push({id: 2000 + i, title: '머니머슬', body: `${last.getMonth() + 1}월 말 자산 잔액을 업데이트해 볼까요?`, schedule: {at: t, allowWhileIdle: true}, isExactNotification: false, extra: {tab: 'asset'}}); }
+  return out;
 }
 // 알림이 꺼져 있으면: 휴대폰 설정 › 머니머슬 › 알림으로 바로 가는 창
 async function notiAskSettings(){
@@ -180,11 +189,11 @@ async function notiToggle(key){
   }
   c[key] = !c[key]; LS.set('noti', c); haptic(); syncSheet(); notiSoon();
 }
-async function notiTime(){
-  const c = notiCfg(), v = await askText('기록 알림 시간', {value: c.time, placeholder: '21:00', msg: '24시간 형식으로 넣어 주세요 (예: 21:00)', mode: 'numeric', max: 5});
+async function notiTime(key = 'time'){   // key: 'time' 기록 알림 · 'atime' 자산 알림
+  const c = notiCfg(), v = await askText(key === 'atime' ? '자산 업데이트 알림 시간' : '기록 알림 시간', {value: c[key], placeholder: '21:00', msg: '24시간 형식으로 넣어 주세요 (예: 21:00)', mode: 'numeric', max: 5});
   if (v == null) return;
   const m = /^(\d{1,2}):?(\d{2})$/.exec(v.trim()); if (!m || +m[1] > 23 || +m[2] > 59) return toast('시간을 21:00처럼 넣어 주세요');
-  c.time = `${m[1].padStart(2, '0')}:${m[2]}`; LS.set('noti', c); syncSheet(); notiSoon();
+  c[key] = `${m[1].padStart(2, '0')}:${m[2]}`; LS.set('noti', c); syncSheet(); notiSoon();
 }
 // 거래를 입력해서 이번 달 지출이 예산의 80%·100%를 넘으면 바로 알려줘요 (알림 대신 화면 안내)
 function budgetCross(before, after){
@@ -210,14 +219,17 @@ function syncNativeSheet(){
   const L = lockCfg(), N = notiCfg();
   $('#svLock').textContent = L.on ? `켜짐 · ${L.delay ? L.delay / 60 + '분 후' : '바로'}` : '꺼짐';
   const U = S.use;
-  $('#svNoti').textContent = U.ledger && N.daily ? '기록' : '꺼짐';
+  const on = [U.ledger && N.daily && '기록', U.asset && N.asset && '자산'].filter(Boolean);
+  $('#svNoti').textContent = on.length ? on.join('·') : '꺼짐';
   $('#lkName').textContent = `${lockName()}로 잠금`;
   $('#lkOn').setAttribute('aria-checked', L.on); $('#lkDelay').hidden = !L.on;
   $('#lkDelay').querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', +b.dataset.d === L.delay));
-  for (const k of ['daily']) $('#nt-' + k).setAttribute('aria-checked', N[k]);
-  $('#ntTime').hidden = !N.daily;
-  $('#ntDailyH').hidden = $('#nt-daily').parentElement.hidden = !U.ledger;   // 끈 기능의 알림은 숨기고 예약도 안 해요
-  $('#ntTimeV').textContent = N.time.replace(/^(\d+):(\d+)$/, (_, h, m) => `${+h < 12 ? '오전' : '오후'} ${(+h % 12) || 12}:${m}`);
+  for (const k of ['daily', 'asset']) $('#nt-' + k).setAttribute('aria-checked', N[k]);
+  $('#ntTime').hidden = !(U.ledger && N.daily); $('#ntATime').hidden = !(U.asset && N.asset);   // 켠 알림 바로 아래에 그 알림 시간
+  $('#nt-asset').hidden = !U.asset; $('#nt-daily').parentElement.hidden = !U.ledger && !U.asset;
+  $('#nt-daily').hidden = !U.ledger;   // 끈 기능의 알림은 숨기고 예약도 안 해요
+  const ampm = t => t.replace(/^(\d+):(\d+)$/, (_, h, m) => `${+h < 12 ? '오전' : '오후'} ${(+h % 12) || 12}:${m}`);
+  $('#ntTimeV').textContent = ampm(N.time); $('#ntATimeV').textContent = ampm(N.atime);
 }
 /* ───────── 안드로이드 뒤로 버튼 ─────────
    맨 위에 열린 것부터 닫아요: 확인 창 → 아래에서 올라온 고르기 창 → 은퇴 설계(질문은 이전 질문으로) → 편집 화면 → 설정 하위 화면 → 처음 시작 화면의 이전 단계
@@ -251,8 +263,8 @@ function nativeInit(){
   lockInit();
   $('#lkOn').onclick = () => lockToggle();
   $('#lkDelay').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { LS.set('lock', {...lockCfg(), delay: +b.dataset.d}); haptic(); syncSheet(); });
-  for (const k of ['daily']) $('#nt-' + k).onclick = () => notiToggle(k);
-  $('#ntTime').onclick = () => notiTime();
+  for (const k of ['daily', 'asset']) $('#nt-' + k).onclick = () => notiToggle(k);
+  $('#ntTime').onclick = () => notiTime('time'); $('#ntATime').onclick = () => notiTime('atime');
   $('#btnFile').addEventListener('click', () => holdLock(() => new Promise(ok => {   // 파일 고르는 동안 (고르거나 닫으면 끝)
     const fi = $('#fileInput'); fi.addEventListener('change', ok, {once: true}); fi.addEventListener('cancel', ok, {once: true}); setTimeout(ok, 120000); })), true);
   nativePlugin('LocalNotifications')?.addListener('localNotificationActionPerformed', e => {

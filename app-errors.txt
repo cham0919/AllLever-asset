@@ -1,0 +1,19 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-04 15:03:09.571 E  App[6993:6906] [com.apple.extensionkit:default] Failed to resolve host network app id to config: bundleID: com.apple.WebKit.Networking instance ID: Optional([_EXExtensionInstanceIdentifier: BE9A5EED-F11E-44E2-ACCD-CE433F24E866])
+2026-12-04 15:03:10.344 E  App[6993:68d9] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:performInputOperation:]  Can only perform input operation for an active session. sessionID = E2AACDFB-669A-4906-919A-D02B37B6D375
+2026-12-04 15:03:10.377 E  App[6993:68d9] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Can only set suggestions for an active session. sessionID = E2AACDFB-669A-4906-919A-D02B37B6D375
+2026-12-04 15:03:10.579 F  App[6993:68d9] [com.apple.WebKit:Process] Networking process (0x10f090100) took 1.015786 seconds to launch
+2026-12-04 15:03:10.936 F  App[6993:68d9] [com.apple.WebKit:Process] WebContent process (0x10f0f80c0) took 1.234848 seconds to launch
+2026-12-04 15:03:11.718 F  App[6993:68d9] [com.apple.WebKit:Process] GPU process (0x10f12c1e0) took 1.953438 seconds to launch
+2026-12-04 15:03:11.828 E  App[6993:6906] [com.apple.TextInputUI:CandidateGeneration] Result accumulator timeout: 0.250000, exceeded.
+2026-12-04 15:03:11.958 E  App[6993:6904] [com.apple.TextInputUI:CandidateGeneration] Result accumulator timeout: 0.250000, exceeded.
+2026-12-04 15:03:13.282 E  App[6993:68d9] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access quirks from WebPrivacy.
+2026-12-04 15:03:13.283 E  App[6993:68d9] [com.apple.WebKit:ResourceLoadStatistics] Failed to request query parameters from WebPrivacy.
+2026-12-04 15:03:13.284 E  App[6993:68d9] [com.apple.WebKit:ResourceLoadStatistics] Failed to request known fingerprinting scripts from WebPrivacy: Error Domain=WebPrivacyErrorDomain Code=1001 "List data not found" UserInfo={NSLocalizedDescription=List data not found}
+2026-12-04 15:03:13.284 E  App[6993:68d9] [com.apple.WebKit:ResourceLoadStatistics] Failed to request storage access user agent string quirks from WebPrivacy.
+2026-12-04 15:03:13.290 E  App[6993:694d] [com.apple.WebKit:ResourceLoadStatistics] WebContent[7003] Unable to filter tracking query parameters (missing data)
+2026-12-04 15:03:13.730 E  App[6993:6904] [com.apple.TextInputUI:CandidateGeneration] Attempted to update accumulator from source type: 0, after completion has already been called for token:[282918FA]. This is an error and will be ignored.
+2026-12-04 15:03:18.815 E  App[6993:694d] [com.apple.WebKit:ResourceLoadStatistics] WebContent[7003] Unable to hide query parameters from script (missing data)
+2026-12-04 15:03:18.933 E  App[6993:68d9] [com.apple.RemoteTextInput:RTILog] -[RTIInputSystemClient remoteTextInputSessionWithID:textSuggestionsChanged:]  Can only set suggestions for an active session. sessionID = E2AACDFB-669A-4906-919A-D02B37B6D375
+2026-12-04 15:03:18.944 E  App[6993:68d9] [com.apple.WebKit:ResourceLoadStatistics] Failed to request allowed query parameters from WebPrivacy.
+2026-12-04 15:03:19.682 E  App[6993:68d9] [com.apple.WebKit:ResourceLoadStatistics] Failed to request restricted opener domains from WebPrivacy

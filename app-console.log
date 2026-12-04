@@ -1,0 +1,37 @@
+2026-12-04 15:03:09.664 App[6993:26841] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/04487FFD-F77F-4376-ADA2-C8C444A909F0/data/Containers/Data/Application/CEF5E330-42D2-448B-804B-801B2BE36A97/Library/Cookies/com.alllever.asset.binarycookies
+2026-12-04 15:03:09.960 App[6993:26841] KeyboardPlugin: resize mode - native
+⚡️  Loading app at capacitor://localhost...
+⚡️  To Native ->  App addListener 31920379
+⚡️  To Native ->  App getLaunchUrl 31920380
+⚡️  To Native ->  App addListener 31920381
+⚡️  To Native ->  App getLaunchUrl 31920382
+⚡️  TO JS undefined
+⚡️  TO JS undefined
+⚡️  To Native ->  Filesystem readFile 31920383
+ERROR MESSAGE:  {"errorMessage":"'readFile' failed because file at 'file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/04487FFD-F77F-4376-ADA2-C8C444A909F0\/data\/Containers\/Data\/Application\/CEF5E330-42D2-448B-804B-801B2BE36A97\/Library\/moneymuscle-data.json'  does not exist.","message":"'readFile' failed because file at 'file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/04487FFD-F77F-4376-ADA2-C8C444A909F0\/data\/Containers\/Data\/Application\/CEF5E330-42D2-448B-804B-801B2BE36A97
+⚡️  WebView loaded
+⚡️  [error] - {"errorMessage":"'readFile' failed because file at 'file:///Users/runner/Library/Developer/CoreSimulator/Devices/04487FFD-F77F-4376-ADA2-C8C444A909F0/data/Containers/Data/Application/CEF5E330-42D2-448B-804B-801B2BE36A97/Library/moneymuscle-data.json'  does not exist.","message":"'readFile' failed because file at 'file:///Users/runner/Library/Developer/CoreSimulator/Devices/04487FFD-F77F-4376-ADA2-C8C444A909F0/data/Containers/Data/Application/CEF5E330-42D2-448B-804B-801B2BE36A97/Library/moneymuscle-data.json'  does not exist.","code":"OS-PLUG-FILE-0008"}
+⚡️  [log] - [alv] native plugins: CapacitorHttp,Console,WebView,CapacitorCookies,SystemBars,App,Browser,Keyboard,LocalNotifications,Share,Haptics,Filesystem,WebAuth,Biometric,SecureStore,AppSettings,Widget
+⚡️  To Native ->  SystemBars setStyle 31920384
+⚡️  TO JS undefined
+⚡️  To Native ->  App addListener 31920385
+⚡️  To Native ->  Biometric check 31920386
+⚡️  To Native ->  Biometric setPrivacy 31920387
+⚡️  To Native ->  App addListener 31920388
+⚡️  To Native ->  App addListener 31920389
+⚡️  To Native ->  LocalNotifications addListener 31920390
+⚡️  To Native ->  Filesystem writeFile 31920391
+⚡️  To Native ->  Widget set 31920392
+⚡️  TO JS {"available":true,"biometrics":false,"type":"faceID"}
+⚡️  TO JS undefined
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/04487FFD-F77F-4376-ADA2-C8C444A909F0\/data\/Containers\/Data\/Application\/CEF5E330-42D2-448B-804B-801B2BE36A97\/Library\/moneymuscle-data.json"}
+⚡️  TO JS undefined
+⚡️  To Native ->  LocalNotifications checkPermissions 31920393
+⚡️  TO JS {"display":"prompt"}
+⚡️  To Native ->  LocalNotifications getPending 31920394
+num of pending notifications 0
+[]
+⚡️  TO JS {"notifications":[]}
+⚡️  To Native ->  Filesystem writeFile 31920395
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/04487FFD-F77F-4376-ADA2-C8C444A909F0\/data\/Containers\/Data\/Application\/CEF5E330-42D2-448B-804B-801B2BE36A97\/Library\/moneymuscle-data.json"}
+com.alllever.asset: 6993

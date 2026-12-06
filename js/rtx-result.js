@@ -22,10 +22,16 @@ function rtxBase(){
 // 다른 화면(계산 내역·계획 개선하기·레포트)이 쓰는 "지금 계획"
 async function rtxPlanNow(){ const b = rtxBase(); if (!b) return null; const p = b.params(b.plan), h = await rtxCalc('plan', p, b.d.opt || null); return {b, p, opt: h.opt, max: h.max, r: Retire.simulate(p, null, h.opt)}; }
 
+// 12/7 #17: 결과 화면 그리기를 따로 — 위에 뜨는 화면(rtxResultOpen)과 은퇴 설계 탭 안(inl: 탭 안에 바로, ‹ 뒤로 줄 없음)이 같이 써요
 function rtxResultOpen(replace){
-  const make = ROOT => {
-    const B = rtxBase(); if (!B) { ROOT.innerHTML = ''; setTimeout(rtxBack, 0); return; }
-    const E = Retire, BASE = B.BASE, $ = id => ROOT.querySelector('#' + id);
+  const make = ROOT => rtxResultMake(ROOT, false);
+  return replace && RTX.stack.length ? rtxReplace('result', make) : rtxOpen('result', make);
+}
+function rtxResultMake(ROOT, inl){
+  {
+    const B = rtxBase(); if (!B) { ROOT.innerHTML = ''; if (!inl) setTimeout(rtxBack, 0); return; }
+    // 탭 안 화면은 옆 화면 미리 그리기(shell.js) 때 id가 잠깐 data-pid로 바뀌어 있어도 찾게
+    const E = Retire, BASE = B.BASE, $ = id => ROOT.querySelector('#' + id) || ROOT.querySelector(`[data-pid="${id}"]`);
     const fmt = v => { const n = v < 0; v = Math.round(Math.abs(v) / 1e4); if (!v) return '0원'; const e = Math.floor(v / 1e4), m = v % 1e4; return (n ? '−' : '') + (e ? e + '억' : '') + (m ? (e ? '\u00a0' : '') + m.toLocaleString('ko-KR') + '만' : '') + '원'; };
     const sh = v => { if (Math.abs(v) < 1e4) return '0원'; const n = v < 0; v = Math.abs(v) / 1e4; return (n ? '−' : '') + (v >= 1e4 ? (Math.round(v / 1e3) / 10) + '억' : Math.round(v).toLocaleString('ko-KR') + '만'); };
     const sgn = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)).replace('−', '');
@@ -40,7 +46,7 @@ function rtxResultOpen(replace){
     let C = Object.assign({}, SAVED);
     const spMax = Math.max(1.5e7, Math.ceil(SAVED.spend * 2 / 1e5) * 1e5);
     ROOT.innerHTML = `<div class="wrap">
-<div class="bar"><button type="button" class="rbk" id="rBack" aria-label="뒤로">‹ 뒤로</button><b>은퇴 설계</b><button type="button" class="rbk r" id="rSet">설정</button></div>
+${inl ? `<button type="button" class="cset" id="rCond"><span>은퇴 나이·생활비 등 조건</span><b>수정 ›</b></button>` : `<div class="bar"><button type="button" class="rbk" id="rBack" aria-label="뒤로">‹ 뒤로</button><b>은퇴 설계</b><button type="button" class="rbk r" id="rSet">설정</button></div>`}
 <section class="card hero">
   <small class="k" id="hK"></small>
   <p class="big" id="hBig">계산 중…</p>
@@ -136,7 +142,8 @@ function rtxResultOpen(replace){
     SL.forEach(([k]) => { const el = $('s_' + k); if (!el) return; el.oninput = () => { C[k] = +el.value; steppers(); live(); }; el.onchange = () => { C[k] = +el.value; steppers(); recompute(); }; });
     const sheet = $('plan'); let lastFocus = null;
     const openPlan = () => { lastFocus = document.activeElement; sheet.classList.add('on'); ROOT.classList.add('planning'); ROOT.style.setProperty('--ph', sheet.offsetHeight + 'px'); sheet.setAttribute('aria-hidden', 'false'); $('openPlan').setAttribute('aria-expanded', 'true');
-      ROOT.scrollTo({top: ROOT.querySelector('.hero').getBoundingClientRect().top + ROOT.scrollTop - ROOT.querySelector('.bar').offsetHeight - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); $('s_spend').focus({preventScroll: true}); };
+      { const sm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', hy = ROOT.querySelector('.hero').getBoundingClientRect().top;
+        if (inl) scrollTo({top: hy + scrollY - 70, behavior: sm}); else ROOT.scrollTo({top: hy + ROOT.scrollTop - ROOT.querySelector('.bar').offsetHeight - 8, behavior: sm}); } $('s_spend').focus({preventScroll: true}); };
     const closePlan = () => { sheet.classList.remove('on'); ROOT.classList.remove('planning'); sheet.setAttribute('aria-hidden', 'true'); $('openPlan').setAttribute('aria-expanded', 'false'); if (lastFocus && lastFocus.focus) lastFocus.focus(); };
     $('openPlan').onclick = openPlan; $('openPlan2').onclick = openPlan;
     // 아래 떠 있는 버튼은 숨길 수 있어요(이 기기에만 기억). 숨겨도 아래 목록의 '계획 조절하기'로 열어요
@@ -246,11 +253,11 @@ function rtxResultOpen(replace){
       b.disabled = false; b.querySelector('span').textContent = '엑셀 다운로드';
     };
     // 다른 화면으로
-    $('rBack').onclick = rtxBack;
-    $('rSet').onclick = () => rtxSetupOpen('review');
+    if (inl) $('rCond').onclick = () => rtxSetupOpen('review');
+    else { $('rBack').onclick = rtxBack; $('rSet').onclick = () => rtxSetupOpen('review'); }
     // 12/6 #16: 계산 결과 초기화 — 이 기기에 저장된 은퇴 계산(입력값·결과)을 지우고 은퇴 설계 첫 화면으로
     $('rClr').onclick = async () => { if (!(await ask('결과가 삭제됩니다. 입력한 조건도 함께 지워져요.', {title: '계산 결과를 초기화할까요?', ok: '초기화', danger: true}))) return;
-      rtClearAll(); const n = RTX.stack.length; while (RTX.stack.length) rtxPop(); try { history.go(-n); } catch (e) {} toast('은퇴 계산 결과를 지웠어요'); };
+      rtClearAll(); const n = RTX.stack.length; while (RTX.stack.length) rtxPop(); if (n) { try { history.go(-n); } catch (e) {} } else render(); toast('은퇴 계산 결과를 지웠어요'); };
     if ($('rRep')) $('rRep').onclick = () => rtxReportOpen();
     $('rImp').onclick = $('aply').onclick = () => rtxImproveOpen();
     $('mTax').onclick = () => rtxDetailOpen(cur && cur.stages[si] ? cur.stages[si].a0 : null);
@@ -260,9 +267,13 @@ function rtxResultOpen(replace){
     if (B.d.notice) { const d = RTX.load(); delete d.notice; LS.set('retire2', d); setTimeout(() => rtxToast(ROOT, B.d.notice), 300); }
     full(SAVED).then(m => { saved = cur = m; renderAll(); steppers(); }).catch(() => { $('hBig').textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
     // 설정을 바꾸고 돌아오면 다시 계산(그대로면 그대로 둬요)
-    const me = RTX.stack.at(-1), sig = JSON.stringify(RTX.load());
-    me.onShow = () => { if (JSON.stringify(RTX.load()) === sig) return; try { me.off && me.off(); } catch (e) {} me.off = make(me.el) || null; };
+    if (!inl) { const me = RTX.stack.at(-1), sig = JSON.stringify(RTX.load());
+      me.onShow = () => { if (JSON.stringify(RTX.load()) === sig) return; try { me.off && me.off(); } catch (e) {} me.off = rtxResultMake(me.el, false) || null; }; }
     return () => { document.removeEventListener('keydown', onKey); };
-  };
-  return replace && RTX.stack.length ? rtxReplace('result', make) : rtxOpen('result', make);
+  }
+}
+// 결과로 가기: 탭 안 결과가 있으면 위에 뜬 화면을 모두 닫고 목표 › 은퇴 설계 탭으로, 아니면 위에 띄워요
+function rtxResultGo(){
+  const n = RTX.stack.length; while (RTX.stack.length) rtxPop(); if (n) { try { history.go(-n); } catch (e) {} }
+  if (typeof go === 'function'){ S.gview = 'retire'; LS.set('gview', 'retire'); if (S.tab !== 'analysis') go('analysis'); else render(); scrollTo(0, 0); }
 }

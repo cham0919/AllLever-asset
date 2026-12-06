@@ -30,6 +30,11 @@ const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
 .rtx.rtx[data-p] .plan .ph{position:relative;padding-top:22px}.rtx.rtx[data-p] .plan .ph::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
 .rtx.rtx[data-p="setup"] .asm p{margin:12px 0 0;padding-bottom:20px}   /* 12/6 #15: 카드 아래 끝에 너무 붙어 있었어요 */
 .rtx.rtx.rtx[data-p="report"] #sheet{min-height:0;height:auto;max-height:85dvh;overflow-y:auto}   /* 12/6 #10: 설명 창은 글 길이만큼만 — 앱 설정 창의 #sheet 최소 높이(600px)가 같은 id라 붙어 있었어요 */
+.rtx.rtx.rtx.rtx-inl[data-p]{position:relative;inset:auto;z-index:auto;overflow:visible;padding-top:0;background:transparent;touch-action:auto;margin:0 -16px}
+.rtx.rtx.rtx.rtx-inl[data-p] .dock{display:none}.rtx.rtx.rtx.rtx-inl[data-p] .wrap{padding-bottom:24px}
+.rtx.rtx.rtx.rtx-inl[data-p] .plan,.rtx.rtx.rtx.rtx-inl[data-p] .hdim{z-index:95}
+.rtx.rtx[data-p] .cset{display:flex;justify-content:space-between;align-items:center;width:100%;box-sizing:border-box;margin:0 0 12px;padding:16px 18px;border:0;border-radius:20px;background:var(--card);font:inherit;font-size:15px;color:var(--ink);cursor:pointer;text-align:start}
+.rtx.rtx[data-p] .cset b{color:var(--accent);font-weight:600;flex:none}
 .rtx.rtx[data-p] .rclr{display:block;margin:22px auto 8px;padding:12px 16px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--danger);cursor:pointer}`;
 function rtxStyle(p){
   if (!document.getElementById('rtxcss-base')) { const b = document.createElement('style'); b.id = 'rtxcss-base'; b.textContent = RTX_BASE_CSS; document.head.appendChild(b); }
@@ -249,6 +254,10 @@ function viewRetire(){
     <button class="btn" id="rtxGo">시작하기</button></section>
     <p class="note" style="margin:2px 6px 0">입력한 값은 이 기기에만 저장돼요.</p>` + tail;
     goalSegBind(); rtxDevBind(); $('#rtxGo').onclick = () => rtxSetupOpen(); return; }
+  // 12/7 #17: 결과가 있으면 탭 안에 결과 화면을 바로(위쪽 탭·아래 메뉴는 그대로). 맨 위 줄에서 조건 수정
+  if (typeof rtxResultMake === 'function'){ rtxStyle('result');
+    $('#view').innerHTML = goalSegHtml() + '<div class="rtx rtx-inl" data-p="result"></div>' + tail; goalSegBind(); rtxDevBind();
+    const el = $('#view').querySelector('.rtx-inl'); try { el._off = rtxResultMake(el, true) || null; } catch (e) { console.error(e); } return; }
   const P = d.plan || {}, ra = P.ra ?? d.st.ra, spend = P.spend != null ? P.spend : d.st.spend * 1e4;
   $('#view').innerHTML = head + `<div class="big2" id="rtxLine" style="margin:6px 0 4px">계산 중…</div>
     <p class="rt-p num">${rtxRetiredNow(d) ? `지금 ${rtNowYear() - d.st.by.me}세` : `${ra}세 은퇴`} · 매달 ${money(spend)}</p>

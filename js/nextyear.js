@@ -100,7 +100,8 @@ function nyCarry(y, side = 's'){   // side 'p' = 개인 시트 쪽만 (personal.
   if (B.txMode && (reps.length || yearly.size)) for (const m of months){
     const L = [...reps, ...yearly.values()].filter(r => rrMonths(repRule(y - 1, r), y).includes(m));
     if (L.length || reps.length) ops.push({t: 'reps', y, m, src: side, reps: L.map(r => ({...r}))}); }
-  for (const r of [...reps, ...yearly.values()]){ const R = repRule(y - 1, r); if (R.t !== 'm' && rrMonths(R, y).length) setRepRule(y, r, R); }
+  for (const r of [...reps, ...yearly.values()]){ const R = repRule(y - 1, r); if (R.t !== 'm' && rrMonths(R, y).length) setRepRule(y, r, R);
+    const lk = typeof repLinkGet === 'function' ? repLinkGet(y - 1, r) : null; if (lk && S.years?.[y]){ metaOf(y).rl[rrKey(r)] = lk; metaSave(y); } }   // 12/7: 자산 연결도 다음 해로
   const aKey2 = a => a.big + '|' + a.mid + '|' + a.small, srcA = (A.assets || []).filter(a => !(typeof isHidA === 'function' && isHidA(y - 1, a))), tgtA = B.assets || [];
   if (srcA.length){
     for (const a of tgtA) if (!srcA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'delA', y, big: a.big, mid: a.mid, small: a.small, idx: 0});

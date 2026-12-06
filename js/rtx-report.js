@@ -364,7 +364,7 @@ ${strategyHtml()}
 <div class="dim" id="dim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><h3 id="shT"></h3><p id="shP"></p><button type="button" id="shX">닫기</button></div>`;
 $id('rpBack').onclick = rtxBack;
-$id('rpGo').onclick = () => { if (RTX.stack.length > 1 && RTX.stack.at(-2).page === 'result') rtxBack(); else { rtxBack(); setTimeout(() => rtxResultOpen(), 50); } };
+$id('rpGo').onclick = () => { if (RTX.stack.length > 1 && RTX.stack.at(-2).page === 'result') rtxBack(); else rtxResultGo(); };   // 12/7: 결과는 은퇴 설계 탭 안
 const FLOWS = F;
 (function(){
   // 용어 풀이

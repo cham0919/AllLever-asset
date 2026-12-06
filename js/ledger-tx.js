@@ -82,6 +82,20 @@ function itemPicker({y, m, mode, cur, U, onPick, kinds, side}){
   draw();
   return P;
 }
+// 12/7 #27: 자산 연결 고르기 — 항목 고르기와 같은 두 칸(왼쪽 중분류·작게 대분류, 오른쪽 자산 항목). 맨 위 '연결 안 함'
+function assetPicker(y, cur, onPick){
+  const list = (S.years[y]?.assets || []).filter(a => !isHidA(y, a)), groups = [];
+  for (const b of BIGS) for (const md of [...new Set(list.filter(a => a.big === b).map(a => a.mid))]) groups.push({big: b, mid: md, its: list.filter(a => a.big === b && a.mid === md)});
+  let g = Math.max(0, groups.findIndex(x => cur && x.big === cur.big && x.mid === cur.mid));
+  const P = pickSheet({title: '자산 연결', cls: 'pk2s'});
+  const draw = () => { const G = groups[g];
+    P.set(`<div class="pk2"><div class="pk2-l"><button type="button" class="add" data-none="1">연결 안 함</button>${groups.map((x, i) => `<button type="button" data-g="${i}"${i === g ? ' class="on"' : ''}>${esc(x.mid)}<small>${esc(x.big)}</small></button>`).join('')}</div>
+      <div class="pk2-r">${G ? G.its.map(a => { const on = cur && aHide(a) === aHide(cur); return `<button type="button" data-a="${list.indexOf(a)}"${on ? ' class="on"' : ''}><span>${nm(a.small)}</span>${on ? '<i>✓</i>' : ''}</button>`; }).join('') : '<div class="em">자산 항목이 없어요</div>'}</div></div>`);
+    P.body.querySelector('[data-none]').onclick = () => { P.close(); onPick(null); };
+    P.body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { g = +b.dataset.g; draw(); });
+    P.body.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { P.close(); onPick(list[+b.dataset.a]); }); };
+  draw(); return P;
+}
 // 결제수단 고르기
 function payPicker(cur, onPick){
   const opts = [...PAY_OPTS, ...(cur && !PAY_OPTS.includes(cur) ? [cur] : [])];
@@ -381,7 +395,8 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
   const y = S.year, m = atM || S.month.budget, Y = S.years[y], old = ri != null ? (Y.reps[m] || [])[ri] : null;
   const st = old ? {...old, mode: kindMode(old.kind)} : {mode: 0, day: 1, kind: null, name: null, sub: '', amt: null, pay: '', memo: ''};
   const R0 = old ? repRule(y, old) : {t: 'm'}, k0 = () => { const a = repStart(y, m, st.day); return ymK(a.y, a.m); };
-  st.rs = {}; repSelInit(st.rs, old, y, k0(), R0.t === 'y' ? R0.m : m);   // st.mode는 지출·수입·저축이라 반복 상태는 st.rs에 따로   // 12/4: 반복 = 규칙 + 들어가는 달(달 표)
+  st.rs = {}; repSelInit(st.rs, old, y, k0(), R0.t === 'y' ? R0.m : m);
+  st.link = old ? repLinkAsset(y, old) : null;   // 12/7 #27: 이어 둔 자산 항목   // st.mode는 지출·수입·저축이라 반복 상태는 st.rs에 따로   // 12/4: 반복 = 규칙 + 들어가는 달(달 표)
   const U = usage(y);
   const draw = () => {
     const its = itemsFor(y, m, st.mode);
@@ -395,8 +410,9 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
         ${frowTap('rpItemB', '항목', itemLabel(st.name, st.sub))}
         ${st.mode ? '' : frowTap('rpPayB', '결제수단', st.pay ? esc(st.pay) : '<span class="ph">선택 안 함</span>')}
         ${frowTap('rpRuleB', '반복', repSelTxt(st.rs, k0()))}
-        ${frowTap('rpDayB', '날짜', repDayTxt(st.day, st.rs.mode === 'y' ? {t: 'y', m: st.rs.ym} : null))}<input type="hidden" id="rpDay" value="${st.day}">
-        ${frowIn('rpMemo', '이름', st.memo || '', '예: 넷플릭스, 적금')}</div>
+        ${frowTap('rpDayB', '날짜', repDayTxt(st.day, st.rs.mode === 'y' ? {t: 'y', m: st.rs.ym} : null))}
+        ${frowIn('rpMemo', '이름', st.memo || '', '예: 넷플릭스, 적금')}
+        ${frowTap('rpLinkB', '자산 연결', st.link ? nm(st.link.small) : '<span class="ph">연결 안 함</span>')}<input type="hidden" id="rpDay" value="${st.day}"></div>
       <button class="btn" id="edSave">저장</button>${old ? '<button class="btn bdel" id="rpDel">반복 그만하기</button>' : ''}`);
     bindWon($('#rpAmt'));
     const keep = () => { st.amtTxt = $('#rpAmt').value; st.amt = parseWon($('#rpAmt').value); st.day = Math.min(Math.max(+$('#rpDay').value || 1, 1), 31); st.memo = $('#rpMemo').value.trim(); };
@@ -404,13 +420,16 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
     $('#rpItemB').onclick = () => { keep(); itemPicker({y, m, mode: st.mode, cur: {kind: st.kind, name: st.name, sub: st.sub}, U, onPick: r => { st.mk = false; st.kind = r.kind; st.name = r.name; st.sub = r.sub; if (r.newSub) st.newSub = r.newSub; if (!r.keep) draw(); else $('#rpItemB .fv').innerHTML = itemLabel(st.name, st.sub); }}); };
     if ($('#rpPayB')) $('#rpPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
     $('#rpDayB').onclick = () => { keep(); repDayPicker(st.day, d => { st.day = d; $('#rpDay').value = d; $('#rpDayB .fv').textContent = repDayTxt(d, st.rs.mode === 'y' ? {t: 'y', m: st.rs.ym} : null); refill(); $('#rpRuleB .fv').textContent = repSelTxt(st.rs, k0()); }); };
+    $('#rpLinkB').onclick = () => { keep(); assetPicker(y, st.link, a => { st.link = a; if (a && !st.memo && !isP(a.small)) st.memo = a.small; draw(); }); };   // 이름이 비어 있으면 자산 이름으로(개인 항목 이름은 함께 쓰는 시트에 적히지 않게 빼요)
     $('#rpRuleB').onclick = () => { keep(); repSelPicker(st.rs, k0(), st.day, v => { Object.assign(st.rs, v); if (!st.rs.mode) st.rs.mode = 'm'; draw(); }); };
     $('#edX').onclick = direct ? closeEd : openReps;
     if ($('#rpList')) $('#rpList').onclick = openReps;
     const startAt = day => repStart(y, m, day);
     const refill = () => { if (['m', 'y', 'n'].includes(st.rs.mode)) st.rs.sel = repFill(st.rs.sel, st.rs.mode, k0(), st.rs.ym, st.rs.n); };   // 날짜가 바뀌면 처음 넣을 달도 바뀌어요
     const save = rep => { if (rep) refill(); if (rep && !st.rs.sel.size) return toast('반복이 들어갈 달을 골라 주세요');
-      const ops = rep ? repSaveSel(y, old, rep, st.rs.sel, repSelRule(st.rs, k0()), st.newSub) : repApply(y, m, old, null); if (!ops) return; closeEd(); commit(ops); applyReps(); };
+      const ops = rep ? repSaveSel(y, old, rep, st.rs.sel, repSelRule(st.rs, k0()), st.newSub) : repApply(y, m, old, null); if (!ops) return;
+      if (rep) for (const Yr of [y, ...laterYears(y)]){ if (old && repId(old) !== repId(rep)) repLinkSet(Yr, old, null); repLinkSet(Yr, rep, st.link); }   // 12/7: 자산 연결은 이 해와 다음 해들 모두
+      closeEd(); commit(ops); applyReps(); };
     $('#edSave').onclick = () => { keep(); if (st.amt == null || Number.isNaN(st.amt) || st.amt <= 0) return toast('금액을 넣어 주세요'); if (!st.name) return toast('항목을 골라 주세요');
       save({day: st.day, kind: st.kind, name: st.name, sub: st.sub, amt: st.amt, pay: st.mode ? '' : (st.pay || ''), memo: st.memo}); };
     if (old) $('#rpDel').onclick = async () => { if (await ask('', {title: '이 반복 거래를 그만할까요?', ok: '그만하기'})) save(null); };

@@ -43,7 +43,10 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   // 국민연금 낸 기간: 직접 바꾸지 않았으면 은퇴 나이·출생 연도가 바뀔 때마다 다시 계산해요 (12/3 QA: 은퇴 나이를 바꿔도 그대로였어요)
   function npsYFix(){ const def = by => Math.max(10, Math.min(40, (S.by.me + S.ra) - by - 27));
     people().forEach(w => { if (S.by[w] != null && (S.npsY[w] == null || !(S.npsYSet || {})[w])) S.npsY[w] = def(S.by[w]); }); }
-  const S0 = JSON.stringify(S);   // 연 때의 입력값(확인 화면에서 바뀌었는지 비교)
+  // 연 때의 입력값(확인 화면에서 바뀌었는지 비교). 12/7: 화면이 저절로 채우는 국민연금 낸 기간(npsYFix)은 맞춘 뒤에 비교해요 — 안 그러면 아무것도 안 바꿔도 '바뀜'으로 봐서 계산 화면이 떴어요
+  let S0 = null; const s0Set = () => { if (S0 != null) return; const c = JSON.parse(JSON.stringify(S)), by = c.by || {}, ppl = c.couple ? ['me', 'sp'] : ['me'];
+    ppl.forEach(w => { if (by[w] != null && by.me != null && c.ra != null && (c.npsY?.[w] == null || !(c.npsYSet || {})[w])) (c.npsY = c.npsY || {})[w] = Math.max(10, Math.min(40, (by.me + c.ra) - by[w] - 27)); }); S0 = JSON.stringify(c); };
+  s0Set();
   const CA = () => Retire.npsClaimAge(S.by.me || NOW - 40);   // 출생연도별 국민연금 받는 나이
   // 사람마다: 받는 나이, 아직 안 받는 사람(시기를 고를 수 있는 사람), 고른 시기(배우자는 npsStartSp, 예전 저장값은 나와 같게)
   const CAw = w => Retire.npsClaimAge(S.by[w] || NOW - 40);
@@ -552,12 +555,15 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     if (curKey() === 'newEdit') { S.editNew = null; render(); ROOT.scrollTo(0, 0); return; }
     if (flow()[cur] === 'review') { document.activeElement?.blur?.(); const had = SAVED && SAVED.done, old = RTX.load() || {}, same = JSON.stringify(Object.assign({}, S, {_asmOpen: undefined, ptab: undefined})) === JSON.stringify(Object.assign(JSON.parse(S0), {_asmOpen: undefined, ptab: undefined}));   // 입력 중 자동 저장과 상관없이, 연 때와 비교
       const nd = {done: true, st: S}; if (old.opt) nd.opt = old.opt; if (same && old.plan) nd.plan = old.plan; else if (old.plan) nd.notice = '설정을 바꿔서 계획 조절 값은 새 설정으로 다시 계산했어요';
-      RTX.save(nd); done = true; if (had && RTX.stack.length > 1) { rtxBack(); return; }
+      RTX.save(nd); done = true;
+      // 12/7: 조건을 그대로 두고 닫으면 로딩 없이 바로 결과로. 처음 입력·조건을 바꿨을 때만 계산 화면(약 2초)
+      const fin = () => { if (had && RTX.stack.length > 1) rtxBack(); else { rtxResultGo(); if (!had && RTX.report) setTimeout(() => rtxReportOpen(), 350); } };
+      if (had && same) { fin(); return; }
       // 12/6 #8: 처음 계산은 결과가 너무 빨리 떠서 계산한 것 같지 않았어요 → 약 2초 계산 화면(그동안 실제 계산도 미리 시작) 뒤 레포트로
       const ld = document.createElement('div'); ld.className = 'rtx-load'; ld.setAttribute('role', 'status');
       ld.innerHTML = '<i class="sp" aria-hidden="true"></i><b>은퇴 계획을 계산하고 있어요</b><span>세금·건강보험료까지 해마다 따져 보는 중이에요</span>'; ROOT.appendChild(ld);
       try { rtxPlanNow().catch(() => {}); } catch (e) {}
-      setTimeout(() => { rtxResultOpen(true); if (!had && RTX.report) rtxReportOpen(); }, 1900); return; }   // 처음 계산하면 레포트를 먼저 보여 주고, 뒤로 가면 결과 화면
+      setTimeout(fin, 1900); return; }   // 12/7 #17: 결과는 은퇴 설계 탭 안에   // 처음 계산하면 레포트를 먼저 보여 주고, 뒤로 가면 결과 화면
     const t = tabNext(); if (t) { S.ptab = t; render(); ROOT.scrollTo(0, 0); return; }
     go(1); persist();
   };

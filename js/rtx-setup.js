@@ -208,7 +208,7 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         S.acc.forEach((a, i) => inp('js' + i, v => { a.js = v == null ? null : Math.min(100, v); const o = $('js' + i + '_o'); if (o) o.textContent = 100 - (a.js ?? 50); })); },
       ok: () => S.acc.every(a => a.o !== '공동명의' || (a.js != null && a.js >= 0 && a.js <= 100)), next: '이대로 좋아요'},
     pensionSrc: {
-      html: () => `<h1 class="q">연금 계좌에 이런 돈이<br>들어 있나요?</h1><p class="qs">꺼낼 때 붙는 세금이 돈마다 달라요. 없으면 비워 두세요.</p>
+      html: () => `<h1 class="q">연금 계좌에 이런 돈이<br>들어 있나요?</h1><p class="qs">꺼낼 때 붙는 세금이 돈마다 달라요. 없으면 0, 모르면 '모르겠어요'를 눌러 주세요.</p>
         <div class="acc">${S.acc.filter(a => PENSION(a.k)).map(a => { const i = S.acc.indexOf(a), rest = a.v - (a.sv || 0) - (a.nd || 0);
           return `<div class="hc"><div class="hch"><b>${esc(a.n)}</b><span class="hint" style="margin:0">${won(a.v)}</span></div>
             ${a.pu ? '' : `<div class="mis">${mini('sv' + i, a.sv, '만원', '퇴직금')}${mini('st' + i, a.st, '만원', '이연퇴직소득세')}</div>
@@ -222,7 +222,8 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
         S.acc.forEach((a, i) => { if (!PENSION(a.k) || a.pu) return; const upd = () => { const el = $('rest' + i), rest = a.v - (a.sv || 0) - (a.nd || 0); el.classList.toggle('bad', rest < 0); el.innerHTML = rest < 0 ? '잔액보다 많아요. 다시 확인해 주세요.' : `나머지 <b>${won(rest)}</b>은 세액공제 받은 돈과 불어난 몫으로 계산해요.`; };
         const sy = () => { $('sy' + i).innerHTML = syHtml(a, i); inp('sy' + i + 'v', v => a.sy = v); };
         inp('sv' + i, v => { a.sv = v; upd(); sy(); }); inp('st' + i, v => { a.st = v; sy(); }); inp('sy' + i + 'v', v => a.sy = v); inp('nd' + i, v => { a.nd = v; upd(); }); }); },
-      ok: () => S.acc.filter(a => PENSION(a.k)).every(a => a.pu || a.v - (a.sv || 0) - (a.nd || 0) >= 0)},
+      // 12/6 #7: 꼭 답해야 해요 — 금액을 넣거나(없으면 0) '모르겠어요'. 퇴직금이 있으면 이연퇴직소득세도
+      ok: () => S.acc.filter(a => PENSION(a.k)).every(a => a.pu || (a.sv != null && a.nd != null && (!(a.sv > 0) || a.st != null) && a.v - (a.sv || 0) - (a.nd || 0) >= 0))},
     basis: {
       html: () => `<h1 class="q">넣은 원금은<br>얼마인가요?</h1><p class="qs">판 돈에서 원금을 뺀 이익에만 세금이 붙어요.</p>
         <div class="acc">${S.acc.filter(a => basisAcc(a)).map(a => { const i = S.acc.indexOf(a);
@@ -551,13 +552,23 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
     if (curKey() === 'newEdit') { S.editNew = null; render(); ROOT.scrollTo(0, 0); return; }
     if (flow()[cur] === 'review') { document.activeElement?.blur?.(); const had = SAVED && SAVED.done, old = RTX.load() || {}, same = JSON.stringify(Object.assign({}, S, {_asmOpen: undefined, ptab: undefined})) === JSON.stringify(Object.assign(JSON.parse(S0), {_asmOpen: undefined, ptab: undefined}));   // 입력 중 자동 저장과 상관없이, 연 때와 비교
       const nd = {done: true, st: S}; if (old.opt) nd.opt = old.opt; if (same && old.plan) nd.plan = old.plan; else if (old.plan) nd.notice = '설정을 바꿔서 계획 조절 값은 새 설정으로 다시 계산했어요';
-      RTX.save(nd); done = true; if (had && RTX.stack.length > 1) rtxBack(); else { rtxResultOpen(true); if (!had && RTX.report) rtxReportOpen(); } return; }   // 처음 계산하면 레포트를 먼저 보여 주고, 뒤로 가면 결과 화면
+      RTX.save(nd); done = true; if (had && RTX.stack.length > 1) { rtxBack(); return; }
+      // 12/6 #8: 처음 계산은 결과가 너무 빨리 떠서 계산한 것 같지 않았어요 → 약 2초 계산 화면(그동안 실제 계산도 미리 시작) 뒤 레포트로
+      const ld = document.createElement('div'); ld.className = 'rtx-load'; ld.setAttribute('role', 'status');
+      ld.innerHTML = '<i class="sp" aria-hidden="true"></i><b>은퇴 계획을 계산하고 있어요</b><span>세금·건강보험료까지 해마다 따져 보는 중이에요</span>'; ROOT.appendChild(ld);
+      try { rtxPlanNow().catch(() => {}); } catch (e) {}
+      setTimeout(() => { rtxResultOpen(true); if (!had && RTX.report) rtxReportOpen(); }, 1900); return; }   // 처음 계산하면 레포트를 먼저 보여 주고, 뒤로 가면 결과 화면
     const t = tabNext(); if (t) { S.ptab = t; render(); ROOT.scrollTo(0, 0); return; }
     go(1); persist();
   };
   $('back').onclick = () => { if (curKey() === 'holdEdit') { S.editAcc = null; render(); return; } if (curKey() === 'newEdit') { S.editNew = null; render(); return; }
     // 확인 화면으로 열었으면(결과 화면의 '설정') ‹는 결과 화면으로
-    if (cur === 0 || (flow()[cur] === 'review' && (back2review || startKey === 'review'))) { persist(); rtxBack(); return; } back2review = false; go(-1); };
+    if (cur === 0 || (flow()[cur] === 'review' && (back2review || startKey === 'review'))) { persist(); rtxBack(); return; }
+    if (back2review && flow()[cur] !== 'review') { cur = flow().indexOf('review'); render(); ROOT.scrollTo(0, 0); return; }   // 12/6 #12: 확인 화면에서 들어온 단계는 뒤로 가면 확인 화면으로
+    back2review = false; go(-1); };
+  // 12/6 #12: 왼쪽 끝 밀어 뒤로도 ‹와 같게 — 안쪽 단계면 이 화면 안에서 한 단계 뒤로(결과 화면으로 나가지 않아요)
+  ROOT._inner = () => { const k = curKey(); return k === 'holdEdit' || k === 'newEdit' || !(cur === 0 || (flow()[cur] === 'review' && (back2review || startKey === 'review'))); };
+  ROOT._back = () => $('back').onclick();
   // 입력칸 밖을 누르면 자판을 내려요(아래 버튼이 가려지지 않게)
   ROOT.addEventListener('pointerdown', e => { const a = document.activeElement; if (a && a.tagName === 'INPUT' && !e.target.closest('input, label')) a.blur(); });
   // 다시 들어오면: 다 입력했던 사람은 확인 화면부터

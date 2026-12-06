@@ -70,7 +70,7 @@ const { chromium } = require('playwright');
   await ev(() => document.querySelector('#sres [data-sid]').click()); await wait(400); const t5 = await edT();
   await ev(() => edBackAction()); await wait(400);
   const s5 = await ev(() => ({t: $('#edTitle')?.textContent, q: $('#sq')?.value, n: document.querySelectorAll('#sres [data-sid]').length}));
-  if (!n5 || t5 !== '거래 고치기' || s5.t !== '거래 검색' || s5.q !== '장보기' || s5.n !== n5) P('검색 뒤로 ' + JSON.stringify({n5, t5, s5})); else OK(`검색 → 거래 고치기 → 뒤로 = 검색 '장보기' 결과 ${n5}건 그대로`);
+  if (!n5 || t5 !== '거래 수정' || s5.t !== '거래 검색' || s5.q !== '장보기' || s5.n !== n5) P('검색 뒤로 ' + JSON.stringify({n5, t5, s5})); else OK(`검색 → 거래 고치기 → 뒤로 = 검색 '장보기' 결과 ${n5}건 그대로`);
   await ev(() => closeEd()); await wait(300);
 
   // ── 6) 팝업 스크롤 ──
@@ -104,7 +104,7 @@ const { chromium } = require('playwright');
   await ev(() => document.querySelector('#ed [data-tx]').click()); await wait(400); const t4 = await edT();
   await ev(() => edBackAction()); await wait(400); const t5b = await edT();
   await ev(() => edBackAction()); await wait(400); const t6 = await edT();
-  if (t2 || t3 !== t1 || t4 !== '거래 고치기' || t5b !== t1 || t6 !== t0) P('예산 항목 흐름 ' + JSON.stringify({t0, t1, t2, t3, t4, t5b, t6}));
+  if (t2 || t3 !== t1 || t4 !== '거래 수정' || t5b !== t1 || t6 !== t0) P('예산 항목 흐름 ' + JSON.stringify({t0, t1, t2, t3, t4, t5b, t6}));
   else OK(`뒤로 흐름: ${t0} → ${t1}(세부분류 관리 줄 없음) → 거래 고치기 →(뒤로) ${t5b} →(뒤로) ${t6}`);
 
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));

@@ -13,7 +13,7 @@ RTX.save = d => { LS.set('retire2', Object.assign({v: 2, pa100: 1}, d)); RTX.cac
 
 /* ───────── 전체 화면 층 (뒤로 가기·밀어서 뒤로) ───────── */
 const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
-.rtx{font-size:16px;line-height:normal;font-weight:400;letter-spacing:normal;text-align:start;white-space:normal;text-transform:none;word-break:keep-all;overflow-wrap:break-word;position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
+.rtx{font-size:16px;line-height:normal;font-weight:400;letter-spacing:normal;text-align:start;white-space:normal;text-transform:none;word-break:keep-all;overflow-wrap:break-word;position:fixed;inset:0;z-index:80;overflow-y:auto;overscroll-behavior:contain;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box}
 .rtx[hidden]{display:none}
 .rtx::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
 .rtx.rtx.rtx[data-p] :focus:not(:focus-visible){outline:none}   /* 손가락으로 누른 뒤 남는 테두리는 숨기고, 키보드로 옮길 때만 보여요 */
@@ -21,7 +21,16 @@ const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
 .rtx.rtx.rtx[data-p="setup"] .top{position:sticky;top:0;z-index:6;background:var(--bg)}   /* 입력 화면 위 줄(뒤로·진행 막대)도 스크롤해도 남게 */   /* 화면 층이 이미 상태바 높이만큼 비워 둬서, 위 막대는 맨 위에 붙여요 */
 .rtx.rtx[data-p] .bar .rbk{width:64px;border:0;background:none;padding:12px 0;margin:-12px 0;color:var(--accent);font-size:15px;font-weight:600;text-align:left;cursor:pointer}.rtx.rtx[data-p] .bar .rbk.r{text-align:right}
 .rtx.rtx[data-p] .asm button.rw{width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;padding:0;cursor:pointer;text-align:left}.rtx.rtx[data-p] .asm button.rw b i{font-style:normal;font-size:14px;font-weight:700;color:var(--sub);margin-left:10px}.rtx.rtx[data-p] .asm button.rw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.rtx.rtx[data-p] .bar .rbk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}`;
+.rtx.rtx[data-p] .bar .rbk:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.rtx-load{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);text-align:center;padding:0 32px;animation:rtxLd .2s ease-out}
+.rtx-load b{font-size:18px;color:var(--ink);margin-top:8px}.rtx-load span{font-size:14px;color:var(--sub)}
+.rtx-load .sp{width:36px;height:36px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 20%,transparent);border-top-color:var(--accent);animation:rtxSp .8s linear infinite}
+@keyframes rtxSp{to{transform:rotate(360deg)}}@keyframes rtxLd{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.rtx-load .sp{animation-duration:2s}}
+.rtx.rtx[data-p] .plan .ph{position:relative;padding-top:22px}.rtx.rtx[data-p] .plan .ph::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
+.rtx.rtx[data-p="setup"] .asm p{margin:12px 0 0;padding-bottom:20px}   /* 12/6 #15: 카드 아래 끝에 너무 붙어 있었어요 */
+.rtx.rtx.rtx[data-p="report"] #sheet{min-height:0;height:auto;max-height:85dvh;overflow-y:auto}   /* 12/6 #10: 설명 창은 글 길이만큼만 — 앱 설정 창의 #sheet 최소 높이(600px)가 같은 id라 붙어 있었어요 */
+.rtx.rtx[data-p] .rclr{display:block;margin:22px auto 8px;padding:12px 16px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--danger);cursor:pointer}`;
 function rtxStyle(p){
   if (!document.getElementById('rtxcss-base')) { const b = document.createElement('style'); b.id = 'rtxcss-base'; b.textContent = RTX_BASE_CSS; document.head.appendChild(b); }
   if (document.getElementById('rtxcss-' + p)) return;
@@ -45,7 +54,7 @@ function rtxPop(){
   try { it.off && it.off(); } catch (e) {}
   it.el.remove();
   const top = RTX.stack.at(-1);
-  if (top) { top.el.hidden = false; if (top.onShow) top.onShow(); }
+  if (top) { top.el.hidden = false; top.el.style.transform = ''; top.el.style.transition = ''; if (top.onShow) top.onShow(); }
   else { document.documentElement.classList.remove('rtx-on'); if (typeof render === 'function') render(); }
 }
 const rtxBack = () => { if (RTX.stack.length) history.back(); };
@@ -58,15 +67,26 @@ window.addEventListener('popstate', e => {
   while (RTX.stack.length > want) rtxPop();
 });
 // 화면 왼쪽 끝에서 오른쪽으로 밀면 뒤로
-(() => { let x0 = null, y0 = 0, dx = 0, drag = false, el = null;
+// 12/6 #14: 미는 동안 바로 뒤 화면(앞 층)을 아래에 미리 깔아 보여 줘요 — 예전엔 앞 층이 숨겨져 있어 은퇴 설계 첫 화면이 잠깐 보였어요
+//   안쪽 단계가 있는 화면(조건 입력)은 그 화면의 ‹와 같게 한 단계만 뒤로(#12)
+(() => { let x0 = null, y0 = 0, dx = 0, drag = false, el = null, under = null, inner = false;
+  const W = () => innerWidth || 390;
+  const undo = () => { if (under){ under.style.transition = ''; under.style.transform = ''; under.style.zIndex = ''; if (RTX.stack.at(-1)?.el !== under) under.hidden = true; } under = null; };
   document.addEventListener('touchstart', e => { x0 = null; const t = RTX.stack.at(-1); if (!t || e.touches.length > 1 || e.touches[0].clientX > 32) return;
-    if (t.el.querySelector('.hdim, .plan.on')) return; el = t.el; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; drag = false; }, {passive: true});
+    if (t.el.querySelector('.hdim, .plan.on, .psh-bg')) return; el = t.el; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; drag = false; inner = !!t.el._inner?.(); }, {passive: true});
   document.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
-    if (!drag) { if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { x0 = null; return; } if (dx < 10) return; drag = true; }
-    el.style.transition = 'none'; el.style.transform = `translateX(${Math.max(0, dx)}px)`; if (e.cancelable) e.preventDefault(); }, {passive: false});
-  const end = () => { if (x0 == null) return; x0 = null; const t = el;
-    if (drag && dx > 80) { t.style.transition = 'transform .17s ease-out'; t.style.transform = 'translateX(100%)'; setTimeout(rtxBack, 170); }
-    else { t.style.transition = ''; t.style.transform = ''; } drag = false; };
+    if (!drag) { if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { x0 = null; return; } if (dx < 10) return; drag = true;
+      const prev = RTX.stack.at(-2)?.el; if (!inner && prev){ under = prev; under.hidden = false; under.style.transition = 'none'; }
+      el.style.boxShadow = '-8px 0 24px rgba(0,0,0,.12)'; }
+    const x = Math.max(0, dx); el.style.transition = 'none'; el.style.transform = `translateX(${inner ? x * .35 : x}px)`;
+    if (under) under.style.transform = `translateX(${-(W() * .25) * (1 - Math.min(1, x / W()))}px)`;
+    if (e.cancelable) e.preventDefault(); }, {passive: false});
+  const end = () => { if (x0 == null) return; x0 = null; const t = el, u = under;
+    if (drag && dx > 80) {
+      if (inner){ t.style.transition = 'transform .16s ease-out'; t.style.transform = ''; setTimeout(() => { t.style.boxShadow = ''; t.style.transition = ''; t._back?.(); }, 120); }
+      else { t.style.transition = 'transform .2s ease-out'; t.style.transform = 'translateX(100%)'; if (u){ u.style.transition = 'transform .2s ease-out'; u.style.transform = ''; } under = null; setTimeout(rtxBack, 200); }
+    } else if (drag) { t.style.transition = 'transform .18s ease-out'; t.style.transform = ''; if (u){ u.style.transition = 'transform .18s ease-out'; u.style.transform = `translateX(${-W() * .25}px)`; } setTimeout(() => { t.style.boxShadow = ''; t.style.transition = ''; undo(); }, 190); }
+    drag = false; };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
 // 화면 안 토스트(시안의 .toast)

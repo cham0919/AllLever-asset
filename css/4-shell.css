@@ -64,3 +64,6 @@ main:has(.fab){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 body:has(main .fab) .toast{bottom:calc(84px + 66px + env(safe-area-inset-bottom))}
 @media (min-width:600px) and (min-height:521px){body:has(main .fab) .toast{bottom:calc(56px + 66px + env(safe-area-inset-bottom))}}
 html.kb body:has(main .fab) .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+/* 12/6 #20: 설정 상세를 밀어 뒤로 갈 때 — 미는 화면은 앞 화면(깔아 둔 사본) 위에 */
+#sheet .spage.sover{position:relative;z-index:2;background:var(--bg);min-height:100dvh;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.sunder .spage{display:block;animation:none}

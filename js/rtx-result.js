@@ -73,6 +73,7 @@ function rtxResultOpen(replace){
   <button type="button" id="xlsx"><span>엑셀 다운로드</span><i aria-hidden="true">›</i></button>
 </section>
 <p class="fine" style="margin:4px 6px 0">${E.BASE_YEAR}년 세법 기준 추정이에요. 세무·투자 상담이 아니에요.</p>
+<button type="button" class="rclr" id="rClr">계산 결과 초기화</button>
 </div>
 <div class="plan" id="plan" role="region" aria-labelledby="planT" aria-hidden="true">
   <div class="ph"><h2 id="planT">계획 조절하기</h2><span class="calc" id="calc" hidden></span><button type="button" id="closePlan">닫기</button></div>
@@ -142,6 +143,14 @@ function rtxResultOpen(replace){
     if (LS.get('retire.hideDock', false)) ROOT.classList.add('nodock');
     $('hideDock').onclick = () => { ROOT.classList.add('nodock'); LS.set('retire.hideDock', true); rtxToast(ROOT, "아래 목록의 '계획 조절하기'에서 열 수 있어요"); };
     $('closePlan').onclick = closePlan;
+    // 12/6 #13: 위쪽(제목 줄·손잡이)을 아래로 끌어 내리면 닫혀요. 막대(슬라이더) 위에서는 끌지 않아요
+    { let y0 = null, dy = 0, live = false; const ph = sheet.querySelector('.ph'), pb = sheet.querySelector('.pbody');
+      sheet.addEventListener('touchstart', e => { y0 = null; if (e.touches.length > 1 || e.target.closest('input,button:not(.ph *)') || (!ph.contains(e.target) && pb.scrollTop > 0)) return; y0 = e.touches[0].clientY; dy = 0; live = false; }, {passive: true});
+      sheet.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (!live){ if (dy < 8){ if (dy < -8) y0 = null; return; } live = true; sheet.style.transition = 'none'; }
+        sheet.style.transform = `translateY(${Math.max(0, dy)}px)`; if (e.cancelable) e.preventDefault(); }, {passive: false});
+      const end = () => { if (y0 == null) return; y0 = null; if (!live) return; live = false; sheet.style.transition = 'transform .22s ease-out';
+        if (dy > 80){ sheet.style.transform = 'translateY(105%)'; setTimeout(() => { sheet.style.transition = ''; sheet.style.transform = ''; closePlan(); }, 210); } else { sheet.style.transform = ''; setTimeout(() => { sheet.style.transition = ''; }, 230); } };
+      sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end); }
     const onKey = e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); };
     document.addEventListener('keydown', onKey);
     $('reset2').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
@@ -239,6 +248,9 @@ function rtxResultOpen(replace){
     // 다른 화면으로
     $('rBack').onclick = rtxBack;
     $('rSet').onclick = () => rtxSetupOpen('review');
+    // 12/6 #16: 계산 결과 초기화 — 이 기기에 저장된 은퇴 계산(입력값·결과)을 지우고 은퇴 설계 첫 화면으로
+    $('rClr').onclick = async () => { if (!(await ask('결과가 삭제됩니다. 입력한 조건도 함께 지워져요.', {title: '계산 결과를 초기화할까요?', ok: '초기화', danger: true}))) return;
+      rtClearAll(); const n = RTX.stack.length; while (RTX.stack.length) rtxPop(); try { history.go(-n); } catch (e) {} toast('은퇴 계산 결과를 지웠어요'); };
     if ($('rRep')) $('rRep').onclick = () => rtxReportOpen();
     $('rImp').onclick = $('aply').onclick = () => rtxImproveOpen();
     $('mTax').onclick = () => rtxDetailOpen(cur && cur.stages[si] ? cur.stages[si].a0 : null);

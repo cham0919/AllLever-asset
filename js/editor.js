@@ -10,10 +10,10 @@ let edStack = [], edQuiet = false;
 const edTitleOf = html => { const m = /<h4[^>]*>([^<]*)/.exec(html); return (m ? m[1] : '').trim(); };   // 저장하지 않은 입력이 있는지 (뒤로 갈 때 '저장하지 않고 나갈까요?')
 function openEd(html, opt = {}){
   edNoClose = !!opt.noClose; edDirty = opt.dirty || null;
-  const el = $('#ed'), was = el.classList.contains('on');
+  const el = $('#ed'), was = el.classList.contains('on'); let back = null;
   if (!was) edStack = [];
   else { const t0 = ($('#edTitle')?.textContent || '').trim(), t1 = edTitleOf(html), top = edStack[edStack.length - 1];
-    if (top && top.title === t1) edStack.pop();   // 앞 화면으로 돌아옴
+    if (top && top.title === t1){ edStack.pop(); back = top.top; }   // 앞 화면으로 돌아옴 — 12/6 #6: 그때 보던 스크롤 위치로
     else if (t0 !== t1){ const snap = document.createElement('div'); [...el.children].forEach(c => snap.append(c.cloneNode(true))); snap.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
       edStack.push({title: t0, node: snap, tall: el.classList.contains('tall'), top: el.scrollTop}); if (edStack.length > 6) edStack.shift(); } }
   el.className = 'sheet ed page on' + (opt.tall ? ' tall' : '') + (was && !edQuiet ? ' swap' : '') + (was && !edQuiet && edDir === 'back' ? ' back' : ''); edDir = null;
@@ -23,6 +23,8 @@ function openEd(html, opt = {}){
   if (!was){ el.scrollTop = 0; hPush(); edLock(true); }
   // 밀려 들어오는 동안 입력칸에 초점을 주면 아이폰이 화면을 엉뚱하게 내려요 → 들어온 뒤, 화면을 움직이지 않고 초점만
   const f = el.querySelector('[autofocus]'); if (f) setTimeout(() => { f.focus({preventScroll: true}); el.scrollTop = 0; }, 340);
+  if (back != null) el.scrollTop = back;
+  return back;
 }
 // 12/3 웹 QA: 저장을 빠르게 여러 번 누르면 닫히는 동안 눌린 저장이 또 실행돼 같은 거래가 여러 건 생겼어요 → 닫힌(닫히는) 편집 화면 안의 누르기는 무시
 $('#ed').addEventListener('click', e => { if (!$('#ed').classList.contains('on')){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
@@ -65,11 +67,18 @@ window.addEventListener('popstate', () => { if (H.skip){ H.skip = false; return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; drag = false; }, {passive: true});
   let nested = false, under = null;
   // 밀어서 뒤로 갈 곳이 쌓아 둔 앞 편집 화면이면 그 모습을 아래에 깔아요(취소·뒤로가 편집 화면을 닫지 않을 때)
-  const underOn = t => { if (t.id !== 'ed' || !edStack.length) return null; const x = $('#edX'); if (!x || x.onclick === closeEd) return null;
+  // 12/6 #20: 설정 상세 → 앞 화면(설정 목록·목표 설정)을 아래에 미리 깔아 두고, 미는 만큼 드러나요(아이폰처럼)
+  const spUnder = t => { const k = /^g[A-Z]/.test(S.spage) ? 'goal' : 'main', p = $(`#sheet .spage[data-page="${k}"]`); if (!p) return null;
+    const sh = $('#sheet'), r = sh.getBoundingClientRect(), u = document.createElement('div'); u.className = (sh.className || '') + ' sunder'; u.removeAttribute('id');
+    const c = p.cloneNode(true); c.classList.add('on'); c.classList.remove('back'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); u.append(c);
+    u.style.cssText = `position:fixed;left:${r.left}px;width:${r.width}px;top:${r.top + scrollY}px;bottom:0;overflow:hidden;z-index:1;pointer-events:none;background:var(--bg)`;
+    t.classList.add('sover'); sh.after(u); return u; };
+  const underOn = t => { if (t.classList.contains('spage')) return spUnder(t); if (t.id !== 'ed' || !edStack.length) return null; const x = $('#edX'); if (!x || x.onclick === closeEd) return null;
     const top = edStack[edStack.length - 1], u = document.createElement('div'); u.className = 'sheet ed page on edunder' + (top.tall ? ' tall' : '');
     u.append(...[...top.node.children].map(c => c.cloneNode(true))); t.before(u); u.scrollTop = top.top; return u; };
-  const underOff = () => { under?.remove(); under = null; };
-  const move = (t, v, anim) => { if (nested){ t.classList.toggle('kanim', !!anim); t.style.setProperty('--kdx', v); } else { t.style.transition = anim ? 'transform .18s ease-out' : 'none'; t.style.transform = `translateX(${v})`; } };
+  const underOff = () => { under?.remove(); under = null; $('#sheet .spage.sover')?.classList.remove('sover'); };
+  const move = (t, v, anim) => { if (nested){ t.classList.toggle('kanim', !!anim); t.style.setProperty('--kdx', v); } else { t.style.transition = anim ? 'transform .18s ease-out' : 'none'; t.style.transform = `translateX(${v})`; }
+    if (under?.classList.contains('sunder')){ const f = v === '100%' ? 1 : Math.min(1, parseFloat(v) / (innerWidth || 390)); under.style.transition = anim ? 'transform .18s ease-out' : 'none'; under.style.transform = `translateX(${-25 * (1 - f)}%)`; } };
   const reset = t => { t.classList.remove('kdrag', 'kanim'); t.style.removeProperty('--kdx'); t.style.transition = ''; t.style.transform = ''; };
   document.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
     if (!drag){ if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8){ x0 = null; return; } if (dx < 10) return; drag = true;
@@ -80,10 +89,11 @@ window.addEventListener('popstate', () => { if (H.skip){ H.skip = false; return;
       // 저장하지 않은 입력이 있으면 밀어서 치우지 않고 제자리에서 바로 물어요(달력이 잠깐 보였다가 돌아오던 문제)
       let dirty = false; if (t.id === 'ed' && !nested && edDirty){ try { dirty = !!edDirty(); } catch(_){} }
       if (dirty){ move(t, '0px', true); setTimeout(() => { reset(t); underOff(); goBack(); }, 180); }
+      else if (under?.classList.contains('sunder')){ move(t, '100%', true); setTimeout(() => { document.body.classList.add('noanim'); try { goBack(); } finally { reset(t); underOff(); requestAnimationFrame(() => document.body.classList.remove('noanim')); } }, 170); }
       else if (under){ move(t, '100%', true); setTimeout(() => { edQuiet = true; try { edBackAction(); } finally { edQuiet = false; } reset(t); underOff(); }, 170); }   // 깔아 둔 앞 화면이 그대로 진짜 화면이 돼요
       else if (nested){ move(t, '40%', true); setTimeout(() => { reset(t); edBackAction(); }, 120); }   // 하위 화면 → 상위 편집 화면 (기록은 그대로)
       else { move(t, '100%', true); setTimeout(() => { reset(t); goBack(); }, 170); }
-    } else { reset(t); if (under){ const u = under; under = null; setTimeout(() => u.remove(), 190); } }
+    } else { const u = under; if (u?.classList.contains('sunder')){ move(t, '0px', true); setTimeout(() => { reset(t); underOff(); }, 190); } else { reset(t); if (u){ under = null; setTimeout(() => u.remove(), 190); } } }
     drag = false; };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
@@ -213,7 +223,10 @@ function editAssetMonth(m, bigSel){
   const y = S.year; if (!canEdit(y)) return toast(editNote(y));
   { const n = new Date(); if (y * 12 + m > n.getFullYear() * 12 + n.getMonth() + 1) return toast('아직 오지 않은 달이에요'); }   // 12/3 QA: 미래 달 잔액 입력 막기 (가계부 예산과 같게)
   ACARRY = {y, m}; const big = bigSel || '유동자산', list = S.years[y].assets, pv = aMonth(m - 1); ACARRY = null;   // 12/4: 지난달이 비어 있으면 그 앞 마지막 입력 값으로 비교·채우기
-  const st = editAssetMonth.state && editAssetMonth.state.m === m && editAssetMonth.state.y === y ? editAssetMonth.state : (editAssetMonth.state = {y, m, val: new Map()});
+  let auto = 0; const st = editAssetMonth.state && editAssetMonth.state.m === m && editAssetMonth.state.y === y ? editAssetMonth.state : (editAssetMonth.state = {y, m, val: new Map()});
+  // 12/6 #25: 이 달이 통째로 비어 있으면 열 때 지난 잔액을 바로 채워 둬요(저장해야 시트에 들어가요). 일부만 입력된 달은 '○월 잔액으로 채우기' 버튼으로
+  if (!st.auto0 && pv.has && !list.some(a => a.v[m - 1] != null)){ st.auto0 = true; for (const a of list){ const p = pv.val(a); if (p != null && !isHidA(y, a) && !st.val.has(a)){ st.val.set(a, p); auto++; } } }
+  st.auto0 = true;
   const V = {get: a => st.val.has(a) ? st.val.get(a) : a.v[m - 1], set: (a, v) => st.val.set(a, v)};   // 탭을 바꿔도 입력값 유지
   // 투자 원금(양식 2): 홈 분류 '금융투자' 항목만. 빈 달은 지난달 원금을 써요(prinAt)
   st.pval = st.pval || new Map();
@@ -258,6 +271,7 @@ function editAssetMonth(m, bigSel){
     bindWon(inp, v => { P.set(a, Number.isNaN(v) ? null : v); r.classList.toggle('edited', P.get(a) !== P.o(a)); upd(); });
   });
   $('#aBig').querySelectorAll('button').forEach(b => b.onclick = () => editAssetMonth(m, b.dataset.b));
+  if (auto) toast(`${pv.m}월 잔액 ${auto}개를 불러왔어요. 확인하고 저장해 주세요`);
   if ($('#aFill')) $('#aFill').onclick = () => { let n = 0; for (const a of list) if (!isHidA(y, a) && V.get(a) == null && pv.val(a) != null){ V.set(a, pv.val(a)); n++; } editAssetMonth(m, big); toast(n ? `${pv.m}월 잔액 ${n}개를 채웠어요` : '채울 빈 칸이 없어요'); };
   $('#adA').onclick = () => addAssetItem(m, big);
   $('#adM').onclick = () => addAssetMid(m, big);

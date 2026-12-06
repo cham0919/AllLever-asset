@@ -169,3 +169,8 @@ select.pick{appearance:none;-webkit-appearance:none;background:var(--chip);borde
 .segdrag button{position:relative;z-index:1}
 .segdrag button.on{background:transparent;box-shadow:none}
 .segdrag button.on:not(.segnear){color:var(--sub)}.segdrag button.segnear{color:var(--seg-ink)}
+/* 12/6: 미리 그려 둔 옆 화면(보이지 않게 대기) · 설정 미리 보기는 진짜 설정 화면과 같은 여백 · 밀어서 들어올 땐 화면 들어오기 움직임 없이 */
+main.vghost.pghide{visibility:hidden;position:fixed!important;top:0!important;left:0;right:0;height:100vh;overflow:hidden;z-index:-1;pointer-events:none;transform:none!important}
+main.vghost.pghide *{visibility:hidden!important}
+main.vghost.pgset{padding:0;max-width:none}
+.vghost .spage.on,body.noanim .spage.on{animation:none}

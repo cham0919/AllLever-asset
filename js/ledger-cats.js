@@ -141,12 +141,12 @@ function openMonthTx(y, m, keep){
   const g = new Map(); for (const t of L){ const k = +t._dt; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
   const cnt = k => T.filter(t => k === 'all' || (k === '지출' ? EXPK.includes(t.kind) : t.kind === k)).length;
   const sc = $('#ed').classList.contains('on') ? $('#ed').scrollTop : 0;
-  openEd(`<h4>${m}월 거래${R.cal ? '' : ` <small>(${perShort(R)})</small>`} <button class="ex" id="edX">닫기</button></h4>
+  const bk = openEd(`<h4>${m}월 거래${R.cal ? '' : ` <small>(${perShort(R)})</small>`} <button class="ex" id="edX">닫기</button></h4>
     <section class="card"><div class="sum3 num"><div>수입<b class="inc">${money(b.income)}</b></div><div>지출<b class="exp">${money(b.expense)}</b></div><div>저축<b class="sav">${money(b.save)}</b></div></div></section>
     <div class="seg mtxseg" id="segMtx">${[['all', '전체'], ['수입', '수입'], ['지출', '지출'], ['저축', '저축']].map(([v, l]) => `<button type="button" data-v="${v}">${l}${v === 'all' ? ` ${cnt('all')}` : ''}</button>`).join('')}</div>
     <section class="card mtxl">${[...g].map(([k, D]) => { const d = new Date(k), sum = D.reduce((a, t) => a + (t.kind === '수입' ? t.amt : -t.amt), 0);
       return `<div class="dayhead mtxd"><b>${d.getMonth() + 1 !== m ? `${d.getMonth() + 1}월 ` : ''}${d.getDate()}일 ${WD[d.getDay()]}요일</b><span class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</span></div>` + D.map(t => txRowHtml(t, canEdit(t._y))).join(''); }).join('') || `<p class="note" style="margin:6px 0">${mtxKind === 'all' ? '이 달 거래가 없어요' : `이 달 ${mtxKind} 거래가 없어요`}</p>`}</section>`, {tall: true});
-  $('#ed').scrollTop = keep ? sc : 0;
+  $('#ed').scrollTop = bk != null ? bk : keep ? sc : 0;   // 12/6 #6: 거래 화면에서 돌아오면 목록을 보던 자리 그대로(예전엔 거래 화면의 스크롤 값을 써서 목록이 두 번 그려진 것처럼 튀었어요)
   $('#edX').onclick = closeEd;
   seg('#segMtx', mtxKind, v => { mtxKind = v; openMonthTx(y, m, true); $('#ed').scrollTop = 0; });
   mtxSwipe(y, m);

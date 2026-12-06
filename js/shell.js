@@ -15,9 +15,10 @@ function render(){
   ({home:viewHome, budget:viewBudget, asset:viewAsset, analysis:viewAnalysis})[S.tab]();
   if (S.tab === 'home' && typeof nyCard === 'function'){ const c = nyCard(); if (c) $('#view').insertAdjacentHTML('afterbegin', c); }   // 다음 연도 시트 공유 카드
   fitNums(); if (typeof bindTxRows === 'function') bindTxRows($('#view'));   // 거래 줄 밀어서·꾹 눌러 삭제 (12/4)
+  if (!S.ghost){ pageGhostPurge(); pageGhostPrefetch(); }   // 12/6: 다시 그리면 양옆 미리 그린 화면도 새로
 }
 // 큰 금액 한 줄 맞추기: 폰 글자 크기를 크게 하면 '8,900,000 / 원'처럼 줄이 바뀌거나 지출·저축 숫자가 붙었어요 (12/3 폰 QA)
-function fitNums(){ $('#view').querySelectorAll('.hnet .big, .hero > .big:not(:has(em,br)), .hl3 b, .agh2 b').forEach(el => fitLine(el, 11)); }
+function fitNums(root){ (root || $('#view')).querySelectorAll('.hnet .big, .hero > .big:not(:has(em,br)), .hl3 b, .agh2 b').forEach(el => fitLine(el, 11)); }
 function renderHead(){
   if (!tabOn(S.tab)) S.tab = 'home';
   document.body.classList.remove('onboarding');
@@ -107,7 +108,8 @@ function ghostAdopt(){
   dropCharts(c => el.contains(c.canvas));
   S.year = GH.st.year; S.model = S.years[S.year]; S.month = GH.st.month; LS.set('year', S.year);
   view.replaceChildren(...el.childNodes); el.remove(); GH.el = null; GH.n = 0;
-  renderHead();
+  renderHead(); fitNums(); if (typeof bindTxRows === 'function') bindTxRows(view);   // 12/6: 달을 넘긴 뒤 거래 줄 밀어서 삭제가 안 되던 것(다른 화면 갔다 오면 되던 것)
+  pageGhostPurge(); pageGhostPrefetch();
   if (S.tab === 'budget' && effView() === 'bud') setTimeout(() => budCarry(S.year, S.month.budget), 0);
 }
 const curEls = () => [...$('#view').children].filter(el => !el.matches('.bseg,.rseg,.scopeseg'));
@@ -158,28 +160,75 @@ function goPage(p){ const [t, v] = p.split(':'); if (v && t === 'analysis'){ S.g
 const hScroll = el => { for (let e = el; e && e !== document.body; e = e.parentElement){ const o = getComputedStyle(e).overflowX; if ((o === 'auto' || o === 'scroll') && e.scrollWidth > e.clientWidth + 2) return true; } return false; };
 // 12/4: 미는 동안 옆 화면을 미리 그려 손가락을 따라 이어서 보여줘요(달 넘기기와 같은 방식). 놓으면 끝까지 밀리고 그 화면으로 바뀌어요
 const PG = {el: null, t: null};
-function pageGhostClear(){ if (!PG.el) return; const g = PG.el; dropCharts(c => !g.contains(c.canvas)); g.remove(); PG.el = null; PG.t = null; }
-function pageGhostBuild(p, top){
-  if (PG.el && PG.t === p) return PG.el;
-  pageGhostClear();
-  const el = document.createElement('main'); el.className = 'vghost pghost'; el.setAttribute('aria-hidden', 'true'); el.inert = true; el.style.top = top + 'px';
+/* 12/6: 화면 레이어 — 옆 화면을 미리 그려 두고(PGC), 밀어서 넘기면 그 화면을 그대로 진짜 화면으로 써요(다시 그리지 않아요).
+   예전엔 미리 그린 그림을 보여 준 뒤 넘어가면 진짜 화면을 새로 그려서 0.3초쯤 뒤 화면이 바뀌거나 잠깐 새로고침된 것처럼 보였어요.
+   - 미리 그린 화면의 id는 data-pid로 잠깐 바꿔 둬요(진짜 화면과 안 섞이게) → 진짜 화면이 될 때 되돌려요
+   - 데이터가 바뀌어 다시 그리면(render) 미리 그린 화면은 버리고, 한가할 때 양옆을 다시 미리 그려요 */
+const PGC = new Map();
+const parkIds = el => el.querySelectorAll('[id]').forEach(x => { x.dataset.pid = x.id; x.removeAttribute('id'); });
+const unparkIds = el => el.querySelectorAll('[data-pid]').forEach(x => { x.id = x.dataset.pid; delete x.dataset.pid; });
+function pageGhostHide(g){ if (!g) return; g.classList.add('pghide'); g.classList.remove('pin'); g.style.transition = 'none'; g.style.transform = ''; }
+function pageGhostClear(){ if (!PG.el) return; pageGhostHide(PG.el); PG.el = null; PG.t = null; }
+function pageGhostPurge(){   // 데이터가 바뀌면 미리 그린 화면을 모두 버려요
+  PG.el = null; PG.t = null;
+  for (const g of PGC.values()){ dropCharts(c => !g.contains(c.canvas)); g.remove(); } PGC.clear();
+}
+function pageGhostMake(p){
+  const el = document.createElement('main'); el.className = 'vghost pghost pghide'; el.setAttribute('aria-hidden', 'true'); el.inert = true;
   const [t, v] = p.split(':'), view = $('#view');
-  if (t === 'settings'){   // 설정은 첫 화면을 그대로 복사(아이디는 지워서 진짜 화면과 안 섞이게)
-    const c = $('#sheet').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
-    c.style.display = 'block'; c.querySelectorAll('.spage').forEach(x => x.classList.toggle('on', x.dataset.page === 'main')); el.append(c); view.before(el);
+  if (t === 'settings'){   // 설정은 첫 화면을 그대로 복사(아이디는 지워서 진짜 화면과 안 섞이게). 바깥 여백은 진짜 설정 화면과 같게(12/6: 작아졌다 커지던 것)
+    el.classList.add('pgset'); const c = $('#sheet').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    c.style.display = 'block'; c.querySelectorAll('.spage').forEach(x => x.classList.toggle('on', x.dataset.page === 'main')); el.append(c); view.after(el);
   } else {
     const snap = viewSnap();
     view.before(el); view.id = 'viewCur'; el.id = 'view'; S.ghost = true;
     try { S.tab = t; if (v && t === 'analysis') S.gview = v; else if (v) S.bview = v; if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
       renderHead(); ({home: viewHome, budget: viewBudget, asset: viewAsset, analysis: viewAnalysis})[t]();
       if (t === 'home' && typeof nyCard === 'function'){ const c = nyCard(); if (c) el.insertAdjacentHTML('afterbegin', c); }
+      fitNums(el); if (typeof bindTxRows === 'function') bindTxRows(el);   // 진짜 화면이 됐을 때 바로 밀어서 삭제가 되게
     } catch (e){ console.error(e); }
     el.id = ''; view.id = 'view'; S.ghost = false;
-    el.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));   // 12/4: 미리 그린 화면의 id를 지워요 — 남아 있으면 진짜 화면이 차트를 그릴 때 이쪽 캔버스를 먼저 찾아 차트가 빈칸이 되거나 멈췄어요
+    parkIds(el);
+    view.after(el);   // 진짜 화면 뒤에 둬요(아이디 찾기에 안 걸리게)
     viewRestore(snap);
     renderHead();
   }
+  el.dataset.pg = p; PGC.set(p, el); return el;
+}
+function pageGhostBuild(p, top){
+  if (PG.el && PG.t === p) return PG.el;
+  pageGhostClear();
+  const el = PGC.get(p) || pageGhostMake(p);
+  el.style.top = top + 'px'; el.classList.remove('pghide');
   PG.el = el; PG.t = p; return el;
+}
+// 한가할 때 양옆 화면을 미리 그려 둬요 → 밀기 시작할 때 버벅이지 않게(12/6)
+let pgPreT = 0;
+function pageGhostPrefetch(){
+  clearTimeout(pgPreT); const idle = window.requestIdleCallback || (f => setTimeout(f, 120));
+  pgPreT = setTimeout(() => idle(() => { try {
+    if (!S.model || $('#ed').classList.contains('on') || (typeof RTX === 'object' && RTX.stack.length) || sliding || S.tab === 'settings' && S.spage !== 'main') return;
+    for (const n of [1, -1]){ const t = tabNext(n); if (t && !PGC.has(t)) pageGhostMake(t); }
+  } catch (e){ console.warn('prefetch', e); } }, {timeout: 600}), 250);
+}
+// 밀어서 넘긴 화면을 그대로 진짜 화면으로(다시 그리지 않아요). 설정은 원래 있는 화면이라 go만
+function pageAdopt(p, g){
+  const [t, v] = p.split(':');
+  if (v && t === 'analysis'){ S.gview = v; LS.set('gview', v); } else if (v){ S.bview = v; LS.set('bview', v); }
+  if (t === 'settings' || !g){ if (g){ PGC.delete(p); g.remove(); } document.body.classList.add('noanim'); try { goPage(p); } finally { setTimeout(() => document.body.classList.remove('noanim'), 60); } return; }
+  const view = $('#view'), was = S.tab;
+  PGC.delete(p); PG.el = null; PG.t = null;
+  dropCharts(c => g.contains(c.canvas));   // 옛 화면 차트는 정리, 새 화면 차트는 그대로
+  if ($('#ed').classList.contains('on')) closeEd();
+  if (t !== 'settings'){ S.spage = 'main'; hPop(); }
+  S.tab = t; LS.set('tab', t); if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
+  unparkIds(g); g.style.transition = 'none'; g.style.transform = '';
+  view.replaceChildren(...g.childNodes); g.remove();
+  if (was !== t) window.scrollTo(0, 0);
+  renderHead(); fitNums(); if (typeof bindTxRows === 'function') bindTxRows(view);
+  if (t === 'budget' && effView() === 'bud') setTimeout(() => budCarry(S.year, S.month.budget), 0);
+  for (const g2 of PGC.values()){ dropCharts(c => !g2.contains(c.canvas)); g2.remove(); } PGC.clear();   // 양옆이 바뀌었으니 새로
+  pageGhostPrefetch();
 }
 // 12/4: 한 메뉴 안의 탭(가계부 달력·예산·레포트, 목표 순자산·은퇴 설계)끼리는 위쪽 탭 막대는 그대로 두고 아래 화면만 넘어가요.
 //   탭 막대의 '선택됨' 표시는 손가락을 따라 옆 탭으로 미끄러져요(segPill). 다른 메뉴로 넘어갈 때는 화면 전체가 넘어가요
@@ -206,7 +255,7 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
   hSwipe(document, {
     start: (e, X) => { if (!on() || X < 28 || X > vw() - 28 || onCal(e.target) || e.target.closest('select,input,textarea,#ed,.npop') || hScroll(e.target)) return false;   // 차트(canvas) 위에서도 옆 화면으로 (차트는 눌러 보기만 해요)
       rowW = IS_ANDROID ? null : e.target.closest('.swrap'); onRow = !!rowW;   // 12/4: 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)만 줄이 쓰고, 오른쪽으로 밀면 이전 화면으로
-      V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; return true; },
+      V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; return true; },   // (옆 화면은 진짜 화면과 같은 자리)
     lock: dx => !(onRow && (dx < 0 || rowW.classList.contains('sw'))),   // 12/4: 예전엔 어딘가 열린 줄이 하나라도 있으면 모든 밀기가 막혀 먹통처럼 보였어요
     move: dx => { if (RMOT.matches) return;
       const n = dx < 0 ? 1 : -1, t = tabNext(n), same = !!t && t.split(':')[0] === S.tab && t.includes(':');
@@ -220,7 +269,7 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
         haptic?.('light');
         if (RMOT.matches || !G){ reset(); pageGhostClear(); return goPage(t); }
         slideOn(); moveAll(-n * W, EASE); tx(G, 0, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms');
-        setTimeout(() => { try { pill?.done(); reset(); goPage(t); } catch (e){ console.error(e); } finally { pageGhostClear(); slideOff(); } }, 300);   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
+        const g = G; setTimeout(() => { try { pill?.done(); reset(); pageAdopt(t, g); } catch (e){ console.error(e); pageGhostPurge(); render(); } finally { pageGhostClear(); slideOff(); } }, 300);   // 12/6: 미리 그린 화면을 그대로 진짜 화면으로(다시 그리지 않아요)   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
       } else { moveAll(0, EASE); if (G) tx(G, n * W, EASE); pill?.set(0, 'transform 280ms ease, width 280ms'); setTimeout(() => { reset(); pageGhostClear(); }, 300); } }});
 })();
 

@@ -157,7 +157,7 @@ const { chromium } = require('playwright');
     const row = [...document.querySelectorAll('#ed [data-ri]')].find(e => e.innerText.includes('연회비')), txt = row?.innerText.replace(/\s+/g, ' ');
     row?.click(); await w(300); const t2 = document.querySelector('#ed h4')?.innerText, amt = document.querySelector('#ed #rpAmt')?.value, rule = document.querySelector('#ed #rpRuleB .fv')?.innerText;
     closeEd(); return {txt, t2, amt, rule}; });
-  if (!/매년 3월 9일/.test(mg.txt || '') || !/고치기/.test(mg.t2 || '') || mg.amt !== '33,000' || mg.rule !== '매년 3월') P('반복 거래 관리 ' + JSON.stringify(mg));
+  if (!/매년 3월 9일/.test(mg.txt || '') || !/수정/.test(mg.t2 || '') || mg.amt !== '33,000' || mg.rule !== '매년 3월') P('반복 거래 관리 ' + JSON.stringify(mg));
   else OK("반복 거래 관리: 12월에서도 '매년 3월' 반복이 목록에 보이고, 누르면 그 반복을 고쳐요");
 
   // 10) 거래 줄·반복 거래 목록 지우기 제스처: 아이폰(웹)은 왼쪽으로 끝까지 밀기, 갤럭시는 꾹 누르기 → 삭제
@@ -198,13 +198,16 @@ const { chromium } = require('playwright');
 
   // 12) 반복 그만두기: 이번 달(12월)은 목록·거래 그대로, 다음 해부터 빠지고 목록에서는 사라져요
   const sp = await ev(async () => { const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const y27 = JSON.parse(JSON.stringify(md)); y27.year = 2027;
-    const it = md.budget[12][0], r = {day: 20, kind: it.kind, name: it.name, sub: '', amt: 9000, pay: '', memo: '구독'};
+    const it = md.budget[12][0], r = {day: 2, kind: it.kind, name: it.name, sub: '', amt: 9000, pay: '', memo: '구독'};
     for (const Y of [md, y27]) for (let m = 1; m <= 12; m++){ Y.reps[m] = [r]; Y.tx[m] = (Y.tx[m] || []).filter(t => t.id !== repId(r)); }
     setYears({2026: md, 2027: y27}, {source: 'local'}); setYear(2026); applyReps();
     const ops = repApply(2026, 12, r, null); commit(ops, true); applyReps();
     const has = (y, m) => (S.years[y].reps[m] || []).some(x => x.memo === '구독'), tx = (y, m) => (S.years[y].tx[m] || []).some(t => t.id === repId(r) && !t.skip);
-    return {dec: has(2026, 12), decTx: tx(2026, 12), jan: has(2027, 1), janTx: tx(2027, 1), rule: rrEnc(repRule(2026, r)), list: repsAhead(2026).some(x => x.r.memo === '구독')}; });
-  if (!sp.dec || !sp.decTx || sp.jan || sp.janTx || sp.rule !== 'u202612' || sp.list) P('반복 그만두기 ' + JSON.stringify(sp)); else OK('반복 그만두기: 이번 달(12월) 목록·거래는 그대로, 다음 달(2027년 1월)부터 빠짐 · 반복 거래 목록에서는 사라짐');
+    const r2 = {...r, day: 20, memo: '구독2'}; for (const Y of [md, y27]) for (let m = 1; m <= 12; m++) Y.reps[m] = [...Y.reps[m], r2]; applyReps(); const pre = tx2 => (S.years[2026].tx[12] || []).some(t => t.id === repId(r2) && !t.skip);
+    const b0 = pre(); commit(repApply(2026, 12, r2, null), true); applyReps();
+    const d20 = {before: b0, dec: (S.years[2026].reps[12] || []).some(x => x.memo === '구독2'), decTx: pre(), rule: rrEnc(repRule(2026, r2))};
+    return {dec: has(2026, 12), decTx: tx(2026, 12), jan: has(2027, 1), janTx: tx(2027, 1), rule: rrEnc(repRule(2026, r)), list: repsAhead(2026).some(x => x.r.memo === '구독'), d20}; });
+  if (!sp.dec || !sp.decTx || sp.jan || sp.janTx || sp.rule !== 'u202612' || sp.list || !sp.d20.before || sp.d20.dec || sp.d20.decTx || sp.d20.rule !== 'u202611') P('반복 그만두기 ' + JSON.stringify(sp)); else OK('반복 그만두기: 이미 지난 이번 달(12/2) 거래는 그대로, 다음 달부터 빠짐 · 아직 안 온 이번 달(12/20) 것은 같이 지움 · 목록에서는 사라짐');
 
   // 13) 자산 이어 보기: 11월까지 입력, 12월·다음 해는 비어 있음, 2027년 3월만 다르게 입력
   const ac = await ev(async () => { const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const y27 = JSON.parse(JSON.stringify(md)); y27.year = 2027;
@@ -319,7 +322,7 @@ const { chromium } = require('playwright');
     await ev(() => closeEd());
     if (o.sw.join() !== '수입,지출,수입,저축' || !o.open || o.on !== '저축') P('전체 거래 밀어서 탭 ' + JSON.stringify(o.sw) + o.open + o.on);
     else OK('이 달 거래 전체: 옆으로 밀면 전체 → 수입 → 지출(줄 위 오른쪽 밀기는 이전 탭, 저축에서 더 밀면 그대로)');
-    if (!/3월 거래 전체 보기/.test(o.go) || o.title !== '3월 거래' || o.rows !== o.n || !o.desc || !o.inc || o.edit !== '거래 고치기' || o.back !== '3월 거래') P('이 달 거래 전체 ' + JSON.stringify(o));
+    if (!/3월 거래 전체 보기/.test(o.go) || o.title !== '3월 거래' || o.rows !== o.n || !o.desc || !o.inc || o.edit !== '거래 수정' || o.back !== '3월 거래') P('이 달 거래 전체 ' + JSON.stringify(o));
     else OK(`이 달 거래 전체 보기: 날짜 카드 끝 줄 → ${o.n}건 날짜별(최근부터) · 수입만 고르기 · 고치고 뒤로 오면 목록`);
   }
   // 20) 반복 거래 그만두기·고치기: 이미 만든 다음 해뿐 아니라 그 뒤 해(2028년)까지 (12/4: 2028년엔 남아 있었어요)
@@ -333,8 +336,9 @@ const { chromium } = require('playwright');
       const changed = [amtOf(2027, 6), amtOf(2028, 6)];
       const cur = (S.years[2026].reps[12] || []).find(r => repId(r) === id);
       commit(repApply(2026, 12, cur, null), true); await new Promise(r => setTimeout(r, 200));
-      return {name: r0.name, before, amt2, changed, after: [has(2026, 12), has(2027, 1), has(2027, 6), has(2028, 1), has(2028, 12)]}; });
-    if (r.before.join() !== 'true,true' || r.changed.join() !== [r.amt2, r.amt2].join() || r.after.join() !== 'true,false,false,false,false') P('반복 거래 뒤 해 ' + JSON.stringify(r));
+      return {name: r0.name, before, amt2, changed, decExp: cur.day <= new Date().getDate(), after: [has(2026, 12), has(2027, 1), has(2027, 6), has(2028, 1), has(2028, 12)]}; });
+    // 12/6: 이번 달 날짜가 아직 안 왔으면 이번 달 것도 같이 빠져요
+    if (r.before.join() !== 'true,true' || r.changed.join() !== [r.amt2, r.amt2].join() || r.after.join() !== r.decExp + ',false,false,false,false') P('반복 거래 뒤 해 ' + JSON.stringify(r));
     else OK(`반복 거래(${r.name}) 고치기·그만두기: 2027년과 2028년 시트에도 같이 적용(그만두면 2026년 12월만 남음)`);
   }
   // 21) 예산 정하기: 이미 만든 다음 해 시트들에도 같은 예산(예산 편집은 바꾼 항목만)
@@ -439,7 +443,7 @@ const { chromium } = require('playwright');
     await T('touchEnd'); await p.waitForTimeout(500);
     const after = await ev(() => ({t: $('#edTitle').textContent, on: $('#ed').classList.contains('on'), u: document.querySelectorAll('.edunder').length, swap: $('#ed').classList.contains('swap')}));
     await ev(() => closeEd());
-    if (!/반복 거래 (고치기|추가)/.test(t1) || !mid.u || mid.ut !== '반복 거래' || !/translateX\(2/.test(mid.edx) || after.t !== '반복 거래' || !after.on || after.u || after.swap) P('반복 고치기 밀어서 뒤로 ' + JSON.stringify({t1, mid, after}));
+    if (!/반복 거래 (수정|추가)/.test(t1) || !mid.u || mid.ut !== '반복 거래' || !/translateX\(2/.test(mid.edx) || after.t !== '반복 거래' || !after.on || after.u || after.swap) P('반복 고치기 밀어서 뒤로 ' + JSON.stringify({t1, mid, after}));
     else OK('반복 거래 고치기에서 밀어 뒤로: 아래에 반복 거래 목록이 깔려 보이고(달력 안 보임) 그대로 목록 화면');
   }
   // 28) '반복' 하나로: 달 표에서 지난 달을 빼면 그 달 거래도 지워지고, 넣으면 거래가 생겨요 · 시트 여러 해 · 목록은 짧게

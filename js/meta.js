@@ -135,13 +135,16 @@ function rrMonths(R, Y, from = 1){
 // 12/7 #27: 반복 거래 ↔ 자산 항목 연결. 자산은 aHide와 같은 해시(대분류|중분류|항목)로 — 이름이 시트 속성에 드러나지 않아요
 const repLinkGet = (y, r) => META[y] ? metaOf(y).rl[rrKey(r)] || null : null;
 function repLinkSet(y, r, a){ if (!S.years?.[y]) return; const M = metaOf(y), k = rrKey(r), c = a ? aHide(a) : null;
-  if ((M.rl[k] || null) === c) return; if (c) M.rl[k] = c; else delete M.rl[k]; metaSave(y); }
+  if ((M.rl[k] || null) === c) return; if (c) M.rl[k] = c; else delete M.rl[k]; metaSave(y); if (typeof assetAutoSoon === 'function') assetAutoSoon(); }
 const repLinkAsset = (y, r) => { const h = repLinkGet(y, r); return h ? (S.years[y]?.assets || []).find(a => aHide(a) === h) || null : null; };
-// 그 달 그 자산에 이어진 반복 거래 금액 합(그 달 실제로 들어간 거래 기준, 지운 달은 빼요). 부채는 갚은 만큼 줄어서 빼요
-function repLinkDelta(y, m, a){
-  const Y = S.years[y]; if (!Y || !META[y]) return 0; const h = aHide(a), L = metaOf(y).rl; let t = 0;
+// 그 달 그 자산에 이어진 반복 거래(그 달 실제로 들어간 거래 기준, 지운 달은 빼요) — 날짜 순 [{d, v}]. 부채는 갚은 만큼 줄어서 v가 음수
+// Ym: 연도별 데이터(기본은 보기 S.years, 자동 입력은 S.yAll) — 자산은 이름 해시로 찾아서 어느 해 목록의 항목이든 돼요
+function repLinkSteps(y, m, a, Ym = S.years){
+  const Y = Ym?.[y]; if (!Y || !META[y]) return []; const h = aHide(a), L = metaOf(y).rl, out = [], sg = a.big === '부채' ? -1 : 1;
   for (const r of Y.reps?.[m] || []){ if (L[rrKey(r)] !== h) continue; const id = repId(r);
     const d = Math.min(r.day, daysIn(y, m)), T = (Y.tx?.[m] || []).filter(x => !x.skip && Number.isFinite(+x.amt));
-    const hit = T.filter(x => x.id === id); for (const x of hit.length ? hit : T.filter(x => /^R/.test(x.id) && x.d === d && x.kind === r.kind && x.name === r.name && (x.sub || '') === (r.sub || ''))) t += +x.amt; }
-  return a.big === '부채' ? -t : t;
+    const hit = T.filter(x => x.id === id); for (const x of hit.length ? hit : T.filter(x => /^R/.test(x.id) && x.d === d && x.kind === r.kind && x.name === r.name && (x.sub || '') === (r.sub || ''))) out.push({d: x.d || d, v: sg * +x.amt}); }
+  return out.sort((p, q) => p.d - q.d);
 }
+// 합: lim일까지 들어간 것만(기본은 그 달 전체)
+const repLinkDelta = (y, m, a, lim = 99, Ym) => repLinkSteps(y, m, a, Ym).reduce((t, s) => s.d <= lim ? t + s.v : t, 0);

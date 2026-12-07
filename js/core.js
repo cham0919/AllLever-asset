@@ -188,7 +188,13 @@ function aMonth(m, y = S.year){
   const idx = m-1, list = M.assets;
   const has = list.some(a => a.v[idx] != null);
   if (!has && ACARRY && y * 12 + m <= ACARRY.y * 12 + ACARRY.m){ const s = aSrc(y, m);
-    if (s){ const r = aMonth(s.m, s.y); if (r.has) return {...r, m, y, carried: s}; } }
+    if (s){ const r = aMonth(s.m, s.y); if (r.has){
+      // 12/7: 아직 오지 않은 달은 연결한 반복 거래만큼 더하거나 빼서 '예상'으로 보여줘요 (asset-auto.js, 시트에는 쓰지 않아요)
+      const now = new Date(); if (typeof aaProj === 'function' && y * 12 + m > now.getFullYear() * 12 + now.getMonth() + 1){
+        const pv = new Map(), val = a => { if (!pv.has(a)) pv.set(a, r.val(a) + aaProj(a, s, y, m)); return pv.get(a); };
+        const by = b => list.filter(a => a.big === b).reduce((t, a) => t + val(a), 0), liquid = by('유동자산'), fixedA = by('비유동자산'), debt = by('부채');
+        return {m, y, has: true, liquid, fixedA, debt, total: liquid + fixedA, net: liquid + fixedA - debt, val, carried: s, proj: true}; }
+      return {...r, m, y, carried: s}; } } }
   // 다른 연도 파일의 같은 항목은 대분류|중분류|소분류 이름으로 맞춰 찾고,
   // 이름이 바뀌어 못 찾으면 같은 대분류·중분류 안에서 같은 순서의 항목으로 맞춘다.
   const key = a => a.big + '|' + a.mid + '|' + a.small, byKey = new Map();

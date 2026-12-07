@@ -46,6 +46,7 @@ const ACCOUNT_KEYS = [
   'sjoinedf', 'snames', 'sjoined', 'smates', 'pjoin', 'pshare', 'pcode', 'pnonce', 'mytag', 'burnLater', 'leaveLater', 'svShareTxt',   // 공유
   'nyInv', 'nyTry', 'nyFill', 'nyChk',                       // 다음 연도 시트
   'gdirs', 'groot', 'gfolder', 'ymeta', 'newerSeen',         // 드라이브 폴더·시트 속성 캐시
+  'aauto', 'aautoL', 'aautoF',                                       // 자산 자동 입력 기록·마지막으로 맞춘 달 (asset-auto.js)
 ];
 const ACCOUNT_RESET = [];
 const onAccountForget = fn => { ACCOUNT_RESET.push(fn); };

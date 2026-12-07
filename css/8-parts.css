@@ -292,7 +292,8 @@ html.edlock body{position:fixed;left:0;right:0;top:var(--lockY,0)}   /* 12/4: �
 .fdate{position:relative;flex:1;min-width:0;display:flex;justify-content:flex-end}
 .fdate input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;-webkit-appearance:none;appearance:none;font-size:16px}
 /* 12/7 #27: 반복 거래와 이은 자산 — 잔액 입력의 '자동' 표시 */
-.an .atag{font-style:normal;font-size:11px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:6px;padding:2px 6px;margin-left:4px;vertical-align:1px}
+.an .atag,.atag,.ptag{font-style:normal;font-size:11px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:6px;padding:2px 6px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.ptag{color:var(--sub);background:color-mix(in srgb,var(--sub) 14%,transparent)}   /* 12/7: 자동 입력·예상 표시 */
 /* 12/7 #8: 편집 화면 안 선택 막대(지출·수입·저축, 이 달 거래 탭)도 미는 동안 선택 표시가 따라와요 */
 .seg.segdrag{position:relative}
 .eseg.segdrag{position:relative}

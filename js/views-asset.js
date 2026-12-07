@@ -26,7 +26,7 @@ function viewAsset1(){
   const gl = grow.filter(Boolean), growAvg = gl.length ? gl.reduce((t, g) => t + g.sv + g.ot, 0) / gl.length : 0;
 
   let html = `${scopeSeg()}${edA ? `<div class="ebtnrow"><button class="btn" data-act="editAsset">✎ ${m}월 말 잔액 입력</button></div>` : ''}
-  <section class="card hero"><div class="label">${m}월 말 순자산${c.carried ? ` <span class="muted">· ${c.carried.y !== S.year ? c.carried.y + '년 ' : ''}${c.carried.m}월 잔액 그대로</span>` : ''}</div>
+  <section class="card hero"><div class="label">${m}월 말 순자산${c.proj ? ' <em class="ptag">예상</em>' : c.carried ? ` <span class="muted">· ${c.carried.y !== S.year ? c.carried.y + '년 ' : ''}${c.carried.m}월 잔액 그대로</span>` : (n => n ? ` <em class="atag">자동 입력 ${n}개 포함</em>` : '')(aaCount(S.year, m))}</div>
     <div class="big num">${money(c.net)}</div>
     ${A.prevOk ? `<div class="sub">${m === 1 ? '지난달' : (m - 1) + '월'}보다 <span class="num ${dir(A.dNet)}">${signed(A.dNet)}</span></div>` : ''}
     <div class="heq num">총자산 <b>${money(c.total)}</b>${c.debt ? ` − 부채 <b>${money(c.debt)}</b>` : ''}</div>
@@ -63,7 +63,8 @@ function viewAsset1(){
     options:{interaction:{mode:'index', intersect:false}, plugins:{legend:{position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}}, tooltip:{...baseTip, ...tipWon}}, scales:{x:{...scaleX, stacked:true}, y:scaleWon({stacked:true})}}});
 
   const leg = {position:'bottom', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:7, boxHeight:7, padding:14}};
-  const line = (label, data, color, fill) => ({label, data, borderColor:color, backgroundColor:fill||color, tension:.35, pointRadius:3, pointHoverRadius:5, spanGaps:true, fill:!!fill, borderWidth:2.2});
+  const line = (label, data, color, fill) => ({label, data, borderColor:color, backgroundColor:fill||color, tension:.35, pointRadius:3, pointHoverRadius:5, spanGaps:true, fill:!!fill, borderWidth:2.2,
+    segment:{borderDash: s => s.p1DataIndex >= TM ? [5, 4] : undefined}});   // 12/7: 아직 오지 않은 달(예상·미리 입력)은 점선
   const g = (x,k) => x.has ? x[k] : null;
   mk('cNet', {type:'line', data:{labels:monthLabels(), datasets:[
       line('순자산', ms.map(x=>g(x,'net')), css('--accent')),
@@ -133,13 +134,14 @@ function openMidDetail(big, mid){
   const shown = its.filter(a => (ms[m - 1].has ? ms[m - 1].val(a) : 0) || !isHidA(S.year, a)), IC = PALETTE;
   const sg = v => `<b class="num ${dir(v)}">${signed(v)}</b>`;
   openEd(`<h4>${esc(mid)} <button class="ex" id="edX">닫기</button></h4>
-    <section class="card"><div class="lab">${m}월 말 · ${big}</div><div class="big2 num" style="margin-top:2px">${money(cur)}</div>
+    <section class="card"><div class="lab">${m}월 말 · ${big}${ms[m - 1].proj ? ' <em class="ptag">예상</em>' : ''}</div><div class="big2 num" style="margin-top:2px">${money(cur)}</div>
       <div class="msub">${pv != null ? `${m - 1}월보다 ${sg(cur - pv)}` : ''}${first != null && (pv == null || fi < m - 2) ? `${pv != null ? ' · ' : ''}${fi + 1}월부터 ${sg(cur - first)}` : ''}</div>
       ${svgLine(d, big === '부채' ? 'var(--expense)' : 'var(--accent)')}</section>
     ${ch.some(v => v) ? `<section class="card"><h3>매달 바뀐 금액</h3>${svgBars(ch)}</section>` : ''}
     ${shown.length > 1 ? `<section class="card"><h3>항목별 흐름</h3>${svgStack(shown.map((a, k) => ({c: IC[k % IC.length], d: ms.map(x => x.has ? x.val(a) : null)})))}${lgd2(shown.map((a, k) => [a.small, IC[k % IC.length]]))}</section>` : ''}
     <section class="card"><div class="mhead"><b>항목</b><span class="num">${shown.length}개</span></div>
       ${shown.map(a => { const v = ms[m - 1].has ? ms[m - 1].val(a) : 0, p = m > 1 && ms[m - 2].has ? ms[m - 2].val(a) : null;
-        return `<div class="arow2"><span class="n">${nm(a.small)}${p != null ? `<small class="num">${m - 1}월 ${money(p)}</small>` : ''}</span><span class="v num"><b>${money(v)}</b>${p != null && v !== p ? `<small class="${dir(v - p)}">${signed(v - p)}</small>` : ''}</span></div>`; }).join('')}</section>`, {tall: true});
+        const au = !ms[m - 1].proj && aaIsAuto(S.year, m, a), dl = au || ms[m - 1].proj ? repLinkDelta(S.year, m, a) : 0;   // 12/7: 자동 입력 칸 · 연결한 반복 금액
+        return `<div class="arow2"><span class="n">${nm(a.small)}${au ? '<em class="atag">자동</em>' : ''}${p != null ? `<small class="num">${m - 1}월 ${money(p)}${dl ? ` ${dl > 0 ? '+' : '−'} 반복 ${money(Math.abs(dl))}` : ''}</small>` : ''}</span><span class="v num"><b>${money(v)}</b>${p != null && v !== p ? `<small class="${dir(v - p)}">${signed(v - p)}</small>` : ''}</span></div>`; }).join('')}</section>`, {tall: true});
   $('#edX').onclick = closeEd;
 }

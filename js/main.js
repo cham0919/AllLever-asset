@@ -27,6 +27,7 @@ function boot(){
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && S.isGoogle && stale()) syncNow(false);
+    else if (document.visibilityState === 'visible' && S.isLocal) applyReps();   // 날짜가 바뀌었으면 반복 거래·자산 자동 입력
   });
   if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:')   // 앱은 파일이 기기 안에 있어서 필요 없어요
     navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -81,6 +81,7 @@ function reapplyQueue(years){ for (const op of S.queue) applyOp(years, markOp(op
 // 화면에 바로 반영하고 대기열에 넣은 뒤 저장 시도
 function commit(ops, quiet){
   if (!ops.length) return;
+  if (typeof aaOnCommit === 'function') setTimeout(() => aaOnCommit(ops), 0);   // 12/7: 자산 자동 입력 다시 맞추기 (asset-auto.js)
   if (typeof nyMirrorOps === 'function') ops = nyMirrorOps(ops);   // 다음 해 시트가 이미 있으면 바꾼 구성을 다음 해에도 맞춰요
   const snap = budgetSnap(ops);
   // 기록 알림은 '그날 돈 쓴 기록을 남겼는지'만 봐요: 거래 입력(반복 거래 자동 입력·삭제 제외)이나 월 합계 금액 입력일 때만

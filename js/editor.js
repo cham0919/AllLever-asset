@@ -230,7 +230,7 @@ function loadPrevAsset(m){
 const homeTag = (big, mid) => big === '부채' ? '' : (g => g ? HOME_KEYS[g] : '홈 분류 없음')(homeGroupOf({big, mid}));
 function editAssetMonth(m, bigSel){
   const y = S.year; if (!canEdit(y)) return toast(editNote(y));
-  { const n = new Date(); if (y * 12 + m > n.getFullYear() * 12 + n.getMonth() + 1) return toast('아직 오지 않은 달이에요'); }   // 12/3 QA: 미래 달 잔액 입력 막기 (가계부 예산과 같게)
+  // 12/7: 아직 오지 않은 달도 미리 입력할 수 있어요(직접 입력 → 그 달이 와도 자동으로 바꾸지 않아요). 가계부 예산은 그대로 막아요
   ACARRY = {y, m}; const big = bigSel || '유동자산', list = S.years[y].assets, pv = aMonth(m - 1); ACARRY = null;   // 12/4: 지난달이 비어 있으면 그 앞 마지막 입력 값으로 비교·채우기
   let auto = 0; const st = editAssetMonth.state && editAssetMonth.state.m === m && editAssetMonth.state.y === y ? editAssetMonth.state : (editAssetMonth.state = {y, m, val: new Map()});
   // 12/6 #25: 이 달이 통째로 비어 있으면 열 때 지난 잔액을 바로 채워 둬요(저장해야 시트에 들어가요). 일부만 입력된 달은 '○월 잔액으로 채우기' 버튼으로
@@ -251,7 +251,7 @@ function editAssetMonth(m, bigSel){
   const its = list.filter(a => a.big === big && (!isHidA(y, a) || V.get(a))), mids = [...new Set(its.map(a => a.mid))];
   const rowH = a => { const p = pv.has ? pv.val(a) : null, v = V.get(a), k = list.indexOf(a), d = dl.get(a);
     const sub = p != null && pv.has ? `${pv.m}월 ${money(p)}${d ? ` ${d > 0 ? '+' : '−'} 반복 ${money(Math.abs(d))}` : ''}` : d ? `이번 달 반복 ${d > 0 ? '+' : '−'}${money(Math.abs(d))}` : '';
-    return `<div class="swrap asw">${SDEL}<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 수정">${nm(a.small)} <i>›</i>${d && a.v[m - 1] == null ? '<em class="atag">자동</em>' : ''}</button>${sub ? `<span class="fsub num">${sub}</span>` : ''}</span>
+    return `<div class="swrap asw">${SDEL}<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 수정">${nm(a.small)} <i>›</i>${(d && a.v[m - 1] == null) || aaIsAuto(y, m, a) ? '<em class="atag">자동</em>' : ''}</button>${sub ? `<span class="fsub num">${sub}</span>` : ''}</span>
       <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"></label></div>${prinH(a)}`; };
   const net = () => { let t = 0; for (const a of list){ const v = V.get(a) ?? 0; t += a.big === '부채' ? -v : v; } return t; };
   const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length + list.filter(a => P.get(a) !== P.o(a)).length;

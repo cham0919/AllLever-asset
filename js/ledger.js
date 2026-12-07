@@ -53,6 +53,7 @@ function applyReps(){
   }
   touched.forEach(y => metaSave(y));
   if (ops.length){ commit(ops, true); toast(`반복 거래 ${ops.length}건을 넣었어요`); }
+  if (typeof assetAutoSoon === 'function') assetAutoSoon();   // 12/7: 1일 자산 채우기·반복 날짜 지난 자산 맞추기 (asset-auto.js)
 }
 
 /* 가계부 탭 위쪽: 달력 / 통계 / 요약 */

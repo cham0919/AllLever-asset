@@ -173,17 +173,24 @@ function pageGhostPurge(){   // 데이터가 바뀌면 미리 그린 화면을 �
   PG.el = null; PG.t = null;
   for (const g of PGC.values()){ dropCharts(c => !g.contains(c.canvas)); g.remove(); } PGC.clear();
 }
+// 12/7: 위 날짜 줄(가계부·자산)은 머리말(sticky) 안에 있어서, 그 줄이 있는 화면↔없는 화면으로 넘어가면 넘어간 뒤 내용이 위아래로 밀렸어요.
+//   → 옆 화면 맨 위에 '그 화면의 날짜 줄'(또는 빈 여백)을 같이 그려 두고, 제목 줄 바로 아래부터 머리말 위로 덮으며 들어와요. 진짜 화면이 되는 순간 머리말이 똑같이 바뀌어 움직임 없음
+const STEP_INLINE = matchMedia('(orientation:landscape) and (max-height:520px), (min-width:600px) and (min-height:521px)');
+function pgLead(){ const st = $('#stepper'), d = document.createElement('div'); d.className = 'pglead';
+  if (!STEP_INLINE.matches && st && getComputedStyle(st).display !== 'none'){ const c = st.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); d.append(c); d.classList.add('st'); }
+  return d; }
 function pageGhostMake(p){
   const el = document.createElement('main'); el.className = 'vghost pghost pghide'; el.setAttribute('aria-hidden', 'true'); el.inert = true;
   const [t, v] = p.split(':'), view = $('#view');
   if (t === 'settings'){   // 설정은 첫 화면을 그대로 복사(아이디는 지워서 진짜 화면과 안 섞이게). 바깥 여백은 진짜 설정 화면과 같게(12/6: 작아졌다 커지던 것)
-    el.classList.add('pgset'); const c = $('#sheet').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    el.classList.add('pgset'); { const d = document.createElement('div'); d.className = 'pglead'; el.append(d); } const c = $('#sheet').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
     c.style.display = 'block'; c.querySelectorAll('.spage').forEach(x => x.classList.toggle('on', x.dataset.page === 'main')); el.append(c); view.after(el);
   } else {
     const snap = viewSnap();
     view.before(el); view.id = 'viewCur'; el.id = 'view'; S.ghost = true;
     try { S.tab = t; if (v && t === 'analysis') S.gview = v; else if (v) S.bview = v; if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
-      renderHead(); ({home: viewHome, budget: viewBudget, asset: viewAsset, analysis: viewAnalysis})[t]();
+      renderHead(); const lead = pgLead(); ({home: viewHome, budget: viewBudget, asset: viewAsset, analysis: viewAnalysis})[t]();
+      el.prepend(lead);
       if (t === 'home' && typeof nyCard === 'function'){ const c = nyCard(); if (c) el.insertAdjacentHTML('afterbegin', c); }
       fitNums(el); if (typeof bindTxRows === 'function') bindTxRows(el);   // 진짜 화면이 됐을 때 바로 밀어서 삭제가 되게
     } catch (e){ console.error(e); }
@@ -215,14 +222,14 @@ function pageGhostPrefetch(){
 function pageAdopt(p, g){
   const [t, v] = p.split(':');
   if (v && t === 'analysis'){ S.gview = v; LS.set('gview', v); } else if (v){ S.bview = v; LS.set('bview', v); }
-  if (t === 'settings' || !g){ if (g){ PGC.delete(p); g.remove(); } document.body.classList.add('noanim'); try { goPage(p); } finally { setTimeout(() => document.body.classList.remove('noanim'), 60); } return; }
+  if (t === 'settings' || !g){ if (g){ PGC.delete(p); g.remove(); } window.scrollTo(0, 0); document.body.classList.add('noanim'); try { goPage(p); } finally { setTimeout(() => document.body.classList.remove('noanim'), 60); } return; }
   const view = $('#view'), was = S.tab;
   PGC.delete(p); PG.el = null; PG.t = null;
   dropCharts(c => g.contains(c.canvas));   // 옛 화면 차트는 정리, 새 화면 차트는 그대로
   if ($('#ed').classList.contains('on')) closeEd();
   if (t !== 'settings'){ S.spage = 'main'; hPop(); }
   S.tab = t; LS.set('tab', t); if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
-  unparkIds(g); g.style.transition = 'none'; g.style.transform = '';
+  unparkIds(g); g.style.transition = 'none'; g.style.transform = ''; g.querySelector(':scope > .pglead')?.remove();
   view.replaceChildren(...g.childNodes); g.remove();
   if (was !== t) window.scrollTo(0, 0);
   renderHead(); fitNums(); if (typeof bindTxRows === 'function') bindTxRows(view);
@@ -253,30 +260,32 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
   const moveAll = (x, tr) => E ? E.forEach(e => tx(e, x, tr)) : tx(V, x, tr);   // 같은 메뉴 안이면 탭 막대 빼고
   const reset = () => { if (E) E.forEach(e => tx(e, 0)); tx(V, 0); pill?.drop(); pill = null; E = null; inT = ''; };
   // 12/7: 위 날짜 줄(가계부·자산에만)도 화면과 함께 — 갈 화면에 없으면 미는 만큼 흐려지고, 손을 떼는 순간 갈 화면 것으로 바꿔요(예전엔 0.3~0.5초 뒤에 바뀌었어요)
-  const STEP = $('#stepper'), hasStep = tab => !!S.model && ['budget', 'asset'].includes(tab);
-  const stepFade = (t, f, anim) => { if (!STEP) return; const out = t && hasStep(S.tab) && !hasStep(t.split(':')[0]); STEP.style.transition = anim ? 'opacity .25s' : 'none'; STEP.style.opacity = out ? String(Math.max(0, 1 - f)) : ''; };
-  const headPeek = p => { const [t, v] = p.split(':'), k = {tab: S.tab, gview: S.gview, bview: S.bview, scope: S.scope};
-    try { S.tab = t; if (v && t === 'analysis') S.gview = v; else if (v) S.bview = v; if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all'; renderHead(); } finally { Object.assign(S, k); }
-    if (STEP){ STEP.style.transition = 'none'; STEP.style.opacity = hasStep(t) && !hasStep(k.tab) ? '0' : ''; if (STEP.style.opacity === '0') requestAnimationFrame(() => { STEP.style.transition = 'opacity .25s'; STEP.style.opacity = ''; }); } };
+  // 12/7: 다른 메뉴로 넘어갈 때 — 옆 화면은 제목 줄 바로 아래(스크롤해 있어도 화면에 보이는 자리)에서, 자기 날짜 줄과 함께 들어와요.
+  //   지금 화면의 날짜 줄은 지금 화면과 같이 밀려 나가요. 손을 떼면 제목만 바로 갈 화면 것으로(높이는 그대로)
+  const STEP = $('#stepper'), ROW = $('.top-row');
+  const crossTop = () => scrollY + (ROW ? ROW.getBoundingClientRect().bottom : 0);
+  const headPeek = p => { const t = p.split(':')[0]; if (TITLES[t]) $('#title').innerHTML = TITLES[t] + (S.isDemo ? '<span class="demo-badge">예시</span>' : ''); };
   hSwipe(document, {
     start: (e, X) => { if (!on() || X < 28 || X > vw() - 28 || onCal(e.target) || e.target.closest('select,input,textarea,#ed,.npop,.rtx-inl svg.ch,.rtx-inl .plan') || hScroll(e.target)) return false;   // 차트(canvas) 위에서도 옆 화면으로 (차트는 눌러 보기만 해요)
       rowW = IS_ANDROID ? null : e.target.closest('.swrap'); onRow = !!rowW;   // 12/4: 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)만 줄이 쓰고, 오른쪽으로 밀면 이전 화면으로
-      V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; return true; },   // (옆 화면은 진짜 화면과 같은 자리)
+      V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; if (STEP) tx(STEP, 0); return true; },   // (옆 화면은 진짜 화면과 같은 자리)
     lock: dx => !(onRow && (dx < 0 || rowW.classList.contains('sw'))),   // 12/4: 예전엔 어딘가 열린 줄이 하나라도 있으면 모든 밀기가 막혀 먹통처럼 보였어요
     move: dx => { if (RMOT.matches) return;
       const n = dx < 0 ? 1 : -1, t = tabNext(n), same = !!t && t.split(':')[0] === S.tab && t.includes(':');
       if (inT !== (t || '')){ if (E) E.forEach(e => tx(e, 0)); tx(V, 0); pill?.drop(); pill = null; E = null; inT = t || '';   // 방향이 바뀌면 다시 정해요
         if (same){ E = [...V.children].filter(el => !el.matches(PIN)); pill = segPill(V, n); } }
       if (!t){ if (G){ pageGhostClear(); G = null; } tx(V, dx * .15); return; }   // 갈 화면이 없으면 고무줄처럼 조금만
-      G = pageGhostBuild(t, top); G.classList.toggle('pin', same); moveAll(dx); tx(G, n * vw() + dx);   // 옆 화면이 손가락을 따라 이어서 들어와요
-      pill?.set(Math.min(1, Math.abs(dx) / vw())); stepFade(t, Math.abs(dx) / vw()); },
+      G = pageGhostBuild(t, same ? top : crossTop()); G.classList.toggle('pin', same); G.classList.toggle('cross', !same); moveAll(dx); tx(G, n * vw() + dx);   // 옆 화면이 손가락을 따라 이어서 들어와요
+      if (STEP) tx(STEP, same ? 0 : dx);
+      pill?.set(Math.min(1, Math.abs(dx) / vw())); },
     end: (dx, v) => { const n = dx < 0 ? 1 : -1, t = tabNext(n), W = vw();
       if (t && (Math.abs(dx) > W * .25 || (v > .45 && Math.abs(dx) > 40))){
         haptic?.('light');
         if (RMOT.matches || !G){ reset(); pageGhostClear(); return goPage(t); }
-        slideOn(); moveAll(-n * W, EASE); tx(G, 0, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms'); try { headPeek(t); } catch (e){}
-        const g = G; setTimeout(() => { try { pill?.done(); reset(); pageAdopt(t, g); } catch (e){ console.error(e); pageGhostPurge(); render(); } finally { pageGhostClear(); slideOff(); } }, 300);   // 12/6: 미리 그린 화면을 그대로 진짜 화면으로(다시 그리지 않아요)   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
-      } else { moveAll(0, EASE); if (G) tx(G, n * W, EASE); pill?.set(0, 'transform 280ms ease, width 280ms'); stepFade(t, 0, true); setTimeout(() => { reset(); pageGhostClear(); }, 300); } }});
+        const cross = G.classList.contains('cross');
+        slideOn(); moveAll(-n * W, EASE); tx(G, 0, EASE); if (STEP && cross) tx(STEP, -n * W, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms'); try { if (cross) headPeek(t); } catch (e){}
+        const g = G; setTimeout(() => { try { pill?.done(); reset(); if (STEP) tx(STEP, 0); pageAdopt(t, g); } catch (e){ console.error(e); pageGhostPurge(); render(); } finally { pageGhostClear(); slideOff(); } }, 300);   // 12/6: 미리 그린 화면을 그대로 진짜 화면으로(다시 그리지 않아요)   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
+      } else { moveAll(0, EASE); if (G) tx(G, n * W, EASE); pill?.set(0, 'transform 280ms ease, width 280ms'); if (STEP) tx(STEP, 0, EASE); setTimeout(() => { reset(); pageGhostClear(); }, 300); } }});
 })();
 
 /* ───────── 테마 ───────── */

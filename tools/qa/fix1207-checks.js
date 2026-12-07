@@ -51,5 +51,16 @@ const bad = [], OK = m => console.log('  ✓ ' + m), P = m => { bad.push(m); con
     const left = Object.values(S.years[2027].reps).flat().filter(x => x.amt === 5000).length, tx = Object.values(S.years[2027].tx).flat().filter(t => t.id === repId(r) && !t.skip).length;
     return {before, left, tx, list: repsAhead(2027).some(x => x.r.amt === 5000)}; });
   if (!fy.before || fy.left || fy.tx || fy.list) P('내년 시트 반복 그만두기 ' + JSON.stringify(fy)); else OK('내년 시트(2027년 11월에만 있는 반복)를 그만두면 목록·거래에서 모두 빠져요');
+  // 12/7: 메뉴 사이를 밀어 넘길 때 — 넘어간 뒤 화면이 위아래로 밀리지 않아요(날짜 줄 있는 화면↔없는 화면), 미는 동안 화면 폭·아래 메뉴가 흔들리지 않아요
+  const cd = await ctx.newCDPSession(p), T = (type, x, y) => cd.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+  for (const [tab, dir, yy, prep] of [['home', -1, 600, ''], ['budget', 1, 280, 'cal'], ['asset', -1, 600, ''], ['analysis', 1, 600, 'goal']]){
+    await ev(([tab, prep]) => { if (prep === 'cal') S.bview = 'cal'; if (prep === 'goal') S.gview = 'goal'; go(tab); }, [tab, prep]); await w(1800);
+    await ev(() => { window.__mx = 0; window.__L = []; const t0 = performance.now(); const L = () => { const g = document.querySelector('main.pghost:not(.pghide)');
+      if (g && !g.dataset.tk){ g.dataset.tk = 1; [...g.querySelectorAll(':scope > :not(.pglead)')].slice(0, 2).forEach((e, i) => e.dataset.trk = i); }
+      __mx = Math.max(__mx, innerHeight - 844, document.documentElement.scrollWidth - 390);
+      __L.push([S.tab, [...document.querySelectorAll('[data-trk]')].map(e => Math.round(e.getBoundingClientRect().left) + ',' + Math.round(e.getBoundingClientRect().top)).join(' ')]); if (performance.now() - t0 < 2500) requestAnimationFrame(L); }; L(); });
+    await T('touchStart', 195, yy); for (let i = 1; i <= 8; i++) await T('touchMove', 195 + dir * i * 22, yy); await T('touchEnd'); await w(2000);
+    const r = await ev(t0 => { const i = __L.findIndex(x => x[0] !== t0); document.querySelectorAll('[data-trk]').forEach(e => delete e.dataset.trk); return {i, pre: __L[i - 1], post: __L[i], mx: __mx}; }, tab);
+    if (r.i < 1 || !r.pre[1] || r.pre[1] !== r.post[1] || r.mx > 0) P(`밀어 넘기기 ${tab}→ 위치 ` + JSON.stringify(r)); else OK(`${tab} → ${r.post[0]}: 넘어가는 순간 화면 위치 그대로(${r.post[1]}), 미는 동안 화면 폭 그대로`); }
   if (errs.length) P('오류 ' + errs.slice(0, 3)); 
   console.log(bad.length ? `문제 ${bad.length}건` : '문제 없음'); await b.close(); process.exit(bad.length ? 1 : 0); })();

@@ -30,7 +30,8 @@ function inPage(){
     return null; };
   window.__rec = ms => { window.__F = []; const t0 = performance.now();
     const L = () => { const c = __cur(), cr = c.C?.getBoundingClientRect();
-      __F.push({t: Math.round(performance.now() - t0), id: c.id, cx: cr ? Math.round(cr.left) : null, C: kids(c.C), U: __inc(), vw: document.documentElement.scrollWidth, ih: innerHeight});
+      const ps = document.querySelector('.psh-bg .psh');
+      __F.push({t: Math.round(performance.now() - t0), id: c.id, cx: cr ? Math.round(cr.left) : null, C: kids(c.C), U: __inc(), vw: document.documentElement.scrollWidth, ih: innerHeight, sh: ps ? Math.round(ps.getBoundingClientRect().top) : null});
       if (performance.now() - t0 < ms) requestAnimationFrame(L); }; L(); };
   // 미는 자리: 밀어서 삭제 줄·달력·차트·입력칸·가로로 넘기는 칸이 아닌 곳
   window.__spot = (x0, avoidCal) => { for (let y = 260; y < 720; y += 20){ const e = document.elementFromPoint(x0, y); if (!e) continue;
@@ -67,9 +68,31 @@ function judge(name, F, want){
   if (jump || move) P(`${name}: ${[jump, move].filter(Boolean).join(' / ')}`); else OK(`${name}: ${id0.split('@')[0]} → ${fin.id.split('@')[0]}`);
 }
 
+// 버튼·뒤로 버튼처럼 일부러 넣은 짧은 움직임이 있는 이동: 움직임은 한 번만(끊겼다 다시 움직이지 않음), 0.5초 안에 끝, 그 뒤 그대로
+function judgeAnim(name, F, want){
+  const id0 = F[0].id, i = F.findIndex(f => f.id !== id0);
+  if (i < 0) return P(`${name}: 화면이 넘어가지 않았어요(${id0})`);
+  const fin = F.at(-1); if (want && !want(fin.id)) return P(`${name}: 엉뚱한 화면 ${fin.id}`);
+  if (F.some(f => f.vw > W + 1 || f.ih !== H)) return P(`${name}: 화면 폭·높이가 바뀜`);
+  const near = (a, b) => a && b && a.length === b.length && a.every((r, k) => Math.abs(r[0] - b[k][0]) <= 1 && Math.abs(r[1] - b[k][1]) <= 1 && Math.abs(r[2] - b[k][2]) <= 1);
+  const after = F.slice(i).filter(f => f.id === fin.id), mov = after.map(f => f.cx !== fin.cx || !near(f.C, fin.C));
+  let seg = 0; mov.forEach((m, k) => { if (m && !mov[k - 1]) seg++; });
+  const lastK = mov.lastIndexOf(true), dur = lastK < 0 ? 0 : after[lastK].t - after[0].t;
+  if (seg > 1) P(`${name}: 넘어간 뒤 ${seg}번 나눠 움직임(두 번 미끄러짐)`); else if (dur > 520) P(`${name}: 움직임이 ${dur}ms로 길어요`); else OK(`${name}: ${id0.split('@')[0]} → ${fin.id.split('@')[0]}${dur ? ` (움직임 ${dur}ms 한 번)` : ''}`);
+}
+// 아래에서 올라온 창 닫기: 닫히는 동안 위로 되튀지 않고 0.45초 안에 사라져요, 뒤 화면은 그대로
+function judgeSheet(name, F, wantId, lim = 700){
+  const k0 = F.findIndex(f => f.sh == null); const open = F.slice(0, k0 < 0 ? F.length : k0).map(f => f.sh);
+  if (k0 < 0) return P(`${name}: 창이 닫히지 않았어요`);
+  let up = 0; for (let k = 1; k < open.length; k++) if (open[k] < open[k - 1] - 2) up++;
+  const fin = F.at(-1), back = F.slice(k0).filter(f => f.cx !== fin.cx).length, dur = F[k0].t - F[0].t;
+  if (wantId && !wantId(fin.id)) return P(`${name}: 닫힌 뒤 화면 ${fin.id}`);
+  if (up) P(`${name}: 닫히다가 위로 되튐(${up}프레임) ${JSON.stringify(open.slice(0, 12))}`); else if (back) P(`${name}: 닫힌 뒤 뒤 화면이 움직임`); else if (dur > lim) P(`${name}: 닫히는 데 ${dur}ms`); else OK(`${name}: 끊김 없이 닫힘(${dur}ms)`);
+}
+
 (async () => {
   const b = await chromium.launch();
-  const run = async (name, prep, gesture, want, ms = 2600) => {
+  const run = async (name, prep, gesture, want, ms = 2600, J = judge) => {
     if (ONLY && !name.includes(ONLY)) return;
     const ctx = await b.newContext({viewport: {width: W, height: H}, hasTouch: true, isMobile: true, colorScheme: THEME}); const p = await ctx.newPage(); await p.clock.setFixedTime(new Date('2026-12-07T09:00:00+09:00'));
     const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -78,8 +101,10 @@ function judge(name, F, want){
       const T = (type, x, y) => cd.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
       const swipe = async (x0, y, dx, steps = 10) => { await T('touchStart', x0, y); for (let k = 1; k <= steps; k++) await T('touchMove', x0 + dx * k / steps, y); await T('touchEnd'); };
       await prep(p); await p.waitForTimeout(1500);
+      // 은퇴 계산(워커)이 미리 그린 옆 화면까지 끝난 뒤에 밀어요 — 점검 기계가 바쁠 때 '계산 중'이 늦게 채워지는 건 화면 이동 문제가 아니라서
+      await p.waitForFunction(() => ![...document.querySelectorAll('main')].some(m => /계산 중/.test(m.textContent)), null, {timeout: 8000}).catch(() => {}); await p.waitForTimeout(200);
       await p.evaluate(ms => __rec(ms), ms); await gesture(p, swipe); await p.waitForTimeout(ms + 200);
-      judge(name, await p.evaluate(() => __F), want);
+      J(name, await p.evaluate(() => __F), want);
       if (errs.length) P(`${name}: 오류 ${errs[0]}`);
     } catch (e){ P(`${name}: 점검 실패 ${e.message.split('\n')[0]}`); }
     await ctx.close();
@@ -128,6 +153,34 @@ function judge(name, F, want){
   await rtx('조건 수정(확인 화면) → 뒤로', async p => ev(p, () => rtxSetupOpen('review')), id => id.startsWith('analysis:retire'));
   await rtx('조건 수정 › 한 단계 → 뒤로(확인 화면으로)', async p => { await ev(p, () => rtxSetupOpen('review')); await p.waitForTimeout(600); await ev(p, () => RTX.stack.at(-1).el.querySelector('[data-go]')?.click()); }, id => id.startsWith('rtx:setup'));
   await rtx('은퇴 레포트 › 계산 내역 → 뒤로', async p => { await ev(p, () => rtxReportOpen()); await p.waitForTimeout(600); await ev(p, () => rtxDetailOpen(null)); }, id => id.startsWith('rtx:report'));
+
+  console.log('── ‹ 뒤로 버튼 · 안드로이드 뒤로 ──');
+  const btn = (name, open, act, want) => run(name, async p => { await ev(p, () => goPage('budget:cal')); await p.waitForTimeout(300); await open(p); await p.waitForTimeout(500); }, async p => act(p), want, 2000, judgeAnim);
+  const repDetail = async p => { await ev(p, () => openReps()); await p.waitForTimeout(500); await ev(p, () => document.querySelector('#ed .rpw [data-ri]').click()); };
+  await btn('반복 거래 수정 ‹ 뒤로', repDetail, p => ev(p, () => $('#edBack, #edX')?.click()), id => id.startsWith('ed:반복 거래:'));
+  await btn('반복 거래 수정 안드로이드 뒤로', repDetail, p => ev(p, () => history.back()), id => id.startsWith('ed:반복 거래:'));
+  await btn('이 달 거래 › 거래 ‹ 뒤로', async p => { await ev(p, () => openMonthTx(2026, 12)); await p.waitForTimeout(500); await ev(p, () => document.querySelector('#ed [data-tx]').click()); }, p => ev(p, () => $('#edBack, #edX')?.click()), id => /^ed:12월/.test(id));
+  await btn('거래 추가 ‹ 닫기', async p => ev(p, () => editTx(null)), p => ev(p, () => $('#edBack, #edX')?.click()), id => id.startsWith('budget:cal'));
+  await btn('거래 추가 안드로이드 뒤로', async p => ev(p, () => editTx(null)), p => ev(p, () => history.back()), id => id.startsWith('budget:cal'));
+  const setBtn = (name, g, act) => run(name, async p => { await ev(p, g => { go('settings'); setTimeout(() => { syncSheet(); sPage(g); }, 200); }, g); }, async p => act(p), id => id === 'set:main', 2000, judgeAnim);
+  await setBtn('설정 › 화면 ‹ 뒤로', 'view', p => ev(p, () => document.querySelector('#sheet .spage.on .sback, #sheet .spage.on [data-go="main"]')?.click()));
+  await setBtn('설정 › 화면 안드로이드 뒤로', 'view', p => ev(p, () => history.back()));
+  const rtBtn = (name, open, act) => run(name, async p => { await ev(p, () => goPage('analysis:retire')); await p.waitForTimeout(1500); await open(p); await p.waitForTimeout(800); }, async p => act(p), id => id.startsWith('analysis:retire'), 3000, judgeAnim);
+  await rtBtn('은퇴 레포트 ‹ 뒤로', p => ev(p, () => rtxReportOpen()), p => ev(p, () => RTX.stack.at(-1).el.querySelector('.rbk, #back, [aria-label="뒤로"]')?.click()));
+  await rtBtn('은퇴 레포트 안드로이드 뒤로', p => ev(p, () => rtxReportOpen()), p => ev(p, () => history.back()));
+
+  console.log('── 거래 추가 지출·수입·저축 밀기 ──');
+  for (const dir of [-1, 1]) await run(`거래 추가 종류 밀기 ${dir < 0 ? '→' : '←'}`, async p => { await ev(p, () => goPage('budget:cal')); await p.waitForTimeout(300); await ev(p, () => editTx(null)); await p.waitForTimeout(400);
+    if (dir > 0) await ev(p, () => document.querySelector('#txKind [data-v="1"]').click()); }, async (p, swipe) => { const y = await ev(p, () => { const r = document.querySelector('#ed .frm .fr.tap').getBoundingClientRect(); return Math.round(r.y + r.height / 2); }); await swipe(dir < 0 ? 300 : 120, y, dir * 200); }, id => id.startsWith('ed:'), 2000, judgeAnim);
+
+  console.log('── 아래에서 올라오는 창 ──');
+  const sheet = (name, close, lim) => run(name, async p => { await ev(p, () => goPage('budget:cal')); await p.waitForTimeout(300); await ev(p, () => editTx(null)); await p.waitForTimeout(400); await ev(p, () => document.querySelector('#txPayB').click()); await p.waitForTimeout(500); },
+    close, id => id.startsWith('ed:'), 1500, (n, F, w) => judgeSheet(n, F, w, lim));
+  await sheet('결제수단 창 끌어 내려 닫기', async (p, swipe) => { const r = await ev(p, () => { const g = document.querySelector('.psh .psh-g, .psh .psh-t').getBoundingClientRect(); return [Math.round(g.x + g.width / 2), Math.round(g.y + g.height / 2)]; });
+    const cd = await p.context().newCDPSession(p); const T = (type, y) => cd.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x: r[0], y}]});
+    await T('touchStart', r[1]); for (let k = 1; k <= 10; k++) await T('touchMove', r[1] + k * 25); await T('touchEnd'); }, 1200);   // 끄는 시간 포함
+  await sheet('결제수단 창 바깥 눌러 닫기', async p => { await p.mouse.click(195, 60); });
+  await sheet('결제수단 창 고르면 닫힘', async p => { await ev(p, () => document.querySelector('.psh .psh-b [data-p]')?.click()); });
 
   await b.close();
   console.log(bad.length ? `\n문제 ${bad.length}건` : '\n문제 없음'); process.exit(bad.length ? 1 : 0);

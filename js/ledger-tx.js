@@ -8,16 +8,20 @@ function itemsFor(y, m, mode, side){ return ((side ? S.yAll : S.years)[y]?.budge
 const modeSeg = (id, mode) => segH(id, [[0, '지출'], [1, '수입'], [2, '저축']], mode);
 // 12/4: 거래 추가·고치기, 반복 거래 화면에서 옆으로 밀면 지출 → 수입 → 저축 (위 선택 버튼을 누른 것과 같아요)
 //   아래 줄 카드가 손가락을 조금 따라오고, 충분히 밀면 옆 구분으로. 왼쪽 가장자리는 뒤로 가기, 입력칸 위는 그대로
-(() => { let bar = null, L = null;
+(() => { let bar = null, L = null, pill = null, pn = 0;
   const segOf = () => $('#ed.on #txKind, #ed.on #rpKind');
-  const back = () => { if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } };
+  // 12/7 #8: 위 지출·수입·저축 선택 표시도 손가락을 따라 옆 칸으로 움직여요(메뉴 안 탭과 같게)
+  const pillFor = n => { if (pill && pn === n) return pill; pill?.drop(); pill = segPill(null, n, bar); pn = n; return pill; };
+  const back = () => { if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } const p = pill; pill = null; if (p){ p.set(0, 'transform .18s ease, width .18s'); setTimeout(() => p.drop(), 190); } };
   hSwipe($('#ed'), {
     start: (e, X) => { bar = segOf(); if (!bar || X < 40 || X > innerWidth - 28 || e.target.closest('input,select,textarea,.psh-bg,.dlg-bg,.swrap')) return false;
       L = $('#ed .frm'); if (L) L.style.transition = ''; return true; },
     move: dx => { const B = [...bar.querySelectorAll('button')], i = B.findIndex(b => b.classList.contains('on')), edge = (dx > 0 && i === 0) || (dx < 0 && i === B.length - 1);
-      if (L) L.style.transform = `translateX(${Math.max(-60, Math.min(60, edge ? dx / 6 : dx / 3))}px)`; },
+      if (L) L.style.transform = `translateX(${Math.max(-60, Math.min(60, edge ? dx / 6 : dx / 3))}px)`;
+      if (edge){ pill?.drop(); pill = null; } else pillFor(dx < 0 ? 1 : -1)?.set(Math.min(1, Math.abs(dx) / (innerWidth * .6))); },
     end: dx => { const B = [...bar.querySelectorAll('button')], i = B.findIndex(b => b.classList.contains('on')), n = i + (dx < 0 ? 1 : -1);
       if (Math.abs(dx) < Math.min(80, innerWidth * .2) || n < 0 || n >= B.length) return back(); haptic?.('light');
+      if (pill){ pill.set(1, 'transform .12s ease-out, width .12s'); pill = null; }   // 놓으면 표시는 끝까지(다시 그릴 때 새 막대로 바뀌어요)
       // 12/6 #2: 화면 전체를 다시 그리는 효과(swap) 없이, 아래 카드만 민 방향으로 이어서 넘어가요
       const d = dx < 0 ? 1 : -1; if (L){ L.style.transition = 'transform .12s ease-in, opacity .12s'; L.style.transform = `translateX(${-d * 70}px)`; L.style.opacity = '0'; }
       setTimeout(() => { const sc = $('#ed').scrollTop; edQuiet = true; try { B[n].click(); } finally { edQuiet = false; } $('#ed').scrollTop = sc;

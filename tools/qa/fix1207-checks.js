@@ -61,7 +61,8 @@ const bad = [], OK = m => console.log('  ✓ ' + m), P = m => { bad.push(m); con
       __L.push([S.tab, [...document.querySelectorAll('[data-trk]')].map(e => Math.round(e.getBoundingClientRect().left) + ',' + Math.round(e.getBoundingClientRect().top)).join(' ')]); if (performance.now() - t0 < 2500) requestAnimationFrame(L); }; L(); });
     await T('touchStart', 195, yy); for (let i = 1; i <= 8; i++) await T('touchMove', 195 + dir * i * 22, yy); await T('touchEnd'); await w(2000);
     const r = await ev(t0 => { const i = __L.findIndex(x => x[0] !== t0); document.querySelectorAll('[data-trk]').forEach(e => delete e.dataset.trk); return {i, pre: __L[i - 1], post: __L[i], mx: __mx}; }, tab);
-    if (r.i < 1 || !r.pre[1] || r.pre[1] !== r.post[1] || r.mx > 0) P(`밀어 넘기기 ${tab}→ 위치 ` + JSON.stringify(r)); else OK(`${tab} → ${r.post[0]}: 넘어가는 순간 화면 위치 그대로(${r.post[1]}), 미는 동안 화면 폭 그대로`); }
+    const px = v => (v || '').split(' ').map(q => q.split(',').map(Number)), same = (a, b) => { const A = px(a), B = px(b); return A.length === B.length && A.every((q, k) => Math.abs(q[0] - B[k][0]) <= 1 && Math.abs(q[1] - B[k][1]) <= 1); };   // 1px 반올림 차이는 같다고 봐요
+    if (r.i < 1 || !r.pre[1] || !same(r.pre[1], r.post[1]) || r.mx > 0) P(`밀어 넘기기 ${tab}→ 위치 ` + JSON.stringify(r)); else OK(`${tab} → ${r.post[0]}: 넘어가는 순간 화면 위치 그대로(${r.post[1]}), 미는 동안 화면 폭 그대로`); }
   // 12/7: 여러 겹 화면에서 밀어 뒤로(반복 거래 목록 › 반복 거래 수정) — 앞 화면이 한 번 더 미끄러져 들어오지 않아요
   await ev(() => { setYear(2026); go('budget'); openReps(); }); await w(600); await ev(() => document.querySelector('#ed .rpw [data-ri]').click()); await w(700);
   await ev(() => { window.__E = []; const t0 = performance.now(); const L = () => { const e = document.querySelector('#ed'); __E.push([document.querySelector('#edTitle')?.textContent, new DOMMatrix(getComputedStyle(e).transform).m41]); if (performance.now() - t0 < 1800) requestAnimationFrame(L); }; L(); });

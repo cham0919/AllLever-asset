@@ -150,8 +150,8 @@ function viewAnalysis(){
     options: {interaction: {mode: 'index', intersect: false},
       plugins: {legend: {display: false}, tooltip: {...baseTip, filter: c => c.raw != null && c.datasetIndex !== 4 && c.datasetIndex !== 5, callbacks: {label: c => ` ${c.dataset.label}: ${money(c.raw)}`}}},
       scales: {x: {grid: {display: false}, border: {display: false}, ticks: {autoSkip: false, maxRotation: 0, callback: (v, k) => { const [y, m] = idxYM(lab[k]); return m === 1 && y % step === 0 ? `'${String(y).slice(2)}` : ''; }}},
-               y: scaleWon()}}});
-  anaChart = charts.at(-1);
+               y: scaleWon()}}}, c => { anaChart = c; });
+  anaChart = null;
 
   // ── 시뮬레이터
   const sim = S.sim || {save: Math.round(inp.save / 1e5) * 1e5, rate: Math.round(inp.rate * 200) / 2};

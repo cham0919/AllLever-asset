@@ -116,10 +116,11 @@ function mtxSwipe(y, m){
   mtxSW = {y, m};
   const ed = $('#ed'); if (ed.__mtx) return; ed.__mtx = 1;
   // 12/7: 옆 탭 목록(G)을 미리 그려 손가락을 따라 함께 들어오게 — 놓으면 끝까지 밀린 그 목록이 그대로 진짜 목록이 돼요(다시 미끄러지지 않아요)
-  let onRow = false, rowW = null, L = null, G = null, gk = null;
+  let onRow = false, rowW = null, L = null, G = null, gk = null, pill = null, pn = 0;
+  const pillFor = n => { if (pill && pn === n) return pill; pill?.drop(); pill = segPill(null, n, $('#segMtx')); pn = n; return pill; };   // 12/7 #8: 탭 표시도 손가락을 따라
   const gap = () => (L ? L.offsetWidth : innerWidth) + 16;
   const dropG = () => { G?.remove(); G = null; gk = null; };
-  const reset = () => { if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } if (G){ const g = G, d = +g.dataset.d; g.style.transition = 'transform .18s ease'; g.style.transform = `translateX(${d * gap()}px)`; setTimeout(() => { if (G === g) dropG(); else g.remove(); }, 190); } };
+  const reset = () => { const p = pill; pill = null; if (p){ p.set(0, 'transform .18s ease, width .18s'); setTimeout(() => p.drop(), 190); } if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } if (G){ const g = G, d = +g.dataset.d; g.style.transition = 'transform .18s ease'; g.style.transform = `translateX(${d * gap()}px)`; setTimeout(() => { if (G === g) dropG(); else g.remove(); }, 190); } };
   const ghost = n => { const k = MTX_TABS[n]; if (G && gk === k) return G; dropG(); if (!L || !k) return null;
     const g = document.createElement('section'); g.className = 'card mtxl mtxg'; g.setAttribute('aria-hidden', 'true'); g.inert = true; g.innerHTML = mtxRows(mtxSW.y, mtxSW.m, k);
     g.style.cssText = `position:absolute;top:${L.offsetTop}px;left:${L.offsetLeft}px;width:${L.offsetWidth}px;margin:0;pointer-events:none`;
@@ -130,12 +131,12 @@ function mtxSwipe(y, m){
     lock: dx => !(onRow && (dx < 0 || rowW.classList.contains('sw'))),
     move: dx => { const i = MTX_TABS.indexOf(mtxKind), d = dx < 0 ? 1 : -1, n = i + d, edge = n < 0 || n >= MTX_TABS.length;
       if (L) L.style.transform = `translateX(${edge ? dx / 4 : dx}px)`;   // 끝 탭이면 살짝만(더 갈 데 없음)
-      if (edge){ dropG(); return; } const g = ghost(n); if (g){ g.dataset.d = d; g.style.transition = 'none'; g.style.transform = `translateX(${d * gap() + dx}px)`; } },
+      if (edge){ dropG(); pill?.drop(); pill = null; return; } pillFor(d)?.set(Math.min(1, Math.abs(dx) / gap())); const g = ghost(n); if (g){ g.dataset.d = d; g.style.transition = 'none'; g.style.transform = `translateX(${d * gap() + dx}px)`; } },
     end: dx => { const i = MTX_TABS.indexOf(mtxKind), d = dx < 0 ? 1 : -1, n = i + d;
       if (Math.abs(dx) < Math.min(90, innerWidth * .22) || n < 0 || n >= MTX_TABS.length || !mtxSW || !G) return reset();
       const ez = 'transform .2s cubic-bezier(.25,.85,.3,1)', B = [...$('#segMtx').querySelectorAll('button')];
       L.style.transition = ez; L.style.transform = `translateX(${-d * gap()}px)`; G.style.transition = ez; G.style.transform = 'translateX(0)';
-      B.forEach((b, k) => b.classList.toggle('on', k === n));   // 탭 표시는 놓는 순간 바로
+      if (pill){ pill.set(1, 'transform .2s cubic-bezier(.25,.85,.3,1), width .2s'); pill = null; } else B.forEach((b, k) => b.classList.toggle('on', k === n));   // 탭 표시는 목록과 함께 끝까지
       haptic?.('light');
       setTimeout(() => { const sc = $('#ed').scrollTop; mtxKind = MTX_TABS[n]; edQuiet = true; try { openMonthTx(mtxSW.y, mtxSW.m, true); } finally { edQuiet = false; }
         const E = $('#ed'); E.scrollTop = Math.min(sc, E.scrollHeight - E.clientHeight); G = null; gk = null; }, 210); },

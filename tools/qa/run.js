@@ -1,6 +1,7 @@
 // 점검을 한 번에 돌려요. 로컬 서버(8811)가 없으면 직접 띄우고, 끝나면 표로 정리해요.
-//   node tools/qa/run.js          빠른 점검(약 5분): 파일 목록 + 앱 동작 점검 + 은퇴 엔진
-//   node tools/qa/run.js all      전체(약 30분): 빠른 점검 + 은퇴 경우의 수 + 화면 깨짐 검사
+//   node tools/qa/run.js          빠른 점검(약 20분): 파일 목록 + 앱 동작 점검 + 은퇴 엔진
+//   node tools/qa/run.js all      전체(약 75분): 빠른 점검 + 은퇴 경우의 수 + 화면 이동 전수 + 화면 깨짐 검사
+//   한 번에 오래 못 돌리는 환경이면 나눠서: run.js retire-app-flow · run.js nav-sweep · run.js visual
 //   node tools/qa/run.js personal ledger   이름이 들어간 점검만
 // 준비: playwright가 필요해요 (npm i -D playwright 또는 전역 설치 후 NODE_PATH=$(npm root -g)).
 'use strict';

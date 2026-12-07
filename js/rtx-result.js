@@ -158,7 +158,7 @@ ${inl ? `<button type="button" class="cset" id="rCond"><span>은퇴 나이·생�
       const end = () => { if (y0 == null) return; y0 = null; if (!live) return; live = false; sheet.style.transition = 'transform .22s ease-out';
         if (dy > 80){ sheet.style.transform = 'translateY(105%)'; setTimeout(() => { sheet.style.transition = ''; sheet.style.transform = ''; closePlan(); }, 210); } else { sheet.style.transform = ''; setTimeout(() => { sheet.style.transition = ''; }, 230); } };
       sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end); }
-    const onKey = e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); };
+    const onKey = e => { if (!ROOT.isConnected) { document.removeEventListener('keydown', onKey); return; } if (e.key === 'Escape' && sheet.classList.contains('on')) closePlan(); };   // 12/7: 화면이 없어졌으면 스스로 빠져요
     document.addEventListener('keydown', onKey);
     $('reset2').onclick = () => { C = Object.assign({}, SAVED); steppers(); recompute(); };
     $('apply2').onclick = () => { if (!cur || cur.sum.stale) return; Object.assign(SAVED, C); saved = cur;

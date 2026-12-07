@@ -214,11 +214,12 @@ const { chromium } = require('playwright');
     for (const a of md.assets) a.v = a.v.map((v, i) => i <= 10 ? (i + 1) * 1000 : null); for (const a of y27.assets) a.v = Array(12).fill(null); y27.assets[0].v[2] = 999999;
     for (const a of y27.assets.slice(1)) a.v[2] = 11000;
     setYears({2026: md, 2027: y27}, {source: 'local'}); setYear(2026); const o = {}, net = () => Chart.getChart(document.getElementById('cNet'))?.data.datasets[1].data;
-    S.month.asset = 11; go('asset'); render(); o.nov = net()?.slice(9).map(v => v == null ? '-' : v > 0 ? '+' : 0).join('');
-    S.month.asset = 12; render(); o.dec = net()?.slice(9).map(v => v == null ? '-' : '+').join(''); o.lab = document.querySelector('.hero .label')?.innerText;
-    o.same = Chart.getChart(document.getElementById('cNet')).data.datasets[1].data[11] === Chart.getChart(document.getElementById('cNet')).data.datasets[1].data[10];
-    setYear(2027); S.month.asset = 2; go('asset'); render(); const d27 = net(); o.feb = d27.slice(0, 3).map(v => v == null ? '-' : '+').join(''); o.febSame = d27[0] === d27[1];
-    S.month.asset = 3; render(); const d3 = net(); o.mar = d3[2] !== d3[1];
+    const fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // 12/7: 차트는 다음 프레임에 그려요
+    S.month.asset = 11; go('asset'); render(); await fr(); o.nov = net()?.slice(9).map(v => v == null ? '-' : v > 0 ? '+' : 0).join('');
+    S.month.asset = 12; render(); await fr(); o.dec = net()?.slice(9).map(v => v == null ? '-' : '+').join(''); o.lab = document.querySelector('.hero .label')?.innerText;
+    o.same = net()?.[11] === net()?.[10];
+    setYear(2027); S.month.asset = 2; go('asset'); render(); await fr(); const d27 = net(); o.feb = d27.slice(0, 3).map(v => v == null ? '-' : '+').join(''); o.febSame = d27[0] === d27[1];
+    S.month.asset = 3; render(); await fr(); const d3 = net(); o.mar = d3[2] !== d3[1];
     o.home = assetPoints().filter(x => x.y === 2026 && x.m === 12).length;   // 홈 '현재'는 실제 입력만
     return o; });
   if (ac.nov !== '++-' || ac.dec !== '+++' || !/11월 잔액 그대로/.test(ac.lab || '') || !ac.same || ac.feb !== '+++' || !ac.febSame || !ac.mar || ac.home)

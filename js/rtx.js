@@ -245,7 +245,6 @@ function rtxGuesses(S){
 /* ───────── 들어가는 곳: 목표 탭 › 은퇴 설계 ───────── */
 // 목표 탭 위 "은퇴 설계": 처음이면 시작하기, 입력을 마쳤으면 요약 한 장 + 결과 보기
 // 이미 은퇴한 나이인지(모으기 계산인데 지금 나이가 은퇴 나이 이상)
-function rtxRetiredNow(d){ return !!(d && d.st && d.st.mode !== 'direct' && rtNowYear() - d.st.by.me >= ((d.plan && d.plan.ra) ?? d.st.ra)); }
 function viewRetire(){
   const pts = assetPoints(), d = RTX.load(), done = d && d.done && d.st;
   const head = goalSegHtml() + `<section class="card hero rtx-entry"><div class="label">은퇴 설계${d && d.dev ? ' <span class="rt-beta">예시</span>' : ''}</div>`;
@@ -258,22 +257,9 @@ function viewRetire(){
     <p class="note" style="margin:2px 6px 0">입력한 값은 이 기기에만 저장돼요.</p>` + tail;
     goalSegBind(); rtxDevBind(); $('#rtxGo').onclick = () => rtxSetupOpen(); return; }
   // 12/7 #17: 결과가 있으면 탭 안에 결과 화면을 바로(위쪽 탭·아래 메뉴는 그대로). 맨 위 줄에서 조건 수정
-  if (typeof rtxResultMake === 'function'){ rtxStyle('result');
+  { rtxStyle('result'); $('#view').querySelectorAll('.rtx-inl').forEach(e => { try { e._off?.(); } catch (x) {} });   // 12/7: 다시 그리기 전에 앞 화면이 걸어 둔 키 감지를 풀어요(쌓이지 않게)
     $('#view').innerHTML = goalSegHtml() + '<div class="rtx rtx-inl" data-p="result"></div>' + tail; goalSegBind(); rtxDevBind();
-    const el = $('#view').querySelector('.rtx-inl'); el._sig = JSON.stringify(RTX.load()); try { el._off = rtxResultMake(el, true) || null; } catch (e) { console.error(e); } return; }
-  const P = d.plan || {}, ra = P.ra ?? d.st.ra, spend = P.spend != null ? P.spend : d.st.spend * 1e4;
-  $('#view').innerHTML = head + `<div class="big2" id="rtxLine" style="margin:6px 0 4px">계산 중…</div>
-    <p class="rt-p num">${rtxRetiredNow(d) ? `지금 ${rtNowYear() - d.st.by.me}세` : `${ra}세 은퇴`} · 매달 ${money(spend)}</p>
-    <div class="kv rtx-max2"><span id="rtxMaxL">\u00a0</span><b class="num" id="rtxMax"></b></div>
-    <button class="btn" id="rtxGo">결과 보기</button><button class="dtxt" id="rtxEdit">처음 설정 다시 보기</button></section>
-    <p class="note" style="margin:2px 6px 0">${Retire.BASE_YEAR}년 세법 기준 추정이에요. 세무·투자 상담이 아니에요.</p>` + tail;
-  goalSegBind(); rtxDevBind();
-  $('#rtxGo').onclick = () => rtxResultOpen(); $('#rtxEdit').onclick = () => rtxSetupOpen('review');
-  rtxPlanNow().then(N => { const el = $('#rtxLine'); if (!el || !N) return; const a = N.r.lastAge;
-    const plan = N.p.planAge || 100;
-    el.textContent = a > 100 ? '100세 넘어서까지 쓸 수 있어요' : a >= plan ? `${a}세까지 쓸 수 있어요` : `${a + 1}세에 생활비가 모자라요`;
-    $('#rtxMaxL').textContent = `${N.p.planAge || 100}세까지 최대 한 달`; $('#rtxMax').textContent = N.max >= 4.99e7 ? '5,000만원 이상' : S.unit === 'full' ? money(N.max) : money(Math.round(N.max / 1e4) * 1e4);   /* 결과 화면과 같게 만원 단위로 */ })
-    .catch(() => { const el = $('#rtxLine'); if (el) el.textContent = '계산하지 못했어요. 설정을 확인해 주세요'; });
+    const el = $('#view').querySelector('.rtx-inl'); el._sig = JSON.stringify(RTX.load()); try { el._off = rtxResultMake(el, true) || null; } catch (e) { console.error(e); } }
 }
 
 /* 은퇴 설계 처음 설정 화면 정리 (12/1 디자인 개편)

@@ -171,7 +171,7 @@ function pageGhostHide(g){ if (!g) return; g.classList.add('pghide'); g.classLis
 function pageGhostClear(){ if (!PG.el) return; pageGhostHide(PG.el); PG.el = null; PG.t = null; }
 function pageGhostPurge(){   // 데이터가 바뀌면 미리 그린 화면을 모두 버려요
   PG.el = null; PG.t = null;
-  for (const g of PGC.values()){ dropCharts(c => !g.contains(c.canvas)); g.remove(); } PGC.clear();
+  for (const g of PGC.values()){ g.querySelectorAll('.rtx-inl').forEach(e => { try { e._off?.(); } catch (x) {} }); dropCharts(c => !g.contains(c.canvas)); g.remove(); } PGC.clear();
 }
 // 12/7: 위 날짜 줄(가계부·자산)은 머리말(sticky) 안에 있어서, 그 줄이 있는 화면↔없는 화면으로 넘어가면 넘어간 뒤 내용이 위아래로 밀렸어요.
 //   → 옆 화면 맨 위에 '그 화면의 날짜 줄'(또는 빈 여백)을 같이 그려 두고, 제목 줄 바로 아래부터 머리말 위로 덮으며 들어와요. 진짜 화면이 되는 순간 머리말이 똑같이 바뀌어 움직임 없음
@@ -232,6 +232,7 @@ function pageAdopt(p, g, top0){
   if (t !== 'settings'){ S.spage = 'main'; hPop(); }
   S.tab = t; LS.set('tab', t); if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
   unparkIds(g); g.style.transition = 'none'; g.style.transform = ''; g.querySelector(':scope > .pglead')?.remove();
+  view.querySelectorAll('.rtx-inl').forEach(e => { try { e._off?.(); } catch (x) {} });   // 떠나는 화면의 은퇴 결과가 걸어 둔 키 감지 풀기
   view.replaceChildren(...g.childNodes); g.remove();
   if (was !== t || top0) window.scrollTo(0, 0);
   renderHead(); fitNums(); if (typeof bindTxRows === 'function') bindTxRows(view);
@@ -242,8 +243,8 @@ function pageAdopt(p, g, top0){
 // 12/4: 한 메뉴 안의 탭(가계부 달력·예산·레포트, 목표 순자산·은퇴 설계)끼리는 위쪽 탭 막대는 그대로 두고 아래 화면만 넘어가요.
 //   탭 막대의 '선택됨' 표시는 손가락을 따라 옆 탭으로 미끄러져요(segPill). 다른 메뉴로 넘어갈 때는 화면 전체가 넘어가요
 const PIN = '.bseg,.scopeseg,.rt-top';
-function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택 표시. set(p): 0 = 지금 탭, 1 = 옆 탭
-  const bar = V.querySelector('.bseg, .rt-top'), B = bar && [...bar.querySelectorAll('button')], i = B ? B.findIndex(b => b.classList.contains('on')) : -1;
+function segPill(V, n, bar0){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택 표시. set(p): 0 = 지금 탭, 1 = 옆 탭. bar0: 막대를 직접 줄 때(편집 화면 안 탭, 12/7)
+  const bar = bar0 || V.querySelector('.bseg, .rt-top'), B = bar && [...bar.querySelectorAll('button')], i = B ? B.findIndex(b => b.classList.contains('on')) : -1;
   if (i < 0 || !B[i + n]) return null;
   const R = bar.getBoundingClientRect(), r0 = B[i].getBoundingClientRect(), r1 = B[i + n].getBoundingClientRect();
   const pill = document.createElement('i'); pill.className = 'segpill'; bar.classList.add('segdrag'); bar.append(pill);
@@ -287,7 +288,14 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
         if (RMOT.matches || !G){ reset(); pageGhostClear(); return goPage(t); }
         const cross = G.classList.contains('cross');
         slideOn(); moveAll(-n * W, EASE); tx(G, 0, EASE); if (STEP && cross) tx(STEP, -n * W, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms'); try { if (cross) headPeek(t); } catch (e){}
-        const g = G, top0 = !g.classList.contains('pin'); setTimeout(() => { try { pill?.done(); reset(); if (STEP) tx(STEP, 0); pageAdopt(t, g, top0); } catch (e){ console.error(e); pageGhostPurge(); render(); } finally { pageGhostClear(); slideOff(); } }, 300);   // 12/6: 미리 그린 화면을 그대로 진짜 화면으로(다시 그리지 않아요)   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
+        // 12/7: 옆 화면이 끝까지 와서 멈춘 뒤(transitionend)에 진짜 화면으로 — 바쁜 폰에서 시간만 재면 1px 덜 온 채 바뀌기도 했어요
+        const g = G, top0 = !g.classList.contains('pin'); let done = false;
+        const t1 = performance.now();
+        const fin = () => { if (done) return;
+          const x = new DOMMatrix(getComputedStyle(g).transform).m41; if (Math.abs(x) > .5 && performance.now() - t1 < 1500) return requestAnimationFrame(fin);   // 아직 덜 왔으면 다 올 때까지
+          done = true; g.removeEventListener('transitionend', onEnd); try { pill?.done(); reset(); if (STEP) tx(STEP, 0); pageAdopt(t, g, top0); } catch (e){ console.error(e); pageGhostPurge(); render(); } finally { pageGhostClear(); slideOff(); } };
+        const onEnd = e => { if (e.target === g && e.propertyName === 'transform') fin(); };
+        g.addEventListener('transitionend', onEnd); setTimeout(fin, 650);   // 끝 신호가 안 오면(같은 자리였거나 아주 바쁠 때) 0.65초 뒤에   // 12/6: 미리 그린 화면을 그대로 진짜 화면으로(다시 그리지 않아요)   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
       } else { moveAll(0, EASE); if (G) tx(G, n * W, EASE); pill?.set(0, 'transform 280ms ease, width 280ms'); if (STEP) tx(STEP, 0, EASE); setTimeout(() => { reset(); pageGhostClear(); }, 300); } }});
 })();
 

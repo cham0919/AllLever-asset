@@ -326,18 +326,14 @@ async function run(browser, sc){
     // ── 뒤로 가기로 목표 탭까지 ──
     let n = await stack(); while (n > 0) { await p.goBack(); await wait(250); const m = await stack(); if (m !== n - 1) { issue('흐름', `뒤로 가기 ${n} → ${m}`); break; } n = m; }
     await wait(800);
-    const goal = await p.evaluate(() => ({tab: S.tab, line: document.querySelector('#rtxLine') && document.querySelector('#rtxLine').textContent, max: document.querySelector('#rtxMax') && document.querySelector('#rtxMax').textContent}));
-    for (let i = 0; i < 40 && goal.line && /계산 중/.test(goal.line); i++) { await wait(250); Object.assign(goal, await p.evaluate(() => ({line: document.querySelector('#rtxLine').textContent, max: document.querySelector('#rtxMax').textContent}))); }
+    // 12/7: 은퇴 설계 탭은 결과를 탭 안에 바로 보여요(옛 요약 카드·'결과 보기' 없음) → 맨 위 '조건 수정' 줄
+    const goal = await p.evaluate(() => ({tab: S.tab, inl: !!document.querySelector('#view .rtx-inl'), cond: !!document.querySelector('#view .rtx-inl .cset')}));
     R.goal = goal;
-    if (goal.tab !== 'analysis' || !goal.line) issue('흐름', '뒤로 가기 끝이 목표 탭 은퇴 카드가 아님 ' + JSON.stringify(goal));
-    else { const NG = await p.evaluate(async () => { const N = await rtxPlanNow(); return {max: N.max, last: N.r.lastAge}; });
-      if (money(goal.max.replace('최대로 쓰면 한 달', '')) !== Math.round(NG.max / 1e4) && NG.max < 4.99e7) issue('C', `목표 탭 카드 ${goal.max} vs ${Math.round(NG.max / 1e4)}만원`);
-      // 결과 화면을 다시 열어 비교
-      await p.click('#rtxGo'); await waitResult('다시 열기'); await wait(500); const RN3 = await resNum();
-      if (money(RN3.max) !== money(goal.max.replace('최대로 쓰면 한 달', ''))) issue('C', `목표 탭 카드 ${goal.max} vs 결과 화면 ${RN3.max}`);
+    if (goal.tab !== 'analysis' || !goal.inl || !goal.cond) issue('흐름', '뒤로 가기 끝이 은퇴 설계 탭 안 결과가 아님 ' + JSON.stringify(goal));
+    else {
       if (sc.dark) await shot('result-dark');
       // 다 입력한 사람은 확인 화면부터
-      await p.goBack(); await wait(400); await p.click('#rtxEdit'); await wait(300); if (!/이대로계산할까요/.test(await q())) issue('흐름', '처음 설정 다시 보기 → 확인 화면 아님: ' + await q());
+      await p.click('#view .rtx-inl .cset'); await wait(300); if (!/이대로계산할까요/.test(await q())) issue('흐름', '조건 수정 → 확인 화면 아님: ' + await q());
       await p.click(T + ' #back'); await wait(300); if ((await stack()) !== 0) issue('흐름', '확인 화면 ‹ → 목표 탭으로 안 감 stack ' + await stack());
     }
     if (sc.dark) { await p.evaluate(() => rtxSetupOpen()); await wait(300); await shot('setup-dark');

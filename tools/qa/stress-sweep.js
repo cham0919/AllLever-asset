@@ -55,7 +55,8 @@ function redText(){
       await p.evaluate(() => { const s = __scroller(); s.scrollTop = 0; });
       const r = await p.evaluate(redText); if (r.length) (reds[sc.name] = reds[sc.name] || new Set()) && r.forEach(x => reds[sc.name].add(x));
     }
-    for (let i = 0; i < 8 && await p.evaluate(() => RTX.stack.length); i++){ await p.evaluate(() => rtxPop()); await p.waitForTimeout(80); }
+    // 12/7: 사람처럼 뒤로 가기로 닫아요 — rtxPop()을 바로 부르면 뒤로 가기 기록이 남아서 뒤 흐름 점검이 '은퇴 화면 1개 남음'으로 잘못 나왔어요
+    for (let i = 0; i < 8 && await p.evaluate(() => RTX.stack.length); i++){ await p.evaluate(() => history.back()); await p.waitForTimeout(250); }
     await close(p);
     // 흐름: 탭 빠르게 바꾸기 · 편집 창 열고 뒤로 · 설정 상세에서 뒤로 · 은퇴 화면 쌓고 뒤로 → 남는 창 없이 원래 화면
     const left = () => p.evaluate(() => ({ed: !!document.querySelector('#ed.on'), dlg: document.querySelectorAll('.dlg-bg:not(.out)').length, rtx: RTX.stack.length, sheet: document.querySelectorAll('.psh-bg:not(.out)').length, tab: S.tab, spage: S.spage}));
@@ -67,9 +68,10 @@ function redText(){
     st = await left(); if (st.spage !== 'main' || st.tab !== 'settings') flows.push(`[${key}] 설정 상세 → 뒤로 ${JSON.stringify(st)}`);
     // 사람처럼 버튼으로 열어요(코드로 바로 열면 뒤로 가기 기록이 없어서 결과가 남는 것처럼 보여요)
     await p.evaluate(() => { closeSheet(); const x = rtxDevSample('couple'); rtClearAll(); RTX.save({done: true, st: x.st, dev: x.app}); S.gview = 'retire'; go('analysis'); }); await p.waitForTimeout(800);
-    await p.evaluate(() => document.querySelector('#rtxGo')?.click()); await p.waitForTimeout(2500);
-    await p.evaluate(() => RTX.stack.at(-1)?.el.querySelector('#mTax')?.click()); await p.waitForTimeout(1500); await p.evaluate(() => history.back()); await p.waitForTimeout(700); await p.evaluate(() => history.back()); await p.waitForTimeout(700);
-    st = await left(); if (st.rtx) flows.push(`[${key}] 은퇴 결과 → 계산 내역 → 뒤로 두 번 뒤 은퇴 화면 ${st.rtx}개 남음`);
+    // 12/7: 은퇴 결과는 탭 안에 바로 있어요 → 계산 내역(위에 뜨는 화면) → 뒤로 한 번이면 탭으로
+    await p.waitForTimeout(2000); await p.evaluate(() => document.querySelector('#view .rtx-inl #mTax')?.click()); await p.waitForTimeout(1500);
+    const opened = await p.evaluate(() => RTX.stack.length); await p.evaluate(() => history.back()); await p.waitForTimeout(700);
+    st = await left(); if (!opened || st.rtx) flows.push(`[${key}] 은퇴 결과(탭 안) → 계산 내역 → 뒤로 뒤 은퇴 화면 ${st.rtx}개 남음(열림 ${opened})`);
     await p.evaluate(() => { go('budget'); editTx(null); }); await p.waitForTimeout(400); await p.evaluate(() => go('asset')); await p.waitForTimeout(500);
     st = await left(); if (st.ed) flows.push(`[${key}] 거래 입력 중 탭 바꾸면 편집 창이 남음`);
     await ctx.close(); process.stdout.write(key + ' ');

@@ -59,14 +59,14 @@
 | `theme-boot.js` | 첫 화면 깜빡임 없이 다크/라이트 정하기 |
 | `css/1-base.css` ~ `css/8-parts.css` | 화면 모양. **번호 순서대로** 읽고 뒤 파일이 앞을 덮어써요. 새 공통 부품은 `8-parts.css` |
 | `js/boot-lock.js` | 앱 잠금(Face ID)을 화면보다 먼저 |
-| `js/core.js` | `S`·`LS`·포맷(`won`, `money`)·계산(`aMonth`, `bMonth`, `flowOf`)·차트 |
+| `js/core.js` | `S`·`LS`·포맷(`won`, `money`)·계산(`aMonth`, `bMonth`, `flowOf`)·차트. 화면 색 `css('--변수')`는 기억해 두고 테마가 바뀌면 비워요(12/7). 차트 `mk(id, cfg, onMade)`는 **다음 프레임에** 그려요 — 만든 차트가 필요하면 `onMade`로 받고 `charts.at(-1)`로 바로 찾지 않기 |
 | `js/state.js` | 상태 getter(`S.isGoogle`·`S.shareOn` …)·공유 기록(`Share`)·계정별 저장값 지우기(`accountForget`) |
 | `js/sheet-read.js` | **시트 → 앱 데이터**: `parseWorkbook`·`sheetFmt`·'N월' 표 읽기(`ledgerCols`·`readTx`·`readReps`)·줄 위치 찾기(`locate*`) |
 | `js/sheet-write.js` | **앱 → 시트**: Sheets API(`readRanges`·`writeCells`·`sheetsBatch`…)·단계별 쓰기(`sheetWriteRow`·`sheetWriteMonth`·`sheetWriteValues`)·엑셀 만들기(`sheetToXlsx`) |
 | `js/personal.js` | 개인 시트: 합치기/나누기, 보기 전환, 대기열 작업 표시 붙이기·떼기, 거래·자산 옮기기 작업 만들기 |
 | `js/period.js` | 한 달 기준(매달 N일 ~) |
 | `js/views.js` · `views-analysis.js` · `views-ledger.js` · `views-asset.js` | 탭 화면 그리기: 홈 · 목표(분석) · 가계부 요약/월별 추이 · 자산 |
-| `js/shell.js` | `render()`·탭 이동(`go`)·테마·설정 화면·문의하기 |
+| `js/shell.js` | `render()`·탭 이동(`go`)·테마·설정 화면·문의하기·**밀어서 넘기기(옆 화면 미리 그리기, 아래 '화면 이동' 참고)** |
 | `js/google.js` | 구글 로그인·토큰·`gFetch` (토큰은 메모리에만) |
 | `js/google-files.js` | 시트 내려받기(`gDownload`)·고르기·폴더·새 시트 만들기(`gMakeSheet`)·연결 목록 화면·로딩창(`busy`) |
 | `js/google-sync.js` | `syncGoogle()`: 시트들 받아 합치기, 같은 연도 정리, 새 양식 안내, 공통 클릭(`data-act`) |
@@ -82,18 +82,43 @@
 | `js/native.js` | 확인창(`ask`)·앱 전용(잠금·알림·진동·기기 파일 저장) |
 | `js/notice.js` | 공지사항 |
 | `js/share.js` | 공유(초대 링크·참여·끊기). 개인 시트는 공유 목록에서 빠져요 |
-| `js/meta.js` | 숨긴 항목·중분류 홈 분류를 시트 파일 속성(appProperties)에 저장 |
+| `js/meta.js` | 숨긴 항목·중분류 홈 분류·반복 규칙(`rr`)·반복 넣은 달(`ra`)·**반복 ↔ 자산 연결(`rl`, 12/7)**을 시트 파일 속성(appProperties)에 해시로 저장 |
 | `js/nextyear.js` | 다음 연도 시트 자동 준비·12월 카드 |
 | `js/sheetup.js` | 시트 양식 1 → 2 자동 옮기기(새 파일 복사 → 확인 → 바꾸기) |
 | `js/widget.js` | 홈 화면 위젯 데이터 |
 | `js/rules.js` | **생성 파일** 세법 수치(`tools/rules/세법수치대장.json` → `tools/rules/gen.py`) — 직접 고치지 않기. `core.js`보다 먼저 읽어요 |
 | `js/tax-text.js` | 화면 문구용 세법 숫자 `TX`('900만원', '16.5%' …)와 계산용 `TXN`. 모두 `RULES`에서 만들어요 |
 | `js/retire.js`, `js/retire-worker.js` | 은퇴 계산 엔진(무거운 계산은 워커) |
-| `js/retireui.js`, `js/rtx*.js` | 은퇴 설계 화면. `rtx-css.js`·`rtx-report.js`·`rtx-xlsx.js`는 **생성 파일**(`tools/retire/`) |
+| `js/retireui.js`, `js/rtx*.js` | 은퇴 설계 화면. `rtx-css.js`·`rtx-report.js`·`rtx-xlsx.js`는 **생성 파일**(`tools/retire/`). 결과 화면 그리기는 `rtxResultMake(ROOT, inl)` 하나 — 목표 › 은퇴 설계 탭 안(`inl`, 12/7)과 위에 뜨는 화면(`rtxResultOpen`)이 같이 써요. 결과로 갈 때는 `rtxResultGo()` |
 | `js/rtx-dev.js` | 은퇴 테스트 모드·예시 상황(출시 앱에서는 꺼짐, 테스트가 씀) |
 | `js/dev-tools.js` | 설정 › 테스트 도구(테스트 모드일 때만): 공유·계정 삭제·시트 상태·가상 오늘·알림 상황. 열면 '테스트 중'이 돼서 저장은 메모리에만, 밖으로 나가는 요청은 막아요. 새 상황은 `DEV_CASES`·`DEV_RUN`에 추가하고 `tools/qa/devtools-checks.js`에도 넣어요 |
 | `js/main.js` | 시작(`boot`) — 맨 마지막 |
 | `sw.js` | 웹 저장본(서비스 워커). **화면 파일을 바꾸면 `SHELL` 숫자를 올려야** 웹 사용자에게 전달돼요 |
+
+## 3-1. 화면 이동 (12/6~12/7)
+
+화면이 넘어간 뒤 다시 그려지거나 위치가 바뀌면 '깜빡임·조정'으로 보여요. 그래서 **들어올 화면을 미리 그려 두고, 넘어가는 순간 그 화면을 그대로 진짜 화면으로** 써요.
+
+| 이동 | 어떻게 | 코드 |
+|---|---|---|
+| 메뉴·메뉴 안 탭 밀기 | 옆 화면을 쉴 때 미리 그려 둠(`pageGhostPrefetch` → `PGC` 캐시, id는 `data-pid`로 숨김). 손 떼면 `pageAdopt`가 그 노드를 `#view`로 옮겨요(다시 그리지 않음) | shell.js `pageGhost*`·`pageAdopt` |
+| 날짜 줄이 있는↔없는 화면 | 옆 화면 맨 위에 자기 날짜 줄(`.pglead`)을 달고 제목 줄 바로 아래(`.cross`, 머리말 위)로 들어와요. 지금 날짜 줄은 같이 밀려 나가요 | shell.js `pgLead`·`crossTop` |
+| 스크롤해 둔 메뉴 안 탭 | 탭 막대까지 같이 넘기고 새 탭은 맨 위부터(`.flat`) | shell.js |
+| 편집 화면 겹(#ed) 밀어 뒤로 | 앞 화면 사본(`.edunder`)을 아래 깔고, 끝나면 진짜 앞 화면을 그린 뒤 **움직임 없이** 제자리(`still`) | editor.js `underOn`·`still`·`whenClosed` |
+| 설정 상세 밀어 뒤로 | 설정 목록 사본(`.sunder`)을 깔고, 뒤로가 끝난 뒤 걷어요. 돌아온 화면은 인라인 `animation:none`(sPage가 다음에 풀어요) | editor.js `spUnder` |
+| 은퇴 설계 위 화면 | 앞 층을 아래 펼쳐 보이고, 조건 입력 안쪽 단계는 그 화면의 ‹와 같게(`ROOT._inner/_back`) | rtx.js |
+| 이 달 거래 탭 | 옆 탭 목록(`.mtxg`)이 손가락을 따라 들어와요 | ledger-cats.js `mtxRows`·`mtxSwipe` |
+
+- 숨긴 미리 화면은 `position:fixed`(문서 스크롤·폭에 안 잡히게), `body{position:relative}`라 밀리는 화면이 body 안에서 잘려요 — 바꾸면 미는 동안 모바일 화면 폭이 넓어져 아래 메뉴가 흔들려요.
+- 새 화면·새 밀기를 만들면 `tools/qa/nav-sweep.js`에 경로를 넣어요(넘어가는 순간 위치 같음 · 넘어간 뒤 안 움직임 · 화면 폭 그대로).
+- 밀어서 넘긴 옆 화면은 **끝까지 와서 멈춘 뒤**(transitionend + 위치 확인) 진짜 화면이 돼요. 시간만 재면 바쁜 폰에서 덜 온 채 바뀌어 툭 맞춰졌어요(12/7).
+- 편집 화면 안 선택 막대(지출·수입·저축, 이 달 거래 탭)도 미는 동안 `segPill(null, n, 막대)`로 선택 표시가 따라와요.
+- 은퇴 설계 탭 안 결과는 다시 그릴 때 `el._off()`로 키 감지를 풀어요(안 그러면 쌓여요). 위 화면이 닫혀 돌아올 때 입력값이 그대로면 다시 그리지 않아요(`_sig`).
+
+## 3-2. 반복 거래 ↔ 자산 연결 (12/7)
+
+반복 거래 수정 화면 '자산 연결'(`assetPicker`) → `repLinkSet(y, rep, asset)`가 `meta.rl[반복해시] = 자산해시(aHide)`로 저장(이 해 + 다음 해들, 다음 해 시트를 만들 때 `nextyear.js`가 이어받기).
+잔액 입력(`editAssetMonth`)은 빈 칸이면 `지난 잔액 + repLinkDelta(y, m, 자산)`(그 달 실제 들어간 반복 거래 합, 부채는 빼기)으로 미리 채우고 '자동' 표시. 개인 반복·개인 자산과 이은 것은 개인 시트 속성에만(`metaSplit`).
 
 ## 4. 저장 작업(op) 종류 (js/sync.js `applyOp`)
 
@@ -131,12 +156,13 @@
 | 은퇴(`retire*.js`, `rtx*.js`) | 생성 파일은 생성기에서 고치기 | `npm run qa:all` |
 | 구조 규칙 | 시트 양식 층·상태 이름·계정 키 | `structure-check`(몇 초) |
 | 새 js/css 파일 추가·이름 바꾸기 | `index.html` 순서, `sw.js` FILES, `SHELL` 올리기 | `files-check` |
+| 화면 이동·밀기(`shell.js` 밀기, `editor.js` 뒤로, `rtx.js` 층) | 넘어가는 순간·넘어간 뒤 위치, 스크롤해 둔 상태, 날짜 줄 있는↔없는 화면 | `nav-sweep` `fix1204` `fix1207` |
 
 ## 7. 점검 돌리기
 
 ```
-npm run qa            # 빠른 점검(약 5분): 파일 목록 + 앱 동작 + 은퇴 엔진
-npm run qa:all        # 전체(약 30분): + 은퇴 경우의 수 + 화면 깨짐 검사
+npm run qa            # 빠른 점검(약 20분): 파일 목록 + 앱 동작 + 은퇴 엔진
+npm run qa:all        # 전체(약 75분): + 은퇴 경우의 수 + 화면 이동 전수(nav-sweep) + 화면 깨짐 검사
 npm run qa -- personal ledger   # 이름이 들어간 점검만
 node tools/qa/files-check.js    # 몇 초: 새 파일 등록·웹 저장본 이름
 ```

@@ -90,7 +90,12 @@ const axisWon = (v, i, ticks) => {
   if (a >= 1e4) return (+(v / 1e4).toFixed(dg(1e4, a >= 1e5 ? 0 : 1))).toLocaleString('ko-KR', {maximumFractionDigits: 2}) + '만';
   return Math.round(v).toLocaleString('ko-KR');
 };
-const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// 12/7: 화면 색(CSS 변수)은 한 번 읽으면 기억해요 — 그래프마다 매번 읽느라 화면 전체 스타일을 다시 계산해서 느린 폰에서 0.1초쯤 멈췄어요.
+//   테마(data-theme·class·style)나 기기 다크 모드가 바뀌면 비워요
+const CSSV = new Map();
+const css = v => { let x = CSSV.get(v); if (x === undefined){ x = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); CSSV.set(v, x); } return x; };
+new MutationObserver(() => CSSV.clear()).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme', 'class', 'style']});
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => CSSV.clear()); } catch (e) {}
 // 아이폰·안드로이드 앱(Capacitor) 안에서 실행 중인지
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 // 앱의 네이티브 기능(로그인 창·Face ID·알림 등)을 부르는 창구. vendor/capacitor.js(@capacitor/core)의 registerPlugin을 써요
@@ -259,14 +264,15 @@ const midsOf = big => [...new Set(S.model.assets.filter(a=>a.big===big).map(a=>a
 /* ───────── 차트 ───────── */
 const charts = [];
 function killCharts(){ while (charts.length) charts.pop().destroy(); }
-function mk(id, cfg){
+// 12/7: 그래프는 화면이 먼저 뜬 다음 프레임에 그려요(탭이 뜨는 순간 멈추지 않게). 만든 그래프가 필요하면 onMade로 받아요
+function mk(id, cfg, onMade){
   const el = document.getElementById(id); if (!el || !window.Chart) return;
-  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-  Chart.defaults.font.size = 11;
-  Chart.defaults.color = css('--sub');
-  Chart.defaults.borderColor = css('--line');
   cfg.options = Object.assign({responsive:true, maintainAspectRatio:false, animation:{duration:350}}, cfg.options||{});
-  charts.push(new Chart(el, cfg));
+  requestAnimationFrame(() => { if (!el.isConnected || Chart.getChart?.(el)) return;   // 그 사이 화면이 바뀌었으면 그리지 않아요
+    if (!CSSV.has('@font')) CSSV.set('@font', getComputedStyle(document.body).fontFamily);
+    Chart.defaults.font.family = CSSV.get('@font'); Chart.defaults.font.size = 11;
+    Chart.defaults.color = css('--sub'); Chart.defaults.borderColor = css('--line');
+    const c = new Chart(el, cfg); charts.push(c); onMade?.(c); });
 }
 const tipWon = {callbacks:{label: c => ` ${c.dataset.label ? c.dataset.label+': ' : (c.label? c.label+': ' : '')}${c.raw==null?'-':money(c.raw)}`}};
 const baseTip = {backgroundColor:'#191F28', padding:10, cornerRadius:10, titleFont:{weight:'700'}, boxPadding:4};

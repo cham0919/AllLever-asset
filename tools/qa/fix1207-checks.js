@@ -41,5 +41,15 @@ const bad = [], OK = m => console.log('  ✓ ' + m), P = m => { bad.push(m); con
   await ev(() => { document.querySelector('#view #openPlan2').click(); }); await w(400);
   const pl = await ev(() => { const s = document.querySelector('#view .plan'); return [s.classList.contains('on'), +getComputedStyle(s).zIndex]; });
   if (!pl[0] || pl[1] < 90) P('계획 조절 창 ' + pl); else OK('탭 안에서도 계획 조절하기 창이 아래 메뉴 위로 열려요');
+  // 12/7 실제 시트: 2027년 11월에만 있는 반복(용돈)을 1월 화면의 반복 목록에서 그만둬도 남아 있었어요
+  const fy = await ev(async () => { const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; const y27 = JSON.parse(JSON.stringify(md)); y27.year = 2027;
+    for (const m in y27.tx || {}) y27.tx[m] = []; for (let m = 1; m <= 12; m++) y27.reps[m] = [];
+    const it = y27.budget[11].find(i => i.kind === '고정비'), r = {day: 5, kind: it.kind, name: it.name, sub: '', amt: 5000, pay: '현금', memo: ''}; y27.reps[11] = [r];
+    META = {}; setYears({2026: md, 2027: y27}, {source: 'local'}); setYear(2027); go('budget'); S.month.budget = 1; render(); applyReps();
+    const before = repsAhead(2027).some(x => x.r.amt === 5000);
+    commit(repApply(2027, 11, r, null), true); applyReps();
+    const left = Object.values(S.years[2027].reps).flat().filter(x => x.amt === 5000).length, tx = Object.values(S.years[2027].tx).flat().filter(t => t.id === repId(r) && !t.skip).length;
+    return {before, left, tx, list: repsAhead(2027).some(x => x.r.amt === 5000)}; });
+  if (!fy.before || fy.left || fy.tx || fy.list) P('내년 시트 반복 그만두기 ' + JSON.stringify(fy)); else OK('내년 시트(2027년 11월에만 있는 반복)를 그만두면 목록·거래에서 모두 빠져요');
   if (errs.length) P('오류 ' + errs.slice(0, 3)); 
   console.log(bad.length ? `문제 ${bad.length}건` : '문제 없음'); await b.close(); process.exit(bad.length ? 1 : 0); })();

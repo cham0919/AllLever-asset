@@ -366,7 +366,9 @@ function repApply(y, m, old, rep, R, newSub){
   // 그만두기(rep 없음)는 이번 달은 그대로 두고 다음 달부터 빼요(이번 달 거래·목록 유지, 12/4). 12월이면 다음 해부터
   // 12/6 #5: 이번 달 날짜가 아직 안 왔으면 이번 달 것도 같이 빼요(안 빼면 지웠는데 이번 달에 그대로 남아 '삭제가 안 된다'로 보였어요). 이미 지난 거래는 그대로
   const curGo = !rep && old && y === nY && s0 === nM && Math.min(old.day, daysIn(y, s0)) > now.getDate();
-  const st0 = rep ? [[y, s0], ...later.map(Yr => [Yr, 1])] : [...(curGo ? [[y, s0]] : s0 < 12 ? [[y, s0 + 1]] : []), ...later.map(Yr => [Yr, 1])];
+  // 12/7: 아직 오지 않은 해(내년 시트)의 반복을 그만두면 그 해 1월부터 모두 빼요 — 예전엔 고른 달(예: 11월)을 '이번 달'처럼 남겨서 지워지지 않았어요
+  const futY = !rep && old && y > nY;
+  const st0 = rep ? [[y, s0], ...later.map(Yr => [Yr, 1])] : [...(futY ? [[y, 1]] : curGo ? [[y, s0]] : s0 < 12 ? [[y, s0 + 1]] : []), ...later.map(Yr => [Yr, 1])];
   const plan = st0.map(([Yr, from]) => ({Yr, from,
     put: !rep ? [] : R.t === 'y' ? (Yr >= firstY ? rrMonths(R, Yr, from) : []) : Yr < a.y ? [] : rrMonths(R, Yr, Yr === a.y ? Math.max(from, a.m) : from)}));
   if (rep && !plan.some(p => p.put.length)){ toast(R.t === 'u' && (R.y < a.y || (R.y === a.y && R.m < a.m)) ? '끝나는 달이 시작 달보다 앞이에요'
@@ -386,7 +388,7 @@ function repApply(y, m, old, rep, R, newSub){
   if (rep) for (const {Yr, put} of plan) if (put.length) raSet(Yr, rep, raGet(Yr, rep) & ~put.reduce((b, mm) => b | (1 << (mm - 1)), 0));
   // 규칙 적어 두기 (이름이 바뀌면 옛 규칙은 지워요)
   for (const Yr of [y, ...later]){ if (old && (!rep || repId(old) !== repId(rep))) setRepRule(Yr, old, null); if (rep) setRepRule(Yr, rep, R.t === 'm' ? null : R); }
-  if (!rep && old) setRepRule(y, old, curGo ? (s0 > 1 ? {t: 'u', y, m: s0 - 1} : {t: 'u', y: y - 1, m: 12}) : {t: 'u', y, m: s0});   // 그만두기: '이번 달까지'로 적어 둬요 → 목록에서 빠지고, 다음 해 시트를 만들 때도 안 옮겨요
+  if (!rep && old) setRepRule(y, old, futY ? {t: 'u', y: y - 1, m: 12} : curGo ? (s0 > 1 ? {t: 'u', y, m: s0 - 1} : {t: 'u', y: y - 1, m: 12}) : {t: 'u', y, m: s0});   // 그만두기: '이번 달까지'로 적어 둬요 → 목록에서 빠지고, 다음 해 시트를 만들 때도 안 옮겨요
   const f0 = rep && (plan[0]?.put[0] ? {y, m: plan[0].put[0]} : plan[1]?.put[0] ? {y: plan[1].Yr, m: plan[1].put[0]} : null);
   if (f0 && (f0.y !== y || f0.m !== s0)) toast(f0.y !== y ? `내년 ${f0.m}월부터 넣어요` : R.t === 'y' ? `${f0.m}월에 넣어요` : `이번 달 ${rep.day >= 31 ? '말일' : rep.day + '일'}은 지나서 ${f0.m}월부터 넣어요`);
   return ops;

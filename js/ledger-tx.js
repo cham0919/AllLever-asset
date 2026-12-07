@@ -67,10 +67,9 @@ function itemPicker({y, m, mode, cur, U, onPick, kinds, side}){
     P.body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const [k, ...n] = b.dataset.k.split('|'); act = {kind: k, name: n.join('|')};
       const i2 = its.find(i => i.kind === act.kind && i.name === act.name); if (!(i2?.subs || []).length){ pick(act.kind, act.name, ''); return; } draw(); });
     P.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => pick(act.kind, act.name, b.dataset.s === curSub ? '' : b.dataset.s));
-    P.body.querySelector('[data-add]').onclick = async () => { const r = await newItemPop(y, kinds || (mode === 1 ? ['수입'] : mode === 2 ? ['저축'] : ['고정비', '변동비']), act.kind, side, !!side); if (!r) return; act = {kind: r.kind, name: r.name}; cur = {...cur, ...act, sub: ''};
-      // 세부분류가 없는 새 항목은 바로 고르고 창을 닫아요 (다시 살린 항목처럼 세부분류가 있으면 열어 둬서 고를 수 있게)
-      const i3 = itemsFor(y, m, mode, side).find(i => i.kind === act.kind && i.name === act.name); if (!(i3?.subs || []).length) return pick(act.kind, act.name, '');
-      onPick({...act, sub: '', keep: true}); draw(); };
+    P.body.querySelector('[data-add]').onclick = async () => { const r = await newItemPop(y, kinds || (mode === 1 ? ['수입'] : mode === 2 ? ['저축'] : ['고정비', '변동비']), act.kind, side, !!side); if (!r) return; act = {kind: r.kind, name: r.name};
+      // 12/7: 새 항목을 추가하면 고르지 않고 이 창으로 돌아와요 — 목록에 새 항목이 보이게(눌러서 고르거나 세부분류를 더할 수 있게)
+      draw(); const nb = [...P.body.querySelectorAll('.pk2-l [data-k]')].find(b => b.dataset.k === act.kind + '|' + act.name); nb?.scrollIntoView({block: 'nearest'}); };
     // 12/4: 새 세부분류는 추가하는 즉시 저장해요(그 해 항목이 있는 모든 달). 전에는 거래·반복 거래를 저장할 때 마지막에 고른 것만 저장돼서, 두 개를 추가하면 앞의 것이 사라졌어요
     const sa = P.body.querySelector('[data-sadd]'); if (sa) sa.onclick = async () => { const s = await newSubPop(act.kind, act.name, subs); if (!s) return;
       const YA = S.yAll?.[y] || S.years[y], ops = [];

@@ -19,9 +19,11 @@ const { chromium } = require('playwright');
   const left = await ev(() => [...document.querySelectorAll('.psh .pk2-l [data-k]')].map(b => b.textContent));
   await p.click('.psh [data-add]'); await wait(250);
   await p.fill('#niName', '반려동물'); await ev(() => document.querySelector('.dlg-bg #niKind [data-v="변동비"]').click()); await ev(() => document.querySelector('.dlg-bg .dlg-o').click()); await wait(400);
-  // 12/1: 세부분류 없는 새 항목은 고르면서 창이 닫혀요
-  const sel = await ev(() => ({on: document.querySelector('.psh-bg:not(.out)') ? 'open' : '반려동물(닫힘)', label: document.querySelector('#txItemB .fv')?.textContent || '', inBud: (S.years[2026].budget[3] || []).some(i => i.kind === '변동비' && i.name === '반려동물')}));
-  if (!left.length || !/반려동물/.test(sel.on) || !/반려동물/.test(sel.label) || !sel.inBud) P('새 항목 ' + JSON.stringify(sel)); else OK(`고르기 창 '+ 항목' → 새 항목이 바로 선택됨 (왼쪽 ${left.length}개)`);
+  // 12/7: 새 항목을 추가하면 고르지 않고 고르기 창으로 돌아와요(새 항목이 목록에 표시) → 눌러서 고르면 창이 닫혀요
+  const sel0 = await ev(() => ({open: !!document.querySelector('.psh-bg:not(.out)'), on: document.querySelector('.psh .pk2-l .on')?.textContent || '', label: document.querySelector('#txItemB .fv')?.textContent || '', inBud: (S.years[2026].budget[3] || []).some(i => i.kind === '변동비' && i.name === '반려동물')}));
+  await ev(() => [...document.querySelectorAll('.psh .pk2-l [data-k]')].find(b => /반려동물/.test(b.textContent))?.click()); await wait(400);
+  const sel = await ev(() => ({open: !!document.querySelector('.psh-bg:not(.out)'), label: document.querySelector('#txItemB .fv')?.textContent || ''}));
+  if (!left.length || !sel0.open || !/반려동물/.test(sel0.on) || /반려동물/.test(sel0.label) || !sel0.inBud || sel.open || !/반려동물/.test(sel.label)) P('새 항목 ' + JSON.stringify({sel0, sel})); else OK(`고르기 창 '+ 항목' → 창으로 돌아와 새 항목이 목록에 표시(아직 안 고름) → 누르면 고르고 닫힘 (왼쪽 ${left.length}개)`);
   // 같은 이름은 막기
   await p.click('#txItemB'); await wait(300); await p.click('.psh [data-add]'); await wait(250); await p.fill('#niName', '반려동물'); await ev(() => document.querySelector('.dlg-bg #niKind [data-v="변동비"]').click()); await ev(() => document.querySelector('.dlg-bg .dlg-o').click()); await wait(300);
   const dup = await ev(() => ({open: !!document.querySelector('.dlg-bg:not(.out)'), toast: document.querySelector('.toast')?.textContent || ''}));

@@ -44,9 +44,10 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
   function npsYFix(){ const def = by => Math.max(10, Math.min(40, (S.by.me + S.ra) - by - 27));
     people().forEach(w => { if (S.by[w] != null && (S.npsY[w] == null || !(S.npsYSet || {})[w])) S.npsY[w] = def(S.by[w]); }); }
   // 연 때의 입력값(확인 화면에서 바뀌었는지 비교). 12/7: 화면이 저절로 채우는 국민연금 낸 기간(npsYFix)은 맞춘 뒤에 비교해요 — 안 그러면 아무것도 안 바꿔도 '바뀜'으로 봐서 계산 화면이 떴어요
-  let S0 = null; const s0Set = () => { if (S0 != null) return; const c = JSON.parse(JSON.stringify(S)), by = c.by || {}, ppl = c.couple ? ['me', 'sp'] : ['me'];
-    ppl.forEach(w => { if (by[w] != null && by.me != null && c.ra != null && (c.npsY?.[w] == null || !(c.npsYSet || {})[w])) (c.npsY = c.npsY || {})[w] = Math.max(10, Math.min(40, (by.me + c.ra) - by[w] - 27)); }); S0 = JSON.stringify(c); };
-  s0Set();
+  const normStr = x => { const c = JSON.parse(JSON.stringify(x)), by = c.by || {}, ppl = c.couple ? ['me', 'sp'] : ['me'];
+    ppl.forEach(w => { if (by[w] != null && by.me != null && c.ra != null && (c.npsY?.[w] == null || !(c.npsYSet || {})[w])) (c.npsY = c.npsY || {})[w] = Math.max(10, Math.min(40, (by.me + c.ra) - by[w] - 27)); });
+    delete c._asmOpen; delete c.ptab; delete c.editAcc; delete c.editNew; return JSON.stringify(c); };
+  const S0 = normStr(S);
   const CA = () => Retire.npsClaimAge(S.by.me || NOW - 40);   // 출생연도별 국민연금 받는 나이
   // 사람마다: 받는 나이, 아직 안 받는 사람(시기를 고를 수 있는 사람), 고른 시기(배우자는 npsStartSp, 예전 저장값은 나와 같게)
   const CAw = w => Retire.npsClaimAge(S.by[w] || NOW - 40);
@@ -548,12 +549,12 @@ function rtxSetupOpen(jumpTo){ return rtxOpen('setup', ROOT => {
       asmSet(k, v == null ? null : (o.unit === '세' ? Math.round(v) : Math.round(v * 10) / 10)); persist(); close(); };
     setTimeout(() => inp.focus({preventScroll: true}), 60);
   }
-  const persist = () => { const d = RTX.load() || {done: false}; d.st = S; RTX.save(d); };
+  const persist = () => { if (normStr(S) === S0) return; const d = RTX.load() || {done: false}; d.st = S; RTX.save(d); };   // 12/7: 바뀐 게 없으면 저장하지 않아요(결과 화면을 다시 계산하지 않게)
   $('next').onclick = () => {
     if ($('next').disabled) return;
     if (curKey() === 'holdEdit') { S.editAcc = null; render(); ROOT.scrollTo(0, 0); return; }
     if (curKey() === 'newEdit') { S.editNew = null; render(); ROOT.scrollTo(0, 0); return; }
-    if (flow()[cur] === 'review') { document.activeElement?.blur?.(); const had = SAVED && SAVED.done, old = RTX.load() || {}, same = JSON.stringify(Object.assign({}, S, {_asmOpen: undefined, ptab: undefined})) === JSON.stringify(Object.assign(JSON.parse(S0), {_asmOpen: undefined, ptab: undefined}));   // 입력 중 자동 저장과 상관없이, 연 때와 비교
+    if (flow()[cur] === 'review') { document.activeElement?.blur?.(); const had = SAVED && SAVED.done, old = RTX.load() || {}, same = normStr(S) === S0;   // 입력 중 자동 저장과 상관없이, 연 때와 비교
       const nd = {done: true, st: S}; if (old.opt) nd.opt = old.opt; if (same && old.plan) nd.plan = old.plan; else if (old.plan) nd.notice = '설정을 바꿔서 계획 조절 값은 새 설정으로 다시 계산했어요';
       RTX.save(nd); done = true;
       // 12/7: 조건을 그대로 두고 닫으면 로딩 없이 바로 결과로. 처음 입력·조건을 바꿨을 때만 계산 화면(약 2초)

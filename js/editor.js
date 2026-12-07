@@ -78,8 +78,12 @@ window.addEventListener('popstate', () => { if (H.skip){ H.skip = false; return;
     u.append(...[...top.node.children].map(c => c.cloneNode(true))); t.before(u); u.scrollTop = top.top; return u; };
   const underOff = () => { under?.remove(); under = null; $('#sheet .spage.sover')?.classList.remove('sover'); };
   const move = (t, v, anim) => { if (nested){ t.classList.toggle('kanim', !!anim); t.style.setProperty('--kdx', v); } else { t.style.transition = anim ? 'transform .18s ease-out' : 'none'; t.style.transform = `translateX(${v})`; }
-    if (under?.classList.contains('sunder')){ const f = v === '100%' ? 1 : Math.min(1, parseFloat(v) / (innerWidth || 390)); under.style.transition = anim ? 'transform .18s ease-out' : 'none'; under.style.transform = `translateX(${-25 * (1 - f)}%)`; } };
+    if (under?.classList.contains('sunder')){ const f = v === '100%' ? 1 : Math.min(1, parseFloat(v) / (innerWidth || 390)); under.style.transition = anim ? 'transform .12s ease-out' : 'none';   /* 12/7: 덮던 화면(.18s)보다 먼저 제자리에 — 진짜 화면으로 바뀌는 순간 몇 px 튀지 않게 */ under.style.transform = `translateX(${-25 * (1 - f)}%)`; } };
   const reset = t => { t.classList.remove('kdrag', 'kanim'); t.style.removeProperty('--kdx'); t.style.transition = ''; t.style.transform = ''; };
+  // 12/7: 제자리로 돌릴 때 화면의 기본 움직임(transition)이 다시 돌지 않게 — 예전엔 뒤 화면이 한 번 더 미끄러져 들어와 '두 번 슬라이드'처럼 보였어요
+  const still = t => { t.classList.remove('kdrag', 'kanim'); t.style.removeProperty('--kdx'); t.style.transition = 'none'; t.style.transform = ''; void t.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => { t.style.transition = ''; })); };
+  // 닫히는 쪽: 뒤로(history.back)는 조금 늦게 처리돼요 → 닫힐 때까지 밀려난 자리 그대로 두었다가 원래대로
+  const whenClosed = (t, f) => { let n = 0; const w = () => { if (!t.classList.contains('on') || ++n > 40){ still(t); f?.(); } else requestAnimationFrame(w); }; requestAnimationFrame(w); };
   document.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
     if (!drag){ if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8){ x0 = null; return; } if (dx < 10) return; drag = true;
       under = underOn(tgt); nested = !under && tgt.id === 'ed' && edNested(); if (nested) tgt.classList.add('kdrag'); }
@@ -91,12 +95,13 @@ window.addEventListener('popstate', () => { if (H.skip){ H.skip = false; return;
       if (dirty){ move(t, '0px', true); setTimeout(() => { reset(t); underOff(); goBack(); }, 180); }
       // 12/7: 진짜 앞 화면이 그려진 뒤(두 프레임) 깔아 둔 사본을 걷어요 — 바로 걷으면 그 사이 한 번 깜빡였어요
       else if (under?.classList.contains('sunder')){ move(t, '100%', true); setTimeout(() => { const u = under; under = null; document.body.classList.add('noanim'); t.style.visibility = 'hidden';
-        const fin = () => { u?.remove(); t.classList.remove('sover'); t.style.visibility = ''; document.body.classList.remove('noanim'); };
+        if (u){ u.style.transition = 'none'; u.style.transform = ''; }   // 깔아 둔 앞 화면은 제자리로(진짜 화면과 같은 자리)
+        const fin = () => { u?.remove(); t.classList.remove('sover'); t.style.visibility = ''; const on = $('#sheet .spage.on'); if (on) on.style.animation = 'none'; document.body.classList.remove('noanim'); };
         let n = 0; const wait = () => { if ($('#sheet .spage.on') !== t || ++n > 40) requestAnimationFrame(() => requestAnimationFrame(fin)); else requestAnimationFrame(wait); };   // 뒤로(history.back)는 조금 뒤에 처리돼요 — 앞 화면이 진짜로 켜질 때까지 기다려요
         try { goBack(); } finally { reset(t); requestAnimationFrame(wait); } }, 170); }
-      else if (under){ move(t, '100%', true); setTimeout(() => { edQuiet = true; try { edBackAction(); } finally { edQuiet = false; } reset(t); underOff(); }, 170); }   // 깔아 둔 앞 화면이 그대로 진짜 화면이 돼요
+      else if (under){ move(t, '100%', true); setTimeout(() => { edQuiet = true; try { edBackAction(); } finally { edQuiet = false; } still(t); underOff(); }, 170); }   // 깔아 둔 앞 화면이 그대로 진짜 화면이 돼요
       else if (nested){ move(t, '40%', true); setTimeout(() => { reset(t); edBackAction(); }, 120); }   // 하위 화면 → 상위 편집 화면 (기록은 그대로)
-      else { move(t, '100%', true); setTimeout(() => { reset(t); goBack(); }, 170); }
+      else { move(t, '100%', true); setTimeout(() => { goBack(); if (t.id === 'ed') whenClosed(t); else reset(t); }, 170); }
     } else { const u = under; if (u?.classList.contains('sunder')){ move(t, '0px', true); setTimeout(() => { reset(t); underOff(); }, 190); } else { reset(t); if (u){ under = null; setTimeout(() => u.remove(), 190); } } }
     drag = false; };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);

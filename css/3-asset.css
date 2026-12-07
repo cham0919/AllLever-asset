@@ -173,13 +173,13 @@ select.pick{appearance:none;-webkit-appearance:none;background:var(--chip);borde
 main.vghost.pghide{visibility:hidden;position:fixed!important;top:0!important;left:0;right:0;height:100vh;overflow:hidden;z-index:-1;pointer-events:none;transform:none!important}
 main.vghost.pghide *{visibility:hidden!important}
 main.vghost.pgset{padding:0;max-width:none}
-.vghost .spage.on,body.noanim .spage.on{animation:none}
+.vghost .spage.on,.vghost .spage.on.back,body.noanim .spage.on,body.noanim .spage.on.back{animation:none}   /* 12/7: 뒤로(.back)의 움직임 이름이 따로 붙어 noanim이 안 먹었어요 */
 /* 12/7: 다른 메뉴로 넘어갈 때 옆 화면은 제목 줄 바로 아래부터 머리말 위로 덮으며 들어와요(자기 날짜 줄 포함) — 넘어간 뒤 위아래로 밀리지 않게 */
 main.vghost.pghost.cross{z-index:21;background:var(--bg);min-height:100vh}
 .pghost > .pglead{height:8px}
 .pghost > .pglead.st{height:auto;padding:2px 0 14px}
 .pghost > .pglead .stepper{margin:0}
-.pghost.pin > .pglead{display:none}
+.pghost.pin > .pglead,.pghost.flat > .pglead{display:none}
 .pghost.pgset > .pglead{height:8px}
 .pghost > .pglead .stepper{position:relative}
 .pghost > .pglead .stepper .sico{position:absolute;right:0;top:50%;transform:translateY(-50%)}

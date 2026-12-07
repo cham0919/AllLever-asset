@@ -35,7 +35,7 @@ const RTX_BASE_CSS = `html.rtx-on, html.rtx-on body{overflow:hidden}
 .rtx.rtx.rtx.rtx-inl[data-p] .plan,.rtx.rtx.rtx.rtx-inl[data-p] .hdim{z-index:95}
 .rtx.rtx[data-p] .cset{display:flex;justify-content:space-between;align-items:center;width:100%;box-sizing:border-box;margin:0 0 12px;padding:16px 18px;border:0;border-radius:20px;background:var(--card);font:inherit;font-size:15px;color:var(--ink);cursor:pointer;text-align:start}
 .rtx.rtx[data-p] .cset b{color:var(--accent);font-weight:600;flex:none}
-.rtx.rtx[data-p] .rclr{display:block;margin:22px auto 8px;padding:12px 16px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--danger);cursor:pointer}`;
+.rtx.rtx[data-p] .rclr{display:block;margin:22px auto 8px;padding:12px 16px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--sdel,#E5484D);cursor:pointer}   /* 12/7: 다크에서는 --danger가 눈 편한 주황이라 주황으로 보였어요 → 밀어서 삭제와 같은 빨강 */`;
 function rtxStyle(p){
   if (!document.getElementById('rtxcss-base')) { const b = document.createElement('style'); b.id = 'rtxcss-base'; b.textContent = RTX_BASE_CSS; document.head.appendChild(b); }
   if (document.getElementById('rtxcss-' + p)) return;
@@ -60,7 +60,10 @@ function rtxPop(){
   it.el.remove();
   const top = RTX.stack.at(-1);
   if (top) { top.el.hidden = false; top.el.style.transform = ''; top.el.style.transition = ''; if (top.onShow) top.onShow(); }
-  else { document.documentElement.classList.remove('rtx-on'); if (typeof render === 'function') render(); }
+  else { document.documentElement.classList.remove('rtx-on');
+    // 12/7: 은퇴 설계 탭 안 결과로 돌아올 때 바뀐 게 없으면 다시 그리지 않아요(다시 계산하며 높이가 바뀌어 화면이 움직였어요)
+    const inl = document.querySelector('#view .rtx-inl'); if (inl && inl._sig === JSON.stringify(RTX.load()) && S.tab === 'analysis' && S.gview === 'retire') return;
+    if (typeof render === 'function') render(); }
 }
 const rtxBack = () => { if (RTX.stack.length) history.back(); };
 // 화면을 바꿔 끼우기(뒤로 가면 그 전 화면으로): 조건 입력을 마치고 결과로 갈 때
@@ -88,8 +91,8 @@ window.addEventListener('popstate', e => {
     if (e.cancelable) e.preventDefault(); }, {passive: false});
   const end = () => { if (x0 == null) return; x0 = null; const t = el, u = under;
     if (drag && dx > 80) {
-      if (inner){ t.style.transition = 'transform .16s ease-out'; t.style.transform = ''; setTimeout(() => { t.style.boxShadow = ''; t.style.transition = ''; t._back?.(); }, 120); }
-      else { t.style.transition = 'transform .2s ease-out'; t.style.transform = 'translateX(100%)'; if (u){ u.style.transition = 'transform .2s ease-out'; u.style.transform = ''; } under = null; setTimeout(rtxBack, 200); }
+      if (inner){ t.style.transition = 'none'; t.style.transform = ''; t.style.boxShadow = ''; t._back?.(); requestAnimationFrame(() => { t.style.transition = ''; }); }   // 12/7: 한 단계 뒤 화면이 제자리에 바로(다시 미끄러지지 않게)
+      else { t.style.transition = 'transform .2s ease-out'; t.style.transform = 'translateX(100%)'; if (u){ u.style.transition = 'transform .12s ease-out'; u.style.transform = ''; } under = null; setTimeout(rtxBack, 200); }
     } else if (drag) { t.style.transition = 'transform .18s ease-out'; t.style.transform = ''; if (u){ u.style.transition = 'transform .18s ease-out'; u.style.transform = `translateX(${-W() * .25}px)`; } setTimeout(() => { t.style.boxShadow = ''; t.style.transition = ''; undo(); }, 190); }
     drag = false; };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
@@ -257,7 +260,7 @@ function viewRetire(){
   // 12/7 #17: 결과가 있으면 탭 안에 결과 화면을 바로(위쪽 탭·아래 메뉴는 그대로). 맨 위 줄에서 조건 수정
   if (typeof rtxResultMake === 'function'){ rtxStyle('result');
     $('#view').innerHTML = goalSegHtml() + '<div class="rtx rtx-inl" data-p="result"></div>' + tail; goalSegBind(); rtxDevBind();
-    const el = $('#view').querySelector('.rtx-inl'); try { el._off = rtxResultMake(el, true) || null; } catch (e) { console.error(e); } return; }
+    const el = $('#view').querySelector('.rtx-inl'); el._sig = JSON.stringify(RTX.load()); try { el._off = rtxResultMake(el, true) || null; } catch (e) { console.error(e); } return; }
   const P = d.plan || {}, ra = P.ra ?? d.st.ra, spend = P.spend != null ? P.spend : d.st.spend * 1e4;
   $('#view').innerHTML = head + `<div class="big2" id="rtxLine" style="margin:6px 0 4px">계산 중…</div>
     <p class="rt-p num">${rtxRetiredNow(d) ? `지금 ${rtNowYear() - d.st.by.me}세` : `${ra}세 은퇴`} · 매달 ${money(spend)}</p>

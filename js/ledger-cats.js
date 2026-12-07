@@ -115,37 +115,53 @@ let mtxSW = null;
 function mtxSwipe(y, m){
   mtxSW = {y, m};
   const ed = $('#ed'); if (ed.__mtx) return; ed.__mtx = 1;
-  let onRow = false, rowW = null, L = null;
-  const reset = () => { if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } };
+  // 12/7: 옆 탭 목록(G)을 미리 그려 손가락을 따라 함께 들어오게 — 놓으면 끝까지 밀린 그 목록이 그대로 진짜 목록이 돼요(다시 미끄러지지 않아요)
+  let onRow = false, rowW = null, L = null, G = null, gk = null;
+  const gap = () => (L ? L.offsetWidth : innerWidth) + 16;
+  const dropG = () => { G?.remove(); G = null; gk = null; };
+  const reset = () => { if (L){ L.style.transition = 'transform .18s ease'; L.style.transform = ''; } if (G){ const g = G, d = +g.dataset.d; g.style.transition = 'transform .18s ease'; g.style.transform = `translateX(${d * gap()}px)`; setTimeout(() => { if (G === g) dropG(); else g.remove(); }, 190); } };
+  const ghost = n => { const k = MTX_TABS[n]; if (G && gk === k) return G; dropG(); if (!L || !k) return null;
+    const g = document.createElement('section'); g.className = 'card mtxl mtxg'; g.setAttribute('aria-hidden', 'true'); g.inert = true; g.innerHTML = mtxRows(mtxSW.y, mtxSW.m, k);
+    g.style.cssText = `position:absolute;top:${L.offsetTop}px;left:${L.offsetLeft}px;width:${L.offsetWidth}px;margin:0;pointer-events:none`;
+    L.after(g); G = g; gk = k; return g; };   // (#ed가 기준 상자라 위치는 L과 같은 자리)
   hSwipe(ed, {
     start: (e, X) => { if (!$('#segMtx') || X < 28 || X > innerWidth - 28 || e.target.closest('input,select,textarea,.dlg-bg')) return false;
-      rowW = IS_ANDROID ? null : e.target.closest('.swrap'); onRow = !!rowW; L = $('#ed .mtxl'); if (L) L.style.transition = ''; return true; },
+      rowW = IS_ANDROID ? null : e.target.closest('.swrap'); onRow = !!rowW; L = $('#ed .mtxl:not(.mtxg)'); dropG(); if (L) L.style.transition = ''; return true; },
     lock: dx => !(onRow && (dx < 0 || rowW.classList.contains('sw'))),
-    move: dx => { const i = MTX_TABS.indexOf(mtxKind), edge = (dx > 0 && i === 0) || (dx < 0 && i === MTX_TABS.length - 1);
-      if (L) L.style.transform = `translateX(${edge ? dx / 4 : dx}px)`; },   // 끝 탭이면 살짝만(더 갈 데 없음)
-    end: dx => { const i = MTX_TABS.indexOf(mtxKind), n = i + (dx < 0 ? 1 : -1);
-      if (Math.abs(dx) < Math.min(90, innerWidth * .22) || n < 0 || n >= MTX_TABS.length || !mtxSW) return reset();
-      mtxKind = MTX_TABS[n]; openMonthTx(mtxSW.y, mtxSW.m, true); $('#ed').scrollTop = 0;
-      const N = $('#ed .mtxl'); if (N){ N.style.transition = ''; N.style.transform = `translateX(${dx < 0 ? 40 : -40}px)`; N.style.opacity = '.4';
-        requestAnimationFrame(() => { N.style.transition = 'transform .2s ease, opacity .2s ease'; N.style.transform = ''; N.style.opacity = ''; }); } },
+    move: dx => { const i = MTX_TABS.indexOf(mtxKind), d = dx < 0 ? 1 : -1, n = i + d, edge = n < 0 || n >= MTX_TABS.length;
+      if (L) L.style.transform = `translateX(${edge ? dx / 4 : dx}px)`;   // 끝 탭이면 살짝만(더 갈 데 없음)
+      if (edge){ dropG(); return; } const g = ghost(n); if (g){ g.dataset.d = d; g.style.transition = 'none'; g.style.transform = `translateX(${d * gap() + dx}px)`; } },
+    end: dx => { const i = MTX_TABS.indexOf(mtxKind), d = dx < 0 ? 1 : -1, n = i + d;
+      if (Math.abs(dx) < Math.min(90, innerWidth * .22) || n < 0 || n >= MTX_TABS.length || !mtxSW || !G) return reset();
+      const ez = 'transform .2s cubic-bezier(.25,.85,.3,1)', B = [...$('#segMtx').querySelectorAll('button')];
+      L.style.transition = ez; L.style.transform = `translateX(${-d * gap()}px)`; G.style.transition = ez; G.style.transform = 'translateX(0)';
+      B.forEach((b, k) => b.classList.toggle('on', k === n));   // 탭 표시는 놓는 순간 바로
+      haptic?.('light');
+      setTimeout(() => { const sc = $('#ed').scrollTop; mtxKind = MTX_TABS[n]; edQuiet = true; try { openMonthTx(mtxSW.y, mtxSW.m, true); } finally { edQuiet = false; }
+        const E = $('#ed'); E.scrollTop = Math.min(sc, E.scrollHeight - E.clientHeight); G = null; gk = null; }, 210); },
     cancel: reset});
 }
+
 /* 12/4: 이 달 거래 전체 (가계부 달력 날짜 카드 끝 '○월 거래 전체 보기') — 합계 · 전체/수입/지출/저축 · 날짜별 묶음(최근 날짜부터)
    줄을 누르면 고치고(뒤로 오면 이 화면), 밀면(갤럭시는 꾹 눌러) 삭제 */
 let mtxKind = 'all';
+// 12/7: 이 달 거래 목록 안쪽(전체·수입·지출·저축) — 밀 때 옆 탭 목록을 미리 그려 손가락을 따라 들어오게 같이 써요
+function mtxRows(y, m, kind){
+  const T = perTx(y, m), EXPK = EXP_KINDS, pick = t => kind === 'all' || (kind === '지출' ? EXPK.includes(t.kind) : t.kind === kind);
+  const L = T.filter(pick).sort((a, z) => z._dt - a._dt || (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
+  const g = new Map(); for (const t of L){ const k = +t._dt; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
+  return [...g].map(([k, D]) => { const d = new Date(k), sum = D.reduce((a, t) => a + (t.kind === '수입' ? t.amt : -t.amt), 0);
+      return `<div class="dayhead mtxd"><b>${d.getMonth() + 1 !== m ? `${d.getMonth() + 1}월 ` : ''}${d.getDate()}일 ${WD[d.getDay()]}요일</b><span class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</span></div>` + D.map(t => txRowHtml(t, canEdit(t._y))).join(''); }).join('') || `<p class="note" style="margin:6px 0">${kind === 'all' ? '이 달 거래가 없어요' : `이 달 ${kind} 거래가 없어요`}</p>`;
+}
 function openMonthTx(y, m, keep){
   if (!keep) mtxKind = 'all';
   const T = perTx(y, m), R = perRange(y, m), b = pMonth(m, y), EXPK = EXP_KINDS;
-  const pick = t => mtxKind === 'all' || (mtxKind === '지출' ? EXPK.includes(t.kind) : t.kind === mtxKind);
-  const L = T.filter(pick).sort((a, z) => z._dt - a._dt || (a.kind === '수입') - (z.kind === '수입') || z.amt - a.amt);
-  const g = new Map(); for (const t of L){ const k = +t._dt; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
   const cnt = k => T.filter(t => k === 'all' || (k === '지출' ? EXPK.includes(t.kind) : t.kind === k)).length;
   const sc = $('#ed').classList.contains('on') ? $('#ed').scrollTop : 0;
   const bk = openEd(`<h4>${m}월 거래${R.cal ? '' : ` <small>(${perShort(R)})</small>`} <button class="ex" id="edX">닫기</button></h4>
     <section class="card"><div class="sum3 num"><div>수입<b class="inc">${money(b.income)}</b></div><div>지출<b class="exp">${money(b.expense)}</b></div><div>저축<b class="sav">${money(b.save)}</b></div></div></section>
     <div class="seg mtxseg" id="segMtx">${[['all', '전체'], ['수입', '수입'], ['지출', '지출'], ['저축', '저축']].map(([v, l]) => `<button type="button" data-v="${v}">${l}${v === 'all' ? ` ${cnt('all')}` : ''}</button>`).join('')}</div>
-    <section class="card mtxl">${[...g].map(([k, D]) => { const d = new Date(k), sum = D.reduce((a, t) => a + (t.kind === '수입' ? t.amt : -t.amt), 0);
-      return `<div class="dayhead mtxd"><b>${d.getMonth() + 1 !== m ? `${d.getMonth() + 1}월 ` : ''}${d.getDate()}일 ${WD[d.getDay()]}요일</b><span class="num">${sum > 0 ? '+' : ''}${fmtWon(sum)}원</span></div>` + D.map(t => txRowHtml(t, canEdit(t._y))).join(''); }).join('') || `<p class="note" style="margin:6px 0">${mtxKind === 'all' ? '이 달 거래가 없어요' : `이 달 ${mtxKind} 거래가 없어요`}</p>`}</section>`, {tall: true});
+    <section class="card mtxl">${mtxRows(y, m, mtxKind)}</section>`, {tall: true});
   $('#ed').scrollTop = bk != null ? bk : keep ? sc : 0;   // 12/6 #6: 거래 화면에서 돌아오면 목록을 보던 자리 그대로(예전엔 거래 화면의 스크롤 값을 써서 목록이 두 번 그려진 것처럼 튀었어요)
   $('#edX').onclick = closeEd;
   seg('#segMtx', mtxKind, v => { mtxKind = v; openMonthTx(y, m, true); $('#ed').scrollTop = 0; });

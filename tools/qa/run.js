@@ -41,6 +41,7 @@ const SUITES = [
   ['retire-app-cases.js', '은퇴 화면 경우의 수', true],
   ['retire-app-flow.js', '은퇴 화면 흐름 6가지', true],
   ['retire-cases.js', '은퇴 계산 1656경우', true],
+  ['nav-sweep.js', '화면 이동 전수(밀어서 넘기기·뒤로)', true],
   ['visual-sweep.js', '화면 깨짐(폭 6 × 라이트·다크)', true],
 ];
 const args = process.argv.slice(2), all = args.includes('all'), names = args.filter(a => a !== 'all');

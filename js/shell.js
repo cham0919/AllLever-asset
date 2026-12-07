@@ -183,6 +183,7 @@ function pageGhostMake(p){
   const el = document.createElement('main'); el.className = 'vghost pghost pghide'; el.setAttribute('aria-hidden', 'true'); el.inert = true;
   const [t, v] = p.split(':'), view = $('#view');
   if (t === 'settings'){   // 설정은 첫 화면을 그대로 복사(아이디는 지워서 진짜 화면과 안 섞이게). 바깥 여백은 진짜 설정 화면과 같게(12/6: 작아졌다 커지던 것)
+    if (typeof syncSheet === 'function') try { syncSheet(); } catch (e){}   // 12/7: 진짜 설정 화면과 같은 내용으로(예전엔 고치기 전 내용이 복사돼 넘어간 뒤 높이가 바뀌었어요)
     el.classList.add('pgset'); { const d = document.createElement('div'); d.className = 'pglead'; el.append(d); } const c = $('#sheet').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
     c.style.display = 'block'; c.querySelectorAll('.spage').forEach(x => x.classList.toggle('on', x.dataset.page === 'main')); el.append(c); view.after(el);
   } else {
@@ -219,10 +220,11 @@ function pageGhostPrefetch(){
   } catch (e){ console.warn('prefetch', e); } }, {timeout: 600}), 250);
 }
 // 밀어서 넘긴 화면을 그대로 진짜 화면으로(다시 그리지 않아요). 설정은 원래 있는 화면이라 go만
-function pageAdopt(p, g){
+function pageAdopt(p, g, top0){
   const [t, v] = p.split(':');
   if (v && t === 'analysis'){ S.gview = v; LS.set('gview', v); } else if (v){ S.bview = v; LS.set('bview', v); }
-  if (t === 'settings' || !g){ if (g){ PGC.delete(p); g.remove(); } window.scrollTo(0, 0); document.body.classList.add('noanim'); try { goPage(p); } finally { setTimeout(() => document.body.classList.remove('noanim'), 60); } return; }
+  // 12/7: 들어온 설정 화면은 움직임 없이 — noanim을 걷는 순간 들어오는 움직임이 시작되던 것을 막아요(화면에 인라인으로 꺼 두고, 다음에 다시 들어올 때 sPage가 풀어요)
+  if (t === 'settings' || !g){ if (g){ PGC.delete(p); g.remove(); } window.scrollTo(0, 0); document.body.classList.add('noanim'); try { goPage(p); const sp = $('#sheet .spage.on'); if (sp) sp.style.animation = 'none'; } finally { setTimeout(() => document.body.classList.remove('noanim'), 60); } return; }
   const view = $('#view'), was = S.tab;
   PGC.delete(p); PG.el = null; PG.t = null;
   dropCharts(c => g.contains(c.canvas));   // 옛 화면 차트는 정리, 새 화면 차트는 그대로
@@ -231,7 +233,7 @@ function pageAdopt(p, g){
   S.tab = t; LS.set('tab', t); if (S.scope !== 'all' && !['budget', 'asset'].includes(t)) S.scope = 'all';
   unparkIds(g); g.style.transition = 'none'; g.style.transform = ''; g.querySelector(':scope > .pglead')?.remove();
   view.replaceChildren(...g.childNodes); g.remove();
-  if (was !== t) window.scrollTo(0, 0);
+  if (was !== t || top0) window.scrollTo(0, 0);
   renderHead(); fitNums(); if (typeof bindTxRows === 'function') bindTxRows(view);
   if (t === 'budget' && effView() === 'bud') setTimeout(() => budCarry(S.year, S.month.budget), 0);
   for (const g2 of PGC.values()){ dropCharts(c => !g2.contains(c.canvas)); g2.remove(); } PGC.clear();   // 양옆이 바뀌었으니 새로
@@ -253,7 +255,7 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
   return {set, drop(){ pill.remove(); bar.classList.remove('segdrag'); lab.forEach(b => b.classList.remove('segnear')); },
     done(){ lab[0].classList.remove('on'); lab[1].classList.add('on'); }};   // 12/4: 넘어간 순간 탭 표시도 바로 옆 탭으로(다시 그리는 동안 옛 탭이 잠깐 보이던 0.3초 늦음)
 }
-(() => { let V = null, G = null, top = 0, onRow = false, rowW = null, E = null, pill = null, inT = '';
+(() => { let scrollY0 = 0, V = null, G = null, top = 0, onRow = false, rowW = null, E = null, pill = null, inT = '';
   const on = () => S.model && (S.tab !== 'settings' || S.spage === 'main') && !$('#ed').classList.contains('on') && !(typeof RTX === 'object' && RTX.stack.length) && !$('.npop') && !sliding;
   const pane = () => S.tab === 'settings' ? $('#sheet') : $('#view');
   const EASE = 'transform 280ms cubic-bezier(.25,.85,.3,1)';
@@ -268,15 +270,16 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
   hSwipe(document, {
     start: (e, X) => { if (!on() || X < 28 || X > vw() - 28 || onCal(e.target) || e.target.closest('select,input,textarea,#ed,.npop,.rtx-inl svg.ch,.rtx-inl .plan') || hScroll(e.target)) return false;   // 차트(canvas) 위에서도 옆 화면으로 (차트는 눌러 보기만 해요)
       rowW = IS_ANDROID ? null : e.target.closest('.swrap'); onRow = !!rowW;   // 12/4: 밀어서 삭제 줄 위에서는 삭제 쪽(왼쪽으로 밀기)만 줄이 쓰고, 오른쪽으로 밀면 이전 화면으로
-      V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; if (STEP) tx(STEP, 0); return true; },   // (옆 화면은 진짜 화면과 같은 자리)
+      V = pane(); G = null; E = null; pill = null; inT = ''; top = V.getBoundingClientRect().top + scrollY; scrollY0 = scrollY; if (STEP) tx(STEP, 0); return true; },   // (옆 화면은 진짜 화면과 같은 자리)
     lock: dx => !(onRow && (dx < 0 || rowW.classList.contains('sw'))),   // 12/4: 예전엔 어딘가 열린 줄이 하나라도 있으면 모든 밀기가 막혀 먹통처럼 보였어요
     move: dx => { if (RMOT.matches) return;
-      const n = dx < 0 ? 1 : -1, t = tabNext(n), same = !!t && t.split(':')[0] === S.tab && t.includes(':');
+      const n = dx < 0 ? 1 : -1, t = tabNext(n), same = !!t && t.split(':')[0] === S.tab && t.includes(':') && scrollY < 4;   // 12/7: 스크롤해 둔 상태면 탭 막대도 같이 넘기고 새 화면은 맨 위부터(넘어간 뒤 위로 튀지 않게)
       if (inT !== (t || '')){ if (E) E.forEach(e => tx(e, 0)); tx(V, 0); pill?.drop(); pill = null; E = null; inT = t || '';   // 방향이 바뀌면 다시 정해요
         if (same){ E = [...V.children].filter(el => !el.matches(PIN)); pill = segPill(V, n); } }
       if (!t){ if (G){ pageGhostClear(); G = null; } tx(V, dx * .15); return; }   // 갈 화면이 없으면 고무줄처럼 조금만
-      G = pageGhostBuild(t, same ? top : crossTop()); G.classList.toggle('pin', same); G.classList.toggle('cross', !same); moveAll(dx); tx(G, n * vw() + dx);   // 옆 화면이 손가락을 따라 이어서 들어와요
-      if (STEP) tx(STEP, same ? 0 : dx);
+      const xm = !same && t.split(':')[0] !== S.tab;   // 다른 메뉴
+      G = pageGhostBuild(t, same ? top : xm ? crossTop() : scrollY + top); G.classList.toggle('pin', same); G.classList.toggle('cross', xm); G.classList.toggle('flat', !same && !xm); moveAll(dx); tx(G, n * vw() + dx);   // 옆 화면이 손가락을 따라 이어서 들어와요
+      if (STEP) tx(STEP, G.classList.contains('cross') ? dx : 0);
       pill?.set(Math.min(1, Math.abs(dx) / vw())); },
     end: (dx, v) => { const n = dx < 0 ? 1 : -1, t = tabNext(n), W = vw();
       if (t && (Math.abs(dx) > W * .25 || (v > .45 && Math.abs(dx) > 40))){
@@ -284,7 +287,7 @@ function segPill(V, n){   // 지금 탭 → 옆 탭(n)으로 움직이는 선택
         if (RMOT.matches || !G){ reset(); pageGhostClear(); return goPage(t); }
         const cross = G.classList.contains('cross');
         slideOn(); moveAll(-n * W, EASE); tx(G, 0, EASE); if (STEP && cross) tx(STEP, -n * W, EASE); pill?.set(1, 'transform 280ms cubic-bezier(.25,.85,.3,1), width 280ms'); try { if (cross) headPeek(t); } catch (e){}
-        const g = G; setTimeout(() => { try { pill?.done(); reset(); if (STEP) tx(STEP, 0); pageAdopt(t, g); } catch (e){ console.error(e); pageGhostPurge(); render(); } finally { pageGhostClear(); slideOff(); } }, 300);   // 12/6: 미리 그린 화면을 그대로 진짜 화면으로(다시 그리지 않아요)   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
+        const g = G, top0 = !g.classList.contains('pin'); setTimeout(() => { try { pill?.done(); reset(); if (STEP) tx(STEP, 0); pageAdopt(t, g, top0); } catch (e){ console.error(e); pageGhostPurge(); render(); } finally { pageGhostClear(); slideOff(); } }, 300);   // 12/6: 미리 그린 화면을 그대로 진짜 화면으로(다시 그리지 않아요)   // 다 넘어간 뒤 진짜 화면으로 바꿔요(같은 자리라 티가 안 나요). 오류가 나도 밀기가 막히지 않게
       } else { moveAll(0, EASE); if (G) tx(G, n * W, EASE); pill?.set(0, 'transform 280ms ease, width 280ms'); if (STEP) tx(STEP, 0, EASE); setTimeout(() => { reset(); pageGhostClear(); }, 300); } }});
 })();
 
@@ -362,7 +365,7 @@ const appVersion = () => window.ALV_APP_VERSION ? Promise.resolve(window.ALV_APP
 let sPageShown = null;
 function sPage(key, back, redraw){   // 설정 두 단계: main(목록) ↔ 상세. redraw: 같은 화면을 다시 그릴 때는 스크롤을 맨 위로 올리지 않아요
   const same = redraw && sPageShown === key && S.tab === 'settings'; S.spage = key; if (key === 'noti' && NATIVE){ notiAsked = false; notiSoon(); } if (key !== 'main') hPush(); else if (!$('#ed').classList.contains('on')) hPop();
-  $('#sheet').querySelectorAll('.spage').forEach(p => { const on = p.dataset.page === key; p.classList.toggle('on', on); p.classList.toggle('back', on && !!back); });
+  $('#sheet').querySelectorAll('.spage').forEach(p => { const on = p.dataset.page === key; if (on && !p.classList.contains('on')) p.style.animation = ''; p.classList.toggle('on', on); p.classList.toggle('back', on && !!back); });
   if (!same) window.scrollTo(0, 0);
   if (key === 'google' && sPageShown !== 'google' && typeof gChooserClose === 'function') gChooserClose();   // 12/4: 들어올 때마다 '연결할 시트 고르기'는 닫힌 채로(전에 연 상태가 남지 않게)
   sPageShown = key;

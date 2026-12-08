@@ -139,7 +139,8 @@
 - `#adBar`: 배너 자리 바탕 + '광고 · 닫기' 줄(배너와 줄을 나눠 겹치지 않게). body `adb`/`adt` + `--adsp`로 본문 여백·+ 버튼·토스트를 올려요.
 - 숨김: 입력 화면(#ed.on)·`.psh-bg`·`.dlg-bg`·`.npop`·`html.rtx-on`·`html.kb`·`html.locked`·`body.onboarding`·설정 상세. 화면이 바뀌면 `render`/`sPage`가 `adSoon()`, 창·키보드는 MutationObserver.
 - '닫기' = 앱을 다시 열 때까지(메모리). 맞춤형 광고 안 씀(npa) → ATT 질문 없음. 동의가 필요한 지역은 UMP 동의 창.
-- 지금은 구글 공개 테스트 ID: `AD_IDS`·`AD_TEST`(js/ads.js), `admob_app_id`(android strings.xml), `GADApplicationIdentifier`(ios Info.plist). AdMob 가입 뒤 실제 값으로.
+- 실제 ID(12/9): 배너 `AD_REAL`(js/ads.js), 앱 ID `admob_app_id`(android strings.xml)·`GADApplicationIdentifier`(ios Info.plist). 실제 ID가 없는 기기는 구글 테스트 ID(`AD_TESTID`).
+- 광고 테스트 모드(`AD_TMODE`): '광고' 글자 7번 → 이 기기만 테스트 광고(LS `adTest`), 표시는 '테스트 광고'. 숨은 기능(애플 2.3.1)이라 **스토어 제출 빌드 전에 `AD_TMODE = false`**.
 - 웹(PWA)에는 광고 없음. 점검: `tools/qa/ads-checks.js`(가짜 플러그인 `window.__adPlug`).
 
 ## 4. 저장 작업(op) 종류 (js/sync.js `applyOp`)

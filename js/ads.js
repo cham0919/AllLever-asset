@@ -5,10 +5,16 @@
    - '닫기'를 누르면 앱을 다시 열 때까지 광고를 띄우지 않아요(메모리에만 기억)
    - 광고를 띄우지 않는 곳: 입력 화면(#ed)·아래에서 올라오는 창·확인 창·공지 창·은퇴 설계 화면·처음 시작·잠금·키보드가 올라올 때·설정 상세
    - 맞춤형 광고는 쓰지 않아요(npa) — 그래서 '앱 추적 허용' 질문(ATT)을 띄우지 않아요. 유럽 등 동의가 필요한 곳은 구글 동의 창(UMP)을 먼저
-   - 지금은 구글이 공개한 '테스트 광고' ID예요. AdMob 가입 뒤 AD_IDS·AD_TEST와 AndroidManifest/Info.plist의 앱 ID를 실제 값으로 바꿔요
+   - 실제 광고 ID(AD_REAL)가 있는 기기만 실제 광고, 없으면 구글 공개 '테스트 광고'(12/9: 안드로이드·아이폰 모두 실제 ID)
+     앱 ID는 AndroidManifest(strings.xml admob_app_id)·Info.plist(GADApplicationIdentifier)에 따로 있어요
    - 배너는 앱 화면 위에 따로 얹히는 네이티브 화면이라, 시트·가계부 내용에 접근하지 못해요 */
-const AD_TEST = true;
-const AD_IDS = {android: 'ca-app-pub-3940256099942544/9214589741', ios: 'ca-app-pub-3940256099942544/2435281174'};   // 구글 공개 테스트 배너(적응형)
+const AD_REAL = {android: 'ca-app-pub-6567188323613993/8872512956', ios: 'ca-app-pub-6567188323613993/2099668151'};   // 실제 배너 광고 단위 ID(공개되는 값이라 비밀 아님)
+const AD_TESTID = {android: 'ca-app-pub-3940256099942544/9214589741', ios: 'ca-app-pub-3940256099942544/2435281174'};   // 구글 공개 테스트 배너(적응형)
+/* ⚠ 출시 전에 AD_TMODE = false (12/9 대표님 결정: 테스트 빌드로 직접 확인한 뒤, 스토어 제출 빌드에서는 끔)
+   광고 테스트 모드: '광고' 글자를 7번 누르면 이 기기만 구글 테스트 광고로(내 폰에서 실제 광고를 누르는 사고 막기). 다시 7번이면 끔
+   숨은 기능이라 애플 가이드라인 2.3.1에 걸릴 수 있어서 스토어 출시 빌드에는 넣지 않아요 */
+const AD_TMODE = true;
+const adTest = () => (AD_TMODE && !!LS.get('adTest', false)) || !AD_REAL[adPlat()];
 const AD_ROW = 30;   // '광고 · 닫기' 줄 높이
 const AD = {closed: false, init: null, cur: null, shown: false, h: 0, busy: false, again: false};
 const adPlug = () => window.__adPlug || (NATIVE ? nativePlugin('AdMob') : null);   // __adPlug: 점검 도구용 가짜 플러그인
@@ -42,8 +48,9 @@ function adBar(){
   if (!el){
     el = document.createElement('div'); el.id = 'adBar'; el.setAttribute('aria-label', '광고');
     el.innerHTML = '<div class="adrow"><span>광고</span><button type="button" class="adx" aria-label="광고 닫기">닫기 ✕</button></div>';
-    el.querySelector('.adx').onclick = adClose; document.body.append(el);
+    el.querySelector('.adx').onclick = adClose; el.querySelector('.adrow span').onclick = adTap; document.body.append(el);
   }
+  el.querySelector('.adrow span').textContent = AD_TMODE && LS.get('adTest', false) ? '테스트 광고' : '광고';
   el.classList.toggle('top', AD.cur === 'top');
   if (AD.cur === 'top'){ el.style.top = adHeadB() + 'px'; el.style.bottom = ''; }
   else { el.style.bottom = adNavH() + 'px'; el.style.top = ''; }
@@ -51,7 +58,7 @@ function adBar(){
 }
 async function adStart(){
   const P = adPlug();
-  try { await P.initialize({initializeForTesting: AD_TEST}); } catch(e){}
+  try { await P.initialize({initializeForTesting: adTest()}); } catch(e){}
   try {   // 동의가 필요한 지역(유럽 등)이면 구글 동의 창을 먼저
     const c = await P.requestConsentInfo();
     if (c && c.isConsentFormAvailable && c.status === 'REQUIRED') await P.showConsentForm();
@@ -78,13 +85,25 @@ async function adSync(){
     else if (w !== AD.cur){
       try { await P.removeBanner(); } catch(e){}
       AD.cur = w; AD.hid = null; AD.shown = false; AD.h = 0;
-      try { await P.showBanner({adId: AD_IDS[adPlat()], adSize: 'ADAPTIVE_BANNER', position: w === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER', margin: adMargin(w), npa: true, isTesting: AD_TEST}); } catch(e){ AD.cur = null; }
+      try { await P.showBanner({adId: adTest() ? AD_TESTID[adPlat()] : AD_REAL[adPlat()], adSize: 'ADAPTIVE_BANNER', position: w === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER', margin: adMargin(w), npa: true, isTesting: adTest()}); } catch(e){ AD.cur = null; }
     }
     adBar();
   } finally {
     AD.busy = false;
     if (AD.again){ AD.again = false; adSync(); }
   }
+}
+// 광고 테스트 모드 켜고 끄기('광고' 글자 7번). 켜고 끄면 배너를 새로 받아요
+let adN = 0, adTT = 0;
+async function adTap(){
+  if (!AD_TMODE) return;
+  const now = Date.now(); adN = now - adTT < 1500 ? adN + 1 : 1; adTT = now;
+  if (adN < 7) return; adN = 0;
+  const on = !LS.get('adTest', false); if (on) LS.set('adTest', true); else LS.del('adTest');
+  toast(on ? '광고 테스트 모드를 켰어요. 이 기기에는 테스트 광고만 나와요' : '광고 테스트 모드를 껐어요');
+  AD.cur = null; AD.hid = null; AD.shown = false; adBar();
+  try { await adPlug()?.removeBanner(); } catch(e){}
+  adSync();
 }
 async function adClose(){
   AD.closed = true; AD.cur = null; AD.hid = null; AD.shown = false; adBar();

@@ -29,14 +29,24 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await w(700);
   const s1 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
   const navTop = await ev(() => Math.round(document.querySelector('nav.tabs').getBoundingClientRect().top));
-  chk(s1 && s1.position === 'BOTTOM_CENTER' && s1.npa === true && s1.isTesting === true && Math.abs(s1.margin - (844 - navTop)) <= 1, '홈: 탭 메뉴 위 배너(맞춤형 아님·테스트 광고), 여백 = 탭 메뉴 높이', s1);
+  chk(s1 && s1.position === 'BOTTOM_CENTER' && s1.npa === true && s1.isTesting === false && s1.adId === 'ca-app-pub-6567188323613993/8872512956' && Math.abs(s1.margin - (844 - navTop)) <= 1, '홈: 탭 메뉴 위 배너(맞춤형 아님·안드로이드 실제 광고 ID), 여백 = 탭 메뉴 높이', s1);
+  chk(await ev(() => { const r = AD_REAL.ios ? AD_REAL.ios.startsWith('ca-app-pub-6567188323613993/') : AD_TESTID.ios.startsWith('ca-app-pub-3940256099942544/'); return r && AD_REAL.android.startsWith('ca-app-pub-6567188323613993/'); }), '광고 ID: 실제 ID가 없는 기기(아이폰)는 구글 테스트 ID로');
   const b1 = await bar();
   chk(b1 && b1.adb && b1.bottom === navTop && b1.bottom - b1.top === 80, "'광고 · 닫기' 줄 + 배너 자리(50)가 탭 메뉴 바로 위", b1);
   chk(await ev(() => /광고/.test(document.querySelector('#adBar .adrow').textContent) && !!document.querySelector('#adBar .adx')), "'광고' 표시와 '닫기' 버튼");
+  // 광고 테스트 모드('광고' 글자 7번)
+  await ev(() => { for (let i = 0; i < 7; i++) document.querySelector('#adBar .adrow span').click(); }); await w(600);
+  const t1 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
+  chk(t1 && t1.isTesting === true && t1.adId === 'ca-app-pub-3940256099942544/9214589741' && await ev(() => !!LS.get('adTest', false) && /테스트 광고/.test(document.querySelector('#adBar .adrow span').textContent)), "'광고' 7번: 이 기기는 테스트 광고로 다시 받고 '테스트 광고' 표시", t1);
+  await ev(() => { for (let i = 0; i < 7; i++) document.querySelector('#adBar .adrow span').click(); }); await w(600);
+  const t2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
+  chk(t2 && t2.isTesting === false && t2.adId === 'ca-app-pub-6567188323613993/8872512956' && await ev(() => !LS.get('adTest', false) && document.querySelector('#adBar .adrow span').textContent === '광고'), "다시 7번: 실제 광고로 돌아와요", t2);
+  chk(await ev(() => { document.querySelector('#adBar .adrow span').click(); document.querySelector('#adBar .adrow span').click(); return !LS.get('adTest', false); }), '몇 번만 누르면 바뀌지 않아요');
+  const nShow = await ev(() => window.__adLog.filter(x => x[0] === 'show').length);
   await ev(() => go('budget')); await w(500);
   const fab = await ev(() => { const f = document.querySelector('.fab').getBoundingClientRect(), a = document.querySelector('#adBar').getBoundingClientRect(); return [Math.round(f.bottom), Math.round(a.top)]; });
   chk(fab[0] <= fab[1] - 8, '가계부: + 버튼이 광고 줄보다 위', fab);
-  chk(await ev(() => window.__adLog.filter(x => x[0] === 'show').length) === 1, '같은 아래 자리끼리 탭을 옮기면 배너를 다시 받지 않아요');
+  chk(await ev(() => window.__adLog.filter(x => x[0] === 'show').length) === nShow, '같은 아래 자리끼리 탭을 옮기면 배너를 다시 받지 않아요');
   // 입력 화면 · 창에서는 숨김
   await ev(() => document.querySelector('.fab').click()); await w(500);
   chk(await last() === 'hide' && !(await bar()), '거래 입력 화면이 열리면 배너를 숨겨요');

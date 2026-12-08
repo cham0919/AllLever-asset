@@ -6,6 +6,7 @@ const TAB_USE = {budget: 'ledger', asset: 'asset', analysis: 'asset'};
 const tabOn = t => !TAB_USE[t] || S.use[TAB_USE[t]];
 const isYearView = () => S.tab === 'budget' && effView() === 'rep' && S.rview === 'y';   // 가계부 › 리포트 › 올해 (예전 월별추이)
 function render(){
+  if (typeof adSoon === 'function') adSoon();   // 12/8 광고 자리 맞추기 (js/ads.js)
   // '공유 · 개인' 보기는 가계부·자산 탭에서만. 다른 탭(홈·목표·설정)으로 가면 '함께'로 돌아가요 (personal.js)
   if (S.scope !== 'all' && !['budget', 'asset'].includes(S.tab)){ S.scope = 'all'; LS.set('scope', 'all'); scopeRefresh(); }
   ghostClear(); killCharts(); if (typeof widgetPush === 'function') widgetPush();   // 홈 화면 위젯 숫자
@@ -372,6 +373,7 @@ function syncSheet(){
 const appVersion = () => window.ALV_APP_VERSION ? Promise.resolve(window.ALV_APP_VERSION) : (window.caches ? caches.keys() : Promise.resolve([])).then(ks => (ks.find(k => /^alv-shell-v\d+$/.test(k)) || '').replace('alv-shell-', '') || '-').catch(() => '-');
 let sPageShown = null;
 function sPage(key, back, redraw){   // 설정 두 단계: main(목록) ↔ 상세. redraw: 같은 화면을 다시 그릴 때는 스크롤을 맨 위로 올리지 않아요
+  if (typeof adSoon === 'function') adSoon();   // 12/8 설정 첫 화면에서만 위 광고
   const same = redraw && sPageShown === key && S.tab === 'settings'; S.spage = key; if (key === 'noti' && NATIVE){ notiAsked = false; notiSoon(); } if (key !== 'main') hPush(); else if (!$('#ed').classList.contains('on')) hPop();
   $('#sheet').querySelectorAll('.spage').forEach(p => { const on = p.dataset.page === key; if (on && !p.classList.contains('on')) p.style.animation = ''; p.classList.toggle('on', on); p.classList.toggle('back', on && !!back); });
   if (!same) window.scrollTo(0, 0);

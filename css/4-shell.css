@@ -67,3 +67,13 @@ html.kb body:has(main .fab) .toast{bottom:calc(84px + env(safe-area-inset-bottom
 /* 12/6 #20: 설정 상세를 밀어 뒤로 갈 때 — 미는 화면은 앞 화면(깔아 둔 사본) 위에 */
 #sheet .spage.sover{position:relative;z-index:2;background:var(--bg);min-height:100dvh;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
 .sunder .spage{display:block;animation:none}
+/* 12/8 광고 배너(js/ads.js): 탭 메뉴 위(adb) 또는 설정 머리 아래(adt). 배너 자리는 바탕색으로 가리고 '광고 · 닫기' 줄을 배너와 나눠 둬요 */
+#adBar{position:fixed;left:0;right:0;z-index:29;background:var(--bg);display:flex;flex-direction:column;border-top:1px solid var(--line);pointer-events:none}
+#adBar.top{flex-direction:column-reverse;border-top:0;border-bottom:1px solid var(--line)}
+#adBar .adrow{height:30px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-size:11px;color:var(--sub);pointer-events:auto}
+#adBar .adx{font-size:12px;color:var(--sub);background:none;border:0;padding:7px 0 7px 18px;font-family:inherit}
+body.adb main{padding-bottom:calc(96px + var(--adsp) + env(safe-area-inset-bottom))}
+body.adb main:has(.fab){padding-bottom:calc(150px + var(--adsp) + env(safe-area-inset-bottom))}
+body.adb .fab{bottom:calc(env(safe-area-inset-bottom) + 84px + var(--adsp))}
+body.adb .toast, body.adb:has(main .fab) .toast{bottom:calc(84px + 66px + var(--adsp) + env(safe-area-inset-bottom))}
+body.adt .setpage{margin-top:var(--adsp)}   /* 설정 첫 화면은 #sheet(.setpage)에 그려요 */

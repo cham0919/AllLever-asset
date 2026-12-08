@@ -84,6 +84,7 @@
 | `js/share.js` | 공유(초대 링크·참여·끊기). 개인 시트는 공유 목록에서 빠져요 |
 | `js/meta.js` | 숨긴 항목·중분류 홈 분류·반복 규칙(`rr`)·반복 넣은 달(`ra`)·**반복 ↔ 자산 연결(`rl`, 12/7)**을 시트 파일 속성(appProperties)에 해시로 저장 |
 | `js/asset-auto.js` | 자산 자동 입력(12/7): 1일 빈 칸 채우기·반복 날짜 지난 연결 자산 맞추기·'자동' 판단·미래 달 '예상'(3-3) |
+| `js/ads.js` | 광고 배너(12/8, 앱에서만): 자리 고르기·숨기기·닫기·동의(3-4) |
 | `js/nextyear.js` | 다음 연도 시트 자동 준비·12월 카드 |
 | `js/sheetup.js` | 시트 양식 1 → 2 자동 옮기기(새 파일 복사 → 확인 → 바꾸기) |
 | `js/widget.js` | 홈 화면 위젯 데이터 |
@@ -131,6 +132,15 @@
 - 아직 오지 않은 달: 시트에 쓰지 않고 `aMonth`(ACARRY로 이어 볼 때)가 `aaProj`만큼 더한 값을 `proj: true`로 돌려줘요 → 자산 탭 '예상' 표시, 그래프는 이번 달 뒤를 점선. 미래 달 잔액 입력은 열려 있어요(가계부 예산은 그대로 막음).
 - 표시: 자산 탭 순자산 카드 '자동 입력 N개 포함'(`aaCount`), 중분류 상세·잔액 입력은 항목마다 '자동'.
 - 점검: `tools/qa/asset-auto-checks.js`.
+
+## 3-4. 광고 (12/8, `js/ads.js`, 앱에서만)
+
+- AdMob 배너 하나(@capacitor-community/admob 8.5.1). 홈·가계부·자산·목표 탭은 탭 메뉴 바로 위(BOTTOM_CENTER), 설정 첫 화면은 머리 바로 아래(TOP_CENTER). 한 번에 배너 하나라 자리가 바뀌면 지우고 다시 띄워요.
+- `#adBar`: 배너 자리 바탕 + '광고 · 닫기' 줄(배너와 줄을 나눠 겹치지 않게). body `adb`/`adt` + `--adsp`로 본문 여백·+ 버튼·토스트를 올려요.
+- 숨김: 입력 화면(#ed.on)·`.psh-bg`·`.dlg-bg`·`.npop`·`html.rtx-on`·`html.kb`·`html.locked`·`body.onboarding`·설정 상세. 화면이 바뀌면 `render`/`sPage`가 `adSoon()`, 창·키보드는 MutationObserver.
+- '닫기' = 앱을 다시 열 때까지(메모리). 맞춤형 광고 안 씀(npa) → ATT 질문 없음. 동의가 필요한 지역은 UMP 동의 창.
+- 지금은 구글 공개 테스트 ID: `AD_IDS`·`AD_TEST`(js/ads.js), `admob_app_id`(android strings.xml), `GADApplicationIdentifier`(ios Info.plist). AdMob 가입 뒤 실제 값으로.
+- 웹(PWA)에는 광고 없음. 점검: `tools/qa/ads-checks.js`(가짜 플러그인 `window.__adPlug`).
 
 ## 4. 저장 작업(op) 종류 (js/sync.js `applyOp`)
 

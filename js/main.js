@@ -13,6 +13,7 @@ function boot(){
   render();
   nativeInit();   // 앱(아이폰·안드로이드)에서만: 잠금·알림
   if (S.isLocal) applyReps();
+  if (typeof adWatch === 'function') adWatch();   // 12/8 광고 (앱에서만, js/ads.js)
   const gPending = gReturn();
   if (gPending === 'pick') gPick();
   else if (gPending && gPending.startsWith('joined:')){ const c = LS.get('pcode', ''); LS.del('pcode'); shareFinish(shareIds(gPending.slice(7)), c); }

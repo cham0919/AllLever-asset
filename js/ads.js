@@ -1,0 +1,103 @@
+/* ───────── 광고 (12/8, AdMob 배너 · 아이폰·안드로이드 앱에서만) ─────────
+   - 홈·가계부·자산·목표 탭: 탭 메뉴 바로 위에 고정 배너. 배너 위 한 줄에 '광고'와 '닫기 ✕'(배너와 겹치지 않게 줄을 나눔)
+   - 설정 첫 화면: 머리(제목 줄) 바로 아래에 고정 배너, 그 아래 한 줄에 '광고'·'닫기'
+     (한 번에 배너 하나만 띄울 수 있어서 설정에서는 아래 배너 대신 위 배너)
+   - '닫기'를 누르면 앱을 다시 열 때까지 광고를 띄우지 않아요(메모리에만 기억)
+   - 광고를 띄우지 않는 곳: 입력 화면(#ed)·아래에서 올라오는 창·확인 창·공지 창·은퇴 설계 화면·처음 시작·잠금·키보드가 올라올 때·설정 상세
+   - 맞춤형 광고는 쓰지 않아요(npa) — 그래서 '앱 추적 허용' 질문(ATT)을 띄우지 않아요. 유럽 등 동의가 필요한 곳은 구글 동의 창(UMP)을 먼저
+   - 지금은 구글이 공개한 '테스트 광고' ID예요. AdMob 가입 뒤 AD_IDS·AD_TEST와 AndroidManifest/Info.plist의 앱 ID를 실제 값으로 바꿔요
+   - 배너는 앱 화면 위에 따로 얹히는 네이티브 화면이라, 시트·가계부 내용에 접근하지 못해요 */
+const AD_TEST = true;
+const AD_IDS = {android: 'ca-app-pub-3940256099942544/9214589741', ios: 'ca-app-pub-3940256099942544/2435281174'};   // 구글 공개 테스트 배너(적응형)
+const AD_ROW = 30;   // '광고 · 닫기' 줄 높이
+const AD = {closed: false, init: null, cur: null, shown: false, h: 0, busy: false, again: false};
+const adPlug = () => window.__adPlug || (NATIVE ? nativePlugin('AdMob') : null);   // __adPlug: 점검 도구용 가짜 플러그인
+const adPlat = () => window.__adPlug ? 'android' : (window.Capacitor?.getPlatform?.() === 'ios' ? 'ios' : 'android');
+
+// 지금 화면에 광고를 둘 자리: 'bottom' | 'top' | null
+function adWant(){
+  if (AD.closed || !adPlug() || typeof S === 'undefined' || !S.tab) return null;
+  const H = document.documentElement, B = document.body;
+  if (H.classList.contains('locked') || H.classList.contains('kb') || H.classList.contains('rtx-on') || B.classList.contains('onboarding')) return null;
+  if ($('#ed')?.classList.contains('on') || document.querySelector('.psh-bg, .dlg-bg, .npop')) return null;
+  if (S.tab === 'settings') return (S.spage || 'main') === 'main' ? 'top' : null;
+  return ['home', 'budget', 'asset', 'analysis'].includes(S.tab) ? 'bottom' : null;
+}
+// 화면 아래·위 안전 영역(아이폰 홈 막대·노치). 배너는 플러그인이 안전 영역 안쪽에 붙여서 그만큼 빼요
+function adSafe(){
+  let p = $('#adSafe'); if (!p){ p = document.createElement('div'); p.id = 'adSafe'; p.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)'; document.body.append(p); }
+  const r = p.getBoundingClientRect(); return {bottom: r.height - (parseFloat(getComputedStyle(p).paddingTop) || 0), top: parseFloat(getComputedStyle(p).paddingTop) || 0};
+}
+const adNavH = () => { const n = $('nav.tabs'); return n ? innerHeight - n.getBoundingClientRect().top : 0; };
+const adHeadB = () => { const h = $('header.top'); return h ? Math.max(0, h.getBoundingClientRect().bottom) : 0; };
+function adMargin(pos){ const s = adSafe(); return Math.max(0, Math.round(pos === 'top' ? adHeadB() - s.top : adNavH() - s.bottom)); }
+
+// '광고 · 닫기' 줄 + 배너 뒤 바탕(내용이 배너 아래로 비치지 않게) + 본문 여백
+function adBar(){
+  let el = $('#adBar');
+  const on = AD.shown && AD.cur && AD.h > 0;
+  document.body.classList.toggle('adb', on && AD.cur === 'bottom'); document.body.classList.toggle('adt', on && AD.cur === 'top');
+  document.documentElement.style.setProperty('--adsp', on ? (AD.h + AD_ROW + 8) + 'px' : '0px');
+  if (!on){ el?.remove(); return; }
+  if (!el){
+    el = document.createElement('div'); el.id = 'adBar'; el.setAttribute('aria-label', '광고');
+    el.innerHTML = '<div class="adrow"><span>광고</span><button type="button" class="adx" aria-label="광고 닫기">닫기 ✕</button></div>';
+    el.querySelector('.adx').onclick = adClose; document.body.append(el);
+  }
+  el.classList.toggle('top', AD.cur === 'top');
+  if (AD.cur === 'top'){ el.style.top = adHeadB() + 'px'; el.style.bottom = ''; }
+  else { el.style.bottom = adNavH() + 'px'; el.style.top = ''; }
+  el.style.height = (AD.h + AD_ROW) + 'px';
+}
+async function adStart(){
+  const P = adPlug();
+  try { await P.initialize({initializeForTesting: AD_TEST}); } catch(e){}
+  try {   // 동의가 필요한 지역(유럽 등)이면 구글 동의 창을 먼저
+    const c = await P.requestConsentInfo();
+    if (c && c.isConsentFormAvailable && c.status === 'REQUIRED') await P.showConsentForm();
+    AD.privacy = c?.privacyOptionsRequirementStatus === 'REQUIRED';
+  } catch(e){}
+  try {
+    P.addListener('bannerAdSizeChanged', s => { AD.h = Math.round(s?.height || 0); adBar(); });
+    P.addListener('bannerAdLoaded', () => { AD.shown = true; if (!AD.h) AD.h = 50; adBar(); });
+    P.addListener('bannerAdFailedToLoad', () => { AD.shown = false; adBar(); });   // 광고가 없으면 빈 자리도 남기지 않아요
+  } catch(e){}
+}
+// 화면이 바뀔 때마다: 둘 자리가 바뀌었으면 배너를 다시 띄우거나 숨겨요
+async function adSync(){
+  if (!adPlug()) return;
+  if (AD.busy){ AD.again = true; return; }
+  AD.busy = true;
+  try {
+    const want = adWant(), P = adPlug();
+    if (want && !AD.init) AD.init = adStart();
+    if (AD.init) await AD.init;
+    const w = adWant();   // 동의 창을 기다리는 사이 화면이 바뀌었을 수 있어요
+    if (!w){ if (AD.cur){ try { await P.hideBanner(); } catch(e){} AD.hid = AD.cur; AD.cur = null; AD.shown = false; } }
+    else if (w === AD.hid && !AD.cur){ try { await P.resumeBanner(); AD.cur = w; AD.shown = true; } catch(e){} AD.hid = null; }
+    else if (w !== AD.cur){
+      try { await P.removeBanner(); } catch(e){}
+      AD.cur = w; AD.hid = null; AD.shown = false; AD.h = 0;
+      try { await P.showBanner({adId: AD_IDS[adPlat()], adSize: 'ADAPTIVE_BANNER', position: w === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER', margin: adMargin(w), npa: true, isTesting: AD_TEST}); } catch(e){ AD.cur = null; }
+    }
+    adBar();
+  } finally {
+    AD.busy = false;
+    if (AD.again){ AD.again = false; adSync(); }
+  }
+}
+async function adClose(){
+  AD.closed = true; AD.cur = null; AD.hid = null; AD.shown = false; adBar();
+  try { await adPlug()?.removeBanner(); } catch(e){}
+}
+// 화면 변화 지켜보기: 탭·설정 화면은 render/sPage에서 부르고, 창·키보드·입력 화면은 여기서
+let adT = 0; const adSoon = () => { if (!adPlug()) return; cancelAnimationFrame(adT); adT = requestAnimationFrame(() => adSync()); };
+function adWatch(){
+  if (!adPlug()) return;
+  const mo = new MutationObserver(adSoon);
+  mo.observe(document.body, {childList: true, attributes: true, attributeFilter: ['class']});
+  mo.observe(document.documentElement, {attributes: true, attributeFilter: ['class']});
+  const ed = $('#ed'); if (ed) mo.observe(ed, {attributes: true, attributeFilter: ['class']});
+  addEventListener('resize', adSoon); document.addEventListener('visibilitychange', adSoon);
+  adSoon();
+}

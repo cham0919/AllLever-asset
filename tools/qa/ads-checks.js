@@ -1,0 +1,73 @@
+// 12/8 점검: 광고 배너 자리 (js/ads.js) — 가짜 AdMob 플러그인(window.__adPlug)으로 화면 쪽 동작만 확인해요
+//   탭 메뉴 위 배너 · '광고 · 닫기' 줄 · + 버튼 올림 · 입력 화면/창에서 숨김 · 설정 첫 화면은 위 배너 · 설정 상세는 숨김 · 닫으면 다시 안 띄움
+// 실행: (서버) python3 -m http.server 8811 & → node tools/qa/ads-checks.js
+'use strict';
+const { chromium } = require('playwright');
+const URL = 'http://localhost:8811/index.html';
+const bad = [], OK = m => console.log('  ✓ ' + m), P = m => { bad.push(m); console.log('  ✗ ' + m); };
+const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringify(d) : ''));
+(async () => { const b = await chromium.launch(); const ctx = await b.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true}); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await ctx.addInitScript(() => {
+    const L = {}, log = [];
+    const fire = (n, d) => (L[n] || []).forEach(f => f(d));
+    window.__adLog = log;
+    window.__adPlug = {
+      initialize: async o => { log.push(['init', o]); },
+      requestConsentInfo: async () => ({status: 'NOT_REQUIRED', isConsentFormAvailable: false, privacyOptionsRequirementStatus: 'NOT_REQUIRED'}),
+      showConsentForm: async () => {},
+      showBanner: async o => { log.push(['show', o]); setTimeout(() => { fire('bannerAdLoaded'); fire('bannerAdSizeChanged', {width: 390, height: 50}); }, 20); },
+      hideBanner: async () => { log.push(['hide']); }, resumeBanner: async () => { log.push(['resume']); }, removeBanner: async () => { log.push(['remove']); },
+      addListener: (n, f) => { (L[n] = L[n] || []).push(f); return {remove(){}}; },
+    };
+  });
+  const ev = (f, a) => p.evaluate(f, a), w = t => p.waitForTimeout(t);
+  const last = () => ev(() => window.__adLog.at(-1)?.[0]);
+  const bar = () => ev(() => { const e = document.querySelector('#adBar'); if (!e) return null; const r = e.getBoundingClientRect(); return {top: Math.round(r.top), bottom: Math.round(r.bottom), cls: e.className, adb: document.body.classList.contains('adb'), adt: document.body.classList.contains('adt')}; });
+  await p.goto(URL); await w(700); await ev(() => localStorage.clear()); await p.reload(); await w(600);
+  await ev(async () => { await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; finishOb(); setYears({2026: md}, {source: 'local'}); setYear(2026); go('home'); });
+  await w(700);
+  const s1 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
+  const navTop = await ev(() => Math.round(document.querySelector('nav.tabs').getBoundingClientRect().top));
+  chk(s1 && s1.position === 'BOTTOM_CENTER' && s1.npa === true && s1.isTesting === true && Math.abs(s1.margin - (844 - navTop)) <= 1, '홈: 탭 메뉴 위 배너(맞춤형 아님·테스트 광고), 여백 = 탭 메뉴 높이', s1);
+  const b1 = await bar();
+  chk(b1 && b1.adb && b1.bottom === navTop && b1.bottom - b1.top === 80, "'광고 · 닫기' 줄 + 배너 자리(50)가 탭 메뉴 바로 위", b1);
+  chk(await ev(() => /광고/.test(document.querySelector('#adBar .adrow').textContent) && !!document.querySelector('#adBar .adx')), "'광고' 표시와 '닫기' 버튼");
+  await ev(() => go('budget')); await w(500);
+  const fab = await ev(() => { const f = document.querySelector('.fab').getBoundingClientRect(), a = document.querySelector('#adBar').getBoundingClientRect(); return [Math.round(f.bottom), Math.round(a.top)]; });
+  chk(fab[0] <= fab[1] - 8, '가계부: + 버튼이 광고 줄보다 위', fab);
+  chk(await ev(() => window.__adLog.filter(x => x[0] === 'show').length) === 1, '같은 아래 자리끼리 탭을 옮기면 배너를 다시 받지 않아요');
+  // 입력 화면 · 창에서는 숨김
+  await ev(() => document.querySelector('.fab').click()); await w(500);
+  chk(await last() === 'hide' && !(await bar()), '거래 입력 화면이 열리면 배너를 숨겨요');
+  await ev(() => closeEd()); await w(600);
+  chk(await last() === 'resume' && !!(await bar()), '입력 화면을 닫으면 다시 보여요');
+  await ev(() => pickSheet({title: '테스트', html: '<p>x</p>'})); await w(400);
+  chk(await last() === 'hide', '아래에서 올라오는 창이 열리면 숨겨요');
+  await ev(() => document.querySelector('.psh-bg').click()); await w(500);
+  chk(await last() === 'resume', '창을 닫으면 다시 보여요');
+  // 설정 첫 화면: 위 배너, 상세: 숨김
+  await ev(() => go('settings')); await w(700);
+  const s2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]), hb = await ev(() => Math.round(document.querySelector('header.top').getBoundingClientRect().bottom));
+  chk(s2 && s2.position === 'TOP_CENTER' && Math.abs(s2.margin - hb) <= 1, '설정 첫 화면: 머리 아래 위 배너', [s2, hb]);
+  const b2 = await bar();
+  chk(b2 && b2.adt && /top/.test(b2.cls) && b2.top === hb, "설정: 배너 자리 + 아래 '광고 · 닫기' 줄이 머리 바로 아래", b2);
+  const firstRow = await ev(() => Math.round(document.querySelector('#sheet .spage.on').getBoundingClientRect().top));
+  chk(firstRow >= b2.bottom, '설정 목록이 광고 아래에서 시작', [firstRow, b2.bottom]);
+  await ev(() => { const r = document.querySelector('#sheet .spage.on [data-sp]'); r ? r.click() : sPage('noti'); }); await w(600);
+  chk(await last() === 'hide' && !(await bar()), '설정 상세로 들어가면 숨겨요');
+  await ev(() => sPage('main', true)); await w(600);
+  chk(await last() === 'resume', '설정 첫 화면으로 돌아오면 다시 보여요');
+  // 닫기 → 앱을 다시 열 때까지 안 띄움
+  await ev(() => document.querySelector('#adBar .adx').click()); await w(400);
+  chk(await last() === 'remove' && !(await bar()), "'닫기'를 누르면 배너를 없애요");
+  const n0 = await ev(() => window.__adLog.length);
+  await ev(() => go('home')); await w(500); await ev(() => go('asset')); await w(500);
+  chk(await ev(() => window.__adLog.length) === n0 && !(await bar()), '닫은 뒤에는 탭을 옮겨도 다시 띄우지 않아요');
+  chk(await ev(() => !document.body.classList.contains('adb') && getComputedStyle(document.documentElement).getPropertyValue('--adsp').trim() === '0px'), '닫으면 여백도 원래대로');
+  await p.reload(); await w(900);
+  chk(await ev(() => !!window.__adLog.find(x => x[0] === 'show')), '앱을 다시 열면 다시 보여요');
+  chk(!errs.length, '페이지 오류 없음', errs);
+  await b.close();
+  console.log(bad.length ? `\n✗ ${bad.length}건` : '\n✓ 모두 통과'); process.exit(bad.length ? 1 : 0);
+})();

@@ -33,6 +33,7 @@ const SUITES = [
   ['fix1204-checks.js', '12/4 밀어서 탭 이동·반복 거래 기간'],
   ['fix1207-checks.js', '12/7 반복 거래 자산 연결·은퇴 탭 안 결과'],
   ['asset-auto-checks.js', '12/7 자산 자동 입력(1일 채우기·반복 날짜·직접 입력 지키기·예상)'],
+  ['ads-checks.js', '12/8 광고 배너 자리(탭 메뉴 위·설정 위·숨김·닫기)'],
   ['numbers-checks.js', '화면 숫자 = 엑셀 원본 계산(홈·자산·레포트·예산)'],
   ['devtools-checks.js', '테스트 도구(진짜 저장값·외부 요청 안 건드림)'],
   ['retire-scenarios.js', '은퇴 엔진 시나리오 300개'],

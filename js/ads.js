@@ -16,9 +16,9 @@ const AD_TESTID = {android: 'ca-app-pub-3940256099942544/9214589741', ios: 'ca-a
 const AD_TMODE = true;
 const adTest = () => (AD_TMODE && !!LS.get('adTest', false)) || !AD_REAL[adPlat()];
 const AD_ROW = 30;   // '광고 · 닫기' 줄 높이
-const AD = {closed: false, init: null, cur: null, shown: false, h: 0, busy: false, again: false};
+const AD = {closed: false, init: null, cur: null, shown: false, h: 0, busy: false, again: false, wait: null};   // wait: 광고를 받는 중인 자리(미리 빈 상자로 자리 잡기)
 const adPlug = () => window.__adPlug || (NATIVE ? nativePlugin('AdMob') : null);   // __adPlug: 점검 도구용 가짜 플러그인
-const adPlat = () => window.__adPlug ? 'android' : (window.Capacitor?.getPlatform?.() === 'ios' ? 'ios' : 'android');
+const adPlat = () => window.__adPlug ? (window.__adPlat || 'android') : (window.Capacitor?.getPlatform?.() === 'ios' ? 'ios' : 'android');
 
 // 지금 화면에 광고를 둘 자리: 'bottom' | 'top' | null
 function adWant(){
@@ -31,30 +31,34 @@ function adWant(){
 }
 // 화면 아래·위 안전 영역(아이폰 홈 막대·노치). 배너는 플러그인이 안전 영역 안쪽에 붙여서 그만큼 빼요
 function adSafe(){
-  let p = $('#adSafe'); if (!p){ p = document.createElement('div'); p.id = 'adSafe'; p.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)'; document.body.append(p); }
+  let p = $('#adSafe'); if (!p){ p = document.createElement('div'); p.id = 'adSafe'; p.style.cssText = 'position:fixed;left:0;top:0;width:0;box-sizing:content-box;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)'; document.body.append(p); }
   const r = p.getBoundingClientRect(); return {bottom: r.height - (parseFloat(getComputedStyle(p).paddingTop) || 0), top: parseFloat(getComputedStyle(p).paddingTop) || 0};
 }
 const adNavH = () => { const n = $('nav.tabs'); return n ? innerHeight - n.getBoundingClientRect().top : 0; };
 const adHeadB = () => { const h = $('header.top'); return h ? Math.max(0, h.getBoundingClientRect().bottom) : 0; };
-function adMargin(pos){ const s = adSafe(); return Math.max(0, Math.round(pos === 'top' ? adHeadB() - s.top : adNavH() - s.bottom)); }
+// 12/9 폰 확인: 아이폰 플러그인은 위 배너 여백을 반대 방향(-margin)으로 붙여서, 위 배너는 음수로 넘겨야 머리 아래로 내려와요(안드로이드는 양수 그대로)
+// 안전 영역 재는 칸은 content-box로(앱 전체 border-box면 아래 안전 영역이 0으로 재져서 아래 배너가 그만큼 위로 떴어요)
+function adMargin(pos){ const s = adSafe(), m = Math.max(0, Math.round(pos === 'top' ? adHeadB() - s.top : adNavH() - s.bottom)); return pos === 'top' && adPlat() === 'ios' ? -m : m; }
 
 // '광고 · 닫기' 줄 + 배너 뒤 바탕(내용이 배너 아래로 비치지 않게) + 본문 여백
 function adBar(){
   let el = $('#adBar');
-  const on = AD.shown && AD.cur && AD.h > 0;
-  document.body.classList.toggle('adb', on && AD.cur === 'bottom'); document.body.classList.toggle('adt', on && AD.cur === 'top');
-  document.documentElement.style.setProperty('--adsp', on ? (AD.h + AD_ROW + 8) + 'px' : '0px');
+  // 12/9: 광고가 오기 전에도 자리를 먼저 잡아요(빈 상자) — 광고가 늦게 와도 화면이 밀리지 않게. 못 받으면 자리를 치워요
+  const pos = AD.cur || AD.wait, h = AD.h || (AD.wait ? (+LS.get('adH', 0) || 50) : 0);
+  const on = !AD.closed && !!pos && (AD.shown || !!AD.wait) && h > 0;
+  document.body.classList.toggle('adb', on && pos === 'bottom'); document.body.classList.toggle('adt', on && pos === 'top');
+  document.documentElement.style.setProperty('--adsp', on ? (h + AD_ROW + 8) + 'px' : '0px');
   if (!on){ el?.remove(); return; }
   if (!el){
     el = document.createElement('div'); el.id = 'adBar'; el.setAttribute('aria-label', '광고');
-    el.innerHTML = '<div class="adrow"><span>광고</span><button type="button" class="adx" aria-label="광고 닫기">닫기 ✕</button></div>';
+    el.innerHTML = '<div class="adrow"><span>광고</span><button type="button" class="adx" aria-label="광고 닫기">닫기 ✕</button></div><div class="adph"></div>';
     el.querySelector('.adx').onclick = adClose; el.querySelector('.adrow span').onclick = adTap; document.body.append(el);
   }
   el.querySelector('.adrow span').textContent = AD_TMODE && LS.get('adTest', false) ? '테스트 광고' : '광고';
-  el.classList.toggle('top', AD.cur === 'top');
-  if (AD.cur === 'top'){ el.style.top = adHeadB() + 'px'; el.style.bottom = ''; }
+  el.classList.toggle('top', pos === 'top'); el.classList.toggle('wait', !AD.shown);
+  if (pos === 'top'){ el.style.top = adHeadB() + 'px'; el.style.bottom = ''; }
   else { el.style.bottom = adNavH() + 'px'; el.style.top = ''; }
-  el.style.height = (AD.h + AD_ROW) + 'px';
+  el.style.height = (h + AD_ROW) + 'px';
 }
 async function adStart(){
   const P = adPlug();
@@ -65,9 +69,9 @@ async function adStart(){
     AD.privacy = c?.privacyOptionsRequirementStatus === 'REQUIRED';
   } catch(e){}
   try {
-    P.addListener('bannerAdSizeChanged', s => { AD.h = Math.round(s?.height || 0); adBar(); });
-    P.addListener('bannerAdLoaded', () => { AD.shown = true; if (!AD.h) AD.h = 50; adBar(); });
-    P.addListener('bannerAdFailedToLoad', () => { AD.shown = false; adBar(); });   // 광고가 없으면 빈 자리도 남기지 않아요
+    P.addListener('bannerAdSizeChanged', s => { AD.h = Math.round(s?.height || 0); if (AD.h > 0) LS.set('adH', AD.h); adBar(); });   // adH: 다음에 미리 잡을 자리 높이
+    P.addListener('bannerAdLoaded', () => { AD.shown = true; AD.wait = null; if (!AD.h) AD.h = 50; adBar(); });
+    P.addListener('bannerAdFailedToLoad', () => { AD.shown = false; AD.wait = null; adBar(); });   // 광고가 없으면 빈 자리도 남기지 않아요
   } catch(e){}
 }
 // 화면이 바뀔 때마다: 둘 자리가 바뀌었으면 배너를 다시 띄우거나 숨겨요
@@ -77,15 +81,15 @@ async function adSync(){
   AD.busy = true;
   try {
     const want = adWant(), P = adPlug();
-    if (want && !AD.init) AD.init = adStart();
+    if (want && !AD.init){ AD.init = adStart(); AD.wait = want; adBar(); }   // 처음 준비하는 동안에도 자리부터
     if (AD.init) await AD.init;
     const w = adWant();   // 동의 창을 기다리는 사이 화면이 바뀌었을 수 있어요
-    if (!w){ if (AD.cur){ try { await P.hideBanner(); } catch(e){} AD.hid = AD.cur; AD.cur = null; AD.shown = false; } }
+    if (!w){ AD.wait = null; if (AD.cur){ try { await P.hideBanner(); } catch(e){} AD.hid = AD.cur; AD.cur = null; AD.shown = false; } }
     else if (w === AD.hid && !AD.cur){ try { await P.resumeBanner(); AD.cur = w; AD.shown = true; } catch(e){} AD.hid = null; }
     else if (w !== AD.cur){
       try { await P.removeBanner(); } catch(e){}
-      AD.cur = w; AD.hid = null; AD.shown = false; AD.h = 0;
-      try { await P.showBanner({adId: adTest() ? AD_TESTID[adPlat()] : AD_REAL[adPlat()], adSize: 'ADAPTIVE_BANNER', position: w === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER', margin: adMargin(w), npa: true, isTesting: adTest()}); } catch(e){ AD.cur = null; }
+      AD.cur = w; AD.hid = null; AD.shown = false; AD.h = 0; AD.wait = w; adBar();
+      try { await P.showBanner({adId: adTest() ? AD_TESTID[adPlat()] : AD_REAL[adPlat()], adSize: 'ADAPTIVE_BANNER', position: w === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER', margin: adMargin(w), npa: true, isTesting: adTest()}); } catch(e){ AD.cur = null; AD.wait = null; }
     }
     adBar();
   } finally {
@@ -101,12 +105,12 @@ async function adTap(){
   if (adN < 7) return; adN = 0;
   const on = !LS.get('adTest', false); if (on) LS.set('adTest', true); else LS.del('adTest');
   toast(on ? '광고 테스트 모드를 켰어요. 이 기기에는 테스트 광고만 나와요' : '광고 테스트 모드를 껐어요');
-  AD.cur = null; AD.hid = null; AD.shown = false; adBar();
+  AD.cur = null; AD.hid = null; AD.shown = false; AD.wait = null; adBar();
   try { await adPlug()?.removeBanner(); } catch(e){}
   adSync();
 }
 async function adClose(){
-  AD.closed = true; AD.cur = null; AD.hid = null; AD.shown = false; adBar();
+  AD.closed = true; AD.cur = null; AD.hid = null; AD.shown = false; AD.wait = null; adBar();
   try { await adPlug()?.removeBanner(); } catch(e){}
 }
 // 화면 변화 지켜보기: 탭·설정 화면은 render/sPage에서 부르고, 창·키보드·입력 화면은 여기서

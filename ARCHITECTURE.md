@@ -138,6 +138,8 @@
 - AdMob 배너 하나(@capacitor-community/admob 8.5.1). 홈·가계부·자산·목표 탭은 탭 메뉴 바로 위(BOTTOM_CENTER), 설정 첫 화면은 머리 바로 아래(TOP_CENTER). 한 번에 배너 하나라 자리가 바뀌면 지우고 다시 띄워요.
 - `#adBar`: 배너 자리 바탕 + '광고 · 닫기' 줄(배너와 줄을 나눠 겹치지 않게). body `adb`/`adt` + `--adsp`로 본문 여백·+ 버튼·토스트를 올려요.
 - 숨김: 입력 화면(#ed.on)·`.psh-bg`·`.dlg-bg`·`.npop`·`html.rtx-on`·`html.kb`·`html.locked`·`body.onboarding`·설정 상세. 화면이 바뀌면 `render`/`sPage`가 `adSoon()`, 창·키보드는 MutationObserver.
+- 미리 자리 잡기(12/9): 광고를 받는 동안 `AD.wait` 자리에 빈 상자(`.adph`, 높이는 지난번 배너 높이 LS `adH` 또는 50). 받으면 그 위를 배너가 덮고, 못 받으면 자리를 치움.
+- 안전 영역: `adSafe()` 재는 칸은 content-box. 아이폰 플러그인은 위 배너 margin을 반대로 붙여서 위 배너는 음수로 넘김(`adMargin`).
 - '닫기' = 앱을 다시 열 때까지(메모리). 맞춤형 광고 안 씀(npa) → ATT 질문 없음. 동의가 필요한 지역은 UMP 동의 창.
 - 실제 ID(12/9): 배너 `AD_REAL`(js/ads.js), 앱 ID `admob_app_id`(android strings.xml)·`GADApplicationIdentifier`(ios Info.plist). 실제 ID가 없는 기기는 구글 테스트 ID(`AD_TESTID`).
 - 광고 테스트 모드(`AD_TMODE`): '광고' 글자 7번 → 이 기기만 테스트 광고(LS `adTest`), 표시는 '테스트 광고'. 숨은 기능(애플 2.3.1)이라 **스토어 제출 빌드 전에 `AD_TMODE = false`**.

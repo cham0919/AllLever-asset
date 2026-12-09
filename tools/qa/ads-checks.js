@@ -16,7 +16,7 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
       initialize: async o => { log.push(['init', o]); },
       requestConsentInfo: async () => ({status: 'NOT_REQUIRED', isConsentFormAvailable: false, privacyOptionsRequirementStatus: 'NOT_REQUIRED'}),
       showConsentForm: async () => {},
-      showBanner: async o => { log.push(['show', o]); setTimeout(() => { fire('bannerAdLoaded'); fire('bannerAdSizeChanged', {width: 390, height: 50}); }, 20); },
+      showBanner: async o => { log.push(['show', o]); setTimeout(() => { if (window.__adFail) return fire('bannerAdFailedToLoad', {code: 3}); fire('bannerAdLoaded'); fire('bannerAdSizeChanged', {width: 390, height: 50}); }, window.__adDelay || 20); },
       hideBanner: async () => { log.push(['hide']); }, resumeBanner: async () => { log.push(['resume']); }, removeBanner: async () => { log.push(['remove']); },
       addListener: (n, f) => { (L[n] = L[n] || []).push(f); return {remove(){}}; },
     };
@@ -42,6 +42,18 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   const t2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
   chk(t2 && t2.isTesting === false && t2.adId === 'ca-app-pub-6567188323613993/8872512956' && await ev(() => !LS.get('adTest', false) && document.querySelector('#adBar .adrow span').textContent === '광고'), "다시 7번: 실제 광고로 돌아와요", t2);
   chk(await ev(() => { document.querySelector('#adBar .adrow span').click(); document.querySelector('#adBar .adrow span').click(); return !LS.get('adTest', false); }), '몇 번만 누르면 바뀌지 않아요');
+  // 광고가 오기 전 미리 자리 잡기(빈 상자)
+  const tap7 = async () => { await w(1600); await ev(() => { const t = document.querySelector('#adBar .adrow span'); for (let i = 0; i < 7; i++) t.click(); }); };
+  await ev(() => { window.__adDelay = 1500; }); await tap7(); await w(300);
+  const pw = await ev(() => { const e = document.querySelector('#adBar'); return e && {wait: e.classList.contains('wait'), h: Math.round(e.getBoundingClientRect().height), ph: !!e.querySelector('.adph'), adb: document.body.classList.contains('adb'), bg: getComputedStyle(e.querySelector('.adph')).backgroundColor}; });
+  chk(pw && pw.wait && pw.ph && pw.adb && pw.h === 80, '광고를 받는 동안: 빈 상자로 자리(지난번 높이 50 + 광고 줄)를 먼저 잡아요', pw);
+  await w(1500);
+  chk(await ev(() => !document.querySelector('#adBar').classList.contains('wait') && Math.round(document.querySelector('#adBar').getBoundingClientRect().height) === 80), '광고가 오면 같은 자리에 그대로(화면이 밀리지 않음)');
+  await ev(() => { window.__adFail = true; }); await tap7(); await w(300);
+  chk(await ev(() => !!document.querySelector('#adBar.wait')), '실패할 광고도 받는 동안은 자리를 잡아요');
+  await w(1500);
+  chk(await ev(() => !document.querySelector('#adBar') && !document.body.classList.contains('adb') && getComputedStyle(document.documentElement).getPropertyValue('--adsp').trim() === '0px'), '광고를 못 받으면 빈 자리를 치워요');
+  await ev(() => { window.__adFail = false; window.__adDelay = 0; LS.del('adTest'); AD.cur = null; adSync(); }); await w(400);
   const nShow = await ev(() => window.__adLog.filter(x => x[0] === 'show').length);
   await ev(() => go('budget')); await w(500);
   const fab = await ev(() => { const f = document.querySelector('.fab').getBoundingClientRect(), a = document.querySelector('#adBar').getBoundingClientRect(); return [Math.round(f.bottom), Math.round(a.top)]; });
@@ -60,6 +72,9 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await ev(() => go('settings')); await w(700);
   const s2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]), hb = await ev(() => Math.round(document.querySelector('header.top').getBoundingClientRect().bottom));
   chk(s2 && s2.position === 'TOP_CENTER' && Math.abs(s2.margin - hb) <= 1, '설정 첫 화면: 머리 아래 위 배너', [s2, hb]);
+  chk(await ev(() => { adSafe(); return getComputedStyle(document.querySelector('#adSafe')).boxSizing === 'content-box'; }), '안전 영역 재는 칸은 content-box(아래 안전 영역이 0으로 재지지 않게)');
+  const im = await ev(() => { window.__adPlat = 'ios'; const r = [adMargin('top'), adMargin('bottom')]; delete window.__adPlat; return r; });
+  chk(Math.abs(im[0] + hb) <= 1 && im[1] > 0, '아이폰: 위 배너 여백은 음수(플러그인이 반대 방향으로 붙임), 아래는 양수', im);
   const b2 = await bar();
   chk(b2 && b2.adt && /top/.test(b2.cls) && b2.top === hb, "설정: 배너 자리 + 아래 '광고 · 닫기' 줄이 머리 바로 아래", b2);
   const firstRow = await ev(() => Math.round(document.querySelector('#sheet .spage.on').getBoundingClientRect().top));

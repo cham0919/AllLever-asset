@@ -38,3 +38,11 @@
 .rtx-dev{margin-top:12px}.rtx-dev-b{display:grid;gap:8px;margin-top:8px}.rtx-dev-b .btn{margin:0;word-break:keep-all}
 
 .card .good{color:var(--saving)!important}.card .bad{color:var(--expense)!important}
+/* 12/9: 낮은 화면(플립 바깥 화면·가로로 눕힌 폰)의 처음 화면·은퇴 설계 입력: 아래 버튼을 따라다니지 않게 하고 내용 뒤에 둬요(설명이 버튼에 가려지던 것) */
+@media (max-height:600px){
+  .rtx.rtx.rtx[data-p="setup"] .foot{position:static;background:none}
+  .rtx.rtx.rtx[data-p="setup"] .body{padding:12px 0 16px}
+  .rtx.rtx.rtx[data-p="setup"] .q{font-size:22px}
+  .rtx.rtx.rtx[data-p="setup"] .intro{margin-top:18px;gap:10px}
+  .rtx.rtx.rtx[data-p="setup"] .intro div{font-size:15px}
+}

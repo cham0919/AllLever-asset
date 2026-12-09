@@ -14,6 +14,7 @@ const AD_TESTID = {android: 'ca-app-pub-3940256099942544/9214589741', ios: 'ca-a
    광고 테스트 모드: '광고' 글자를 7번 누르면 이 기기만 구글 테스트 광고로(내 폰에서 실제 광고를 누르는 사고 막기). 다시 7번이면 끔
    숨은 기능이라 애플 가이드라인 2.3.1에 걸릴 수 있어서 스토어 출시 빌드에는 넣지 않아요 */
 const AD_TMODE = true;
+const AD_MINH = 600;   // 화면 높이(CSS px)가 이보다 낮으면 광고 안 띄움
 const adTest = () => (AD_TMODE && !!LS.get('adTest', false)) || !AD_REAL[adPlat()];
 const AD_ROW = 30;   // '광고 · 닫기' 줄 높이
 const AD = {closed: false, init: null, cur: null, shown: false, h: 0, busy: false, again: false, wait: null};   // wait: 광고를 받는 중인 자리(미리 빈 상자로 자리 잡기)
@@ -23,6 +24,7 @@ const adPlat = () => window.__adPlug ? (window.__adPlat || 'android') : (window.
 // 지금 화면에 광고를 둘 자리: 'bottom' | 'top' | null
 function adWant(){
   if (AD.closed || !adPlug() || typeof S === 'undefined' || !S.tab) return null;
+  if (innerHeight < AD_MINH) return null;   // 12/9: 낮은 화면(플립 바깥 화면·가로로 눕힌 폰 등)은 광고를 빼서 내용 자리를 지켜요
   const H = document.documentElement, B = document.body;
   if (H.classList.contains('locked') || H.classList.contains('kb') || H.classList.contains('rtx-on') || B.classList.contains('onboarding')) return null;
   if ($('#ed')?.classList.contains('on') || document.querySelector('.psh-bg, .dlg-bg, .npop')) return null;
@@ -44,8 +46,9 @@ function adMargin(pos){ const s = adSafe(), m = Math.max(0, Math.round(pos === '
 function adBar(){
   let el = $('#adBar');
   // 12/9: 광고가 오기 전에도 자리를 먼저 잡아요(빈 상자) — 광고가 늦게 와도 화면이 밀리지 않게. 못 받으면 자리를 치워요
-  const pos = AD.cur || AD.wait, h = AD.h || (AD.wait ? (+LS.get('adH', 0) || 50) : 0);
-  const on = !AD.closed && !!pos && (AD.shown || !!AD.wait) && h > 0;
+  const pos = AD.cur || AD.wait, diag = AD_TMODE && AD.err != null && !!AD.cur && !AD.shown && !AD.wait;   // diag: 테스트 빌드에서 못 받은 이유만 줄로
+  const h = diag ? 0 : AD.h || (AD.wait ? (+LS.get('adH', 0) || 50) : 0);
+  const on = !AD.closed && !!pos && (diag || ((AD.shown || !!AD.wait) && h > 0));
   document.body.classList.toggle('adb', on && pos === 'bottom'); document.body.classList.toggle('adt', on && pos === 'top');
   document.documentElement.style.setProperty('--adsp', on ? (h + AD_ROW + 8) + 'px' : '0px');
   if (!on){ el?.remove(); return; }
@@ -54,8 +57,8 @@ function adBar(){
     el.innerHTML = '<div class="adrow"><span>광고</span><button type="button" class="adx" aria-label="광고 닫기">닫기 ✕</button></div><div class="adph"></div>';
     el.querySelector('.adx').onclick = adClose; el.querySelector('.adrow span').onclick = adTap; document.body.append(el);
   }
-  el.querySelector('.adrow span').textContent = AD_TMODE && LS.get('adTest', false) ? '테스트 광고' : '광고';
-  el.classList.toggle('attop', pos === 'top'); el.classList.toggle('wait', !AD.shown);   // 12/9: 'top'은 머리(header.top) 이름과 겹쳐 머리 여백(위 안전영역+16·아래 8·양옆 16)이 붙었어요 → attop
+  el.querySelector('.adrow span').textContent = (AD_TMODE && LS.get('adTest', false) ? '테스트 광고' : '광고') + (diag ? ` 못 받음(코드 ${AD.err})` : '');
+  el.classList.toggle('attop', pos === 'top'); el.classList.toggle('wait', !AD.shown && !diag);   // 12/9: 'top'은 머리(header.top) 이름과 겹쳐 머리 여백(위 안전영역+16·아래 8·양옆 16)이 붙었어요 → attop
   if (pos === 'top'){ el.style.top = adHeadB() + 'px'; el.style.bottom = ''; }
   else { el.style.bottom = adNavH() + 'px'; el.style.top = ''; }
   el.style.height = (h + AD_ROW) + 'px';
@@ -70,8 +73,13 @@ async function adStart(){
   } catch(e){}
   try {
     P.addListener('bannerAdSizeChanged', s => { AD.h = Math.round(s?.height || 0); if (AD.h > 0) LS.set('adH', AD.h); adBar(); });   // adH: 다음에 미리 잡을 자리 높이
-    P.addListener('bannerAdLoaded', () => { AD.shown = true; AD.wait = null; if (!AD.h) AD.h = 50; adBar(); });
-    P.addListener('bannerAdFailedToLoad', () => { AD.shown = false; AD.wait = null; adBar(); });   // 광고가 없으면 빈 자리도 남기지 않아요
+    P.addListener('bannerAdLoaded', () => { AD.shown = true; AD.wait = null; AD.err = null; if (!AD.h) AD.h = 50; adBar(); });
+    P.addListener('bannerAdFailedToLoad', e => {   // 광고가 없으면 빈 자리도 남기지 않아요
+      AD.shown = false; AD.wait = null;
+      // 테스트 빌드만: 왜 못 받았는지 '광고' 줄에 남겨요(0 내부 오류·1 잘못된 요청·2 네트워크·3 보낼 광고 없음). 줄이 남아 있어야 '광고' 7번으로 테스트 모드도 켤 수 있어요
+      AD.err = AD_TMODE ? (e?.code ?? e?.errorCode ?? '?') + '' : null;
+      adBar();
+    });
   } catch(e){}
 }
 // 화면이 바뀔 때마다: 둘 자리가 바뀌었으면 배너를 다시 띄우거나 숨겨요
@@ -90,7 +98,7 @@ async function adSync(){
     else if (w === AD.hid && !AD.cur && k === AD.k){ try { await P.resumeBanner(); AD.cur = w; AD.shown = true; } catch(e){} AD.hid = null; }
     else if (w !== AD.cur || k !== AD.k){
       try { await P.removeBanner(); } catch(e){}
-      AD.cur = w; AD.k = k; AD.hid = null; AD.shown = false; AD.h = 0; AD.wait = w; adBar();
+      AD.cur = w; AD.k = k; AD.hid = null; AD.shown = false; AD.h = 0; AD.wait = w; AD.err = null; adBar();
       try { await P.showBanner({adId: adTest() ? AD_TESTID[adPlat()] : AD_REAL[adPlat()], adSize: 'ADAPTIVE_BANNER', position: w === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER', margin: adMargin(w), npa: true, isTesting: adTest()}); } catch(e){ AD.cur = null; AD.wait = null; }
     }
     adBar();

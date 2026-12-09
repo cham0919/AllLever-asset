@@ -25,6 +25,15 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(JSON.stringify(i) === JSON.stringify([['style', 'LIGHT']]), '아이폰: 글자색만(바 색 부르지 않음)', i);
   chk(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase()) === '#F1F1EE', '바 색이 앱 라이트 --bg와 같아요');
   chk(/mq\.addEventListener\?\.\('change'[^\n]*else nativeBars\(/.test(require('fs').readFileSync(__dirname + '/../../js/shell.js', 'utf8')), '휴대폰 테마가 바뀌면(앱 테마 고정이어도) 다시 맞춰요');
+  // 12/9: 낮은 화면(플립 바깥 화면)의 처음 화면 — 아래 버튼이 설명을 덮지 않고, 끝까지 밀면 버튼·'예시로 둘러보기'가 보여요
+  const q = await (await b.newContext({viewport: {width: 361, height: 399}, hasTouch: true, isMobile: true})).newPage();
+  await q.goto(URL); await q.waitForTimeout(1500);
+  const ob = await q.evaluate(() => { const L = document.querySelector('#obL'), f = L.querySelector('.foot'), it = [...L.querySelectorAll('.intro div')].at(-1);
+    const before = f.getBoundingClientRect().top >= it.getBoundingClientRect().bottom;   // 버튼이 마지막 설명 아래
+    L.scrollTop = 9999; const sk = L.querySelector('.skip').getBoundingClientRect();
+    return {pos: getComputedStyle(f).position, before, skipIn: sk.bottom <= innerHeight + 1}; });
+  chk(ob.pos === 'static' && ob.before && ob.skipIn, "낮은 화면 처음 화면: 버튼이 설명 뒤에 오고, 밀면 '예시로 둘러보기'까지 보여요", ob);
+  await q.close();
   chk(!errs.length, '페이지 오류 없음', errs);
   await b.close(); console.log(bad.length ? `\n✗ ${bad.length}건` : '\n✓ 모두 통과'); process.exit(bad.length ? 1 : 0);
 })();

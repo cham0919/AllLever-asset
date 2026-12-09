@@ -52,17 +52,24 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await ev(() => { window.__adFail = true; }); await tap7(); await w(300);
   chk(await ev(() => !!document.querySelector('#adBar.wait')), '실패할 광고도 받는 동안은 자리를 잡아요');
   await w(1500);
-  chk(await ev(() => !document.querySelector('#adBar') && !document.body.classList.contains('adb') && getComputedStyle(document.documentElement).getPropertyValue('--adsp').trim() === '0px'), '광고를 못 받으면 빈 자리를 치워요');
+  chk(await ev(() => { const e = document.querySelector('#adBar');
+    if (!AD_TMODE) return !e && !document.body.classList.contains('adb') && getComputedStyle(document.documentElement).getPropertyValue('--adsp').trim() === '0px';
+    return e && !e.classList.contains('wait') && /못 받음\(코드 3\)/.test(e.querySelector('.adrow span').textContent) && Math.round(e.getBoundingClientRect().height) === AD_ROW; }), '광고를 못 받으면 빈 상자를 치워요(테스트 빌드는 못 받은 이유만 한 줄로)');
   await ev(() => { window.__adFail = false; window.__adDelay = 0; LS.del('adTest'); AD.cur = null; adSync(); }); await w(400);
   // 화면 크기가 바뀌면(가로로 돌리기 등) 그 크기로 다시 받기
   const nR = await ev(() => window.__adLog.filter(x => x[0] === 'show').length);
-  await p.setViewportSize({width: 844, height: 390}); await w(900);
+  await p.setViewportSize({width: 1024, height: 700}); await w(900);
   const rs = await ev(() => window.__adLog.filter(x => x[0] === 'show'));
   const navTop2 = await ev(() => document.querySelector('nav.tabs').getBoundingClientRect().top);
-  chk(rs.length === nR + 1 && Math.abs(rs.at(-1)[1].margin - (390 - navTop2)) <= 1, '화면을 가로로 돌리면 새 폭·여백으로 배너를 다시 받아요', [rs.length - nR, rs.at(-1)?.[1].margin, navTop2]);
+  chk(rs.length === nR + 1 && Math.abs(rs.at(-1)[1].margin - (700 - navTop2)) <= 1, '화면을 가로로 돌리면 새 폭·여백으로 배너를 다시 받아요', [rs.length - nR, rs.at(-1)?.[1].margin, navTop2]);
   await p.setViewportSize({width: 390, height: 844}); await w(900);
   chk(await ev(() => window.__adLog.filter(x => x[0] === 'show').length) === nR + 2, '다시 세로로 돌려도 맞춰 받아요');
   await w(100); await ev(() => adSync()); await w(300);
+  // 낮은 화면(600 미만)은 광고 안 띄움
+  await p.setViewportSize({width: 361, height: 399}); await w(900);
+  chk(await ev(() => adWant() === null && !document.querySelector('#adBar') && !document.body.classList.contains('adb')), '화면 높이 600 미만(플립 바깥 화면 등): 광고 안 띄움');
+  await p.setViewportSize({width: 390, height: 844}); await w(900);
+  chk(await ev(() => adWant() === 'bottom' && !!document.querySelector('#adBar')), '다시 높아지면 광고 띄움');
   const nShow = await ev(() => window.__adLog.filter(x => x[0] === 'show').length);
   await ev(() => go('budget')); await w(500);
   const fab = await ev(() => { const f = document.querySelector('.fab').getBoundingClientRect(), a = document.querySelector('#adBar').getBoundingClientRect(); return [Math.round(f.bottom), Math.round(a.top)]; });

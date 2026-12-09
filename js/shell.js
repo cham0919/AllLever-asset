@@ -307,9 +307,19 @@ function applyTheme(){
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name=theme-color]').content = t==='dark' ? '#0E1013' : '#F1F1EE';
   document.documentElement.style.backgroundColor = t==='dark' ? '#15171B' : '#F9F9F6'; document.documentElement.style.colorScheme = t;
-  if (NATIVE) nativePlugin('SystemBars')?.setStyle({style: t==='dark' ? 'DARK' : 'LIGHT'}).catch(() => {});   // 앱: 상단 시계·배터리 글자색
+  nativeBars(t);
 }
-mq.addEventListener?.('change', () => { if (S.theme==='system'){ applyTheme(); render(); } });
+// 앱: 상단 시계·배터리 글자색 + (안드로이드) 바 뒤 바탕을 앱 테마색으로.
+// 12/9: 웹뷰가 바 뒤까지 못 그리는 갤럭시에서, 휴대폰은 다크 모드·앱은 라이트면 바 뒤가 검정으로 남아 검은 글자가 안 보였어요
+function nativeBars(t){
+  if (!NATIVE) return;
+  const st = nativePlugin('SystemBars')?.setStyle({style: t==='dark' ? 'DARK' : 'LIGHT'});
+  if (window.Capacitor?.getPlatform?.() !== 'android') return st?.catch(() => {});
+  const c = t==='dark' ? '#0E1013' : '#F1F1EE';   // --bg(머리·탭 메뉴 바탕과 같은 색)
+  Promise.resolve(st).catch(() => {}).then(() => nativePlugin('AppSettings')?.barColor({top: c, bottom: c})).catch(() => {});
+}
+// 휴대폰 다크 모드를 바꾸면 SystemBars가 바 바탕을 휴대폰 테마색으로 되돌려서, 앱 테마를 고정해 둔 경우에도 다시 맞춰요
+mq.addEventListener?.('change', () => { if (S.theme==='system'){ applyTheme(); render(); } else nativeBars(document.documentElement.dataset.theme); });
 
 /* ───────── 설정 시트 ───────── */
 function seg(id, val, cb){ const el = $(id); el.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v===val); b.onclick = () => cb(b.dataset.v); }); }

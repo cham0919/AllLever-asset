@@ -55,7 +55,7 @@ function adBar(){
     el.querySelector('.adx').onclick = adClose; el.querySelector('.adrow span').onclick = adTap; document.body.append(el);
   }
   el.querySelector('.adrow span').textContent = AD_TMODE && LS.get('adTest', false) ? '테스트 광고' : '광고';
-  el.classList.toggle('top', pos === 'top'); el.classList.toggle('wait', !AD.shown);
+  el.classList.toggle('attop', pos === 'top'); el.classList.toggle('wait', !AD.shown);   // 12/9: 'top'은 머리(header.top) 이름과 겹쳐 머리 여백(위 안전영역+16·아래 8·양옆 16)이 붙었어요 → attop
   if (pos === 'top'){ el.style.top = adHeadB() + 'px'; el.style.bottom = ''; }
   else { el.style.bottom = adNavH() + 'px'; el.style.top = ''; }
   el.style.height = (h + AD_ROW) + 'px';

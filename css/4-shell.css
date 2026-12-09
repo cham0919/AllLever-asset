@@ -69,7 +69,7 @@ html.kb body:has(main .fab) .toast{bottom:calc(84px + env(safe-area-inset-bottom
 .sunder .spage{display:block;animation:none}
 /* 12/8 광고 배너(js/ads.js): 탭 메뉴 위(adb) 또는 설정 머리 아래(adt). 배너 자리는 바탕색으로 가리고 '광고 · 닫기' 줄을 배너와 나눠 둬요 */
 #adBar{position:fixed;left:0;right:0;z-index:29;background:var(--bg);display:flex;flex-direction:column;border-top:1px solid var(--line);pointer-events:none}
-#adBar.top{flex-direction:column-reverse;border-top:0;border-bottom:1px solid var(--line)}
+#adBar.attop{flex-direction:column-reverse;border-top:0;border-bottom:1px solid var(--line)}
 #adBar .adrow{height:30px;flex:none;display:flex;justify-content:space-between;align-items:stretch;padding:0 14px;font-size:11px;line-height:1;color:var(--sub);pointer-events:auto}
 /* 12/9: 글자를 줄 높이 그대로 가운데로(아이폰에서 버튼 위아래 여백 탓에 글자가 위로 붙어 보였음) */
 #adBar .adrow>span, #adBar .adx{display:flex;align-items:center;height:30px}

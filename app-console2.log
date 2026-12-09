@@ -1,0 +1,31 @@
+2026-12-09 13:04:24.034 App[8839:31891] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/04487FFD-F77F-4376-ADA2-C8C444A909F0/data/Containers/Data/Application/74CDC4D3-89E2-4E33-A52A-18C2907D3005/Library/Cookies/com.alllever.asset.binarycookies
+2026-12-09 13:04:24.174 App[8839:31891] KeyboardPlugin: resize mode - native
+⚡️  Loading app at capacitor://localhost...
+⚡️  To Native ->  App addListener 2452260
+⚡️  To Native ->  App getLaunchUrl 2452261
+⚡️  TO JS undefined
+⚡️  To Native ->  App addListener 2452262
+⚡️  To Native ->  App getLaunchUrl 2452263
+⚡️  TO JS undefined
+⚡️  [log] - [alv] native plugins: CapacitorHttp,Console,WebView,CapacitorCookies,SystemBars,Keyboard,Share,Browser,Filesystem,LocalNotifications,AdMob,App,Haptics,WebAuth,Biometric,SecureStore,AppSettings,Widget
+⚡️  To Native ->  SystemBars setStyle 2452264
+⚡️  To Native ->  App addListener 2452265
+⚡️  TO JS undefined
+⚡️  To Native ->  Biometric check 2452266
+⚡️  To Native ->  Biometric setPrivacy 2452267
+⚡️  To Native ->  App addListener 2452268
+⚡️  To Native ->  App addListener 2452269
+⚡️  To Native ->  LocalNotifications addListener 2452270
+⚡️  To Native ->  Filesystem writeFile 2452271
+⚡️  WebView loaded
+⚡️  TO JS {"available":true,"biometrics":false,"type":"faceID"}
+⚡️  TO JS undefined
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/04487FFD-F77F-4376-ADA2-C8C444A909F0\/data\/Containers\/Data\/Application\/74CDC4D3-89E2-4E33-A52A-18C2907D3005\/Library\/moneymuscle-data.json"}
+⚡️  To Native ->  Widget set 2452272
+⚡️  TO JS undefined
+⚡️  To Native ->  LocalNotifications checkPermissions 2452273
+⚡️  TO JS {"display":"prompt"}
+⚡️  To Native ->  LocalNotifications getPending 2452274
+num of pending notifications 0
+[]
+⚡️  TO JS {"notifications":[]}

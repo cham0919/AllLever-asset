@@ -13,7 +13,7 @@ const AD_TESTID = {android: 'ca-app-pub-3940256099942544/9214589741', ios: 'ca-a
 /* ⚠ 출시 전에 AD_TMODE = false (12/9 대표님 결정: 테스트 빌드로 직접 확인한 뒤, 스토어 제출 빌드에서는 끔)
    광고 테스트 모드: '광고' 글자를 7번 누르면 이 기기만 구글 테스트 광고로(내 폰에서 실제 광고를 누르는 사고 막기). 다시 7번이면 끔
    숨은 기능이라 애플 가이드라인 2.3.1에 걸릴 수 있어서 스토어 출시 빌드에는 넣지 않아요 */
-const AD_TMODE = true;
+const AD_TMODE = false;   // 12/9 출시 빌드: 끔(테스트 빌드로 확인할 때만 true)
 const AD_MINH = 600;   // 화면 높이(CSS px)가 이보다 낮으면 광고 안 띄움
 const adTest = () => (AD_TMODE && !!LS.get('adTest', false)) || !AD_REAL[adPlat()];
 const AD_ROW = 30;   // '광고 · 닫기' 줄 높이

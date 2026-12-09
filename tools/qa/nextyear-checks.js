@@ -24,6 +24,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(600);
   await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   const setup = (email, joined) => p.evaluate(async ([email, joined, SRC]) => {
+    /* 12/9: 나온 알림을 모두 모아 봐요 — 자산 자동 입력 알림('12월 자산 N개를 채웠어요')이 다음 연도 알림을 덮을 수 있어서(오늘이 12월이면 끼어들어요) */ window.__toasts = []; new MutationObserver(() => { const t = document.querySelector('.toast')?.textContent; if (t && window.__toasts.at(-1) !== t) window.__toasts.push(t); }).observe(document.body, {subtree: true, childList: true, characterData: true});
     gToken = async () => 'tok'; sheetUp = sheetUpInPlace = async () => null; window.__fl = [];   /* 12/4: 모의 시트는 양식 바꾸기 대상에서 빼요(저장 대기가 비면 바꾸기를 시도해 '못 바꿨어요' 알림이 끼어들었어요) */ flushQueue = async () => { window.__fl.push(...S.queue.map(x => x.t + ':' + x.y)); S.queue.length = 0; }; S.guser = email; LS.set('guser', email);
     S.gfiles = [{id: SRC, name: '가계부_2026', mime: MIME_SHEET}]; gSave(); LS.set('sjoinedf', joined ? [SRC] : []); LS.del('nyTry'); LS.del('nyChk'); LS.del('nyInv');
     finishOb(); await syncGoogle(false); }, [email, joined, SRC]);
@@ -40,7 +41,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.waitForFunction(() => S.gfiles.some(f => f.year === 2027), null, {timeout: 15000}).catch(() => {});
   await p.waitForFunction(() => !nyBusy, null, {timeout: 70000}).catch(() => {});   // 12/4: 옮긴 내용을 시트에 다 쓰고 공유까지 끝난 뒤
   await p.waitForTimeout(800);
-  const o = await p.evaluate(() => ({files: S.gfiles.map(f => f.year), q: S.queue.map(x => x.t), fl: window.__fl, toast: document.querySelector('.toast')?.textContent || '',
+  const o = await p.evaluate(() => ({files: S.gfiles.map(f => f.year), q: S.queue.map(x => x.t), fl: window.__fl, toast: (window.__toasts || []).join(' | ') || document.querySelector('.toast')?.textContent || '',
     items26: S.years[2026].budget[12].map(i => i.name).join(','), items27: S.years[2027].budget[1].map(i => i.name).join(','),
     a26: S.years[2026].assets.map(a => a.small).join(','), a27: S.years[2027].assets.map(a => a.small).join(','),
     reps27: (S.years[2027].reps?.[3] || []).length, reps26: (S.years[2026].reps?.[12] || []).filter(r => r.amt != null).length, tag: MY_TAG}));
@@ -74,7 +75,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   if (!/참님이 2027년 가계부를 공유했어요/.test(c.card) || log.upload !== 1) P('카드 ' + JSON.stringify(c)); else OK('공유받은 사람 홈: "참님이 2027년 가계부를 공유했어요 [연결하기]" (자동으로 만들지 않음)');
   await p.evaluate(() => { sharePick = async ids => shareFinish(ids, jn.code); });
   await p.click('.nycard [data-act="nyJoin"]'); await p.waitForTimeout(2500);
-  const d = await p.evaluate(() => ({files: S.gfiles.map(f => f.year), card: !!document.querySelector('.nycard'), toast: document.querySelector('.toast')?.textContent || '', layer: !!document.querySelector('#jDone'), joined: LS.get('sjoinedf', [])}));
+  const d = await p.evaluate(() => ({files: S.gfiles.map(f => f.year), card: !!document.querySelector('.nycard'), toast: (window.__toasts || []).join(' | ') || document.querySelector('.toast')?.textContent || '', layer: !!document.querySelector('#jDone'), joined: LS.get('sjoinedf', [])}));
   if (!d.files.includes(2027) || d.card || d.layer || !d.toast.includes('2027년 가계부를 연결했어요') || props[SRC]['x.' + jt] || props[NEW]['i.' + code] || props[NEW]['j.' + jt] !== '1') P('연결 ' + JSON.stringify(d) + JSON.stringify(props));
   else OK('연결하기 → 2027년 시트 연결, 카드 사라짐, 일회용 코드·표시 지움, 알림만(완료 화면 없음)');
   // 남이 바꾼 이상한 값은 무시

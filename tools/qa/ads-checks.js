@@ -35,15 +35,22 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(b1 && b1.adb && b1.bottom === navTop && b1.bottom - b1.top === 80, "'광고 · 닫기' 줄 + 배너 자리(50)가 탭 메뉴 바로 위", b1);
   chk(await ev(() => /광고/.test(document.querySelector('#adBar .adrow').textContent) && !!document.querySelector('#adBar .adx')), "'광고' 표시와 '닫기' 버튼");
   // 광고 테스트 모드('광고' 글자 7번)
-  await ev(() => { for (let i = 0; i < 7; i++) document.querySelector('#adBar .adrow span').click(); }); await w(600);
-  const t1 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
-  chk(t1 && t1.isTesting === true && t1.adId === 'ca-app-pub-3940256099942544/9214589741' && await ev(() => !!LS.get('adTest', false) && /테스트 광고/.test(document.querySelector('#adBar .adrow span').textContent)), "'광고' 7번: 이 기기는 테스트 광고로 다시 받고 '테스트 광고' 표시", t1);
-  await ev(() => { for (let i = 0; i < 7; i++) document.querySelector('#adBar .adrow span').click(); }); await w(600);
-  const t2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
-  chk(t2 && t2.isTesting === false && t2.adId === 'ca-app-pub-6567188323613993/8872512956' && await ev(() => !LS.get('adTest', false) && document.querySelector('#adBar .adrow span').textContent === '광고'), "다시 7번: 실제 광고로 돌아와요", t2);
-  chk(await ev(() => { document.querySelector('#adBar .adrow span').click(); document.querySelector('#adBar .adrow span').click(); return !LS.get('adTest', false); }), '몇 번만 누르면 바뀌지 않아요');
+  const TM = await ev(() => AD_TMODE);
+  if (!TM){   // 출시 빌드: 테스트 모드 없음(애플 2.3.1 숨은 기능)
+    const n7 = await ev(() => window.__adLog.filter(x => x[0] === 'show').length);
+    await ev(() => { for (let i = 0; i < 7; i++) document.querySelector('#adBar .adrow span').click(); }); await w(600);
+    chk(await ev(() => window.__adLog.filter(x => x[0] === 'show').length) === n7 && await ev(() => !LS.get('adTest', false) && document.querySelector('#adBar .adrow span').textContent === '광고'), "출시 빌드: '광고' 7번을 눌러도 아무 일 없음(숨은 테스트 모드 꺼짐)");
+  } else {
+    await ev(() => { for (let i = 0; i < 7; i++) document.querySelector('#adBar .adrow span').click(); }); await w(600);
+    const t1 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
+    chk(t1 && t1.isTesting === true && t1.adId === 'ca-app-pub-3940256099942544/9214589741' && await ev(() => !!LS.get('adTest', false) && /테스트 광고/.test(document.querySelector('#adBar .adrow span').textContent)), "'광고' 7번: 이 기기는 테스트 광고로 다시 받고 '테스트 광고' 표시", t1);
+    await ev(() => { for (let i = 0; i < 7; i++) document.querySelector('#adBar .adrow span').click(); }); await w(600);
+    const t2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]);
+    chk(t2 && t2.isTesting === false && t2.adId === 'ca-app-pub-6567188323613993/8872512956' && await ev(() => !LS.get('adTest', false) && document.querySelector('#adBar .adrow span').textContent === '광고'), "다시 7번: 실제 광고로 돌아와요", t2);
+    chk(await ev(() => { document.querySelector('#adBar .adrow span').click(); document.querySelector('#adBar .adrow span').click(); return !LS.get('adTest', false); }), '몇 번만 누르면 바뀌지 않아요');
+  }
   // 광고가 오기 전 미리 자리 잡기(빈 상자)
-  const tap7 = async () => { await w(1600); await ev(() => { const t = document.querySelector('#adBar .adrow span'); for (let i = 0; i < 7; i++) t.click(); }); };
+  const tap7 = async () => { await w(300); await ev(() => { AD.cur = null; adSync(); }); };   // 배너 다시 받기
   await ev(() => { window.__adDelay = 1500; }); await tap7(); await w(300);
   const pw = await ev(() => { const e = document.querySelector('#adBar'); return e && {wait: e.classList.contains('wait'), h: Math.round(e.getBoundingClientRect().height), ph: !!e.querySelector('.adph'), adb: document.body.classList.contains('adb'), bg: getComputedStyle(e.querySelector('.adph')).backgroundColor}; });
   chk(pw && pw.wait && pw.ph && pw.adb && pw.h === 80, '광고를 받는 동안: 빈 상자로 자리(지난번 높이 50 + 광고 줄)를 먼저 잡아요', pw);

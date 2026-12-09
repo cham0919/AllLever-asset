@@ -54,6 +54,15 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await w(1500);
   chk(await ev(() => !document.querySelector('#adBar') && !document.body.classList.contains('adb') && getComputedStyle(document.documentElement).getPropertyValue('--adsp').trim() === '0px'), '광고를 못 받으면 빈 자리를 치워요');
   await ev(() => { window.__adFail = false; window.__adDelay = 0; LS.del('adTest'); AD.cur = null; adSync(); }); await w(400);
+  // 화면 크기가 바뀌면(가로로 돌리기 등) 그 크기로 다시 받기
+  const nR = await ev(() => window.__adLog.filter(x => x[0] === 'show').length);
+  await p.setViewportSize({width: 844, height: 390}); await w(900);
+  const rs = await ev(() => window.__adLog.filter(x => x[0] === 'show'));
+  const navTop2 = await ev(() => document.querySelector('nav.tabs').getBoundingClientRect().top);
+  chk(rs.length === nR + 1 && Math.abs(rs.at(-1)[1].margin - (390 - navTop2)) <= 1, '화면을 가로로 돌리면 새 폭·여백으로 배너를 다시 받아요', [rs.length - nR, rs.at(-1)?.[1].margin, navTop2]);
+  await p.setViewportSize({width: 390, height: 844}); await w(900);
+  chk(await ev(() => window.__adLog.filter(x => x[0] === 'show').length) === nR + 2, '다시 세로로 돌려도 맞춰 받아요');
+  await w(100); await ev(() => adSync()); await w(300);
   const nShow = await ev(() => window.__adLog.filter(x => x[0] === 'show').length);
   await ev(() => go('budget')); await w(500);
   const fab = await ev(() => { const f = document.querySelector('.fab').getBoundingClientRect(), a = document.querySelector('#adBar').getBoundingClientRect(); return [Math.round(f.bottom), Math.round(a.top)]; });
@@ -72,6 +81,7 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await ev(() => go('settings')); await w(700);
   const s2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]), hb = await ev(() => Math.round(document.querySelector('header.top').getBoundingClientRect().bottom));
   chk(s2 && s2.position === 'TOP_CENTER' && Math.abs(s2.margin - hb) <= 1, '설정 첫 화면: 머리 아래 위 배너', [s2, hb]);
+  chk(await ev(() => { const r = document.querySelector('#adBar .adrow').getBoundingClientRect(); return [...document.querySelectorAll('#adBar .adrow>span, #adBar .adx')].every(e => { const b = e.getBoundingClientRect(); return Math.abs(b.top - r.top) < 1 && Math.abs(b.bottom - r.bottom) < 1 && getComputedStyle(e).alignItems === 'center'; }); }), "설정: '광고'·'닫기' 글자가 줄 높이 안에서 세로 가운데");
   chk(await ev(() => { adSafe(); return getComputedStyle(document.querySelector('#adSafe')).boxSizing === 'content-box'; }), '안전 영역 재는 칸은 content-box(아래 안전 영역이 0으로 재지지 않게)');
   const im = await ev(() => { window.__adPlat = 'ios'; const r = [adMargin('top'), adMargin('bottom')]; delete window.__adPlat; return r; });
   chk(Math.abs(im[0] + hb) <= 1 && im[1] > 0, '아이폰: 위 배너 여백은 음수(플러그인이 반대 방향으로 붙임), 아래는 양수', im);

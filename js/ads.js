@@ -84,11 +84,13 @@ async function adSync(){
     if (want && !AD.init){ AD.init = adStart(); AD.wait = want; adBar(); }   // 처음 준비하는 동안에도 자리부터
     if (AD.init) await AD.init;
     const w = adWant();   // 동의 창을 기다리는 사이 화면이 바뀌었을 수 있어요
+    // 12/9: 화면 폭·여백이 바뀌면(가로로 돌리기 등) 배너를 그 크기로 다시 받아요. 적응형 배너는 받을 때의 폭으로 크기가 정해져서
+    const k = w ? w + ':' + Math.round(innerWidth) + ':' + adMargin(w) : '';
     if (!w){ AD.wait = null; if (AD.cur){ try { await P.hideBanner(); } catch(e){} AD.hid = AD.cur; AD.cur = null; AD.shown = false; } }
-    else if (w === AD.hid && !AD.cur){ try { await P.resumeBanner(); AD.cur = w; AD.shown = true; } catch(e){} AD.hid = null; }
-    else if (w !== AD.cur){
+    else if (w === AD.hid && !AD.cur && k === AD.k){ try { await P.resumeBanner(); AD.cur = w; AD.shown = true; } catch(e){} AD.hid = null; }
+    else if (w !== AD.cur || k !== AD.k){
       try { await P.removeBanner(); } catch(e){}
-      AD.cur = w; AD.hid = null; AD.shown = false; AD.h = 0; AD.wait = w; adBar();
+      AD.cur = w; AD.k = k; AD.hid = null; AD.shown = false; AD.h = 0; AD.wait = w; adBar();
       try { await P.showBanner({adId: adTest() ? AD_TESTID[adPlat()] : AD_REAL[adPlat()], adSize: 'ADAPTIVE_BANNER', position: w === 'top' ? 'TOP_CENTER' : 'BOTTOM_CENTER', margin: adMargin(w), npa: true, isTesting: adTest()}); } catch(e){ AD.cur = null; AD.wait = null; }
     }
     adBar();

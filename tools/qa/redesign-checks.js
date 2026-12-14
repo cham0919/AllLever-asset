@@ -94,7 +94,7 @@ const { chromium } = require('playwright');
   const fill = await ev(() => { S.month.asset = 4; loadPrevAsset(4); const st = editAssetMonth.state; return [...st.val.keys()].map(a => a.small); });
   if (fill.includes('포인트')) P('전월 불러오기가 숨긴 항목을 채움'); else OK('전월 불러오기는 숨긴 항목을 건너뜀');
   await clean(); await ev(() => { editAssetMonth.state = null; editAssetMonth(3, '유동자산'); }); await wait(300);
-  await p.click('#adA'); await wait(250); await ev(() => document.querySelector('.dlg-bg #niMid [data-v="저축"]').click()); await p.fill('#niName', '포인트'); await ev(() => document.querySelector('.dlg-bg .dlg-o').click()); await wait(400);
+  await ev(() => document.querySelector('#ed .fadd[data-mid="저축"]').click()); await wait(250); await p.fill('#niName', '포인트');   /* 12/14: 중분류 아래 '+ 저축 항목 추가' */ await ev(() => document.querySelector('.dlg-bg .dlg-o').click()); await wait(400);
   const t3 = await ev(() => ({hid: isHidA(2026, S.years[2026].assets.find(a => a.small === '포인트')), n: S.years[2026].assets.filter(a => a.small === '포인트').length}));
   if (t3.hid || t3.n !== 1) P('자산 되살리기 ' + JSON.stringify(t3)); else OK('숨긴 자산 항목을 같은 이름으로 추가하면 되살아남 (줄이 늘지 않음)');
   await clean(); await wait(200);

@@ -115,6 +115,8 @@
 .fr .an{display:block;text-align:left;font-weight:600;font-size:15px;color:var(--ink);padding:0}.fr .an i{font-style:normal;color:var(--faint)}
 button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;font:inherit;font-size:13.5px;color:var(--ink);font-weight:700}
 .fgrp small{color:var(--faint);font-weight:600;font-size:12.5px}.fgrp i{font-style:normal;color:var(--faint)}.fgrp em{font-style:normal;color:var(--sub)}
+.frm .fadd{min-height:46px;color:var(--accent);font-weight:650;font-size:14px;border-top:1px solid var(--line)}   /* 12/14 자산 잔액 입력: 중분류마다 그 자리에서 '+ 항목 추가' */
+.frm .fprin + .fadd{border-top:0}   /* 원금 줄 아래는 원금 줄의 선만(두 줄로 겹치지 않게) */
 .adds{display:flex;gap:22px;padding:2px 6px 10px}.adds button{color:var(--accent);font-weight:650;font-size:15px;padding:8px 0}
 /* 항목 상세·중분류 상세 */
 .sbar2{margin-top:12px}.sbar2 div{display:grid;grid-template-columns:72px 1fr 64px;gap:10px;align-items:center;padding:5px 0;font-size:14px}

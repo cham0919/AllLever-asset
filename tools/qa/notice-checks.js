@@ -8,9 +8,10 @@ const { chromium } = require('playwright'); const fs = require('fs');
   const errs = [], PR = [], OKS = [], P = m => PR.push(m), OK = m => OKS.push(m); p.on('pageerror', e => errs.push(e.message));
   const file = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null, SH = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
   const shot = n => SH && p.screenshot({path: `${SH}/${n}.png`});
-  const real = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {items: [{id: 'r1', date: '2026-11-30', title: '1.0.60 업데이트 안내', body: '• 첫 줄\n• 둘째 줄'}]};
-  const fake = {items: [...real.items, {id: 'qa-x', date: '2026-11-29', title: '<img src=x onerror=alert(1)>제목', body: '줄1\n<b>줄2</b>', link: 'https://evil.example.com/'},
-    {id: 'qa-y', date: '2026-11-28', title: '세 번째 글', body: '셋\n넷\n다섯', imgs: [{src: 'ok-1.png', line: 1, alt: '<b>설명</b>'}, {src: 'missing.png', line: 0}, {src: 'https://evil.example.com/t.png'}, {src: '../x.png'}, {src: 'a.svg'}, {src: 'Up.PNG'}, {src: 'end.webp'}]}, {id: 'qa-z', date: '2026-11-27', title: '네 번째 글', body: '넷'}, {id: 'qa-old', date: '2020-01-01', title: '오래된 글', body: '옛날'}]};
+  const dAgo = n => new Date(Date.now() - n * 864e5 + 9 * 36e5).toISOString().slice(0, 10);   // 12/14: 오늘 기준 날짜(고정 날짜는 2주 뒤 '오래된 글'이 돼서 실패했어요)
+  const real = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {items: [{id: 'r1', date: dAgo(1), title: '1.0.60 업데이트 안내', body: '• 첫 줄\n• 둘째 줄'}]};
+  const fake = {items: [...real.items, {id: 'qa-x', date: dAgo(2), title: '<img src=x onerror=alert(1)>제목', body: '줄1\n<b>줄2</b>', link: 'https://evil.example.com/'},
+    {id: 'qa-y', date: dAgo(3), title: '세 번째 글', body: '셋\n넷\n다섯', imgs: [{src: 'ok-1.png', line: 1, alt: '<b>설명</b>'}, {src: 'missing.png', line: 0}, {src: 'https://evil.example.com/t.png'}, {src: '../x.png'}, {src: 'a.svg'}, {src: 'Up.PNG'}, {src: 'end.webp'}]}, {id: 'qa-z', date: dAgo(4), title: '네 번째 글', body: '넷'}, {id: 'qa-old', date: '2020-01-01', title: '오래된 글', body: '옛날'}]};
   let hits = 0;
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), imgReq = [];
   await p.route(u => /\.(png|webp|jpe?g)$/.test(u.pathname) && u.host !== 'localhost:8811', r => { imgReq.push(r.request().url()); return /missing/.test(r.request().url()) ? r.fulfill({status: 404}) : r.fulfill({status: 200, contentType: 'image/png', body: PNG}); });

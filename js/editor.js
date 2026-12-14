@@ -164,7 +164,7 @@ function editBudgetMonth(m){
     ${KINDS.map(k => { const its = items.filter(i => i.kind === k);
       return `<div class="ecard"><div class="etitle">${k}</div>${its.map(it => rowH(it, items.indexOf(it))).join('') || '<p class="note" style="margin:0">항목이 없어요</p>'}
         <button class="eadd" data-kind="${k}">+ ${k} 항목 추가</button></div>`; }).join('')}
-    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">시트에 저장</button></div>`, {tall: true});
+    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true});
   const rows = [...$('#ed').querySelectorAll('.frow')];
   const sumUp = () => {
     let changed = 0, inc = 0, exp = 0, sav = 0;
@@ -262,9 +262,9 @@ function editAssetMonth(m, bigSel){
       ${canFill ? `<button type="button" class="qf" id="aFill">${pv.m}월 잔액으로 채우기</button>` : ''}
       ${!prinOk && its.some(isInv) ? `<p class="pnote">이 시트는 이전 양식이라 원금을 입력할 수 없어요.</p>` : ''}</section>
     ${mids.map(md => `<button type="button" class="fgrp mtag" data-mid="${esc(md)}"><span>${esc(md)}${big !== '부채' ? ` <small>· ${esc(homeTag(big, md))}</small>` : ''} <i>›</i></span><em class="num" data-sum="${esc(md)}"></em></button>
-      <div class="frm">${its.filter(a => a.mid === md).map(rowH).join('')}</div>`).join('') || '<div class="frm"><div class="fr"><span class="fl">항목이 없어요</span></div></div>'}
-    <div class="adds"><button type="button" id="adA">+ 항목</button><button type="button" id="adM">+ 중분류</button></div>
-    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">${S.isGoogle ? '시트에 저장' : '저장'}</button></div>`, {tall: true, dirty: Object.assign(() => changed() > 0, {discard: () => { editAssetMonth.state = null; }})});
+      <div class="frm">${its.filter(a => a.mid === md).map(rowH).join('')}<button type="button" class="fr fadd" data-mid="${esc(md)}">+ ${esc(md)} 항목 추가</button></div>`).join('') || '<div class="frm"><div class="fr"><span class="fl">항목이 없어요</span></div></div>'}
+    <div class="adds">${mids.length ? '' : '<button type="button" id="adA">+ 항목</button>'}<button type="button" id="adM">+ 중분류</button></div>
+    <div class="ebar"><div class="t" id="fSum"></div><button class="btn" id="edSave">저장</button></div>`, {tall: true, dirty: Object.assign(() => changed() > 0, {discard: () => { editAssetMonth.state = null; }})});
   const upd = () => { const n = net(), d = pv.has ? n - pv.net : null;
     $('#ed').querySelectorAll('[data-sum]').forEach(e => { const s = its.filter(a => a.mid === e.dataset.sum).reduce((t, a) => t + (V.get(a) || 0), 0); e.textContent = s ? money(s) : ''; });
     $('#aNet').textContent = money(n); fitLine($('#aNet')); if ($('#aDiff')) $('#aDiff').innerHTML = d == null ? '-' : `<span class="${dir(d)}">${signed(d)}</span>`;
@@ -287,7 +287,8 @@ function editAssetMonth(m, bigSel){
   $('#aBig').querySelectorAll('button').forEach(b => b.onclick = () => editAssetMonth(m, b.dataset.b));
   if (auto) toast(`${pv.m}월 잔액 ${auto}개를 불러왔어요. 확인하고 저장해 주세요`);
   if ($('#aFill')) $('#aFill').onclick = () => { let n = 0; for (const a of list) if (!isHidA(y, a) && V.get(a) == null && pv.val(a) != null){ V.set(a, pv.val(a) + (dl.get(a) || 0)); n++; } editAssetMonth(m, big); toast(n ? `${pv.m}월 잔액 ${n}개를 채웠어요` : '채울 빈 칸이 없어요'); };
-  $('#adA').onclick = () => addAssetItem(m, big);
+  if ($('#adA')) $('#adA').onclick = () => addAssetItem(m, big);
+  $('#ed').querySelectorAll('.fadd').forEach(b => b.onclick = () => addAssetItem(m, big, b.dataset.mid));   // 12/14: 중분류마다 그 자리에서 추가
   $('#adM').onclick = () => addAssetMid(m, big);
   $('#ed').querySelectorAll('.mtag').forEach(b => b.onclick = () => midMenu(m, big, b.dataset.mid));
   $('#edX').onclick = () => { editAssetMonth.state = null; closeEd(); };
@@ -298,6 +299,17 @@ function editAssetMonth(m, bigSel){
     editAssetMonth.state = null; closeEd(); commit(ops); if (!ops.length) toast('바뀐 값이 없어요');
   };
   upd();
+  // 12/14: 항목을 추가한 뒤 새 항목 잔액 칸으로 (화면이 맨 위로 돌아가거나 새 화면처럼 넘어가지 않게)
+  const fc = st.focus; st.focus = null;
+  if (fc){ const a = findAsset(S.years[y], fc.big, fc.mid, fc.small), r = a && $('#ed').querySelector(`.fr[data-k="${list.indexOf(a)}"]`);
+    if (r){ r.scrollIntoView({block: 'center'}); r.querySelector('input')?.focus({preventScroll: true}); } }
+}
+// 12/14: 같은 잔액 입력 화면을 다시 그릴 때(항목·중분류 추가·고치기) — 새 화면처럼 밀려 들어오지 않고, 보던 스크롤 위치 그대로
+function aRedraw(m, big, focus){
+  const el = $('#ed'), top = el.scrollTop;
+  if (focus && editAssetMonth.state) editAssetMonth.state.focus = focus;
+  edQuiet = true; try { editAssetMonth(m, big); } finally { edQuiet = false; }
+  if (!focus) el.scrollTop = top;
 }
 const assetMids = (y, big) => [...new Set([...(big === '부채' ? ['대출'] : big === '유동자산' ? ['저축', '투자', '코인'] : ['부동산', '퇴직금', '청약']),
   ...S.years[y].assets.filter(a => a.big === big).map(a => a.mid)])];
@@ -331,16 +343,17 @@ function assetDrop(y, m, list){
 }
 const assetEmpty = (a, m) => { const st = editAssetMonth.state, v = st && st.val.has(a) ? st.val.get(a) : a.v[m - 1]; return !v && a.v.slice(m).every(x => !x); };
 // 새 항목 (가운데 팝업): 위치 = 그 대분류의 중분류
-async function addAssetItem(m, big){
+async function addAssetItem(m, big, mid0){
   const y = S.year, mids = [...new Set(S.years[y].assets.filter(a => a.big === big).map(a => a.mid))];
   if (!mids.length) return addAssetMid(m, big);
-  const r = await popForm({title: '새 항목', ok: '추가', body: pfLab('위치') + (mids.length === 1 ? fixBox(mids[0]) : segH('niMid', mids.map(x => [x, x]), mids[0])) + pSegH(y) + pfLab('항목명') + pfName('niName', '', '예: 토스증권, ISA'),
-    onOk: el => { const small = pName(aClean(el.querySelector('#niName').value), pSide(el, y)), mid = mids.length === 1 ? mids[0] : segVal(el, 'niMid'); if (!pOff(small)) return toast('항목명을 넣어 주세요');
+  const fix = mid0 && mids.includes(mid0) ? mid0 : mids.length === 1 ? mids[0] : null;   // 12/14: 중분류 아래 '+ 항목 추가'로 열면 그 중분류로 정해져요
+  const r = await popForm({title: '새 항목', ok: '추가', body: pfLab('위치') + (fix ? fixBox(fix) : segH('niMid', mids.map(x => [x, x]), mids[0])) + pSegH(y) + pfLab('항목명') + pfName('niName', '', '예: 토스증권, ISA'),
+    onOk: el => { const small = pName(aClean(el.querySelector('#niName').value), pSide(el, y)), mid = fix || segVal(el, 'niMid'); if (!pOff(small)) return toast('항목명을 넣어 주세요');
       const ex = findAsset(S.years[y], big, mid, small); if (ex && !isHidA(y, ex)) return toast('같은 항목이 이미 있어요'); return {mid, small, ex}; }});
   if (!r) return;
-  if (r.ex){ hideA(y, r.ex, false); return editAssetMonth(m, big); }   // 숨겼던 항목이면 다시 보여요
+  if (r.ex){ hideA(y, r.ex, false); return aRedraw(m, big, {big, mid: r.mid, small: r.small}); }   // 숨겼던 항목이면 다시 보여요
   commit([{t: 'addA', y, big, mid: r.mid, small: r.small}]);
-  editAssetMonth(m, big);   // 입력 중이던 잔액은 그대로 둬요
+  aRedraw(m, big, {big, mid: r.mid, small: r.small});   // 입력 중이던 잔액은 그대로 두고 새 항목 칸으로
 }
 // 새 중분류: 분류명 + 홈 분류 + 첫 항목 이름(비우면 분류명과 같게)
 async function addAssetMid(m, big){
@@ -353,7 +366,7 @@ async function addAssetMid(m, big){
   if (big !== '부채') setHome(big, r.mid, r.g);
   const ex = findAsset(S.years[y], big, r.mid, r.small);
   if (ex) hideA(y, ex, false); else commit([{t: 'addA', y, big, mid: r.mid, small: r.small}]);
-  editAssetMonth(m, big);
+  aRedraw(m, big, {big, mid: r.mid, small: r.small});
 }
 // 중분류: 이름 바꾸기(속한 항목 모두), 홈 분류, 삭제(잔액이 0원일 때만 · 목록에서 숨기고 지난 잔액은 그대로)
 async function midMenu(m, big, mid){

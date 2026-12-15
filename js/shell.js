@@ -539,7 +539,14 @@ function updateStatus(){
   if (S.model && S.isDemo){ const back = LS.get('demoBak', null)?.src === 'google' && S.gfiles.length; $('#status').innerHTML = `<button class="slink" data-act="obRestart">${back ? '내 시트로 돌아가기' : '내 데이터로 시작'}</button>`; return; }   // 버튼 이름 = 확인 창 질문 (12/3 QA)
   $('#status').textContent = !S.model ? '' : S.isGoogle ? `업데이트 ${fmtTime(S.meta.syncedAt)}` : S.isLocal ? '이 기기에 저장' : `기기 파일 · ${fmtTime(S.meta.syncedAt)}`;
 }
-let toastT; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }
+let toastT; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.remove('act'); t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }
+// 12/15: 버튼이 있는 알림 띠 (예: '거래를 삭제했어요 · 되돌리기'). ms 동안만 보여요. 다른 알림이 뜨면 버튼은 사라져요
+function toastAct(msg, label, fn, ms = 5000){
+  const t = $('#toast'); t.textContent = ''; const s = document.createElement('span'); s.textContent = msg;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = label;
+  b.onclick = e => { e.stopPropagation(); clearTimeout(toastT); t.classList.remove('on', 'act'); fn(); };
+  t.append(s, b); t.classList.add('on', 'act'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on', 'act'), ms);
+}
 
 // 12/1: 화면을 내렸을 때만 위 머리 아래 사라지는 띠를 보여요 (css 8-parts .top::after)
 window.addEventListener('scroll', () => document.documentElement.classList.toggle('scrolled', window.scrollY > 4), {passive: true});

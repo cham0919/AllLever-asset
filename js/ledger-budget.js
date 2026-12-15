@@ -110,7 +110,7 @@ async function fixCheck(y, m, it, row){
     const chk = mine.filter(t => t.memo === CHECK_MEMO);
     if (!chk.length) return openItemTx(m, (S.years[y].budget[m] || []).indexOf(it));
     if (!(await askDel(`체크할 때 넣은 ${it.name} 거래 ${chk.length}건을 삭제할까요?`))) return;
-    haptic('light'); return commit(chk.map(t => ({t: 'tx', y: t._y, m: t._m, act: 'del', tx: {id: t.id}})));
+    haptic('light'); return delTxUndo(chk.map(t => ({t: 'tx', y: t._y, m: t._m, act: 'del', tx: {id: t.id}})), `${pClean(it.name)} 거래 ${chk.length}건을 삭제했어요`);
   }
   const later = mine.filter(t => t._dt > at).sort((a, z) => a._dt - z._dt);
   haptic('success');

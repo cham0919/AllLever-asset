@@ -26,6 +26,8 @@ nav.tabs button.on{color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:60;background:#191F28;color:#fff;
   padding:11px 16px;border-radius:14px;font-size:14px;opacity:0;transition:.25s;width:max-content;max-width:88vw;box-sizing:border-box;text-align:center;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.act{display:flex;align-items:center;gap:18px;white-space:nowrap;text-align:left}.toast.act.on{pointer-events:auto}
+.toast .tact{background:none;border:0;padding:4px 0;margin:-4px 0;color:#9DB0FF;font:inherit;font-weight:700;cursor:pointer}
 /* 키보드가 올라와 있는 동안 탭 바·+ 버튼 숨김 (입력칸을 가리지 않게) */
 html.kb nav.tabs, html.kb .fab{display:none}
 /* + 버튼이 있는 화면은 맨 아래까지 올렸을 때 마지막 내용(분류 관리 버튼·마지막 거래 금액)이 + 버튼 위로 올라오게 아래 여백을 더 둬요 */

@@ -79,14 +79,14 @@ function applyOp(years, op){
 function reapplyQueue(years){ for (const op of S.queue) applyOp(years, markOp(op)); }   // 개인 시트 작업은 표시를 다시 붙여 반영
 
 // 화면에 바로 반영하고 대기열에 넣은 뒤 저장 시도
-function commit(ops, quiet){
+function commit(ops, quiet, opt){   // opt.hold(ms): 거래 삭제를 그 시간 동안 시트에 보내지 않아요(되돌리기, 12/15)
   if (!ops.length || (typeof TOUR !== 'undefined' && TOUR.on)) return;   // 12/15: 앱 둘러보기 동안(예시 데이터)은 저장 안 함
   if (typeof aaOnCommit === 'function') setTimeout(() => aaOnCommit(ops), 0);   // 12/7: 자산 자동 입력 다시 맞추기 (asset-auto.js)
   if (typeof nyMirrorOps === 'function') ops = nyMirrorOps(ops);   // 다음 해 시트가 이미 있으면 바꾼 구성을 다음 해에도 맞춰요
   const snap = budgetSnap(ops);
   // 기록 알림은 '그날 돈 쓴 기록을 남겼는지'만 봐요: 거래 입력(반복 거래 자동 입력·삭제 제외)이나 월 합계 금액 입력일 때만
   const recorded = ops.some(o => (o.t === 'tx' && o.act !== 'del' && !String(o.tx?.id || '').startsWith('R')) || (o.t === 'b' && o.f !== 'memo' && o.v != null));
-  setTimeout(() => { budgetCross(snap, budgetSnap(ops)); haptic(); if (recorded){ LS.set('lastInput', ymdKey(new Date())); notiSoon(); } }, 0);
+  setTimeout(() => { budgetCross(snap, budgetSnap(ops)); haptic(); if (recorded){ LS.set('lastInput', ymdKey(new Date())); notiSoon(); if (typeof reviewSoon === 'function') reviewSoon(); } }, 0);
   if (S.isLocal){   // 이 기기에만 저장
     for (const op of ops) applyOp(S.yAll, op);
     saveYears(); scopeRefresh(); S.meta.savedAt = Date.now(); LS.set('meta', S.meta); render(); if (!quiet) toast(withNote('저장했어요')); return;
@@ -97,6 +97,7 @@ function commit(ops, quiet){
     // 개인 시트 쪽 작업은 표시를 뗀 값으로 대기열에 넣고 개인 시트로만 보내요 (personal.js)
     const src = opSrc(op), q = src === 'p' ? {...stripOp(op), src: 'p'} : op;
     q.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); q.bt = bt; q.fileId = gfileOf(op.y, src)?.id;
+    if (opt?.hold && q.t === 'tx' && q.act === 'del') q.hold = Date.now() + opt.hold;
     if (q.t === 'renA' || q.t === 'delA'){   // 아직 저장 안 된 같은 항목의 잔액 입력: 이름을 따라가거나(바꾸기) 버려요(삭제)
       const same = o => (o.t === 'a' || o.t === 'p') && o.fileId === q.fileId && o.y === q.y && o.big === q.big && o.mid === q.mid && o.small === q.small && (o.idx || 0) === (q.idx || 0);
       if (q.t === 'renA') S.queue.filter(same).forEach(o => { o.mid = q.to.mid; o.small = q.to.small; });
@@ -105,6 +106,7 @@ function commit(ops, quiet){
     applyOp(S.yAll, op); S.queue.push(q); }
   saveQueue(); saveYears(); scopeRefresh(); render();
   flushQueue(!quiet);
+  if (opt?.hold) setTimeout(() => flushQueue(false), opt.hold + 150);   // 되돌리기 시간이 지나면 보내요
 }
 
 
@@ -143,7 +145,7 @@ async function flushQueue(interactive){
       newerNotice();
     }
     // 옮기기(personal.js): 들어갈 시트 쪽 작업(mv)이 모두 저장되기 전에는 원래 시트 쪽 지우기(after)를 하지 않아요
-    const held = o => o.after && S.queue.some(q => q.mv === o.after);
+    const held = o => (o.hold && o.hold > Date.now()) || (o.after && S.queue.some(q => q.mv === o.after));   // 12/15 hold: 되돌리기를 기다리는 거래 삭제
     // 1) 새 항목 행부터 (행이 밀리니 하나씩)
     for (const op of S.queue.filter(o => !o.err && !held(o) && ['addB', 'addA', 'renB', 'delB', 'renA', 'delA', 'homeA'].includes(o.t))){ curFile = op.fileId; curOps = [op];
       try {

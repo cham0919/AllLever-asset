@@ -4,6 +4,7 @@ import AuthenticationServices
 import LocalAuthentication
 import Security
 import WidgetKit
+import StoreKit
 
 // 앱 첫 화면: Capacitor 기본 화면에 우리 플러그인(WebAuth)을 등록해요. (Main.storyboard가 이 클래스를 써요)
 class MainViewController: CAPBridgeViewController {
@@ -104,8 +105,28 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppSettingsPlugin"
     public let jsName = "AppSettings"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "review", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "store", returnType: CAPPluginReturnPromise)
     ]
+
+    // 12/15: 애플 공식 별점 창. 실제로 뜰지·언제 뜰지는 애플이 정해요(1년에 몇 번 제한). 결과는 알 수 없어요
+    @objc func review(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+                if #available(iOS 16.0, *) { AppStore.requestReview(in: scene) } else { SKStoreReviewController.requestReview(in: scene) }
+            }
+            call.resolve()
+        }
+    }
+
+    // 12/15: 설정 › 앱 평가하기 — App Store 앱의 리뷰 쓰기 화면으로 (주소는 고정, 바깥에서 받지 않아요)
+    @objc func store(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: "https://apps.apple.com/app/id6829369619?action=write-review") else { call.reject("열 수 없어요"); return }
+            UIApplication.shared.open(url) { ok in ok ? call.resolve() : call.reject("열 수 없어요") }
+        }
+    }
 
     @objc func open(_ call: CAPPluginCall) {
         DispatchQueue.main.async {

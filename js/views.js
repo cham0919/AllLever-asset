@@ -43,6 +43,28 @@ function homeLedger(){
     ${three}
   </section>`;
 }
+/* 12/15: 지난달 돌아보기 — 이번 달(한 달 기준을 쓰면 이번 기간) 처음 7일 동안 홈 맨 위에 지난달 요약.
+   × 를 누르면 그달은 다시 안 보여요(LS 'lookHide'). 지난달 거래가 5건 안 되거나 기록이 없으면 안 보여요. 누르면 그달 레포트로 */
+function homeLook(P){
+  if (!P?.cur || S.isDemo) return '';
+  const R = perRange(P.y, P.m), day = Math.round((today0() - R.s) / 864e5); if (day < 0 || day >= 7) return '';
+  const [m, y] = wrapYM(P.m - 1, P.y), Y = S.years?.[y]; if (!Y) return '';
+  const k = `${y}-${m}`; if (LS.get('lookHide', '') === k) return '';
+  const b = pMonth(m, y); if (!b.has) return '';
+  if (Y.txMode && perTx(y, m).length < 5) return '';
+  const ex = new Map(); for (const i of b.items || []) if (EXP_KINDS.includes(i.kind) && i.amt > 0){ const n = pClean(i.name); ex.set(n, (ex.get(n) || 0) + i.amt); }
+  const top = [...ex].sort((a, z) => z[1] - a[1]).slice(0, 3), mx = top[0]?.[1] || 1;
+  let dn = null; if (S.use.asset){ const a1 = aMonth(m, y), [pm, py] = wrapYM(m - 1, y), a0 = S.years?.[py] ? aMonth(pm, py) : null; if (a1.has && !a1.proj && a0?.has) dn = a1.net - a0.net; }
+  const line = [b.income ? `저축률 <b class="num">${Math.round(b.save / b.income * 100)}%</b>` : '', dn != null ? `순자산 <b class="num">${signed(dn)}</b>` : ''].filter(Boolean).join(' · ');
+  return `<section class="card hlook" data-act="homeLook" data-k="${k}" role="button" tabindex="0">
+    <div class="hl-top"><span class="label">${y !== P.y ? y + '년 ' : ''}${m}월 돌아보기</span><button type="button" class="lkx" data-act="lookX" data-k="${k}" aria-label="닫기">×</button></div>
+    <div class="big num">${b.save > 0 ? `${money(b.save)} <em>모았어요</em>` : `${money(b.expense)} <em>썼어요</em>`}</div>
+    ${line ? `<div class="lk-sub">${line}</div>` : ''}
+    <div class="hl3 num"><div><span>수입</span><b class="i">${b.income ? '+' : ''}${money(b.income)}</b></div><div><span>지출</span><b class="e">${money(b.expense)}</b></div><div><span>저축</span><b class="s">${money(b.save)}</b></div></div>
+    ${top.length ? `<div class="lk-top"><div class="lk-h">가장 많이 쓴 곳</div>${top.map(([n, v]) => `<div class="lk-r"><span>${esc(n)}</span><i><b style="width:${Math.max(4, Math.round(v / mx * 100))}%"></b></i><em class="num">${money(v)}</em></div>`).join('')}</div>` : ''}
+    <div class="lk-go"><span>${m}월 레포트 보기</span><span>›</span></div>
+  </section>`;
+}
 // 홈: 목표 진척 한 줄
 function homeGoal(pts){
   if (pts.length < 2) return '';
@@ -54,7 +76,7 @@ function homeGoal(pts){
     <div class="prog"><i style="width:${done * 100}%"></i></div></section>`;
 }
 function viewHome(){
-  const pts = assetPoints(), led = S.use.ledger ? homeLedger() : '', P = homeLedgerPos();
+  const pts = assetPoints(), P = homeLedgerPos(), led = S.use.ledger ? homeLook(P) + homeLedger() : '';   // 12/15: 맨 위 지난달 돌아보기(처음 7일)
   const fab = S.use.ledger && P && S.years[P.y]?.txMode && P.cur && canEdit(P.y) ? '<button class="fab" data-act="homeAddTx" aria-label="거래 추가">+</button>' : '';
   if (!S.use.asset){ $('#view').innerHTML = led + fab + (fab ? '<div style="height:64px"></div>' : ''); return; }
   if (!pts.length){ $('#view').innerHTML = led + `<section class="card hero"><div class="label">순자산</div><button class="btn" data-act="homeAsset" style="margin-top:12px">${new Date().getMonth() + 1}월 말 잔액 입력하기</button></section>` + fab; return; }
@@ -69,7 +91,7 @@ function viewHome(){
   // 총자산 구성: 큰 금액부터, 0원은 빼요
   const mix = [['부동산', est, 'var(--fixed)'], ['금융투자', inv, 'var(--accent)'], ['현금', cash, 'var(--saving)'], ['기타', looseSum, 'var(--faint)']]
     .filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
-  const rate = (n, r) => `<div><span>${n}</span><b class="num ${r ? dir(r.rate) : ''}">${r ? pct(r.rate, 1) : '-'}</b></div>`;
+  const rate = (n, r) => `<div><span>${n}</span><b class="num ${r ? dir(r.rate) : ''}">${r ? pctD(r.rate, 1) : '-'}</b></div>`;
   $('#view').innerHTML = led + `
   <section class="card hero hnet" data-act="homeAsset" role="button" tabindex="0">
     <div class="hl-top"><span class="label">${cur.m}월 말 순자산</span><span class="go">›</span></div>

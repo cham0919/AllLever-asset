@@ -78,10 +78,12 @@ function shortWon(n){
   return s + a.toLocaleString('ko-KR') + '원';
 }
 const money = n => S.unit === 'full' ? won(n) : shortWon(n);
-const signed = n => (n>0?'+':'') + money(n);
+// 12/15: 늘고 줄음은 색 대신 ▲▼로(디자인 규칙: 빨간색으로 강조하지 않아요). 색은 검정 굵게(.dchg)
+const signed = n => n>0 ? '▲ ' + money(n) : n<0 ? '▼ ' + money(-n) : money(0);
 const pct = (x, d=1) => (x>0?'+':'') + (x*100).toFixed(d) + '%';
 const pctPlain = (x, d=1) => (x*100).toFixed(d) + '%';
-const dir = n => n>0 ? 'up' : n<0 ? 'down' : 'muted';
+const pctD = (x, d=1) => (x>0?'▲ ':x<0?'▼ ':'') + (Math.abs(x)*100).toFixed(d) + '%';   // 12/15: 늘고 줄음 %
+const dir = n => n ? 'dchg' : 'muted';   // 12/15: 늘고 줄음 글자(예전 up 빨강·down 파랑 → 검정 굵게 + ▲▼)
 // 그래프 축 숫자: 칸 간격에 맞춰 소수 자리를 정해서 이름이 겹치지 않게 해요 (15,000이 '2만'으로, 105,000·110,000이 둘 다 '11만'으로 보이던 문제)
 const axisWon = (v, i, ticks) => {
   const a = Math.abs(v), st = ticks && ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : null;

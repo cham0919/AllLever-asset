@@ -90,7 +90,7 @@ function viewAnalysis(){
     <div class="gtop"><b class="num">${pctPlain(pctDone, 0)}</b><span class="num"><b>${money(cur.net)}</b> / ${S.unit === 'full' ? money(T) : T / 1e8 + '억'}</span></div>
     <div class="prog"><i style="width:${pctDone * 100}%"></i></div>
     <div class="gwhen"><b>${gotT ? `${gotT.y}년 ${gotT.m}월 달성` : projHit != null ? `${ymText(projHit)} 달성 예상` : '60년 안에 달성하기 어려워요'}</b></div>
-    <div class="kv grate"><span>연평균 수익률 <small>${inp.prin ? '저축 제외' : '가계부 저축 제외'} · ${inp.rateMonths}개월</small></span><b class="num ${dir(inp.rate)}">${pct(inp.rate, 1)}</b></div>
+    <div class="kv grate"><span>연평균 수익률 <small>${inp.prin ? '저축 제외' : '가계부 저축 제외'} · ${inp.rateMonths}개월</small></span><b class="num ${dir(inp.rate)}">${pctD(inp.rate, 1)}</b></div>
   </section>
 
   ${gap != null ? `<section class="card gplan"><h3>계획 대비 <small>연 ${+(g.planRate * 100).toFixed(2)}% · 매년 ${money(g.planSave)}</small></h3>

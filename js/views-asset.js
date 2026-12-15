@@ -35,7 +35,7 @@ function viewAsset1(){
     return `<section class="card"><h3>${m === 1 ? '지난달' : (m - 1) + '월'}보다 ${A.dNet > 0 ? '늘어난' : '줄어든'} ${money(Math.abs(A.dNet))}</h3>
     <div class="flow">${pos.map(x => `<i style="width:${x[1] / tp * 100}%;background:var(${x[2]})"></i>`).join('')}</div>
     <div class="hmix">${parts.map(x => `<div><i class="dot" style="background:var(${x[2]})"></i><span>${x[0]}</span><b class="num ${x[1] < 0 ? 'down' : ''}">${x[1] < 0 ? signed(x[1]) : money(x[1])}</b><em></em></div>`).join('')}</div>
-    ${ytd ? `<div class="heq num">1월부터 순자산 <b class="${dir(ytd[1][2] - ytd[1][1])}">${signed(ytd[1][2] - ytd[1][1])}</b>${ytd[1][1] ? ` (${pct((ytd[1][2] - ytd[1][1]) / Math.abs(ytd[1][1]), 1)})` : ''}</div>` : ''}</section>`; })() : ''}
+    ${ytd ? `<div class="heq num">1월부터 순자산 <b class="${dir(ytd[1][2] - ytd[1][1])}">${signed(ytd[1][2] - ytd[1][1])}</b>${ytd[1][1] ? ` (${pctPlain(Math.abs(ytd[1][2] - ytd[1][1]) / Math.abs(ytd[1][1]), 1)})` : ''}</div>` : ''}</section>`; })() : ''}
   ${grow.some(g => g) ? `<section class="card"><h3>매달 늘어난 순자산 <small>월평균 ${money(growAvg)}</small></h3><div class="chart"><canvas id="cGrow"></canvas></div></section>` : ''}
   <section class="card alist"><h3>항목별 자산 <small>${A.prevOk?'전월 대비':''}</small></h3>
     ${BIGS.map(big=>{

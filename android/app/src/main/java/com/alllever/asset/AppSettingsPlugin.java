@@ -10,6 +10,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 
 // 휴대폰 설정 › 머니머슬 (알림) 화면 열기
 @CapacitorPlugin(name = "AppSettings")
@@ -25,6 +27,31 @@ public class AppSettingsPlugin extends Plugin {
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { getContext().startActivity(i); call.resolve(); } catch (Exception e) { call.reject("설정을 열 수 없어요"); }
+    }
+
+    // 12/15: 구글 플레이 공식 별점 창(앱 안). 실제로 뜰지는 구글이 정해요(횟수 제한). 결과는 알 수 없어서 늘 끝났다고만 알려요
+    @PluginMethod
+    public void review(PluginCall call) {
+        try {
+            ReviewManager m = ReviewManagerFactory.create(getContext());
+            m.requestReviewFlow().addOnCompleteListener(t -> {
+                if (!t.isSuccessful() || getActivity() == null) { call.resolve(); return; }
+                m.launchReviewFlow(getActivity(), t.getResult()).addOnCompleteListener(x -> call.resolve());
+            });
+        } catch (Exception e) { call.resolve(); }
+    }
+
+    // 12/15: 설정 › 앱 평가하기 — 플레이 스토어 앱의 머니머슬 화면으로 (없으면 웹 주소). 주소는 이 앱 것으로 고정
+    @PluginMethod
+    public void store(PluginCall call) {
+        String pkg = getContext().getPackageName();
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)).setPackage("com.android.vending");
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { getContext().startActivity(i); call.resolve(); return; } catch (Exception e) { }
+        try {
+            Intent w = new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(w); call.resolve();
+        } catch (Exception e) { call.reject("스토어를 열 수 없어요"); }
     }
 
     // 12/9: 상단(시계·배터리)·하단(내비게이션) 바 뒤 바탕색을 앱 테마색으로.

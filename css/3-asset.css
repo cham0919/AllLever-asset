@@ -77,6 +77,7 @@ main{padding:4px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;m
 .hero .big{font-size:32px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px}
 .hero .sub{font-size:14px;color:var(--sub)}
 .up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--sub)}
+.dchg{color:var(--ink)!important;font-weight:700}   /* 12/15: 늘고 줄음(▲▼) — 색 없이 검정 굵게 */
 
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 /* 연간 레포트 타일: 글자를 크게 하면(안드로이드 글자 크기) 금액이 '2,41…'로 잘리지 않게 두 줄로 */

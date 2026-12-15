@@ -15,7 +15,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   let hits = 0;
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), imgReq = [];
   await p.route(u => /\.(png|webp|jpe?g)$/.test(u.pathname) && u.host !== 'localhost:8811', r => { imgReq.push(r.request().url()); return /missing/.test(r.request().url()) ? r.fulfill({status: 404}) : r.fulfill({status: 200, contentType: 'image/png', body: PNG}); });
-  await p.route('https://raw.githubusercontent.com/**/notices.json', r => { hits++; r.fulfill({status: 200, contentType: 'text/plain', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify(fake)}); });
+  await p.route('https://raw.githubusercontent.com/**/notices*.json', r => { hits++; r.fulfill({status: 200, contentType: 'text/plain', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify(fake)}); });
   await p.goto('http://localhost:8811/index.html'); await p.waitForTimeout(800);
   await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   await p.evaluate(async () => { const ys = {}; await xlsxReady(); const r = await fetch('demo.xlsx'); const md = parseWorkbook(await r.arrayBuffer()); ys[md.year] = md; finishOb(); setYears(ys, {source: 'local'}); setYear(2026); go('budget'); });

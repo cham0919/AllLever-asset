@@ -274,3 +274,31 @@ function nativeInit(){
   });
   notiSoon();
 }
+
+/* ───────── 12/15 스토어 별점 요청 ─────────
+   애플·구글 공식 별점 창만 써요(앱이 만든 질문·버튼 없이). 실제로 뜰지는 애플·구글이 정해요(횟수 제한).
+   거래를 직접 저장한 직후(commit → reviewSoon), 아래를 모두 만족할 때 한 번:
+   - 이 기기에서 처음 쓴 지 14일 이상 · 직접 넣은 거래 30건 이상 · 저장 실패한 입력 없음 · 온라인
+   - 마지막으로 띄운 지 120일 이상 · 이 앱 버전에서 아직 안 띄움
+   - 예시 데이터·앱 둘러보기·잠금·창이 열려 있을 때는 안 띄워요 */
+const RV = {days: 14, tx: 30, gap: 120};
+if (NATIVE && !LS.get('rvFirst', 0)) LS.set('rvFirst', Date.now());
+const rvTxCount = () => Object.values(S.yAll || {}).reduce((t, Y) => t + Object.values(Y?.tx || {}).reduce((u, L) => u + (L || []).filter(x => !String(x.id).startsWith('R') && !x.skip).length, 0), 0);
+function reviewReady(now = Date.now()){
+  if (!NATIVE || !S.model || S.isDemo || (typeof TOUR !== 'undefined' && TOUR.on) || !navigator.onLine) return false;
+  if (now - (+LS.get('rvFirst', now)) < RV.days * 864e5) return false;
+  const last = +LS.get('rvAt', 0); if (last && now - last < RV.gap * 864e5) return false;
+  if (LS.get('rvVer', '') === (window.ALV_APP_VERSION || '?')) return false;
+  if ((S.queue || []).some(o => o.err)) return false;
+  return rvTxCount() >= RV.tx;
+}
+let rvT = null;
+function reviewSoon(){ clearTimeout(rvT); rvT = setTimeout(() => {
+  if (!reviewReady()) return;
+  if (document.querySelector('#ed.on, .dlg-bg, .psh-bg') || document.documentElement.classList.contains('locked')) return;   // 다음 저장 때 다시
+  LS.set('rvAt', Date.now()); LS.set('rvVer', window.ALV_APP_VERSION || '?');
+  try { nativePlugin('AppSettings')?.review?.()?.catch?.(() => {}); } catch(e){}
+}, 1500); }
+// 설정 › 정보 › 앱 평가하기: 스토어 앱의 머니머슬 화면(아이폰은 리뷰 쓰기)으로. 앱에서만 보여요
+(() => { const b = document.getElementById('btnRate'); if (!b || !NATIVE) return; b.hidden = false;
+  b.onclick = () => { try { const p = nativePlugin('AppSettings')?.store?.(); if (p?.catch) p.catch(() => openExternal(STORE_URL())); else openExternal(STORE_URL()); } catch(e){ openExternal(STORE_URL()); } }; })();

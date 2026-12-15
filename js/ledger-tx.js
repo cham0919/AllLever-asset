@@ -169,7 +169,7 @@ function editTx(id, presetDay, at){
     if (at?.onBack){ $('#edX').textContent = '뒤로'; $('#edX').onclick = at.onBack; } else $('#edX').onclick = closeEd;   // 검색·항목 거래 목록에서 열었으면 뒤로 가면 그 화면으로
     $('#edSave').onclick = () => { keep(); saveTx(); };
     if (old) $('#txDel').onclick = async () => { if (!(await askDel('이 거래를 삭제할까요?'))) return; closeEd();
-      repMarkDone(y, m0, old.id); commit([{t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}]); };   // 12/4: 반복 거래도 줄을 지워요(넣은 달 표시가 있어서 다시 안 생겨요)
+      repMarkDone(y, m0, old.id); delTxUndo([{t: 'tx', y, m: m0, act: 'del', tx: {id: old.id}}], `${txLabel(old)} 거래를 삭제했어요`); };   // 12/4: 반복 거래도 줄을 지워요(넣은 달 표시가 있어서 다시 안 생겨요)
   };
   const saveTx = async () => {
     const YA = S.yAll[y];   // 반복 거래 목록·세부분류는 보기와 상관없이 전체에서 (보기 사본으로 쓰면 다른 쪽 반복 거래가 지워져요)
@@ -425,6 +425,9 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
     $('#rpItemB').onclick = () => { keep(); itemPicker({y, m, mode: st.mode, cur: {kind: st.kind, name: st.name, sub: st.sub}, U, onPick: r => { st.mk = false; st.kind = r.kind; st.name = r.name; st.sub = r.sub; if (r.newSub) st.newSub = r.newSub; if (!r.keep) draw(); else $('#rpItemB .fv').innerHTML = itemLabel(st.name, st.sub); }}); };
     if ($('#rpPayB')) $('#rpPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
     $('#rpDayB').onclick = () => { keep(); repDayPicker(st.day, d => { st.day = d; $('#rpDay').value = d; $('#rpDayB .fv').textContent = repDayTxt(d, st.rs.mode === 'y' ? {t: 'y', m: st.rs.ym} : null); refill(); $('#rpRuleB .fv').textContent = repSelTxt(st.rs, k0()); }); };
+    $('#rpLinkB .fl').insertAdjacentHTML('beforeend', '<span class="finfo" id="rpLinkI" role="button" tabindex="0" aria-label="자산 연결 설명">i</span>');
+    const li = $('#rpLinkI'), liGo = e => { e.preventDefault(); e.stopPropagation(); linkInfo(); };   // 12/16: 줄을 누르면 자산 고르기, ⓘ만 누르면 설명
+    li.onclick = liGo; li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') liGo(e); };
     $('#rpLinkB').onclick = () => { keep(); assetPicker(y, st.link, a => { st.link = a; if (a && !st.memo && !isP(a.small)) st.memo = a.small; draw(); }); };   // 이름이 비어 있으면 자산 이름으로(개인 항목 이름은 함께 쓰는 시트에 적히지 않게 빼요)
     $('#rpRuleB').onclick = () => { keep(); repSelPicker(st.rs, k0(), st.day, v => { Object.assign(st.rs, v); if (!st.rs.mode) st.rs.mode = 'm'; draw(); }); };
     $('#edX').onclick = direct ? closeEd : openReps;
@@ -447,8 +450,30 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
 // 반복 거래로 들어간 거래를 지우면: 그 달을 '넣은 달'로 표시해 두고 줄을 지워요 → 앱·엑셀 어디서 봐도 지워져 있고 다시 생기지 않아요 (12/4)
 function repMarkDone(y, m, id){ if (!String(id).startsWith('R')) return; const r = (S.yAll?.[y]?.reps?.[m] || []).find(x => repId(x) === id); if (r) raSet(y, r, raGet(y, r) | (1 << (m - 1))); }
 function txDrop(id, y, m){ const t = (S.years[y]?.tx?.[m] || []).find(x => x.id === id); if (!t) return render();
-  repMarkDone(y, m, id); commit([{t: 'tx', y, m, act: 'del', tx: {id}}], true);
-  toast(`${t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name)} 거래를 삭제했어요`); }
+  repMarkDone(y, m, id); delTxUndo([{t: 'tx', y, m, act: 'del', tx: {id}}], `${txLabel(t)} 거래를 삭제했어요`); }
+const txLabel = t => pClean(t.memo && t.memo !== '반복' ? t.memo : (t.sub || t.name));
+/* 12/15: 거래 삭제 되돌리기 — 지우면 화면에서는 바로 빠지고 아래에 '삭제했어요 · 되돌리기'가 5초 보여요.
+   시트에는 그 5초(+조금)가 지난 뒤에 지워요(commit hold → flushQueue가 기다림). 되돌리면 기다리던 삭제를 빼고 원래 자리에 다시 넣어요 → 시트는 건드리지 않아요.
+   이미 시트로 보낸 뒤라면(드문 경우) 같은 거래를 다시 넣어요. 반복 거래의 '넣은 달' 표시는 그대로 둬요(거래가 다시 있으니 새로 생기지 않아요) */
+const UNDO_MS = 5000;
+function delTxUndo(ops, msg){
+  const keep = ops.filter(o => o.t === 'tx' && o.act === 'del').map(o => { const L = S.yAll?.[o.y]?.tx?.[o.m] || [], i = L.findIndex(t => t.id === o.tx.id);
+    return i >= 0 ? {y: o.y, m: o.m, i, t: {...L[i]}} : null; }).filter(Boolean);
+  commit(ops, true, {hold: UNDO_MS + 400});
+  if (!keep.length) return;
+  toastAct(msg, '되돌리기', () => {
+    const ids = new Set(keep.map(k => k.t.id)), was = S.queue.length;
+    S.queue = S.queue.filter(q => !(q.t === 'tx' && q.act === 'del' && q.hold && ids.has(q.tx?.id)));
+    const gone = S.isLocal ? 0 : keep.length - (was - S.queue.length);   // 이미 시트로 보낸 삭제
+    if (gone > 0){ commit(keep.map(k => ({t: 'tx', y: k.y, m: k.m, act: 'set', tx: {...k.t}})), true); }
+    else {
+      for (const k of [...keep].sort((a, z) => a.i - z.i)){ const Y = S.yAll[k.y]; if (!Y) continue; const L = (Y.tx = Y.tx || {})[k.m] = Y.tx[k.m] || [];
+        if (!L.some(t => t.id === k.t.id)) L.splice(Math.min(k.i, L.length), 0, {...k.t}); recalcMonth(Y, k.m); }
+      saveQueue(); saveYears(); scopeRefresh(); render(); if (typeof assetAutoSoon === 'function') assetAutoSoon();
+    }
+    haptic('light');
+  }, UNDO_MS);
+}
 function bindTxRows(root){
   root.querySelectorAll('.txw').forEach(w => { const el = w.querySelector('[data-tx]'); if (!el || w.dataset.b) return; w.dataset.b = 1;
     const a = txAt(el) || {y: S.year, m: S.month.budget};
@@ -470,4 +495,11 @@ function rowDel(wrap, {onDel, onEdit, title, confirm, hold}){
     const P = pickSheet({title: title || '', html: `${onEdit ? '<button type="button" class="pli" data-a="e"><span>수정</span></button>' : ''}<button type="button" class="pli" data-a="d"><span>삭제</span></button>`});
     if (onEdit) P.body.querySelector('[data-a=e]').onclick = () => { P.close(); onEdit(); };
     P.body.querySelector('[data-a=d]').onclick = () => { P.close(); go(); }; });
+}
+
+// 12/16: 반복 거래 '자산 연결' 설명 (한 문장 + 예시)
+function linkInfo(){
+  pickSheet({title: '자산 연결', cls: 'linfo', html: `<p class="li-t">반복 거래 날짜가 지나면, 연결한 자산 잔액에 이 금액이 자동으로 더해지거나 빠져요.</p>
+    <div class="li-ex num"><div><span>적금 50만원</span><b>적금 ▲ 50만원</b></div><div><span>대출 상환 100만원</span><b>대출 ▼ 100만원</b></div></div>
+    <button class="btn" id="liOk">확인</button>`, onOpen: P => { P.body.querySelector('#liOk').onclick = () => P.close(); }});
 }

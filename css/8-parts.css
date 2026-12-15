@@ -321,3 +321,12 @@ html.edlock body{position:fixed;left:0;right:0;top:var(--lockY,0)}   /* 12/4: �
 body.tour #status,body.tour .nycard{visibility:hidden}
 body.tour .nycard{display:none}
 @media (prefers-reduced-motion:no-preference){#tour .tr-bub{animation:trIn .18s ease-out}@keyframes trIn{from{opacity:0}to{opacity:1}}}
+
+/* 12/16: 반복 거래 '자산 연결' ⓘ 설명 */
+.fr .finfo{display:inline-flex;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--sub);color:var(--sub);font-size:11px;font-weight:800;align-items:center;justify-content:center;vertical-align:1px;margin-left:6px;position:relative;cursor:pointer}
+.fr .finfo::after{content:'';position:absolute;inset:-12px}
+.linfo .psh-b{padding:4px 20px 8px}
+.linfo .li-t{font-size:16px;line-height:1.55;margin:0}
+.linfo .li-ex{margin:14px 0 4px;background:var(--bg);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.8}
+.linfo .li-ex div{display:flex;justify-content:space-between;gap:12px}
+.linfo .btn{margin-top:18px}

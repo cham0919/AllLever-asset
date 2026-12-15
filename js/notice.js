@@ -7,30 +7,60 @@
 //    예전 앱은 모르는 칸(imgs)을 버리므로 글자만 그대로 보여요.
 //  - 읽은 글 표시는 이 기기에만 저장해요. 글 상세를 열어야 읽음이에요.
 // notices.json 모양: {"items":[{"id":"2026-12-01-period","date":"2026-12-01","title":"제목","body":"내용\n줄바꿈","imgs":[{"src":"period-1.png","line":2,"alt":"설명"}]}]}
-const NOTICE_URL = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/notices.json';
+//  - 12/15 버전별 공개: 'minVer'(이 버전부터 보여요)·'belowVer'(이 버전보다 낮을 때만 — 업데이트 권유 글용)
+//      "minVer": "1.0.66"                         → 갤럭시·아이폰 모두 1.0.66부터
+//      "minVer": {"android": "1.0.66"}            → 갤럭시 1.0.66부터만, 아이폰은 아직 안 보여요(애플 출시 뒤 "ios"를 더해요)
+//      "minVer": {"android": "1.0.66", "ios": "1.0.66"}
+//    웹(브라우저)은 늘 최신이라 버전 조건을 보지 않아요. 버전을 모르는 앱은 조건 있는 글을 숨겨요.
+//    1.0.66부터 앱은 notices-v2.json(모든 글)을 받아요. 그 전 앱은 이 조건을 모르니 notices.json에는 1.0.65에서 보여도 되는 글만 둬요
+//    (tools/notices-split.mjs가 notices-v2.json에서 만들어요). notices-v2.json이 아직 없으면(404) notices.json을 받아요.
+const NOTICE_URL = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/notices-v2.json';
+const NOTICE_URL_OLD = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/notices.json';
 const NOTICE_IMG = 'https://raw.githubusercontent.com/cham0919/alllever-asset/notices/img/';
 const ntImgs = a => (Array.isArray(a) ? a : []).filter(i => typeof i?.src === 'string' && /^[a-z0-9][a-z0-9_-]{0,59}\.(png|jpe?g|webp)$/.test(i.src)).slice(0, 6)
   .map(i => ({src: i.src, line: Number.isInteger(i.line) && i.line >= 0 && i.line <= 300 ? i.line : 999, alt: ntCtl(i.alt).slice(0, 100)}));
+// 버전 비교: "1.0.66" → [1,0,66]. 모양이 틀리면 null
+const ntVer = v => typeof v === 'string' && /^\d{1,4}(\.\d{1,4}){0,3}$/.test(v) ? v.split('.').map(Number) : null;
+const ntCmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++){ const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+const ntCond = c => typeof c === 'string' ? (ntVer(c) ? c : null)
+  : c && typeof c === 'object' && !Array.isArray(c) ? Object.fromEntries(['android', 'ios'].filter(k => ntVer(c[k])).map(k => [k, c[k]])) : null;
+const ntPlat = () => { try { return window.Capacitor?.getPlatform?.() || 'web'; } catch(e){ return 'web'; } };
+// 이 기기에서 보여도 되는 글인가 (plat·ver는 점검용으로 바꿔 넣을 수 있어요)
+function ntShow(x, plat = ntPlat(), ver = window.ALV_APP_VERSION){
+  if (!x.minVer && !x.belowVer) return true;
+  if (plat === 'web') return !x.belowVer && !(typeof x.minVer === 'object' && !Object.keys(x.minVer).length);   // 웹은 늘 최신: 업데이트 권유 글·조건을 잘못 적은 글은 숨기고, 새 기능 글은 보여요
+  const v = ntVer(ver); if (!v) return false;
+  const pick = c => typeof c === 'string' ? c : c?.[plat];
+  if (x.minVer){ const m = ntVer(pick(x.minVer)); if (!m || ntCmp(v, m) < 0) return false; }
+  if (x.belowVer){ const m = ntVer(pick(x.belowVer)); if (m && ntCmp(v, m) >= 0) return false; }
+  return true;
+}
+const ntVis = () => NT.items.filter(x => ntShow(x));
 const NT = {items: LS.get('notices', []) || [], at: LS.get('noticesAt', 0) || 0, busy: false, cur: null, from: null};
 const ntCtl = v => String(v || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
 const ntClean = j => (Array.isArray(j?.items) ? j.items : []).slice(0, 50).map(x => ({
   id: ntCtl(x?.id).slice(0, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : '',
-  title: ntCtl(x?.title).slice(0, 80), body: ntCtl(x?.body).slice(0, 2000), imgs: ntImgs(x?.imgs)})).filter(x => x.id && x.title)
+  title: ntCtl(x?.title).slice(0, 80), body: ntCtl(x?.body).slice(0, 2000), imgs: ntImgs(x?.imgs),
+  ...(x?.minVer != null ? {minVer: ntCond(x.minVer) || {}} : {}), ...(x?.belowVer != null ? {belowVer: ntCond(x.belowVer) || {}} : {})})).filter(x => x.id && x.title)
   .sort((a, z) => z.date.localeCompare(a.date));
 NT.items = ntClean({items: NT.items});
 const ntRead = () => new Set(LS.get('noticeRead', []) || []);
-const ntUnread = () => { const r = ntRead(); return NT.items.filter(x => !r.has(x.id)).length; };
+const ntUnread = () => { const r = ntRead(); return ntVis().filter(x => !r.has(x.id)).length; };
+// 앱을 업데이트하면(버전·기기가 바뀌면) 30분 기다리지 않고 바로 새로 받아요
+const ntWho = () => ntPlat() + '@' + (window.ALV_APP_VERSION || '-');
 async function noticeFetch(force){
-  if (NT.busy || (!force && Date.now() - NT.at < 30 * 60 * 1000)) return;
+  if (NT.busy || (!force && Date.now() - NT.at < 30 * 60 * 1000 && LS.get('noticesFor', '') === ntWho())) return;
   NT.busy = true;
   try {
-    const r = await fetch(NOTICE_URL, {cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(8000)});
+    const get = u => fetch(u, {cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(8000)});
+    let r = await get(NOTICE_URL);
+    if (r.status === 404) r = await get(NOTICE_URL_OLD);   // 새 파일을 아직 안 올렸을 때
     if (!r.ok) return;
     const txt = await r.text(); if (txt.length > 200000) return;
     NT.items = ntClean(JSON.parse(txt)); NT.at = Date.now();
     // 처음 받을 때: 2주보다 오래된 글은 읽은 것으로 (새로 설치해도 지난 글이 모두 '새 글'로 뜨지 않게)
     if (LS.get('noticeRead', null) == null){ const old = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10); LS.set('noticeRead', NT.items.filter(x => x.date && x.date < old).map(x => x.id)); }
-    LS.set('notices', NT.items); LS.set('noticesAt', NT.at);
+    LS.set('notices', NT.items); LS.set('noticesAt', NT.at); LS.set('noticesFor', ntWho());
   } catch(e){} finally { NT.busy = false; noticePaint(); }
 }
 function noticePaint(){
@@ -45,8 +75,8 @@ const ntFirst = x => x.body.split('\n').map(s => s.replace(/^[•·\-\s]+/, '').
 const ntRow = (x, r) => `<button class="nrow" data-n="${esc(x.id)}"><div><b>${r.has(x.id) ? '' : '<i aria-label="안 읽음"></i>'}${esc(x.title)}</b><span>${esc(ntFirst(x))}</span><em>${esc(ntDate(x.date))}</em></div></button>`;
 // 종: 최근 글 목록(12/4: 10개까지, 넘치면 팝업 안에서 스크롤)
 function noticePopFill(){
-  const el = $('.npop'), r = ntRead();
-  el.innerHTML = `<h6>공지사항</h6>${NT.items.slice(0, 10).map(x => ntRow(x, r)).join('') || '<p class="ne">공지사항이 없어요</p>'}${NT.items.length ? '<button class="all">전체 보기</button>' : ''}`;
+  const el = $('.npop'), r = ntRead(), its = ntVis();
+  el.innerHTML = `<h6>공지사항</h6>${its.slice(0, 10).map(x => ntRow(x, r)).join('') || '<p class="ne">공지사항이 없어요</p>'}${its.length ? '<button class="all">전체 보기</button>' : ''}`;
   el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { noticePopClose(); noticeView(b.dataset.n, false); });
   el.querySelector('.all')?.addEventListener('click', () => { noticePopClose(); noticeAll(); });
 }
@@ -62,14 +92,14 @@ function noticePop(){
 }
 // 전체 보기: 공지 목록
 function noticeList(){
-  const r = ntRead();
-  $('#ntcList').innerHTML = NT.items.length ? `<div class="nlist">${NT.items.map(x => ntRow(x, r)).join('')}</div>` : '<p class="note" style="text-align:center;margin-top:28px">공지사항이 없어요</p>';
+  const r = ntRead(), its = ntVis();
+  $('#ntcList').innerHTML = its.length ? `<div class="nlist">${its.map(x => ntRow(x, r)).join('')}</div>` : '<p class="note" style="text-align:center;margin-top:28px">공지사항이 없어요</p>';
   $('#ntcList').querySelectorAll('[data-n]').forEach(b => b.onclick = () => noticeView(b.dataset.n, true));
 }
 function noticeAll(){ openSheet('notice'); noticeList(); noticeFetch(true); }
 // 글 상세 (fromList: 목록에서 들어옴 → 뒤로 가면 목록, 아니면 원래 보던 화면)
 function noticeView(id, fromList){
-  const x = NT.items.find(v => v.id === id); if (!x) return;
+  const x = ntVis().find(v => v.id === id); if (!x) return;
   NT.cur = id; NT.from = fromList ? 'list' : {tab: S.tab, spage: S.spage};
   if (fromList){ syncSheet(); sPage('noticeView'); } else openSheet('noticeView');
   $('#ntvBack').textContent = fromList ? '‹ 공지사항' : '‹ 뒤로';

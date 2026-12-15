@@ -97,7 +97,7 @@ const pick = (t, re) => (t.match(re) || [])[1];
     ck(pick(t, /총자산 ([^−\n]+?) −/) ?? pick(t, /총자산 ([^\n]+)/), A.total, w + ' 총자산');
     if (A.debt) ck(pick(t, /− 부채 ([^\n]+)/), A.debt, w + ' 부채');
     const F = flow(y, m, groups);
-    if (F){ ck(pick(t, /\n저축\n([^\n]+)\n투자 수익/), F.save, w + ' 저축'); ck(pick(t, /투자 수익·시세\n([^\n]+)/), F.gain, w + ' 투자 수익·시세'); ck(pick(t, /(?:\d+월|지난달)보다 ([+\-−][^\n]+)/), F.dNet, w + ' 지난달 대비'); }
+    if (F){ ck(pick(t, /\n저축\n([^\n]+)\n투자 수익/), F.save, w + ' 저축'); ck(pick(t, /투자 수익·시세\n([^\n]+)/), F.gain, w + ' 투자 수익·시세'); ck(pick(t, /(?:\d+월|지난달)보다 ([+\-−▲▼][^\n]+)/), F.dNet, w + ' 지난달 대비'); }
     // 항목별 자산: 대분류 합계, 중분류 합계
     const lines = t.slice(t.indexOf('항목별 자산')).split('\n');
     for (const [big, v] of [['유동자산', A.liquid], ['비유동자산', A.fixedA], ['부채', A.debt]]){ const i = lines.indexOf(big); if (i >= 0) ck(lines[i + 1], v, `${w} ${big} 합계`); }

@@ -57,6 +57,7 @@ function viewOnboard(){
 // 끝: 함께 쓰기로 시트를 새로 만들었거나 골랐으면 바로 초대 화면을 띄워요(한 번만)
 function finishOb(){
   const inv = S.ob.step !== 'done' && S.ob.with === 'together' && ['new', 'mine'].includes(S.ob.sheet);
+  if (S.ob.step !== 'done' && !LS.get('tourDone', 0)) LS.set('tourAuto', 1);   // 12/15: 처음 설정을 마치면 앱 둘러보기를 한 번 (tour.js tourAuto)
   S.ob = {step: 'done', path: S.ob.path, with: S.ob.with}; saveOb(); document.body.classList.remove('onboarding');
   if (inv) setTimeout(() => obInvite(), 600);
 }

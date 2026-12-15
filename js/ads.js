@@ -23,7 +23,7 @@ const adPlat = () => window.__adPlug ? (window.__adPlat || 'android') : (window.
 
 // 지금 화면에 광고를 둘 자리: 'bottom' | 'top' | null
 function adWant(){
-  if (AD.closed || !adPlug() || typeof S === 'undefined' || !S.tab) return null;
+  if (AD.closed || !adPlug() || typeof S === 'undefined' || !S.tab || (typeof TOUR !== 'undefined' && TOUR.on)) return null;   // 12/15: 앱 둘러보기 동안은 광고 숨김
   if (innerHeight < AD_MINH) return null;   // 12/9: 낮은 화면(플립 바깥 화면·가로로 눕힌 폰 등)은 광고를 빼서 내용 자리를 지켜요
   const H = document.documentElement, B = document.body;
   if (H.classList.contains('locked') || H.classList.contains('kb') || H.classList.contains('rtx-on') || B.classList.contains('onboarding')) return null;

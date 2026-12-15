@@ -26,7 +26,7 @@ function widgetData(){
 }
 // 화면을 그린 뒤 불러요. 바뀐 게 있을 때만 휴대폰에 넘겨요.
 function widgetPush(now){
-  if (!NATIVE) return;
+  if (!NATIVE || (typeof TOUR !== 'undefined' && TOUR.on)) return;   // 12/15: 앱 둘러보기의 예시 숫자를 위젯에 보내지 않아요
   clearTimeout(wgTimer);
   const send = () => {
     let d; try { d = widgetData(); } catch(e){ d = {v: 1, empty: true}; }

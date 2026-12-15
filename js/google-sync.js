@@ -1,6 +1,7 @@
 // 구글 시트 동기화(syncGoogle) · 새 양식 안내 · 설정 버튼 연결 · 공통 클릭 동작(data-act) (google-files.js 다음에 읽어요)
 let gSyncing = false;
-async function syncGoogle(interactive, show = false){   // show: 시트를 새로 연결했을 때처럼 기다리는 화면을 띄워요
+async function syncGoogle(interactive, show = false){
+  if (typeof TOUR !== 'undefined' && TOUR.on) return;   // 12/15: 앱 둘러보기 동안은 불러오지 않아요(예시 화면을 덮지 않게)   // show: 시트를 새로 연결했을 때처럼 기다리는 화면을 띄워요
   if (gSyncing || !S.gfiles.length) return;
   gSyncing = true; $('#syncBtn').classList.add('spin');
   if (show) busy('시트를 불러오는 중이에요', S.gfiles.length > 1 ? `연결한 시트 ${S.gfiles.length}개를 받고 있어요` : '');

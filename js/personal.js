@@ -102,7 +102,7 @@ function scopeRefresh(){
   if (S.year != null) S.model = S.years?.[S.year] || null;
 }
 function setScope(sc){ if (!['all', 's', 'p'].includes(sc) || sc === S.scope) return; S.scope = sc; LS.set('scope', sc); scopeRefresh(); render(); }
-function saveYears(){ LS.set('years', S.yAll); }
+function saveYears(){ if (typeof TOUR !== 'undefined' && TOUR.on) return; LS.set('years', S.yAll); }   // 12/15: 앱 둘러보기 동안(예시 데이터)은 저장 안 함 (tour.js)
 const scopeSeg = () => S.isGoogle && S.shareOn && (hasPersonal(S.yAll?.[S.year]) || !!gfileOf(S.year, 'p'))   // 12/3 QA: 개인 시트가 비어 있어도 연결돼 있으면 보여요
   ? `<div class="scopeseg" role="tablist">${[['all', '함께'], ['s', '공유'], ['p', '개인']].map(([v, l]) => `<button role="tab" aria-selected="${S.scope === v}" data-scope="${v}"${S.scope === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>` : '';
 document.addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) setScope(b.dataset.scope); });

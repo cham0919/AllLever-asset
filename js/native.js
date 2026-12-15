@@ -127,6 +127,7 @@ let persistT = null;
 function persistSoon(){ if (!NATIVE) return; clearTimeout(persistT); persistT = setTimeout(persistNow, 800); }
 async function persistNow(){
   clearTimeout(persistT); persistT = null;
+  if (typeof TOUR !== 'undefined' && TOUR.on){ persistSoon(); return; }   // 12/15: 둘러보기가 끝난 뒤에 백업해요
   const FS = nativePlugin('Filesystem'); if (!FS) return;
   const d = {};
   try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith(LSP)) d[k] = localStorage.getItem(k); } } catch(e){ return; }
@@ -241,7 +242,8 @@ function backInit(App = nativePlugin('App')){   // App: 점검에서 흉내 낸 
   App.addListener('backButton', () => {
     if (document.documentElement.classList.contains('locked')) return App.exitApp?.();
     if (document.documentElement.classList.contains('kb') && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')){ document.activeElement.blur(); return; }   // 12/3 QA: 키보드가 열려 있으면 먼저 키보드만 닫아요
-    if ($('#busy')?.classList.contains('on')) return;   // 전체 화면 로딩창(엑셀 내보내기·시트 만들기 등)이 떠 있는 동안은 뒤로 가지 않아요
+    if ($('#busy')?.classList.contains('on')) return;
+    if (typeof TOUR !== 'undefined' && TOUR.on){ tourEnd(); return; }   // 12/15: 앱 둘러보기 중 뒤로 = 그만 보기   // 전체 화면 로딩창(엑셀 내보내기·시트 만들기 등)이 떠 있는 동안은 뒤로 가지 않아요
     const dlg = [...document.querySelectorAll('.dlg-bg:not(.out)')].pop(); if (dlg){ (dlg.querySelector('.dlg-c') || dlg).click(); return; }
     const ps = [...document.querySelectorAll('.psh-bg:not(.out)')].pop(); if (ps){ ps.click(); return; }
     const t = typeof RTX !== 'undefined' ? RTX.stack.at(-1) : null;

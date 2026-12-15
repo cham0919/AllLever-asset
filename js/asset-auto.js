@@ -44,6 +44,7 @@ function aaOnCommit(ops){
   assetAutoSoon();
 }
 function assetAuto(){
+  if (typeof TOUR !== 'undefined' && TOUR.on) return;   // 12/15: 앱 둘러보기 동안은 자산 자동 입력을 하지 않아요
   if (aaBusy || !S.yAll || S.isDemo || !(S.isGoogle || S.isLocal)) return;
   if (S.isGoogle && typeof metaReady !== 'undefined' && !metaReady) return;   // 연결(시트 속성)을 읽은 뒤에
   aaBusy = true;

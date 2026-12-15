@@ -33,6 +33,7 @@ const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1)
 // 반복 거래 자동 입력. 12/4: 넣은 달을 시트 속성에 적어 둬요(meta.js ra) — 넣은 뒤 그 달 거래를 지우면(앱이든 엑셀이든) 다시 넣지 않아요.
 //   예전에 넣은 거래(표시 전)는 지금 시트에 있으면 '넣은 달'로 표시만 해요. 반복을 새로 만들거나 고치면 그 달들 표시를 지워 다시 넣어요(ledger-tx.js repApply)
 function applyReps(){
+  if (typeof TOUR !== 'undefined' && TOUR.on) return;   // 12/15: 앱 둘러보기 동안은 반복 거래를 넣지 않아요
   if (S.isGoogle && !metaReady && navigator.onLine) return;   // 시트 속성(넣은 달)을 읽은 뒤에 (meta.js metaLoad가 끝나면 다시 불러요)
   const ops = [], touched = new Set();
   for (const y of yearsList()){

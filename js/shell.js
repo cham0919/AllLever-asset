@@ -7,6 +7,7 @@ const tabOn = t => !TAB_USE[t] || S.use[TAB_USE[t]];
 const isYearView = () => S.tab === 'budget' && effView() === 'rep' && S.rview === 'y';   // 가계부 › 리포트 › 올해 (예전 월별추이)
 function render(){
   if (typeof adSoon === 'function') adSoon();   // 12/8 광고 자리 맞추기 (js/ads.js)
+  if (typeof tourAuto === 'function') setTimeout(tourAuto, 0);   // 12/15 처음 설정 뒤 앱 둘러보기 한 번 (js/tour.js)
   // '공유 · 개인' 보기는 가계부·자산 탭에서만. 다른 탭(홈·목표·설정)으로 가면 '함께'로 돌아가요 (personal.js)
   if (S.scope !== 'all' && !['budget', 'asset'].includes(S.tab)){ S.scope = 'all'; LS.set('scope', 'all'); scopeRefresh(); }
   ghostClear(); killCharts(); if (typeof widgetPush === 'function') widgetPush();   // 홈 화면 위젯 숫자
@@ -445,6 +446,7 @@ $('#ctSend').onclick = async () => {
 function closeSheet(){ if (S.tab === 'settings') go('home'); }
 $('#setBtn').onclick = () => openSheet();
 $('#btnSync').onclick = () => syncNow(true);
+$('#btnTour').onclick = () => tourStart();   // 12/15 앱 둘러보기 (tour.js)
 $('#btnDemo').onclick = async () => { if (S.isLocal && !(await ask('이 기기에만 저장된 가계부·자산 데이터가 지워지고 예시 데이터로 바뀌어요.\n먼저 백업 파일 만들기를 권해요.', {title: '예시 데이터로 바꿀까요?', ok: '지우고 바꾸기', danger: true}))) return; closeSheet(); loadDemo(); };
 $('#btnExport').onclick = () => exportAll();
 $('#btnAddYear').onclick = () => addLocalYear();
@@ -497,13 +499,36 @@ function demoRestoreRt(){   // 예시에서 만든 은퇴 설계 입력은 지�
   rtClearAll(); for (const [k, l] of demoRtKeys) if (bak.rt?.[k] != null) LS.set(l, bak.rt[k]);
   LS.del('demoBak'); return true;
 }
+// 12/15: 예시 데이터를 올해 이번 달까지 꽉 채워요(예시 파일은 1~3월만 있어서 4월부터 비어 보였어요).
+//   빈 달은 1~3월 거래를 돌려 쓰고(날짜는 그 달 길이·오늘까지), 자산은 1~3월 흐름대로 이어 가요. 화면에만 쓰는 예시라 시트로 가지 않아요
+function demoFill(md, y, upto){
+  md.year = y;
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // 늘 같은 예시가 나오게(고정 씨앗)
+  const now = new Date(), dim = m => new Date(y, m, 0).getDate();
+  for (let m = 1; m <= 12; m++){
+    const t = ((m - 1) % 3) + 1, last = m === upto && y === now.getFullYear() ? now.getDate() : dim(m);
+    if (m > upto){ if (md.tx) md.tx[m] = []; (md.budget?.[m] || []).forEach(i => { i.filled = false; }); continue; }
+    if (md.tx && !md.tx[m]?.length && m > 3) md.tx[m] = md.tx[t].filter(x => x.d <= last).map(x => ({...x, id: x.id + '-' + m, amt: x.id.startsWith('R') ? x.amt : Math.round(x.amt * (0.8 + rnd() * 0.4) / 100) * 100}));
+    const tb = md.budget?.[t] || [];
+    if (m > 3) (md.budget?.[m] || []).forEach(i => { const s = tb.find(z => z.kind === i.kind && z.name === i.name); if (s && !i.filled){ i.filled = s.filled; i.amt = s.amt; } });
+  }
+  for (const a of md.assets || []){
+    const v = a.v; if (v[0] == null || v[2] == null) continue;
+    const step = (v[2] - v[0]) / 2;
+    for (let k = 3; k < upto; k++) if (v[k] == null) v[k] = Math.max(0, Math.round((v[k - 1] + step * (0.6 + rnd() * 0.8)) / 10000) * 10000);
+    for (let k = upto; k < 12; k++) v[k] = null;
+    if (a.p){ const ps = a.p[2] != null && a.p[0] != null ? (a.p[2] - a.p[0]) / 2 : 0; for (let k = 3; k < upto; k++) if (a.p[k] == null && a.p[k - 1] != null) a.p[k] = Math.round((a.p[k - 1] + ps) / 10000) * 10000; }
+  }
+  return md;
+}
 async function loadDemo(){
   try {
     const ys = {};
     await xlsxReady();
-    for (const f of ['demo2025.xlsx', 'demo.xlsx']){ const r = await fetch(f); if (!r.ok) throw new Error(r.status); const md = parseWorkbook(await r.arrayBuffer()); ys[md.year] = md; }
+    const y = new Date().getFullYear(), m = new Date().getMonth() + 1;
+    for (const [f, yy, upto] of [['demo2025.xlsx', y - 1, 12], ['demo.xlsx', y, m]]){ const r = await fetch(f); if (!r.ok) throw new Error(r.status); const md = demoFill(parseWorkbook(await r.arrayBuffer()), yy, upto); ys[yy] = md; }   // 12/15: 지난해·올해로 맞추고 이번 달까지 채워요
     demoBackup();
-    setYears(ys, {source:'demo'}); toast('예시 데이터를 불러왔어요 (2025 · 2026년)');
+    setYears(ys, {source:'demo'}); toast(`예시 데이터를 불러왔어요 (${y - 1} · ${y}년)`);
   } catch(e){ toast('예시 파일을 불러오지 못했어요'); }
 }
 const fmtTime = t => { const d = new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };

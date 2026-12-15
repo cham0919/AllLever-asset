@@ -80,7 +80,7 @@ function reapplyQueue(years){ for (const op of S.queue) applyOp(years, markOp(op
 
 // 화면에 바로 반영하고 대기열에 넣은 뒤 저장 시도
 function commit(ops, quiet){
-  if (!ops.length) return;
+  if (!ops.length || (typeof TOUR !== 'undefined' && TOUR.on)) return;   // 12/15: 앱 둘러보기 동안(예시 데이터)은 저장 안 함
   if (typeof aaOnCommit === 'function') setTimeout(() => aaOnCommit(ops), 0);   // 12/7: 자산 자동 입력 다시 맞추기 (asset-auto.js)
   if (typeof nyMirrorOps === 'function') ops = nyMirrorOps(ops);   // 다음 해 시트가 이미 있으면 바꾼 구성을 다음 해에도 맞춰요
   const snap = budgetSnap(ops);
@@ -118,7 +118,7 @@ function catTarget(op){
 let flushing = false;
 let flushRetryT = null;
 async function flushQueue(interactive){
-  if (flushing || !S.queue.length) return;
+  if (flushing || !S.queue.length || (typeof TOUR !== 'undefined' && TOUR.on)) return;   // 12/15: 둘러보기가 끝난 뒤에 보내요
   if (typeof upLock !== 'undefined' && upLock.size) return;   // 시트를 새 양식으로 옮기는 중이면 끝난 뒤에 저장해요 (sheetup.js)
   if (!navigator.onLine){ updateStatus(); if (interactive) toast('오프라인이에요. 입력은 보관해 두고 연결되면 저장할게요'); return; }
   flushing = true; updateStatus();

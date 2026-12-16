@@ -174,6 +174,27 @@ const press = (ev, sel) => ev(s => [...document.querySelectorAll('.dlg-bg')].pop
     const big = await ev(() => { const e = RTX.stack.at(-1).el.querySelector('#planSum'), i = RTX.stack.at(-1).el.querySelector('.planbtn i'); const r = e.getBoundingClientRect(), ri = i.getBoundingClientRect(); return {cut: e.scrollWidth > e.clientWidth + 1, overI: r.right > ri.left + 1, txt: e.textContent}; });
     chk(!big.cut && !big.overI, "1.3배 글자: '수익률 …'이 잘리지 않고 › 와 겹치지 않음", big);
     chk(!errs.length, '페이지 오류 없음(9)', errs); await p.context().close(); }
+  // ── 9) 홈 카드: 버튼 안에 버튼 없이(카드를 덮는 투명 버튼) · 누르는 곳은 예전과 같음
+  { const {p, errs, ev, w} = await page(b);
+    const NEST = 'button button, button [tabindex], button a, [role=button] button, [role=button] [role=button], [role=button] a, a button';
+    const nests = {};
+    for (const t of ['home', 'budget', 'asset', 'analysis', 'settings']){ await ev(t => go(t), t); await w(500); nests[t] = await ev(N => [...document.querySelectorAll(N)].map(e => e.className || e.tagName).slice(0, 3), NEST); }
+    chk(Object.values(nests).every(v => !v.length), '탭 화면 어디에도 버튼 안에 버튼이 없음', nests);
+    await ev(() => go('home')); await w(400);
+    const cv = await ev(() => { const c = document.querySelector('main .hledger'), b = c.querySelector(':scope > .cst'), r = c.getBoundingClientRect(), q = b.getBoundingClientRect();
+      return {same: Math.abs(r.width - q.width) < 1 && Math.abs(r.height - q.height) < 1, lab: b.getAttribute('aria-label'), role: c.getAttribute('role')}; });
+    chk(cv.same && /월 가계부 보기$/.test(cv.lab || '') && !cv.role, '가계부 카드: 투명 버튼이 카드 전체를 덮음(이름: ○월 가계부 보기)', cv);
+    await ev(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).click(); }, 'main .hledger .big'); await w(600);
+    chk(await ev(() => S.tab === 'budget' && S.bview === 'cal'), '카드 글자 위를 누르면 예전처럼 가계부 달력으로');
+    await ev(() => { const y = S.year, m = new Date().getMonth() + 1; S.yAll[y].budget[m].forEach(i => { if (EXP_KINDS.includes(i.kind)) i.bud = null; }); go('home'); }); await w(500);
+    const hasLink = await ev(() => !!document.querySelector('main .hledger .hl-link'));
+    if (hasLink){ await ev(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).click(); }, 'main .hledger .hl-link'); await w(700);
+      chk(await ev(() => S.tab === 'budget' && S.bview === 'bud'), "안쪽 '예산 정하기'를 누르면 그 버튼만 동작(예산 화면)"); }
+    else { await ev(() => { go('home'); }); await w(400);   // 예산이 이어져 와서 버튼이 없으면: 같은 모양의 버튼을 카드에 넣어 겹침 순서만 확인
+      await ev(() => document.querySelector('main .hledger').insertAdjacentHTML('beforeend', '<div class="hl-row"><span></span><button class="hl-link" data-act="homeBud">예산 정하기 ›</button></div>'));
+      const top = await ev(() => { const e = document.querySelector('main .hledger .hl-link'); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t === e; });
+      chk(top, "안쪽 '예산 정하기' 버튼이 투명 버튼보다 위(그 버튼만 눌림)"); }
+    chk(!errs.length, '페이지 오류 없음(10)', errs); await p.context().close(); }
   await b.close();
   console.log(bad.length ? `\n✗ ${bad.length}건` : '\n✓ 모두 통과'); process.exit(bad.length ? 1 : 0);
 })();

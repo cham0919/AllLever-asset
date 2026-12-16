@@ -55,7 +55,7 @@ async function page(b, when){
     chk(await ev(() => !/up|down/.test([...document.querySelectorAll('.hnet .sub span, .hrate b')].map(e => e.className).join(' '))), '늘고 줄음에는 빨강(up)·파랑(down) 글자를 안 씀');
     const L = await ev(() => { const c = document.querySelector('main .hlook'); return c ? {first: c === document.querySelector('main section'), label: c.querySelector('.label').textContent, big: c.querySelector('.big').textContent, top: [...c.querySelectorAll('.lk-r span')].map(e => e.textContent), go: c.querySelector('.lk-go').textContent} : null; });
     chk(L && L.first && L.label === '11월 돌아보기' && /모았어요|썼어요/.test(L.big) && L.top.length === 3 && /11월 레포트 보기/.test(L.go), '12월 3일: 홈 맨 위에 11월 돌아보기(모은 돈·많이 쓴 곳 3개·레포트 보기)', L);
-    await ev(() => document.querySelector('main .hlook').click()); await w(500);
+    await ev(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).click(); }, 'main .hlook .big'); await w(500);   // 12/16: 사람처럼 카드 글자 위를 눌러요(투명 버튼이 받음)
     const g = await ev(() => ({tab: S.tab, bv: S.bview, m: S.month.budget, y: S.year}));
     chk(g.tab === 'budget' && g.bv === 'rep' && g.m === 11, '누르면 가계부 › 레포트 11월로', g);
     await ev(() => go('home')); await w(400);

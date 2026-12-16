@@ -35,8 +35,9 @@ const V2 = {items: [
   // 3) 보이지 않는 글은 열 수도 없어요
   chk(await p.evaluate(() => { noticeView('upd', false); return S.spage !== 'noticeView'; }), '숨긴 글은 id로 열어도 안 열림');
   // 4) 새 파일이 아직 없으면(404) 예전 파일
+  await p.evaluate(async () => { for (let i = 0; i < 50 && NT.busy; i++) await new Promise(r => setTimeout(r, 100)); });
   mode = '404'; hits = [];
-  const f = await p.evaluate(async () => { await noticeFetch(true); return NT.items.map(x => x.id).join(','); });
+  const f = await p.evaluate(async () => { for (let i = 0; i < 50 && NT.busy; i++) await new Promise(r => setTimeout(r, 100)); await noticeFetch(true); return NT.items.map(x => x.id).join(','); });   // 12/16: 앱이 스스로 받는 중이면(NT.busy) 끝난 뒤에 — 바로 부르면 건너뛰어 가끔 실패했어요
   chk(hits.join(',') === 'notices-v2.json,notices.json' && f === 'old', 'notices-v2.json이 없으면 notices.json으로', {hits, f});
   // 5) 앱 버전이 바뀌면 30분 안이라도 바로 새로 받음
   mode = 'v2'; hits = [];

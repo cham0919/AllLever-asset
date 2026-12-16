@@ -34,7 +34,8 @@ function homeLedger(){
   const bs = TX ? budState(P.y, P.m) : null, rem = bs ? bs.total - bs.spent : 0, r = bs?.total ? bs.spent / bs.total : 0;
   if (TX && bs && !bs.total) setTimeout(() => budCarry(P.y, P.m), 0);
   const three = `<div class="hl3 num"><div><span>수입</span><b class="i">${nwrap((b.income ? '+' : '') + money(b.income))}</b></div><div><span>지출</span><b class="e">${nwrap(money(b.expense))}</b></div><div><span>저축</span><b class="s">${nwrap(money(b.save))}</b></div></div>`;
-  return `<section class="card hledger" data-act="homeLedger" role="button" tabindex="0">
+  // 12/16: 카드 전체를 덮는 투명 버튼(.cst) + 안쪽 버튼(예산 정하기)은 그 위에 — 버튼 안에 버튼을 넣지 않아요. 화면·누르는 곳은 예전과 같아요
+  return `<section class="card hledger cstw"><button type="button" class="cst" data-act="homeLedger" aria-label="${P.m}월 가계부 보기"></button>
     <div class="hl-top"><span class="label">${P.cur ? '' : `${P.y}년 `}${P.m}월 가계부${R.cal ? '' : ` · ${perShort(R)}`}</span>${P.cur && TX ? `<span class="hl-tday num">오늘 ${money(today)} ›</span>` : '<span class="go">›</span>'}</div>
     ${bs?.total ? `<div class="big num">${rem >= 0 ? `${won(rem)} <em>남았어요</em>` : `${won(-rem)} <em class="up">넘었어요</em>`}</div>
       <div class="btrack sm"><i class="${bClass(r)}" style="width:${Math.min(r, 1) * 100}%"></i>${bs.cur ? `<b class="bpace" style="left:${Math.min(bs.okLine / bs.total, 1) * 100}%"></b>` : ''}</div>
@@ -56,7 +57,7 @@ function homeLook(P){
   const top = [...ex].sort((a, z) => z[1] - a[1]).slice(0, 3), mx = top[0]?.[1] || 1;
   let dn = null; if (S.use.asset){ const a1 = aMonth(m, y), [pm, py] = wrapYM(m - 1, y), a0 = S.years?.[py] ? aMonth(pm, py) : null; if (a1.has && !a1.proj && a0?.has) dn = a1.net - a0.net; }
   const line = [b.income ? `저축률 <b class="num">${Math.round(b.save / b.income * 100)}%</b>` : '', dn != null ? `순자산 <b class="num">${signed(dn)}</b>` : ''].filter(Boolean).join(' · ');
-  return `<section class="card hlook" data-act="homeLook" data-k="${k}" role="button" tabindex="0">
+  return `<section class="card hlook cstw"><button type="button" class="cst" data-act="homeLook" data-k="${k}" aria-label="${m}월 레포트 보기"></button>
     <div class="hl-top"><span class="label">${y !== P.y ? y + '년 ' : ''}${m}월 돌아보기</span><button type="button" class="lkx" data-act="lookX" data-k="${k}" aria-label="닫기">×</button></div>
     <div class="big num">${b.save > 0 ? `${money(b.save)} <em>모았어요</em>` : `${money(b.expense)} <em>썼어요</em>`}</div>
     ${line ? `<div class="lk-sub">${line}</div>` : ''}

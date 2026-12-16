@@ -164,6 +164,16 @@ const press = (ev, sel) => ev(s => [...document.querySelectorAll('.dlg-bg')].pop
     await w(2300); chk(await ev(() => document.querySelector('#toast').textContent) === '자동 저장했어요', '기다리던 알림은 그다음에', await ev(() => ({t: document.querySelector('#toast').textContent, q: TQ.q, on: document.querySelector('#toast').className})));
     await ev(() => { window.__toastQueue = false; toast('x'); }); chk(await ev(() => { toast('y'); return document.querySelector('#toast').textContent; }) === 'y', '자동 점검 기본값: 예전처럼 바로 바꿈(다른 점검과 맞춤)');
     chk(!errs.length, '페이지 오류 없음(8)', errs); await p.context().close(); }
+  // ── 8) 알림 띠 읽기 표시 · '계획 조절하기' 요약 줄(큰 글자에서 안 잘림)
+  { const {p, errs, ev, w} = await page(b, 360);
+    chk(await ev(() => { const t = document.getElementById('toast'); return t.getAttribute('role') === 'status' && t.getAttribute('aria-live') === 'polite'; }), "아래 알림 띠: 화면 읽기 기능이 읽어 줌(role=status)");
+    await ev(() => { const x = rtxDevSample('retired'); rtClearAll(); RTX.save({done: true, st: x.st, dev: x.app}); }); await ev(() => rtxResultOpen()); await w(2800);
+    const one = await ev(() => { const e = RTX.stack.at(-1).el.querySelector('#planSum'); return {lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || 0) || 0), h: e.getBoundingClientRect().height, fs: parseFloat(getComputedStyle(e).fontSize)}; });
+    chk(one.h <= one.fs * 1.6, '보통 글자: 요약은 한 줄 그대로', one);
+    await ev(() => { const f = 1.3, fix = v => v.replace(/([\d.]+)px/g, (_, n) => (+n * f).toFixed(2) + 'px'); const walk = rs => { for (const r of rs){ if (r.cssRules) walk(r.cssRules); if (r.style){ const v = r.style.getPropertyValue('font-size'); if (/px/.test(v)) r.style.setProperty('font-size', fix(v), r.style.getPropertyPriority('font-size')); } } }; for (const s of document.styleSheets){ try { walk(s.cssRules); } catch(e){} } }); await w(400);
+    const big = await ev(() => { const e = RTX.stack.at(-1).el.querySelector('#planSum'), i = RTX.stack.at(-1).el.querySelector('.planbtn i'); const r = e.getBoundingClientRect(), ri = i.getBoundingClientRect(); return {cut: e.scrollWidth > e.clientWidth + 1, overI: r.right > ri.left + 1, txt: e.textContent}; });
+    chk(!big.cut && !big.overI, "1.3배 글자: '수익률 …'이 잘리지 않고 › 와 겹치지 않음", big);
+    chk(!errs.length, '페이지 오류 없음(9)', errs); await p.context().close(); }
   await b.close();
   console.log(bad.length ? `\n✗ ${bad.length}건` : '\n✓ 모두 통과'); process.exit(bad.length ? 1 : 0);
 })();

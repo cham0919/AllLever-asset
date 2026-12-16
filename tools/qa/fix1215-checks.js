@@ -74,14 +74,20 @@ async function page(b, when){
   { const {p, errs, ev, w} = await page(b);
     await ev(() => { S.bview = 'cal'; go('budget'); }); await w(600);
     await ev(() => editRep(0)); await w(600);
-    chk(await ev(() => !!document.querySelector('#rpLinkB .fl #rpLinkI')), "'자산 연결' 옆에 ⓘ가 있음");
+    chk(await ev(() => !!document.querySelector('#rpLinkB .fl .finfo[aria-hidden="true"]')), "'자산 연결' 옆에 ⓘ 모양이 있음");
+    // 12/16: 진짜 ⓘ 버튼은 줄 버튼 밖(나란히)이고, 모양 위에 겹쳐 있음
+    const pos = await ev(() => { const b = document.getElementById('rpLinkI'), ph = document.querySelector('#rpLinkB .finfo'), r = b.getBoundingClientRect(), q = ph.getBoundingClientRect();
+      return {tag: b.tagName, inside: !!b.closest('#rpLinkB'), nested: document.querySelectorAll('button button, button [role=button], button [tabindex]').length, lab: b.getAttribute('aria-label'), dx: Math.round((r.left + r.width / 2) - (q.left + q.width / 2)), dy: Math.round((r.top + r.height / 2) - (q.top + q.height / 2)), w: Math.round(r.width),
+        top: document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.id}; });
+    chk(pos.tag === 'BUTTON' && !pos.inside && pos.nested === 0 && pos.lab === '자산 연결 설명', '진짜 ⓘ 버튼은 줄 버튼 밖에 따로(버튼 안에 버튼 없음)', pos);
+    chk(Math.abs(pos.dx) <= 1 && Math.abs(pos.dy) <= 1 && pos.w >= 44 && pos.top === 'rpLinkI', 'ⓘ 모양 위에 정확히 겹치고 누르는 범위 44px', pos);
     await ev(() => document.getElementById('rpLinkI').click()); await w(500);
     const info = await ev(() => { const s = [...document.querySelectorAll('.psh-bg')].pop(); return s && {t: s.querySelector('.psh-t')?.textContent, ex: s.querySelectorAll('.li-ex > div').length, txt: s.querySelector('.psh-b').textContent, asset: !!document.querySelector('.psh-bg .apk, .psh-bg [data-ak]')}; });
     chk(info && info.t === '자산 연결' && info.ex === 2 && /자동으로 더해지거나 빠져요/.test(info.txt) && !/직접 고친/.test(info.txt), 'ⓘ 누르면 설명 창(한 문장 + 예시 2줄)만 열림', info);
     chk(await ev(() => document.querySelectorAll('.psh-bg').length === 1), 'ⓘ를 눌러도 자산 고르기 창은 안 열림');
     await ev(() => document.getElementById('liOk').click()); await w(400);
     chk(await ev(() => !document.querySelector('.psh-bg') && !!document.getElementById('rpLinkB')), '확인 누르면 닫히고 반복 거래 편집 화면 그대로');
-    await ev(() => document.getElementById('rpLinkI').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))); await w(400);
+    await ev(() => document.getElementById('rpLinkI').focus()); await p.keyboard.press('Enter'); await w(400);
     chk(await ev(() => document.querySelectorAll('.psh-bg .li-ex').length === 1), '키보드(Enter)로도 열림');
     await ev(() => document.querySelector('.psh-bg').remove());
     await ev(() => document.querySelector('#rpLinkB .fv').click()); await w(500);

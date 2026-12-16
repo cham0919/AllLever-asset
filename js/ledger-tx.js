@@ -425,9 +425,15 @@ function editRep(ri, direct, atM){   // atM: 반복 거래 목록에서 고를 �
     $('#rpItemB').onclick = () => { keep(); itemPicker({y, m, mode: st.mode, cur: {kind: st.kind, name: st.name, sub: st.sub}, U, onPick: r => { st.mk = false; st.kind = r.kind; st.name = r.name; st.sub = r.sub; if (r.newSub) st.newSub = r.newSub; if (!r.keep) draw(); else $('#rpItemB .fv').innerHTML = itemLabel(st.name, st.sub); }}); };
     if ($('#rpPayB')) $('#rpPayB').onclick = () => { keep(); payPicker(st.pay, p => { st.pay = p; draw(); }); };
     $('#rpDayB').onclick = () => { keep(); repDayPicker(st.day, d => { st.day = d; $('#rpDay').value = d; $('#rpDayB .fv').textContent = repDayTxt(d, st.rs.mode === 'y' ? {t: 'y', m: st.rs.ym} : null); refill(); $('#rpRuleB .fv').textContent = repSelTxt(st.rs, k0()); }); };
-    $('#rpLinkB .fl').insertAdjacentHTML('beforeend', '<span class="finfo" id="rpLinkI" role="button" tabindex="0" aria-label="자산 연결 설명">i</span>');
-    const li = $('#rpLinkI'), liGo = e => { e.preventDefault(); e.stopPropagation(); linkInfo(); };   // 12/16: 줄을 누르면 자산 고르기, ⓘ만 누르면 설명
-    li.onclick = liGo; li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') liGo(e); };
+    // 12/16: ⓘ는 줄 버튼 '안'이 아니라 '옆'에 따로 둔 버튼이에요(버튼 안에 버튼을 넣지 않게 · 화면 읽기에서 따로 잡히게).
+    //   줄 안에는 모양만(aria-hidden), 진짜 버튼은 줄 바로 뒤에 두고 그 모양 위에 겹쳐요. 줄을 누르면 자산 고르기, ⓘ를 누르면 설명
+    $('#rpLinkB .fl').insertAdjacentHTML('beforeend', '<span class="finfo" aria-hidden="true">i</span>');
+    $('#rpLinkB').insertAdjacentHTML('afterend', '<button type="button" class="finfo-hit" id="rpLinkI" aria-label="자산 연결 설명"></button>');
+    const liPlace = () => { const b = $('#rpLinkI'), ph = $('#rpLinkB .finfo'); if (!b || !ph) return; const par = b.offsetParent || b.parentElement, r = ph.getBoundingClientRect(), pr = par.getBoundingClientRect();
+      b.style.left = (r.left - pr.left + r.width / 2 - 22 + par.scrollLeft) + 'px'; b.style.top = (r.top - pr.top + r.height / 2 - 22 + par.scrollTop) + 'px'; };
+    $('#rpLinkB').parentElement.classList.add('finfo-wrap'); liPlace(); requestAnimationFrame(liPlace);
+    if (window.ResizeObserver){ const ro = new ResizeObserver(() => { if (!$('#rpLinkI')) return ro.disconnect(); liPlace(); }); ro.observe($('#rpLinkB')); }
+    $('#rpLinkI').onclick = e => { e.stopPropagation(); linkInfo(); };
     $('#rpLinkB').onclick = () => { keep(); assetPicker(y, st.link, a => { st.link = a; if (a && !st.memo && !isP(a.small)) st.memo = a.small; draw(); }); };   // 이름이 비어 있으면 자산 이름으로(개인 항목 이름은 함께 쓰는 시트에 적히지 않게 빼요)
     $('#rpRuleB').onclick = () => { keep(); repSelPicker(st.rs, k0(), st.day, v => { Object.assign(st.rs, v); if (!st.rs.mode) st.rs.mode = 'm'; draw(); }); };
     $('#edX').onclick = direct ? closeEd : openReps;

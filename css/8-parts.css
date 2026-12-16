@@ -151,6 +151,8 @@ button.fgrp{width:calc(100% - 12px);background:none;text-align:left;padding:0;fo
 /* 은퇴 설계 결과: 한 단어 강조 없음, 네모 칸 → 줄 목록, 계산 기준 접기 */
 .rtx.rtx.rtx[data-p="result"] .hero .big em{color:inherit}
 .rtx.rtx.rtx[data-p="result"] .hero .big em.bad{color:inherit}
+/* 12/16: '계획 조절하기' 요약 줄 — 폰 글자를 키우면 '수익률 …'처럼 잘렸어요 → 넘치면 두 줄로 (보통 글자에서는 한 줄 그대로) */
+.rtx.rtx.rtx[data-p="result"] .planbtn small{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all}
 /* 12/16: 은퇴 결과·레포트 첫 문장의 모자라는 나이('64세')는 빨간색 대신 검정 굵게 (디자인 규칙: 빨간색으로 강조하지 않음) */
 .rtx.rtx.rtx[data-p="result"] .card #hBig em.bad,.rtx.rtx.rtx[data-p="report"] .card .lead em.bad{color:var(--ink)!important;font-weight:800}
 .rtx.rtx.rtx[data-p="result"] .tiles{display:block;margin-top:4px}
@@ -327,8 +329,10 @@ body.tour .nycard{display:none}
 @media (prefers-reduced-motion:no-preference){#tour .tr-bub{animation:trIn .18s ease-out}@keyframes trIn{from{opacity:0}to{opacity:1}}}
 
 /* 12/16: 반복 거래 '자산 연결' ⓘ 설명 */
-.fr .finfo{display:inline-flex;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--sub);color:var(--sub);font-size:11px;font-weight:800;align-items:center;justify-content:center;vertical-align:1px;margin-left:6px;position:relative;cursor:pointer}
-.fr .finfo::after{content:'';position:absolute;inset:-12px}
+.fr .finfo{display:inline-flex;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--sub);color:var(--sub);font-size:11px;font-weight:800;align-items:center;justify-content:center;vertical-align:1px;margin-left:6px}
+.finfo-wrap{position:relative}
+.finfo-hit{position:absolute;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:1}   /* ⓘ 모양 위에 겹친 진짜 버튼(누르는 범위 44px) */
+.finfo-hit:focus-visible{outline:2px solid #4A5FC1;outline-offset:-8px}
 .linfo .psh-b{padding:4px 20px 8px}
 .linfo .li-t{font-size:16px;line-height:1.55;margin:0}
 .linfo .li-ex{margin:14px 0 4px;background:var(--bg);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.8}

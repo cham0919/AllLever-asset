@@ -132,3 +132,8 @@ body:not(.onboarding) #setBtn{display:none}
 .lk-r i{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.lk-r i b{display:block;height:100%;background:var(--accent);border-radius:4px}
 .lk-r em{font-style:normal;font-weight:700;width:78px;text-align:right;flex:none}
 .lk-go{display:flex;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;font-weight:650;color:var(--accent)}
+
+/* 12/16: 폰 글자 크기를 키웠을 때 — 예산 줄은 덩어리째 다음 줄로, 수입·지출·저축 금액은 한 덩어리 안에서 줄 바꿈 없이 줄여요(fitNums) */
+.hl-row{flex-wrap:wrap;row-gap:2px}.hl-row>span{white-space:nowrap}
+.nw{white-space:nowrap}
+.hl3 b .nw{display:inline;font-size:inherit;color:inherit;font-weight:inherit;margin:0}   /* '.hl3 span'(칸 이름) 모양을 받지 않게 */

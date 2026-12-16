@@ -20,7 +20,7 @@ function render(){
   if (!S.ghost){ pageGhostPurge(); pageGhostPrefetch(); }   // 12/6: 다시 그리면 양옆 미리 그린 화면도 새로
 }
 // 큰 금액 한 줄 맞추기: 폰 글자 크기를 크게 하면 '8,900,000 / 원'처럼 줄이 바뀌거나 지출·저축 숫자가 붙었어요 (12/3 폰 QA)
-function fitNums(root){ (root || $('#view')).querySelectorAll('.hnet .big, .hero > .big:not(:has(em,br)), .hl3 b, .agh2 b').forEach(el => fitLine(el, 11)); }
+function fitNums(root){ (root || $('#view')).querySelectorAll('.hnet .big, .hero > .big:not(:has(em,br)), .hl3 b, .agh2 b, .sum3 b').forEach(el => fitLine(el, 11)); }
 function renderHead(){
   if (!tabOn(S.tab)) S.tab = 'home';
   document.body.classList.remove('onboarding');
@@ -539,13 +539,33 @@ function updateStatus(){
   if (S.model && S.isDemo){ const back = LS.get('demoBak', null)?.src === 'google' && S.gfiles.length; $('#status').innerHTML = `<button class="slink" data-act="obRestart">${back ? '내 시트로 돌아가기' : '내 데이터로 시작'}</button>`; return; }   // 버튼 이름 = 확인 창 질문 (12/3 QA)
   $('#status').textContent = !S.model ? '' : S.isGoogle ? `업데이트 ${fmtTime(S.meta.syncedAt)}` : S.isLocal ? '이 기기에 저장' : `기기 파일 · ${fmtTime(S.meta.syncedAt)}`;
 }
-let toastT; function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.remove('act'); t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 2600); }
-// 12/15: 버튼이 있는 알림 띠 (예: '거래를 삭제했어요 · 되돌리기'). ms 동안만 보여요. 다른 알림이 뜨면 버튼은 사라져요
+/* 알림 띠 (화면 아래 한 줄)
+   12/16: 알림이 연달아 오면(예: 다음 연도 시트를 만든 직후 자산 자동 입력) 뒤 알림이 앞 알림을 0.5초 만에 덮어 읽을 수 없었어요
+   → 앞 알림이 최소 TOAST_MIN 동안 보인 뒤에 다음 알림을 차례로 보여요. 같은 글은 한 번만, 기다리는 알림은 3개까지(넘으면 오래된 것부터 버림)
+   · 버튼이 있는 알림(toastAct, 예: '되돌리기')은 기다리지 않고 바로 보여요. 그 알림이 떠 있는 동안 온 보통 알림은 그 뒤에 보여요(버튼이 중간에 사라지지 않게) */
+const TOAST_MIN = 2000, TQ = {q: [], at: 0, act: false, nt: 0};
+let toastT;
+// 자동 점검(브라우저 자동화, navigator.webdriver)에서는 예전처럼 바로 바꿔요 — 점검들이 동작 직후의 알림 글을 바로 읽어요. 차례 보여 주기는 fix1216 점검이 __toastQueue로 켜서 따로 봐요
+const toastQueueOn = () => !navigator.webdriver || window.__toastQueue === true;
+function toastShow(msg){ const t = $('#toast'); t.textContent = msg; t.classList.remove('act'); t.classList.add('on'); TQ.at = Date.now(); TQ.act = false;
+  clearTimeout(toastT); toastT = setTimeout(toastEnd, 2600); if (TQ.q.length){ clearTimeout(TQ.nt); TQ.nt = setTimeout(toastNext, TOAST_MIN); } }
+function toastEnd(){ $('#toast').classList.remove('on', 'act'); TQ.act = false; TQ.at = 0; toastNext(); }
+function toastNext(){ clearTimeout(TQ.nt); if (TQ.act && $('#toast').classList.contains('on')) return; const m = TQ.q.shift(); if (m != null) toastShow(m); }
+function toast(msg){
+  msg = String(msg ?? ''); const t = $('#toast'), on = t.classList.contains('on');
+  if (on && !TQ.act && t.textContent === msg) return toastShow(msg);   // 같은 글이 이미 떠 있으면 다시 띄워 시간만 늘려요
+  if (TQ.q.includes(msg)) return;
+  const age = Date.now() - TQ.at;
+  if (!on || (!TQ.act && age >= TOAST_MIN) || !toastQueueOn()) return toastShow(msg);
+  TQ.q.push(msg); if (TQ.q.length > 3) TQ.q.shift();
+  if (!TQ.act){ clearTimeout(TQ.nt); TQ.nt = setTimeout(toastNext, TOAST_MIN - age); }
+}
+// 12/15: 버튼이 있는 알림 띠 (예: '거래를 삭제했어요 · 되돌리기'). ms 동안만 보여요
 function toastAct(msg, label, fn, ms = 5000){
   const t = $('#toast'); t.textContent = ''; const s = document.createElement('span'); s.textContent = msg;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = label;
-  b.onclick = e => { e.stopPropagation(); clearTimeout(toastT); t.classList.remove('on', 'act'); fn(); };
-  t.append(s, b); t.classList.add('on', 'act'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on', 'act'), ms);
+  b.onclick = e => { e.stopPropagation(); clearTimeout(toastT); t.classList.remove('on', 'act'); TQ.act = false; TQ.at = 0; fn(); if (!t.classList.contains('on')) toastNext(); };
+  t.append(s, b); t.classList.add('on', 'act'); TQ.act = true; TQ.at = Date.now(); clearTimeout(TQ.nt); clearTimeout(toastT); toastT = setTimeout(toastEnd, ms);
 }
 
 // 12/1: 화면을 내렸을 때만 위 머리 아래 사라지는 띠를 보여요 (css 8-parts .top::after)

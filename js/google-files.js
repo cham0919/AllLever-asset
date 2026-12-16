@@ -9,7 +9,7 @@ async function pShareCheck(f, tok){
 async function gDownload(f, tok){
   try {   // 편집 권한 (보기 전용 공유 시트는 앱에서 입력을 막아요) · 휴지통
     const c = await (await gFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?fields=capabilities(canEdit),trashed,modifiedTime,name', {cache: 'no-store'}, tok)).json();
-    if (c.trashed) throw Object.assign(new Error('시트가 휴지통에 있어요'), {gone: true, status: 404});
+    if (c.trashed) throw Object.assign(new Error('시트가 휴지통에 있어요'), {gone: true, trashed: true, status: 404});
     f.ro = c.capabilities?.canEdit === false;
     if (typeof c.name === 'string' && c.name && c.name !== f.name){ f.name = c.name; gSave(); }   // 드라이브에서 바뀐 이름(새 양식으로 옮긴 파일·직접 바꾼 이름)을 목록·공유 화면에 반영
     if (f.kind === 'p') await pShareCheck(f, tok);   // 개인 시트: 내려받기 생략할 때도 공유 여부는 늘 확인
@@ -240,6 +240,27 @@ async function gCreate(year){
     busy(); toast(folder ? `'${FOLDER}' 폴더에 '${f.name}' 시트를 만들었어요` : `'${f.name}' 시트를 만들었어요 (내 드라이브 맨 위)`);
   } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + uerr(e)); }
 }
+// 12/16: 휴지통에 들어간 시트가 연결 목록에 남으면 동기화마다 '불러오지 못했어요'가 떴어요
+//  → 시트마다 한 번만 물어요(연결 해제 / 그대로 두기). 그 뒤로는 그 시트 때문에 알림을 띄우지 않아요
+//  · 아직 시트에 못 쓴 기록이 있는 시트는 해제하자고 하지 않아요(복원하면 이어서 저장돼요)
+let gTrashBusy = false;
+async function gTrashAsk(files){
+  if (gTrashBusy) return; gTrashBusy = true;
+  try {
+    const asked = LS.get('trashAsked', []) || [];
+    for (const f of files){
+      if (asked.includes(f.id) || !S.gfiles.includes(f)) continue;
+      asked.push(f.id); LS.set('trashAsked', asked.slice(-50));
+      if (S.queue.some(o => o.fileId === f.id || (f.year && o.y === f.year))){ toast(`'${f.name}' 시트가 드라이브 휴지통에 있어요. 복원하면 저장하지 못한 기록을 이어서 저장해요`); continue; }
+      if (!(await ask(`'${f.name}' 연결을 해제할까요?`, {title: '드라이브 휴지통에 있는 시트예요', ok: '연결 해제', cancel: '그대로 두기'}))) continue;
+      const i = S.gfiles.indexOf(f); if (i < 0) continue;
+      S.gfiles.splice(i, 1); gSave();
+      if (S.isGoogle && f.year && !S.gfiles.some(g => g.year === f.year)){ delete S.yAll[f.year]; saveYears(); scopeRefresh(); setYear(S.year); render(); }
+      renderG(); if (S.tab === 'settings') syncSheet(); toast('연결을 해제했어요. 휴지통에서 복원하면 다시 연결할 수 있어요');
+    }
+  } finally { gTrashBusy = false; }
+}
+const gTrashQuiet = r => r.e?.trashed && (LS.get('trashAsked', []) || []).includes(r.f.id);   // 이미 물어본 휴지통 시트
 async function gRemove(i){
   const f = S.gfiles[i]; if (!(await ask(`'${f.name}' 연결을 해제할까요?`, {ok: '해제', danger: true}))) return;   // 확인 창은 한 문장(디자인 규칙) · 드라이브 파일은 그대로라는 건 해제 뒤 알려 줘요
   S.gfiles.splice(i, 1); gSave();

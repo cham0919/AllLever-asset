@@ -106,6 +106,9 @@ function viewCal(){
   calFit();
 }
 // 12/2: 달력 금액은 10.5px — 칸보다 길면(예: -1,234만) 그 금액만 글씨를 줄여 칸 안에 맞춰요(최소 8px)
-function calFit(){ for (const el of document.querySelectorAll('.cal .d small')){ el.style.fontSize = ''; const w = el.parentElement.clientWidth - 2, s = el.scrollWidth;
-  if (w > 0 && s > w) el.style.fontSize = Math.max(8, parseFloat(getComputedStyle(el).fontSize) * w / s).toFixed(1) + 'px'; } }
+// 12/16: 폰 글자 크기를 키우면 줄인 크기도 같이 커져서 '-4.'처럼 잘렸어요 → 줄인 뒤 다시 재서 맞을 때까지(최소는 눈에 보이는 8px · fzZoom)
+function calFit(){ const lo = 8 / fzZoom();
+  for (const el of document.querySelectorAll('.cal .d small')){ el.style.fontSize = ''; const w = el.parentElement.clientWidth - 2;
+    let f = parseFloat(getComputedStyle(el).fontSize) || 10.5;
+    for (let i = 0; i < 6 && w > 0 && el.scrollWidth > w && f > lo; i++){ f = Math.max(lo, f * w / el.scrollWidth * 0.98); el.style.fontSize = f.toFixed(2) + 'px'; } } }
 

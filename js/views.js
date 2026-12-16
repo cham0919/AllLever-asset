@@ -33,7 +33,7 @@ function homeLedger(){
   const now = new Date(), today = P.cur ? (S.years[now.getFullYear()]?.tx?.[now.getMonth() + 1] || []).filter(t => !t.skip && t.d === now.getDate() && EXP_KINDS.includes(t.kind)).reduce((a, t) => a + t.amt, 0) : 0;
   const bs = TX ? budState(P.y, P.m) : null, rem = bs ? bs.total - bs.spent : 0, r = bs?.total ? bs.spent / bs.total : 0;
   if (TX && bs && !bs.total) setTimeout(() => budCarry(P.y, P.m), 0);
-  const three = `<div class="hl3 num"><div><span>수입</span><b class="i">${b.income ? '+' : ''}${money(b.income)}</b></div><div><span>지출</span><b class="e">${money(b.expense)}</b></div><div><span>저축</span><b class="s">${money(b.save)}</b></div></div>`;
+  const three = `<div class="hl3 num"><div><span>수입</span><b class="i">${nwrap((b.income ? '+' : '') + money(b.income))}</b></div><div><span>지출</span><b class="e">${nwrap(money(b.expense))}</b></div><div><span>저축</span><b class="s">${nwrap(money(b.save))}</b></div></div>`;
   return `<section class="card hledger" data-act="homeLedger" role="button" tabindex="0">
     <div class="hl-top"><span class="label">${P.cur ? '' : `${P.y}년 `}${P.m}월 가계부${R.cal ? '' : ` · ${perShort(R)}`}</span>${P.cur && TX ? `<span class="hl-tday num">오늘 ${money(today)} ›</span>` : '<span class="go">›</span>'}</div>
     ${bs?.total ? `<div class="big num">${rem >= 0 ? `${won(rem)} <em>남았어요</em>` : `${won(-rem)} <em class="up">넘었어요</em>`}</div>
@@ -60,7 +60,7 @@ function homeLook(P){
     <div class="hl-top"><span class="label">${y !== P.y ? y + '년 ' : ''}${m}월 돌아보기</span><button type="button" class="lkx" data-act="lookX" data-k="${k}" aria-label="닫기">×</button></div>
     <div class="big num">${b.save > 0 ? `${money(b.save)} <em>모았어요</em>` : `${money(b.expense)} <em>썼어요</em>`}</div>
     ${line ? `<div class="lk-sub">${line}</div>` : ''}
-    <div class="hl3 num"><div><span>수입</span><b class="i">${b.income ? '+' : ''}${money(b.income)}</b></div><div><span>지출</span><b class="e">${money(b.expense)}</b></div><div><span>저축</span><b class="s">${money(b.save)}</b></div></div>
+    <div class="hl3 num"><div><span>수입</span><b class="i">${nwrap((b.income ? '+' : '') + money(b.income))}</b></div><div><span>지출</span><b class="e">${nwrap(money(b.expense))}</b></div><div><span>저축</span><b class="s">${nwrap(money(b.save))}</b></div></div>
     ${top.length ? `<div class="lk-top"><div class="lk-h">가장 많이 쓴 곳</div>${top.map(([n, v]) => `<div class="lk-r"><span>${esc(n)}</span><i><b style="width:${Math.max(4, Math.round(v / mx * 100))}%"></b></i><em class="num">${money(v)}</em></div>`).join('')}</div>` : ''}
     <div class="lk-go"><span>${m}월 레포트 보기</span><span>›</span></div>
   </section>`;

@@ -295,5 +295,21 @@ const scaleX = {grid:{display:false}, border:{display:false}, ticks:{maxRotation
 
 // 한 줄 고정 숫자가 칸보다 길면 글자 크기를 줄여 끝까지 보이게 해요(최소 15px, 그래도 길면 말줄임) (12/3 QA V14)
 function fitLine(el, min = 15, again = true){ if (!el) return; if (again) requestAnimationFrame(() => fitLine(el, min, false));   // 화면에 붙은 뒤 한 번 더 재요
-  el.style.fontSize = ''; let f = parseFloat(getComputedStyle(el).fontSize) || 0;
-  while (f > min && el.scrollWidth > el.clientWidth + 1){ f -= 1; el.style.fontSize = f + 'px'; } }
+  el.style.fontSize = ''; let f = parseFloat(getComputedStyle(el).fontSize) || 0; const lo = min / fzZoom();   // 12/16: 최소 크기는 '눈에 보이는 크기' 기준
+  while (f > lo && el.scrollWidth > el.clientWidth + 1){ f = Math.max(lo, f - 1); el.style.fontSize = f + 'px'; } }
+/* 12/16: 폰 글자 크기 설정(안드로이드 WebView textZoom 등)은 CSS 글자 크기를 통째로 키워요(인라인으로 정한 크기도).
+   그래서 '최소 11px'로 줄여도 실제로는 16px처럼 커져 칸을 넘었어요(달력 금액·홈 수입 칸).
+   → 100px로 정한 글자의 실제 폭을 캔버스(글자 크기 설정의 영향을 받지 않음)로 잰 폭과 비교해 배율을 구하고, 최소 크기를 그만큼 나눠요 */
+let fzZ = null;
+function fzZoom(){
+  if (fzZ) return fzZ;
+  try {
+    const s = document.createElement('span'); s.className = 'fzprobe'; s.textContent = '가0만원'; document.body.append(s);
+    const cs = getComputedStyle(s), c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} 100px ${cs.fontFamily}`;
+    const z = s.getBoundingClientRect().width / (c.measureText(s.textContent).width || 1); s.remove();
+    fzZ = z > 0.5 && z < 4 ? Math.max(1, z) : 1;
+  } catch(e){ fzZ = 1; }
+  return fzZ;
+}
+addEventListener('resize', () => { fzZ = null; });
+const nwrap = s => String(s).split(' ').map(t => `<span class="nw">${t}</span>`).join(' ');   // 12/16: 금액 한 덩어리('+900만원') 안에서는 줄을 바꾸지 않게 (띄어쓰기에서만)

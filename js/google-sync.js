@@ -64,6 +64,9 @@ async function syncGoogle(interactive, show = false){
     }
     if (dup.length) S.gfiles = S.gfiles.filter(f => !dup.includes(f));
     for (const r of fail){ const y = r.f.year; if (y && old[y] && !next[y]) next[y] = hasPersonal(old[y]) ? partModel(old[y], false) : old[y]; }   // 실패한 연도는 이전 데이터 유지
+    // 12/16: 휴지통에 있는 시트는 '불러오지 못했어요' 대신 한 번만 물어요 (google-files.js gTrashAsk)
+    const trashF = fail.filter(r => r.e?.trashed && !gTrashQuiet(r)).map(r => r.f), failT = fail.filter(r => !r.e?.trashed);
+    if (trashF.length) setTimeout(() => gTrashAsk(trashF), 600);
     for (const [y, P] of Object.entries(pnext)) next[y] = mergeModel(next[y], P);   // 공유 + 개인
     gSave(); renderG(); newerNotice();
     const dropped = typeof shareGone === 'function' ? shareGone(res) : [];   // 공유받은 시트를 주인이 끊었으면 알리고 목록에서 빼요
@@ -72,7 +75,8 @@ async function syncGoogle(interactive, show = false){
     else if (typeof shareWatch === 'function') shareWatch(tok);   // 내가 공유한 상대가 나갔는지 (뒤에서)
     if (typeof pShareVerify === 'function') setTimeout(() => pShareVerify(tok).catch(() => {}), 1500);   // 공유 중인지 확인 → 아니면 개인 시트 연결 풀기 (personal.js)
     if (!res.some(r => r.m)){   // 하나도 못 받았으면 기존 데이터·동기화 시각을 그대로 둬요
-      toast(fail.some(r => r.e.auth) ? '구글 로그인이 만료됐어요. 새로고침 버튼을 눌러 다시 로그인해 주세요' : '불러오기 실패: ' + uerr(fail[0].e)); return; }
+      if (fail.length && !failT.length) return;   // 휴지통 시트뿐이면 따로 물어봐요
+      toast(fail.some(r => r.e.auth) ? '구글 로그인이 만료됐어요. 새로고침 버튼을 눌러 다시 로그인해 주세요' : '불러오기 실패: ' + uerr((failT[0] || fail[0]).e)); return; }
     for (const r of [...res, ...pRes]) if (r.m) delete r.m.__cached;
     // 새로고침은 늘 새로 받아서 __cached가 없어요 → 받은 내용이 지금과 같으면 '최신 데이터예요' (12/3 QA)
     const J = o => { try { return JSON.stringify(o); } catch(e){ return '?'; } };
@@ -83,7 +87,7 @@ async function syncGoogle(interactive, show = false){
     if (swapped.length) toast(`${swapped.join(', ')}년 시트를 변경했어요`);
     else if (kept.length){ const d = kept[0], y = res.find(r => r.f === d).m.year;
       toast(`${y}년 시트는 이미 연결돼 있어서 '${d.name}'${dup.length > 1 ? ` 외 ${dup.length - 1}개` : ''}는 연결하지 않았어요`); }
-    else if (fail.length) toast(`${fail.length}개 시트를 불러오지 못했어요: ${uerr(fail[0].e)}`);
+    else if (failT.length) toast(`${failT.length}개 시트를 불러오지 못했어요: ${uerr(failT[0].e)}`);
     else if (interactive) toast('최신 데이터로 업데이트했어요');
   } finally { gSyncing = false; $('#syncBtn').classList.remove('spin'); if (show) busy(); if (typeof nextYearAuto === 'function') setTimeout(nextYearAuto, 1500); if (typeof sheetUpAuto === 'function') setTimeout(sheetUpAuto, 0); if (typeof sumFixAuto === 'function') setTimeout(sumFixAuto, 2500); if (typeof nyFillAuto === 'function') setTimeout(nyFillAuto, 4000); if (typeof metaLoad === 'function') setTimeout(metaLoad, 1200); }   // 숨긴 항목·홈 분류 표시 (뒤에서)   // 다음 연도 시트 준비 (뒤에서)
 }

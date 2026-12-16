@@ -3,7 +3,8 @@
    - 설정 첫 화면: 머리(제목 줄) 바로 아래에 고정 배너, 그 아래 한 줄에 '광고'·'닫기'
      (한 번에 배너 하나만 띄울 수 있어서 설정에서는 아래 배너 대신 위 배너)
    - '닫기'를 누르면 앱을 다시 열 때까지 광고를 띄우지 않아요(메모리에만 기억)
-   - 광고를 띄우지 않는 곳: 입력 화면(#ed)·아래에서 올라오는 창·확인 창·공지 창·은퇴 설계 화면·처음 시작·잠금·키보드가 올라올 때·설정 상세
+   - 광고를 띄우지 않는 곳: 입력 화면(#ed)·아래에서 올라오는 창·확인 창·기간 고르기 창·공지 창·은퇴 설계 화면·처음 시작·잠금·키보드가 올라올 때(입력칸을 누르는 순간)·설정 상세
+     · 그 밖에 무엇이든 '닫기'를 덮고 있을 때(12/16)
    - 맞춤형 광고는 쓰지 않아요(npa) — 그래서 '앱 추적 허용' 질문(ATT)을 띄우지 않아요. 유럽 등 동의가 필요한 곳은 구글 동의 창(UMP)을 먼저
    - 실제 광고 ID(AD_REAL)가 있는 기기만 실제 광고, 없으면 구글 공개 '테스트 광고'(12/9: 안드로이드·아이폰 모두 실제 ID)
      앱 ID는 AndroidManifest(strings.xml admob_app_id)·Info.plist(GADApplicationIdentifier)에 따로 있어요
@@ -27,9 +28,22 @@ function adWant(){
   if (innerHeight < AD_MINH) return null;   // 12/9: 낮은 화면(플립 바깥 화면·가로로 눕힌 폰 등)은 광고를 빼서 내용 자리를 지켜요
   const H = document.documentElement, B = document.body;
   if (H.classList.contains('locked') || H.classList.contains('kb') || H.classList.contains('rtx-on') || B.classList.contains('onboarding')) return null;
-  if ($('#ed')?.classList.contains('on') || document.querySelector('.psh-bg, .dlg-bg, .npop')) return null;
+  // 12/16: 기간 고르기 창(.wsh-bg)·처리 중 창(.busy.on)도 — 덮인 채로 배너만 남으면 '닫기'가 가려졌어요
+  if ($('#ed')?.classList.contains('on') || document.querySelector('.psh-bg, .dlg-bg, .wsh-bg, .npop, .busy.on')) return null;
+  if (adCovered()) return null;   // 12/16: 어떤 화면이든 '닫기'가 가려져 있으면 광고를 띄우지 않아요(닫을 수 없는 광고를 남기지 않게)
   if (S.tab === 'settings') return (S.spage || 'main') === 'main' ? 'top' : null;
   return ['home', 'budget', 'asset', 'analysis'].includes(S.tab) ? 'bottom' : null;
+}
+// '닫기' 버튼 가운데를 다른 화면 요소가 덮고 있는지
+//   덮어서 숨긴 뒤에는 '광고 줄'이 없어지니, 그 자리를 기억해 두고 같은 요소가 아직 그 자리를 덮는 동안은 계속 숨겨요(숨김·보임이 번갈아 깜빡이지 않게)
+function adCovered(){
+  if (AD.cover){ const {el, x, y} = AD.cover, e = el.isConnected && document.elementFromPoint(x, y); if (e && (e === el || el.contains(e))) return true; AD.cover = null; }
+  const b = $('#adBar .adx'); if (!b || !AD.cur) return false;
+  const r = b.getBoundingClientRect(); if (!r.width || !r.height) return false;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2, e = document.elementFromPoint(x, y);
+  if (!e || e.closest('#adBar') || e.closest('#ed:not(.on), .psh-bg.out, .out')) return false;   // 닫히며 빠져나가는 중인 창은 덮은 게 아니에요
+  AD.cover = {el: e, x, y}; clearTimeout(AD.coverT); AD.coverT = setTimeout(function re(){ if (!AD.cover) return; adSoon(); AD.coverT = setTimeout(re, 700); }, 700);   // 덮던 요소가 조용히 치워져도(화면 변화 알림 없이) 다시 확인
+  return true;
 }
 // 화면 아래·위 안전 영역(아이폰 홈 막대·노치). 배너는 플러그인이 안전 영역 안쪽에 붙여서 그만큼 빼요
 function adSafe(){
@@ -94,7 +108,7 @@ async function adSync(){
     const w = adWant();   // 동의 창을 기다리는 사이 화면이 바뀌었을 수 있어요
     // 12/9: 화면 폭·여백이 바뀌면(가로로 돌리기 등) 배너를 그 크기로 다시 받아요. 적응형 배너는 받을 때의 폭으로 크기가 정해져서
     const k = w ? w + ':' + Math.round(innerWidth) + ':' + adMargin(w) : '';
-    if (!w){ AD.wait = null; if (AD.cur){ try { await P.hideBanner(); } catch(e){} AD.hid = AD.cur; AD.cur = null; AD.shown = false; } }
+    if (!w){ AD.wait = null; if (AD.cur || AD.hideAgain){ AD.hideAgain = false; try { await P.hideBanner(); } catch(e){} if (AD.cur) AD.hid = AD.cur; AD.cur = null; AD.shown = false; } }
     else if (w === AD.hid && !AD.cur && k === AD.k){ try { await P.resumeBanner(); AD.cur = w; AD.shown = true; } catch(e){} AD.hid = null; }
     else if (w !== AD.cur || k !== AD.k){
       try { await P.removeBanner(); } catch(e){}
@@ -123,6 +137,17 @@ async function adClose(){
   AD.closed = true; AD.cur = null; AD.hid = null; AD.shown = false; AD.wait = null; adBar();
   try { await adPlug()?.removeBanner(); } catch(e){}
 }
+/* 12/16: 키보드가 올라올 때 배너가 키보드 위로 딸려 올라오던 문제
+   안드로이드는 화면이 키보드 위로 줄어들면서 아래 배너도 같이 올라가요. 입력칸 포커스(kb) 뒤에 숨기면 이미 늦어서,
+   입력칸을 '누르는 순간'(키보드가 뜨기 전) 바로 숨겨요. 다른 화면 동기화(adSync)가 진행 중이어도 기다리지 않아요 */
+const adTyping = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|file|color|date|hidden)$/i.test(el.type)) || el.isContentEditable);
+function adHideNow(){
+  if (!AD.cur && !AD.wait) return;
+  const P = adPlug(); if (!P) return;
+  if (AD.cur) AD.hid = AD.cur; AD.cur = null; AD.shown = false; AD.wait = null;
+  if (AD.busy) AD.hideAgain = true;   // 띄우는 중이었다면 끝난 뒤 한 번 더 숨겨요
+  adBar(); P.hideBanner().catch(() => {});
+}
 // 화면 변화 지켜보기: 탭·설정 화면은 render/sPage에서 부르고, 창·키보드·입력 화면은 여기서
 let adT = 0; const adSoon = () => { if (!adPlug()) return; cancelAnimationFrame(adT); adT = requestAnimationFrame(() => adSync()); };
 function adWatch(){
@@ -132,5 +157,8 @@ function adWatch(){
   mo.observe(document.documentElement, {attributes: true, attributeFilter: ['class']});
   const ed = $('#ed'); if (ed) mo.observe(ed, {attributes: true, attributeFilter: ['class']});
   addEventListener('resize', adSoon); document.addEventListener('visibilitychange', adSoon);
+  const pre = e => { const t = e.target?.closest?.('input,textarea,[contenteditable="true"]'); if (adTyping(t) && !t.disabled && !t.readOnly) adHideNow(); };
+  document.addEventListener('touchstart', pre, {capture: true, passive: true}); document.addEventListener('pointerdown', pre, {capture: true, passive: true});
+  document.addEventListener('focusin', e => { if (adTyping(e.target)) adHideNow(); }, true);
   adSoon();
 }

@@ -33,7 +33,9 @@ input,select{font:inherit;color:var(--ink)}
 /* top bar */
 .top{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(env(safe-area-inset-top) + 16px) 16px 8px}
 body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:45;pointer-events:none}
-.top-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:14px}   /* 12/16: 큰 글자에서 제목과 '업데이트 …'가 붙지 않게 */
+.top h1{white-space:nowrap;flex-shrink:0}
+.fzprobe{position:absolute;left:-9999px;top:0;font-size:100px;white-space:nowrap;visibility:hidden}
 .top h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0}
 .icon-btn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow)}
 .icon-btn svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}

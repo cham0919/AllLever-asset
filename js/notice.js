@@ -38,10 +38,34 @@ function ntShow(x, plat = ntPlat(), ver = window.ALV_APP_VERSION){
 const ntVis = () => NT.items.filter(x => ntShow(x));
 const NT = {items: LS.get('notices', []) || [], at: LS.get('noticesAt', 0) || 0, busy: false, cur: null, from: null};
 const ntCtl = v => String(v || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+/* 12/16: 공지 글 아래 '관련 메뉴로 가기' 버튼 — 글에 "go": "period"처럼 메뉴 이름만 적어요.
+   인터넷 주소는 받지 않고, 아래 목록에 정해 둔 앱 안 메뉴만 열어요(목록에 없는 이름은 버려요). 예전 앱은 이 값을 무시해요.
+   ok: 지금 그 메뉴를 쓸 수 있을 때만 버튼을 보여요(꺼 둔 탭·읽기 전용 연도 등) */
+const ntTx = () => tabOn('budget') && !!S.model?.txMode;
+const NT_GO = {
+  period:   {t: '한 달 기준 설정으로 가기', run: () => openSheet('period')},
+  share:    {t: '공유 설정으로 가기', run: () => openSheet('share')},
+  google:   {t: '구글 계정 · 시트 설정으로 가기', run: () => openSheet('google')},
+  noti:     {t: '알림 설정으로 가기', run: () => openSheet('noti')},
+  lock:     {t: '앱 잠금 설정으로 가기', run: () => openSheet('lock')},
+  view:     {t: '테마 · 금액 단위 설정으로 가기', run: () => openSheet('view')},
+  use:      {t: '사용할 기능 설정으로 가기', run: () => openSheet('use')},
+  calendar: {t: '가계부 달력으로 가기', ok: ntTx, run: () => { S.bview = 'cal'; go('budget'); }},
+  budget:   {t: '가계부 예산으로 가기', ok: ntTx, run: () => { S.bview = 'bud'; go('budget'); }},
+  report:   {t: '가계부 레포트로 가기', ok: ntTx, run: () => { S.bview = 'rep'; go('budget'); }},
+  reps:     {t: '반복 거래로 가기', ok: () => ntTx() && canEdit(), run: () => { S.bview = 'cal'; go('budget'); setTimeout(openReps, 60); }},
+  cats:     {t: '분류 관리로 가기', ok: () => ntTx() && canEdit(), run: () => { S.bview = 'cal'; go('budget'); setTimeout(() => openCats(), 60); }},
+  asset:    {t: '자산으로 가기', ok: () => tabOn('asset'), run: () => go('asset')},
+  goal:     {t: '목표 순자산으로 가기', ok: () => tabOn('analysis'), run: () => { S.gview = 'goal'; LS.set('gview', 'goal'); go('analysis'); }},
+  retire:   {t: '은퇴 설계로 가기', ok: () => tabOn('analysis'), run: () => { S.gview = 'retire'; LS.set('gview', 'retire'); go('analysis'); }},
+  tour:     {t: '앱 둘러보기 시작하기', ok: () => typeof tourStart === 'function', run: () => tourStart()},
+};
+const ntGoOk = k => { const g = NT_GO[k]; try { return !!g && (!g.ok || g.ok()); } catch(e){ return false; } };
 const ntClean = j => (Array.isArray(j?.items) ? j.items : []).slice(0, 50).map(x => ({
   id: ntCtl(x?.id).slice(0, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : '',
   title: ntCtl(x?.title).slice(0, 80), body: ntCtl(x?.body).slice(0, 2000), imgs: ntImgs(x?.imgs),
-  ...(x?.minVer != null ? {minVer: ntCond(x.minVer) || {}} : {}), ...(x?.belowVer != null ? {belowVer: ntCond(x.belowVer) || {}} : {})})).filter(x => x.id && x.title)
+  ...(x?.minVer != null ? {minVer: ntCond(x.minVer) || {}} : {}), ...(x?.belowVer != null ? {belowVer: ntCond(x.belowVer) || {}} : {}),
+  ...(typeof x?.go === 'string' && Object.hasOwn(NT_GO, x.go) ? {go: x.go} : {})})).filter(x => x.id && x.title)
   .sort((a, z) => z.date.localeCompare(a.date));
 NT.items = ntClean({items: NT.items});
 const ntRead = () => new Set(LS.get('noticeRead', []) || []);
@@ -98,19 +122,23 @@ function noticeList(){
 }
 function noticeAll(){ openSheet('notice'); noticeList(); noticeFetch(true); }
 // 글 상세 (fromList: 목록에서 들어옴 → 뒤로 가면 목록, 아니면 원래 보던 화면)
+const NT_HEAD = /^\s*(■|\[[^\]\n]{1,20}\])/;   // 소제목 줄: ■로 시작하거나 [ ]로 시작 (예: '■ 새로운 기능', '[안내] 점검')
 function noticeView(id, fromList){
   const x = ntVis().find(v => v.id === id); if (!x) return;
   NT.cur = id; NT.from = fromList ? 'list' : {tab: S.tab, spage: S.spage};
   if (fromList){ syncSheet(); sPage('noticeView'); } else openSheet('noticeView');
   $('#ntvBack').textContent = fromList ? '‹ 공지사항' : '‹ 뒤로';
   // 12/3 QA V21: 글머리 줄은 둘째 줄을 들여 써요 · 12/4: 이미지는 정해진 줄 뒤에(문단을 끊고 넣어요)
-  const L = x.body.split('\n'), line = l => /^\s*[•·]\s*/.test(l) ? `<span class="nbul">${esc(l.replace(/^\s*[•·]\s*/, ''))}</span>` : esc(l) + '<br>';
+  // 12/16: '■ 새로운 기능'·'[안내]'처럼 시작하는 줄은 소제목(굵게, 위에 간격). 글 원문은 그대로라 예전 앱에서는 보통 줄로 보여요
+  const L = x.body.split('\n'), line = l => NT_HEAD.test(l) ? `<b class="nhd">${esc(l.trim())}</b>` : /^\s*[•·]\s*/.test(l) ? `<span class="nbul">${esc(l.replace(/^\s*[•·]\s*/, ''))}</span>` : esc(l) + '<br>';
   const fig = i => `<figure class="nimg"><img src="${NOTICE_IMG}${i.src}" alt="${esc(i.alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>`;
   let html = '', p = [];
   const flush = () => { if (p.length) html += `<p>${p.join('')}</p>`; p = []; };
   const at = n => (x.imgs || []).filter(i => Math.min(i.line, L.length) === n).forEach(i => { flush(); html += fig(i); });
   at(0); L.forEach((l, k) => { p.push(line(l)); at(k + 1); }); flush();
-  $('#ntvBody').innerHTML = `<div class="d">${esc(ntDate(x.date))}</div><h3>${esc(x.title)}</h3>${html}`;
+  const gb = x.go && ntGoOk(x.go) ? `<button type="button" class="ntgo" id="ntGo">${esc(NT_GO[x.go].t)}<i>›</i></button>` : '';
+  $('#ntvBody').innerHTML = `<div class="d">${esc(ntDate(x.date))}</div><h3>${esc(x.title)}</h3>${html}${gb}`;
+  const gbtn = $('#ntGo'); if (gbtn) gbtn.onclick = () => { const g = NT_GO[x.go]; if (!ntGoOk(x.go)) return; NT.from = null; g.run(); };
   $('#ntvBody').querySelectorAll('.nimg img').forEach(im => im.addEventListener('error', () => im.parentElement.remove(), {once: true}));
   LS.set('noticeRead', [...new Set([...ntRead(), id])].slice(-200)); noticePaint();
 }

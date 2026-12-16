@@ -5,7 +5,7 @@
 .bseg button{flex:1;padding:8px 0;border-radius:9px;font-size:14px;font-weight:700;color:var(--sub)}
 .bseg button.on{background:var(--seg-on);color:var(--seg-ink);box-shadow:var(--shadow)}
 .sum3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
-.sum3>div{font-size:12px;color:var(--sub)}.sum3 b{display:block;font-size:16px;margin-top:2px}
+.sum3>div{font-size:12px;color:var(--sub);min-width:0}.sum3 b{white-space:nowrap;overflow:hidden}.sum3 b{display:block;font-size:16px;margin-top:2px}
 .inc{color:var(--income)!important}.exp{color:var(--expense)!important}.sav{color:var(--saving)!important}
 .sum3 b.exp{color:var(--ink)!important}  /* 달력 위 카드 지출은 홈 카드처럼 기본 글자색 (V5) */
 .calcard{padding:10px 6px}

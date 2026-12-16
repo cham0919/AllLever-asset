@@ -91,6 +91,28 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(await last() === 'hide', '아래에서 올라오는 창이 열리면 숨겨요');
   await ev(() => document.querySelector('.psh-bg').click()); await w(500);
   chk(await last() === 'resume', '창을 닫으면 다시 보여요');
+  // 12/16: 덮는 창이 '닫기'를 가리면 숨김 · 입력칸을 누르는 순간 숨김(키보드에 딸려 올라오지 않게)
+  await ev(() => { window.__adFail = false; window.__adDelay = 20; go('home'); }); await w(700);
+  const cnt = () => ev(() => window.__adLog.length);
+  if (!(await bar())){ await ev(() => { AD.cur = null; adSync(); }); await w(500); }
+  await ev(() => { wheelPick('한 달 시작일', 1); }); await w(500);
+  chk(await last() === 'hide' && !(await bar()), "기간 고르기 창(.wsh-bg)이 열리면 숨겨요('닫기'가 가려진 채 배너만 남지 않게)");
+  await ev(() => document.querySelector('.wsh-bg .wsh-ok').click()); await w(600);
+  chk(await last() === 'resume' && !!(await bar()), '창을 닫으면 다시 보여요');
+  await ev(() => { const d = document.createElement('div'); d.id = 'qaCover'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:300px;z-index:40;background:#fff'; document.body.append(d); }); await w(600);
+  const c0 = await cnt(); await w(800);
+  chk(await last() === 'hide' && !(await bar()) && await cnt() === c0, "이름 모를 요소가 '닫기'를 덮어도 숨기고, 덮은 동안 깜빡이지 않아요");
+  await ev(() => document.getElementById('qaCover').remove()); await w(600);
+  chk(await last() === 'resume' && !!(await bar()), '덮던 요소가 없어지면 다시 보여요');
+  await ev(() => { const i = document.createElement('input'); i.id = 'qaIn'; i.style.cssText = 'position:fixed;top:120px;left:20px;z-index:31'; document.body.append(i); }); await w(400);
+  const h0 = await ev(() => window.__adLog.filter(x => x[0] === 'hide').length);
+  for (let i = 0; i < 20 && !(await ev(() => !!AD.cur && !AD.busy)); i++) await w(150);   // 앞 화면 처리가 끝난 뒤에
+  const pd = await ev(() => { const was = AD.cur; AD.busy = true; const i = document.getElementById('qaIn'); i.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); AD.busy = false; i.focus(); /* 실제로는 누르면 바로 입력칸에 포커스가 가요 */ const r = {was, cur: AD.cur, again: !!AD.hideAgain}; AD.hideAgain = false; return r; });
+  await w(250);
+  chk(await ev(() => window.__adLog.filter(x => x[0] === 'hide').length) >= h0 + 1 && !(await bar()) && pd.was && !pd.cur, '입력칸을 누르는 순간(키보드가 뜨기 전) 바로 숨겨요 — 다른 처리 중이어도 기다리지 않음', pd);
+  await w(300); await ev(() => document.getElementById('qaIn').blur()); await w(600);
+  chk(await last() === 'resume' && !!(await bar()), '입력을 마치면(키보드가 내려가면) 다시 보여요');
+  await ev(() => document.getElementById('qaIn').remove()); await w(300);
   // 설정 첫 화면: 위 배너, 상세: 숨김
   await ev(() => go('settings')); await w(700);
   const s2 = await ev(() => window.__adLog.filter(x => x[0] === 'show').at(-1)?.[1]), hb = await ev(() => Math.round(document.querySelector('header.top').getBoundingClientRect().bottom));

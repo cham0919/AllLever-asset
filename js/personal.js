@@ -149,9 +149,23 @@ async function pCreate(){
   if (!S.shareOn) return toast('개인 시트는 시트를 함께 쓸 때만 만들 수 있어요');
   if (gfileOf(y, 'p')) return toast(`${y}년 개인 시트가 이미 있어요`);
   if (!gfileOf(y)) return toast(`${y}년 공유 시트를 먼저 연결해 주세요`);
+  // 12/16: 공유를 그만뒀다가 다시 시작하면 예전 개인 시트가 드라이브에 남아 있어요. 새로 만들면 '(2)'가 붙고 예전 내용이 안 보였어요
+  //  → 예전 개인 시트가 있으면 새로 만들지 않고 그 시트를 다시 연결할지 먼저 물어요
+  let tok0 = null, old = null;
+  try { tok0 = await gToken(true, 'pcreate:' + y); if (!tok0) return; old = await pFindOld(y, tok0); } catch(e){}
+  if (old){
+    if (!(await ask(`'${old.name}'을(를) 다시 연결하면 그때 적은 내용이 그대로 보여요.\n상대는 이 시트를 볼 수 없어요.`, {title: '예전 개인 시트가 있어요', ok: '다시 연결'}))) return;
+    try {
+      busy('예전 개인 시트를 연결하는 중이에요');
+      gAdd([{id: old.id, name: old.name, mime: old.mimeType, kind: 'p'}]);
+      await syncGoogle(true);
+      busy(); toast(`'${old.name}' 시트를 다시 연결했어요`); if (typeof shPaint === 'function') shPaint();
+    } catch(e){ busy(); toast('시트를 연결하지 못했어요: ' + uerr(e)); }
+    return;
+  }
   if (!(await ask('상대는 이 시트를 볼 수 없어요.', {title: `${y}년 개인 시트를 만들까요?`, ok: '만들기'}))) return;
   try {
-    const tok = await gToken(true, 'pcreate:' + y); if (!tok) return;
+    const tok = tok0 || await gToken(true, 'pcreate:' + y); if (!tok) return;
     busy(`${y}년 개인 시트를 만드는 중이에요`);
     const {f} = await gMakeSheet(y, tok, `가계부_${y}_개인`, 'template-personal.xlsx');
     gAdd([{id: f.id, name: f.name, mime: f.mimeType, kind: 'p'}]);
@@ -159,6 +173,14 @@ async function pCreate(){
     await syncGoogle(true);
     busy(); toast(`'${f.name}' 시트를 만들었어요`); if (typeof shPaint === 'function') shPaint();
   } catch(e){ busy(); toast('시트를 만들지 못했어요: ' + uerr(e)); }
+}
+// 드라이브에 남아 있는 y년 개인 시트(앱이 만든 것만 보여요 · drive.file): '가계부_2026_개인' 또는 '가계부_2026_개인 (2)'. 지금 연결된 시트·휴지통은 빼고, 가장 최근에 고친 것
+async function pFindOld(y, tok){
+  const base = `가계부_${y}_개인`, re = new RegExp(`^${base}( \\(\\d+\\))?$`);
+  const q = `mimeType='${MIME_SHEET}' and trashed=false and name contains '${base}'`;
+  const j = await (await gFetch('https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({q, orderBy: 'modifiedTime desc', pageSize: '20', fields: 'files(id,name,mimeType,ownedByMe)'}), {cache: 'no-store'}, tok)).json();
+  const have = new Set(S.gfiles.map(f => f.id));
+  return (j.files || []).find(f => re.test(f.name || '') && f.ownedByMe !== false && !have.has(f.id)) || null;
 }
 document.addEventListener('click', e => { if (e.target.closest('#shPRow') && !S.gfiles.some(f => f.kind === 'p' && f.year === (S.year || new Date().getFullYear()))) pCreate(); });
 const nm = s => esc(s) + pBadge(s);   // 화면에 보이는 이름 + 개인 시트 '개인' 표시

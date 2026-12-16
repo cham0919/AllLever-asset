@@ -154,7 +154,7 @@ const DEV_RUN = {
   async sheetRo(){ const fs = devGoogle(); if (!fs) return; fs[0].ro = true; S.queue.push(devQueueOp(fs[0])); DEV.tok = 'test-token';
     try { await DEV.orig.flushQueue(true); } finally { DEV.tok = null; } updateStatus(); },
   async sheetGone(){ const fs = devGoogle(); if (!fs) return;
-    devDownloads(f => f === fs[0] ? (() => { throw Object.assign(new Error('시트가 휴지통에 있어요'), {gone: true, status: 404}); })() : null); await devSync();
+    devDownloads(f => f === fs[0] ? (() => { throw Object.assign(new Error('시트가 휴지통에 있어요'), {gone: true, trashed: true, status: 404}); })() : null); await devSync();
     openSheet('google'); await new Promise(r => setTimeout(r, 300)); renderG(); },
   async conflict(){ const fs = devGoogle(); if (!fs) return; const op = devQueueOp(fs[0]); S.queue.push(op);
     await resolveConflicts([{op, cur: (op.o || 0) + 50000}]); updateStatus(); },

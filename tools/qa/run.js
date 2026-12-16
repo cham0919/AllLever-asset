@@ -22,6 +22,7 @@ const SUITES = [
   ['notice-checks.js', '공지사항'],
   ['notice-ver-checks.js', '12/15 공지 버전별 공개 · notices-v2.json · 나누기 도구'],
   ['fix1215-checks.js', '12/15 거래 삭제 되돌리기 · 늘고 줄음 ▲▼ · 지난달 돌아보기 · 별점 요청'],
+  ['fix1216-checks.js', '12/16 예전 개인 시트 다시 연결 · 휴지통 시트 한 번만 묻기 · 큰 글자(1.5배) · 공지 소제목'],
   ['app-features.js', '화면 기능 전반'],
   ['app-files.js', '엑셀 내보내기·가져오기'],
   ['redesign-checks.js', '12/1 디자인 개편'],

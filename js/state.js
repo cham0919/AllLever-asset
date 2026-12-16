@@ -45,7 +45,7 @@ const ACCOUNT_KEYS = [
   'queue',                                                   // 시트에 아직 못 쓴 입력 (그 계정의 시트에만 쓸 수 있어요)
   'sjoinedf', 'snames', 'sjoined', 'smates', 'pjoin', 'pshare', 'pcode', 'pnonce', 'mytag', 'burnLater', 'leaveLater', 'svShareTxt',   // 공유
   'nyInv', 'nyTry', 'nyFill', 'nyChk',                       // 다음 연도 시트
-  'gdirs', 'groot', 'gfolder', 'ymeta', 'newerSeen',         // 드라이브 폴더·시트 속성 캐시
+  'gdirs', 'groot', 'gfolder', 'ymeta', 'newerSeen', 'trashAsked',   // 드라이브 폴더·시트 속성 캐시 · 휴지통 시트 물어봄(12/16)
   'aauto', 'aautoL', 'aautoF',                                       // 자산 자동 입력 기록·마지막으로 맞춘 달 (asset-auto.js)
 ];
 const ACCOUNT_RESET = [];

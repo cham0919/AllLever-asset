@@ -31,8 +31,9 @@ android {
     buildTypes {
         release {
             if (System.getenv('ANDROID_KEYSTORE_PATH')) signingConfig signingConfigs.release
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // 12/17 R8(축소·최적화·난독화) 켬: 플레이 'DEX 코드 최적화 25%' 요구(2027년 2월~). 지킬 코드는 proguard-rules.pro
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

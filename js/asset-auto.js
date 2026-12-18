@@ -27,7 +27,7 @@ const aaF = () => +LS.get('aautoF', 0) || Infinity;   // 다른 기기가 쓴 �
 function aaInfer(v, p, steps){ if (p == null) return false; let s = p; if (v === s) return true; for (const t of steps){ s += t.v; if (v === s) return true; } return false; }
 // 화면용: 이 칸이 '자동'인지 (오늘 이후 달은 아니에요)
 function aaIsAuto(y, m, a, Ym = S.years){
-  const v = a.v[m - 1]; if (v == null || S.isDemo || aaI(y, m) > aaT().i) return false;
+  const v = a.v[m - 1]; if (v == null || a.hold || S.isDemo || aaI(y, m) > aaT().i) return false;
   const R = aaRec()[`${y}-${m}`]; if (R) return R[aaK(a)] === v;
   return aaI(y, m) >= aaF() && aaInfer(v, aaPrev(Ym, y, m, a), repLinkSteps(y, m, a, Ym));
 }
@@ -65,7 +65,7 @@ function assetAuto(){
       const [y, m] = aaYM(i), Y = Ym[y]; if (!Y || !canEdit(y)) break;   // 그 해 시트가 없거나 고칠 수 없으면 거기서 멈춰요
       const lim = i === T.i ? T.d : 99, key = `${y}-${m}`, had = !!R[key], rec = R[key] || {}, canFill = i > base || i === T.i;
       for (const a of Y.assets){
-        if (isHidA(y, a)) continue;
+        if (isHidA(y, a) || a.hold) continue;   // 12/18: 주식 수로 적는 항목은 시세로 맞춰요(holdings.js)
         const k = aaK(a), cur = aaVal(Ym, y, m, a, over), p = aaPrev(Ym, y, m, a, over); if (p == null){ delete rec[k]; continue; }
         const steps = repLinkSteps(y, m, a, Ym), exp = p + steps.reduce((t, s) => s.d <= lim ? t + s.v : t, 0);
         const auto = cur == null ? canFill : had ? rec[k] === cur : i >= aaF() && aaInfer(cur, aaPrev(Ym, y, m, a), steps);

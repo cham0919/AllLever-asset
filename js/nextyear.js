@@ -106,6 +106,7 @@ function nyCarry(y, side = 's'){   // side 'p' = 개인 시트 쪽만 (personal.
   if (srcA.length){
     for (const a of tgtA) if (!srcA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'delA', y, big: a.big, mid: a.mid, small: a.small, idx: 0});
     for (const a of srcA) if (!tgtA.some(x => aKey2(x) === aKey2(a))) ops.push({t: 'addA', y, big: a.big, mid: a.mid, small: a.small});
+    for (const a of srcA) if (a.hold && typeof holdPlain === 'function') ops.push({t: 'hold', y, big: a.big, mid: a.mid, small: a.small, idx: 0, hold: holdPlain(a.hold)});   // 12/18 보유 종목
   }
   ops.forEach(o => o.ny = 1);   // 새 시트로 옮기는 변경은 그다음 해로 다시 따라가지 않게
   if (ops.length) commit(ops, true);
@@ -182,7 +183,7 @@ async function nyJoined(ids, tok){
    - 항목 추가·이름 바꾸기, 자산 항목 추가·이름 바꾸기: 다음 해에 없으면 추가, 옛 이름만 있으면 바꾸기
    - 항목·자산 삭제: 다음 해에 기록(거래·잔액)이 없을 때만 지워요 (있으면 숨김 표시만 따라가요)
    - 세부분류·반복 거래: 12월 기준으로 더해지거나 빠진 것만 다음 해 모든 달에 반영해요 */
-const NY_MIRROR = new Set(['addB', 'renB', 'delB', 'cat', 'reps', 'addA', 'renA', 'delA']);
+const NY_MIRROR = new Set(['addB', 'renB', 'delB', 'cat', 'reps', 'addA', 'renA', 'delA', 'hold']);
 const nyNextOk = y => !!(y && S.years?.[y + 1] && canEdit(y + 1));
 const ny12 = Array.from({length: 12}, (_, i) => i + 1);
 function nyMirror1(op, A, B, y1){
@@ -211,6 +212,7 @@ function nyMirror1(op, A, B, y1){
       if (typeof raSet === 'function') for (const r of added) raSet(y1, r, raGet(y1, r) & ~fut); } }
   else if (op.t === 'addA'){ if (!findAsset(B, op.big, op.mid, op.small)) out.push({t: 'addA', y: y1, big: op.big, mid: op.mid, small: op.small}); }
   else if (op.t === 'renA'){ if (findAsset(B, op.big, op.mid, op.small, 0) && !findAsset(B, op.big, op.to.mid, op.to.small)) out.push({t: 'renA', y: y1, big: op.big, mid: op.mid, small: op.small, idx: 0, to: {...op.to}}); }
+  else if (op.t === 'hold'){ if (findAsset(B, op.big, op.mid, op.small, 0)) out.push({t: 'hold', y: y1, big: op.big, mid: op.mid, small: op.small, idx: 0, hold: op.hold}); }   // 12/18 보유 종목도 다음 해 시트로
   else if (op.t === 'delA'){ const a = findAsset(B, op.big, op.mid, op.small, 0); if (a && a.v.every(v => v == null || v === 0)) out.push({t: 'delA', y: y1, big: op.big, mid: op.mid, small: op.small, idx: 0}); }
   return out;
 }

@@ -102,11 +102,31 @@ function parseWorkbook(buf){
     assets.push(a);
   }
   attachPrin(assets, readPrin(A));
+  const HR = rows(HOLD_TAB); if (HR){ const H = holdRows(HR.slice(1)); for (const a of assets){ const h = H[a.big + '|' + a.mid + '|' + a.small]; if (h) a.hold = h; } }   // 12/18 보유 종목
   const Y = {year, budget, assets, fmt: sheetFmt(st, A)}, moved = sheetMoved(st); if (moved) Y.movedTo = moved;
   if (sheetPersonal(st)) Y.personal = true;
   if (hc >= 0) Y.homeCol = true;
   if (txMode){ Object.assign(Y, {txMode, tx, reps}); for (let m = 1; m <= 12; m++) recalcMonth(Y, m); }
   return Y;
+}
+
+/* ───────── '보유 종목' 탭 (12/18 매일 움직이는 순자산) ─────────
+   A 대분류 · B 중분류 · C 항목 · D 종목 코드 · E 이름 · F 수량 · G 현재가 · H 통화 · I 환율 · J 평가액(원) · K 전일 종가
+   한 자산 항목(주식계좌1 등)의 줄들 + 예수금 줄(D = '예수금', F = 금액). G~K는 시트의 GOOGLEFINANCE 수식이 계산해요.
+   N~Q열(숨김)은 종목 찾기 임시 칸(sheet-write.js holdProbe). 양식 버전과 상관없이 처음 '주식 수'를 쓸 때 만들어요 */
+const HOLD_TAB = '보유 종목', HOLD_CASH = '예수금';
+const HOLD_HEAD = ['대분류', '중분류', '항목', '종목 코드', '이름', '수량', '현재가', '통화', '환율', '평가액(원)', '전일 종가'];
+// 값 줄들 → {대분류|중분류|항목: {rows: [{code, name, qty, p, cur, fx, prev}], cash}}
+function holdRows(V){
+  const out = {};
+  for (const r of V || []){
+    const big = str(r?.[0]), mid = str(r?.[1]), small = str(r?.[2]), code = str(r?.[3]).toUpperCase();
+    if (!BIGS.includes(big) || !small || !code) continue;
+    const k = big + '|' + (mid || '기타') + '|' + small, H = out[k] = out[k] || {rows: [], cash: null};
+    if (code === HOLD_CASH){ H.cash = toNum(r[5]); continue; }
+    H.rows.push({code, name: str(r[4]), qty: toNum(r[5]) ?? 0, p: toNum(r[6]), cur: str(r[7]) || null, fx: toNum(r[8]), prev: toNum(r[10])});
+  }
+  return out;
 }
 
 /* ───────── 홈 분류 칸 (양식 3) ───────── */

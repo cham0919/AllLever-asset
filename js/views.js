@@ -93,7 +93,7 @@ function viewHome(){
   const mix = [['부동산', est, 'var(--fixed)'], ['금융투자', inv, 'var(--accent)'], ['현금', cash, 'var(--saving)'], ['기타', looseSum, 'var(--faint)']]
     .filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
   const rate = (n, r) => `<div><span>${n}</span><b class="num ${r ? dir(r.rate) : ''}">${r ? pctD(r.rate, 1) : '-'}</b></div>`;
-  $('#view').innerHTML = led + `
+  $('#view').innerHTML = (typeof homeLive === 'function' ? homeLive() : '') + led + `
   <section class="card hero hnet" data-act="homeAsset" role="button" tabindex="0">
     <div class="hl-top"><span class="label">${cur.m}월 말 순자산</span><span class="go">›</span></div>
     <div class="big num">${money(cur.net)}</div>

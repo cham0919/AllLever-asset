@@ -1,0 +1,168 @@
+// 12/18 점검: 매일 움직이는 순자산 (js/holdings.js · sheet-*.js '보유 종목' 탭)
+//   잔액 입력: 전월 금액·원금 줄 없음 · 투자 항목은 누르면 아래 창 [금액 | 주식 수] · 종목 추가(코드 → 찾기 → 이름·수량) · 저장 작업
+//   시세 받기 → 이번 달 잔액 맞추기 · 홈 '오늘 순자산' · 금액으로 되돌리기 · 앱만 사용하기는 주식 수 없음 · 시트 쓰기(holdWrite) 줄 계산
+// 실행: (서버) python3 -m http.server 8811 & → node tools/qa/hold-checks.js [--shots]
+'use strict';
+const { chromium } = require('playwright');
+const URL = 'http://localhost:8811/index.html', SHOTS = process.argv.includes('--shots');
+const bad = [], OK = m => console.log('  ✓ ' + m), P = m => { bad.push(m); console.log('  ✗ ' + m); };
+const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringify(d) : ''));
+(async () => { const b = await chromium.launch(); const ctx = await b.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: true, isMobile: true, serviceWorkers: 'block'}); const p = await ctx.newPage();
+  await p.clock.setFixedTime(new Date('2026-12-18T15:30:00+09:00'));
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const ev = (f, a) => p.evaluate(f, a), w = t => p.waitForTimeout(t);
+  await p.route('**/notices*.json', r => r.abort());
+  await p.goto(URL); await w(700); await ev(() => localStorage.clear()); await p.reload(); await w(600);
+  // 구글 시트 연결처럼: 파일 하나 · 토큰·시트 요청은 가짜(시세 값은 12/18 테스트 시트에서 실제로 받은 값)
+  await ev(async () => { await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026;
+    finishOb(); LS.del('tourAuto'); S.gfiles = [{id: 'F1', name: '가계부_2026', year: 2026, kind: 's'}];
+    setYears({2026: md}, {source: 'google'}); setYear(2026); if (typeof AD !== 'undefined') AD.closed = true;
+    window.__q = []; window.flushQueue = async () => {}; window.gToken = async () => 'T';
+    window.__px = {'KRX:005930': {name: 'Samsung Electronics Co Ltd', p: 176300, cur: 'KRW'}, 'QQQ': {name: 'Invesco QQQ Trust, Series 1', p: 667.39, cur: 'USD'}, 'CURRENCY:USDKRW': {name: '', p: 1340.885, cur: ''}};
+    window.holdProbe = async (id, codes) => { window.__probe = codes; return codes.map(c => window.__px[c] ? {code: c, ...window.__px[c]} : null); };
+  });
+  await w(300);
+  const A = n => ev(n => { const a = S.yAll[2026].assets.find(x => x.small === n); return a && {v: a.v.slice(), hold: a.hold || null, p: a.p ? a.p.slice() : null}; }, n);
+
+  // 1) 잔액 입력 목록
+  await ev(() => { go('asset'); editAssetMonth(12, '유동자산'); }); await w(500);
+  const L = await ev(() => ({sub: document.querySelectorAll('#ed .fr[data-k] .fsub').length, prin: document.querySelectorAll('#ed .fprin, #ed .fr[data-pk]').length,
+    inv: [...document.querySelectorAll('#ed .fr.itap')].map(r => [r.querySelector('.an').textContent.trim(), r.querySelector('input').readOnly]),
+    cash: document.querySelector('#ed .fr[data-k]:not(.itap) input')?.readOnly}));
+  chk(L.sub === 0, '잔액 입력: 지난달 금액 줄이 없어요', L.sub);
+  chk(L.prin === 0, '잔액 입력: 원금 줄이 목록에 없어요(아래 창 안으로)', L.prin);
+  chk(L.inv.length >= 2 && L.inv.every(x => x[1]), '투자 항목 금액 칸은 누르는 칸(키보드 안 뜸)', L.inv);
+  chk(L.cash === false, '현금 항목은 그대로 칸에서 바로 입력', L.cash);
+  if (SHOTS) await p.screenshot({path: '/tmp/nf/h_list.png'});
+
+  // 2) 아래 창: 금액 모드
+  const tap = n => ev(n => [...document.querySelectorAll('#ed .fr.itap')].find(r => r.querySelector('.an').textContent.includes(n)).querySelector('input').click(), n);
+  await tap('주식계좌1'); await w(400);
+  const S1 = await ev(() => ({open: !!document.querySelector('.psh.hsh'), title: document.querySelector('.psh.hsh .psh-t')?.textContent, seg: [...document.querySelectorAll('#hvSeg button')].map(b => [b.textContent, b.classList.contains('on')]),
+    amt: !!document.querySelector('#hvAmt'), prin: !!document.querySelector('#hvPrin')}));
+  chk(S1.open && S1.title === '주식계좌1', '투자 항목을 누르면 그 항목 아래 창', S1);
+  chk(JSON.stringify(S1.seg) === JSON.stringify([['금액', true], ['주식 수', false]]), '[금액 | 주식 수], 처음은 금액', S1.seg);
+  chk(S1.amt && S1.prin, '금액 모드: 잔액 칸 + 원금 칸', S1);
+  if (SHOTS) await p.screenshot({path: '/tmp/nf/h_amt.png'});
+  // 금액 모드에서 원금만 바꾸고 확인 → 목록 '바뀜'
+  await ev(() => { const i = document.querySelector('#hvPrin'); i.value = '82,000,000'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('#hvOk').click(); }); await w(400);
+  chk(await ev(() => !document.querySelector('.psh.hsh') && [...document.querySelectorAll('#ed .fr.itap')].find(r => r.textContent.includes('주식계좌1')).classList.contains('edited')), '원금을 바꾸면 목록 줄에 바뀜 표시');
+
+  // 3) 주식 수: 종목 추가
+  await tap('주식계좌1'); await w(400);
+  await ev(() => document.querySelector('#hvSeg button[data-v="s"]').click()); await w(300);
+  const S2 = await ev(() => ({add: document.querySelector('#hvAdd')?.textContent, rows: document.querySelectorAll('.hsh .hr').length, cash: !!document.querySelector('#hvCash'), prin: document.querySelector('#hvPrin')?.value}));
+  chk(S2.add === '+ 종목' && S2.rows === 0 && S2.cash, "주식 수: '+ 종목'·예수금", S2);
+  chk(S2.prin === '82,000,000', '주식 수로 바꿔도 원금 칸은 그대로', S2.prin);
+  const addStock = async (code, name, qty) => {
+    await ev(() => document.querySelector('#hvAdd').click()); await w(300);
+    await p.fill('#hcCode', code); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(500);
+    const pre = await ev(() => ({title: document.querySelector('.dlg-bg:last-child .dlg-t')?.textContent, name: document.querySelector('#hcName')?.value ?? null, fix: document.querySelector('.dlg-bg:last-child .pf-fix')?.textContent}));
+    if (name != null && pre.name != null) await p.fill('#hcName', name);
+    await p.fill('#hcQty', qty); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
+    return pre;
+  };
+  const k1 = await addStock('005930', '삼성전자', '10');
+  chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['KRX:005930', 'KOSDAQ:005930', 'CURRENCY:USDKRW']), '국내 6자리는 코스피·코스닥 둘 다 찾고 원달러도 함께', await ev(() => window.__probe));
+  chk(k1.title === '005930' && k1.name === 'Samsung Electronics Co Ltd', '국내: 시트가 준 이름(영어)을 미리 채워 고칠 수 있게', k1);
+  const k2 = await addStock('qqq', null, '2.5');
+  chk(k2.title === 'QQQ' && k2.name === null && /Invesco/.test(k2.fix || ''), '해외: 티커 + 이름 보기만(이름 칸 없음)', k2);
+  await ev(() => { const c = document.querySelector('#hvCash'); c.value = '320,000'; c.dispatchEvent(new Event('input', {bubbles: true})); }); await w(200);
+  const want = 10 * 176300 + Math.round(2.5 * 667.39 * 1340.885) + 320000;
+  const S3 = await ev(() => ({rows: [...document.querySelectorAll('.hsh .hr')].map(r => [r.querySelector('.hn b').textContent, r.querySelector('.hn small')?.textContent || '', r.querySelector('.hv').textContent, r.querySelector('input').value]),
+    tot: document.querySelector('#hvTot').textContent}));
+  chk(S3.rows[0][0] === '삼성전자' && S3.rows[0][1] === '005930' && S3.rows[1][0] === 'QQQ' && S3.rows[1][1] === '', '국내는 이름(굵게)+코드, 해외는 티커만', S3.rows);
+  chk(S3.tot === want.toLocaleString('ko-KR'), '합계 = 수량 × 현재가 × 환율 + 예수금', [S3.tot, want]);
+  if (SHOTS) await p.screenshot({path: '/tmp/nf/h_stock.png'});
+  // 같은 종목 두 번 · 잘못된 코드 · 못 찾는 코드
+  await ev(() => document.querySelector('#hvAdd').click()); await w(250); await p.fill('#hcCode', 'KRX:005930'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(300);
+  chk(await ev(() => !!document.querySelector('#hcCode')), '이미 있는 종목은 다시 못 넣어요(창 그대로)');
+  await ev(() => { window.__probe = null; }); await p.fill('#hcCode', '=IMPORTXML("x")'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(300);
+  chk(await ev(() => !!document.querySelector('#hcCode') && window.__probe === null), '수식처럼 보이는 글은 시트에 보내지 않아요(코드 검사)');
+  await p.fill('#hcCode', 'ZZZZZZ'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
+  chk(await ev(() => !!document.querySelector('#hcCode')), '못 찾은 코드는 창을 닫지 않아요');
+  await ev(() => document.querySelector('.dlg-bg:last-child .dlg-c').click()); await w(250);
+  // 이름 고치기
+  await ev(() => document.querySelector('.hsh .hr .hn').click()); await w(250);
+  await p.fill('#hcName', '삼성전자 보통주'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(300);
+  chk(await ev(() => document.querySelector('.hsh .hr .hn b').textContent) === '삼성전자 보통주', '국내 종목 이름을 누르면 고칠 수 있어요');
+  // 수량 바꾸면 합계 따라감
+  await ev(() => { const i = document.querySelector('.hsh .hr input'); i.value = '12'; i.dispatchEvent(new Event('input', {bubbles: true})); }); await w(200);
+  const want2 = want + 2 * 176300;
+  chk(await ev(() => document.querySelector('#hvTot').textContent) === want2.toLocaleString('ko-KR'), '수량을 고치면 합계가 바로 바뀌어요');
+  await ev(() => document.querySelector('#hvOk').click()); await w(400);
+  const R1 = await ev(() => { const r = [...document.querySelectorAll('#ed .fr.itap')].find(r => r.textContent.includes('주식계좌1')); return {v: r.querySelector('input').value, tag: r.querySelector('.atag')?.textContent, ed: r.classList.contains('edited')}; });
+  chk(R1.v === want2.toLocaleString('ko-KR') && R1.tag === '주식 수' && R1.ed, "확인: 목록에 평가액 + '주식 수' 표시", R1);
+  if (SHOTS) await p.screenshot({path: '/tmp/nf/h_list2.png'});
+
+  // 4) 저장 → 작업
+  await ev(() => document.querySelector('#edSave').click()); await w(500);
+  const Q = await ev(() => S.queue.map(o => ({t: o.t, small: o.small, m: o.m, v: o.v, hold: o.hold})));
+  const qh = Q.find(o => o.t === 'hold'), qa = Q.find(o => o.t === 'a' && o.small === '주식계좌1'), qp = Q.find(o => o.t === 'p' && o.small === '주식계좌1');
+  chk(qh && JSON.stringify(qh.hold) === JSON.stringify({rows: [{code: 'KRX:005930', name: '삼성전자 보통주', qty: 12}, {code: 'QQQ', name: 'Invesco QQQ Trust, Series 1', qty: 2.5}], cash: 320000}), '저장: 보유 종목 작업(코드·이름·수량·예수금만, 시세 없음)', qh);
+  chk(qa && qa.v === want2 && qa.m === 12, '저장: 12월 잔액 = 평가액', qa);
+  chk(qp && qp.v === 82000000, '저장: 원금', qp);
+  chk(Q.indexOf(qh) < Q.indexOf(qa), '보유 종목 작업이 잔액보다 먼저');
+  const a1 = await A('주식계좌1');
+  chk(a1.hold && a1.hold.rows.length === 2 && a1.hold.rows[0].p === 176300, '앱 데이터에 보유 종목(시세 기억 포함)', a1.hold);
+
+  // 5) 시세 받기 → 이번 달 잔액 맞추기 · 홈 카드
+  await ev(() => { window.holdRead = async () => ({'유동자산|투자|주식계좌1': {rows: [
+      {code: 'KRX:005930', name: '삼성전자 보통주', qty: 12, p: 180000, cur: 'KRW', fx: 1, prev: 176300},
+      {code: 'QQQ', name: 'Invesco QQQ Trust, Series 1', qty: 2.5, p: 670, cur: 'USD', fx: 1350, prev: 667.39}], cash: 320000}});
+    S.queue = []; saveQueue(); });
+  await ev(() => holdRefresh(true)); await w(600);
+  const want3 = 12 * 180000 + Math.round(2.5 * 670 * 1350) + 320000;
+  chk((await A('주식계좌1')).v[11] === want3, '시세를 받으면 이번 달(12월) 잔액을 평가액으로 맞춰요', [(await A('주식계좌1')).v[11], want3]);
+  const qa2 = await ev(() => S.queue.find(o => o.t === 'a'));
+  chk(qa2 && qa2._hv && qa2.m === 12, '맞춘 값도 시트에 저장(작업에 표시)', qa2);
+  chk(await ev(() => (S.yAll[2026].assets.find(a => a.small === '주식계좌1').v[10])) === (await A('주식계좌1')).v[10], '지난달(11월) 잔액은 그대로');
+  await ev(() => { S.queue = []; saveQueue(); holdApplyVal(); }); await w(300);
+  chk(await ev(() => S.queue.length) === 0, '값이 같으면 다시 저장하지 않아요');
+  await ev(() => go('home')); await w(500);
+  const Hc = await ev(() => { const c = document.querySelector('#view .hlive'); return c && {lab: c.querySelector('.label').textContent, big: c.querySelector('.big').textContent, sub: c.querySelector('.sub').textContent, first: document.querySelector('#view > section') === c}; });
+  const day = Math.round((12 * 180000 - 12 * 180000 * 176300 / 180000) + (Math.round(2.5 * 670 * 1350) - Math.round(2.5 * 670 * 1350) * 667.39 / 670));
+  chk(Hc && Hc.lab === '오늘 순자산' && Hc.first, "홈 맨 위 '오늘 순자산' 카드", Hc);
+  chk(Hc && Hc.sub.replace(/\s/g, '') === ('어제보다' + await ev(d => signed(d), day)).replace(/\s/g, ''), '어제보다 = 전일 종가 기준 변화', [Hc?.sub, day]);
+  if (SHOTS) await p.screenshot({path: '/tmp/nf/h_home.png'});
+
+  // 6) 다른 기기가 금액으로 바꿨으면(시트에 줄 없음) 따라가요 · 저장 안 한 내 입력은 그대로
+  await ev(() => { window.holdRead = async () => ({}); }); await ev(() => holdRefresh(true)); await w(300);
+  chk(!(await A('주식계좌1')).hold, '시트에 보유 종목이 없어지면 앱도 금액으로');
+
+  // 7) 금액으로 되돌리기 → 보유 종목 지우기 작업
+  await ev(() => { S.yAll[2026].assets.find(a => a.small === '주식계좌2').hold = {rows: [{code: 'QQQ', name: 'Q', qty: 1, p: 670, cur: 'USD', fx: 1350}], cash: 0}; S.queue = []; saveQueue(); editAssetMonth(12, '유동자산'); }); await w(400);
+  await tap('주식계좌2'); await w(400);
+  chk(await ev(() => document.querySelector('#hvSeg button.on')?.dataset.v) === 's', '주식 수 항목은 주식 수 화면으로 열려요');
+  await ev(() => document.querySelector('#hvSeg button[data-v="m"]').click()); await w(200);
+  chk(await ev(() => document.querySelector('#hvAmt').value) === Math.round(670 * 1350).toLocaleString('ko-KR'), '금액으로 바꾸면 지금 평가액에서 시작');
+  await ev(() => document.querySelector('#hvOk').click()); await w(300); await ev(() => document.querySelector('#edSave').click()); await w(400);
+  const q7 = await ev(() => S.queue.find(o => o.t === 'hold'));
+  chk(q7 && q7.hold === null && q7.small === '주식계좌2', '금액으로 바꾸고 저장하면 보유 종목 지우기 작업', q7);
+  chk(!(await A('주식계좌2')).hold, '앱 데이터에서도 빠져요');
+
+  // 8) 앱만 사용하기: 주식 수 없음(아래 창은 금액·원금만)
+  await ev(() => { S.meta.source = 'local'; LS.set('meta', S.meta); editAssetMonth.state = null; editAssetMonth(12, '유동자산'); }); await w(300);
+  await tap('주식계좌1'); await w(300);
+  chk(await ev(() => !document.querySelector('#hvSeg') && !!document.querySelector('#hvAmt')), '앱만 사용하기: [주식 수] 없이 금액·원금만');
+  await ev(() => document.querySelector('.psh-bg').click()); await w(250);
+
+  // 9) 시트 쓰기(holdWrite): 다른 항목 줄은 그대로, 바꾼 항목 줄만 · 지우기 · 수식은 칸 참조만
+  const W = await ev(async () => {
+    let sheet = [['유동자산', '투자', 'A', 'QQQ', 'Q', 1], ['유동자산', '투자', 'A', '예수금', '', 5], ['유동자산', '투자', 'B', 'KRX:005930', '삼성', 3], ['유동자산', '투자', 'B', '예수금', '', 0]];
+    const writes = []; window.holdTab = async () => 1; window.readRanges = async () => [sheet.map(r => r.slice())]; window.writeCells = async (id, data, tok, inp) => writes.push({data, inp});
+    await holdWrite('F1', [{big: '유동자산', mid: '투자', small: 'A', hold: {rows: [{code: 'SCHD', name: '=1+1', qty: 7}], cash: 9}}], 'T');
+    const v1 = writes[0].data[0].values, f1 = writes[1].data[0].values, inp = writes.map(x => x.inp);
+    writes.length = 0; sheet = v1.filter(r => r[0]);
+    await holdWrite('F1', [{big: '유동자산', mid: '투자', small: 'B', hold: null}], 'T');
+    return {v1, f1, inp, v2: writes[0].data[0].values, r2: writes[0].data[0].range};
+  });
+  chk(JSON.stringify(W.v1.slice(0, 4)) === JSON.stringify([['유동자산', '투자', 'A', 'SCHD', '=1+1', 7], ['유동자산', '투자', 'A', '예수금', '', 9], ['유동자산', '투자', 'B', 'KRX:005930', '삼성', 3], ['유동자산', '투자', 'B', '예수금', '', 0]]), '바꾼 항목 줄만 같은 자리에서 바꾸고 다른 항목 줄은 그대로', W.v1);
+  chk(W.inp[0] === 'RAW' && W.inp[1] === 'USER_ENTERED', "값 칸은 RAW(이름 '=1+1'도 글자로), 수식 칸만 수식", W.inp);
+  chk(W.f1.every((r, i) => r.every(f => !f || (!/SCHD|삼성|=1\+1/.test(f) && f.includes(`$D${i + 2}`) || /H\d|F\d/.test(f)))), '수식에는 사용자 글이 들어가지 않고 칸 참조만', W.f1[0]);
+  chk(JSON.stringify(W.v2) === JSON.stringify([['유동자산', '투자', 'A', 'SCHD', '=1+1', 7], ['유동자산', '투자', 'A', '예수금', '', 9], ['', '', '', '', '', ''], ['', '', '', '', '', '']]) && W.r2.endsWith('A2:F5'), '항목 줄 지우기: 남은 줄을 당기고 아래는 비워요', W.v2);
+
+  chk(!errs.length, '화면 오류 없음', errs);
+  await b.close();
+  console.log(bad.length ? `\n✗ ${bad.length}개 실패` : '\n모두 통과'); process.exit(bad.length ? 1 : 0);
+})();

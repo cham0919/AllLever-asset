@@ -393,13 +393,15 @@ const { chromium } = require('playwright');
     S.gfiles = [{id: 'NEW2026xxxxxxxxxxxxxxxx', name: '가계부_2026', year: 2026, mime: MIME_SHEET}]; S.years = {2026: md}; S.meta.source = 'google'; setYear(2026);
     globalThis.flushQueue = async () => {};
     editAssetMonth.state = null; editAssetMonth(3, '유동자산'); await new Promise(r => setTimeout(r, 200));
-    const rows = [...document.querySelectorAll('#ed .fr[data-pk]')].map(r => S.years[2026].assets[+r.dataset.pk].small);
-    const note = !!document.querySelector('#ed .pnote');
+    // 12/18: 원금은 목록 줄이 아니라 투자 항목 아래 창 안(holdSheet)
+    const prinIn = async () => { document.querySelector('#ed .fr.itap input').click(); await new Promise(r => setTimeout(r, 150)); const has = !!document.querySelector('.hsh #hvPrin'); document.querySelector('.psh-bg')?.remove(); return has; };
+    const rows = [...document.querySelectorAll('#ed .fr.itap')].map(r => S.years[2026].assets[+r.dataset.k].small);
+    const note = !!document.querySelector('#ed .pnote'), in2 = await prinIn();
     md.fmt = 1; editAssetMonth.state = null; editAssetMonth(3, '유동자산'); await new Promise(r => setTimeout(r, 200));
-    const rows1 = document.querySelectorAll('#ed .fr[data-pk]').length, note1 = document.querySelector('#ed .pnote')?.textContent || ''; md.fmt = 2;
-    return {rows, note, rows1, note1};
+    const rows1 = (await prinIn()) ? 1 : 0, note1 = document.querySelector('#ed .pnote')?.textContent || ''; md.fmt = 2;
+    return {rows: in2 ? rows : [], note, rows1, note1};
   });
-  if (c6.rows.join() !== '주식계좌1,주식계좌2,비트코인' || c6.note || c6.rows1 || !c6.note1) P('원금 줄 ' + JSON.stringify(c6)); else OK(`원금 줄은 금융투자 항목에만(${c6.rows.join('·')}) · 이전 양식 시트면 "${c6.note1}"`);
+  if (c6.rows.join() !== '주식계좌1,주식계좌2,비트코인' || c6.note || c6.rows1 || !c6.note1) P('원금 줄 ' + JSON.stringify(c6)); else OK(`원금은 금융투자 항목 아래 창에만(${c6.rows.join('·')}) · 이전 양식 시트면 "${c6.note1}"`);
 
   if (errs.length) P('페이지 오류 ' + errs.join(' | '));
   console.log(OKS.map(m => '✓ ' + m).join('\n')); console.log(PR.length ? PR.map(m => '✗ ' + m).join('\n') : '\n문제 없음');

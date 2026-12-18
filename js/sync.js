@@ -60,6 +60,7 @@ function applyOp(years, op){
       if (Y.homeCol || Y.assets.some(x => x.home !== undefined)) a.home = midHomeOf(Y, op.big, op.mid);   // 홈 분류 칸이 있는 시트: 같은 중분류를 따라요
       Y.assets.push(a); } }
   else if (op.t === 'renA'){ const a = findAsset(Y, op.big, op.mid, op.small, op.idx); if (a){ if (a.home !== undefined && op.to.mid !== a.mid) a.home = midHomeOf(Y, op.big, op.to.mid, a); a.mid = op.to.mid; a.small = op.to.small; } }
+  else if (op.t === 'hold'){ const a = findAsset(Y, op.big, op.mid, op.small, op.idx); if (a){ if (op.hold) a.hold = holdClone(op.hold); else delete a.hold; } }   // 12/18 보유 종목 (holdings.js)
   else if (op.t === 'homeA'){ for (const a of Y.assets) if (a.big === op.big && a.mid === op.mid && a.home !== undefined) a.home = op.g; }
   else if (op.t === 'delA'){ const a = findAsset(Y, op.big, op.mid, op.small, op.idx); if (a) Y.assets.splice(Y.assets.indexOf(a), 1); }
   else if (op.t === 'tx'){ const L = (Y.tx = Y.tx || {})[op.m] = Y.tx[op.m] || [], i = L.findIndex(t => t.id === op.tx.id);
@@ -79,14 +80,14 @@ function applyOp(years, op){
 function reapplyQueue(years){ for (const op of S.queue) applyOp(years, markOp(op)); }   // 개인 시트 작업은 표시를 다시 붙여 반영
 
 // 화면에 바로 반영하고 대기열에 넣은 뒤 저장 시도
-function commit(ops, quiet, opt){   // opt.hold(ms): 거래 삭제를 그 시간 동안 시트에 보내지 않아요(되돌리기, 12/15)
+function commit(ops, quiet, opt){   // opt.hold(ms): 거래 삭제를 그 시간 동안 시트에 보내지 않아요(되돌리기, 12/15) · opt.silent: 앱이 맞춘 값(시세)은 진동 없이(12/18)
   if (!ops.length || (typeof TOUR !== 'undefined' && TOUR.on)) return;   // 12/15: 앱 둘러보기 동안(예시 데이터)은 저장 안 함
   if (typeof aaOnCommit === 'function') setTimeout(() => aaOnCommit(ops), 0);   // 12/7: 자산 자동 입력 다시 맞추기 (asset-auto.js)
   if (typeof nyMirrorOps === 'function') ops = nyMirrorOps(ops);   // 다음 해 시트가 이미 있으면 바꾼 구성을 다음 해에도 맞춰요
   const snap = budgetSnap(ops);
   // 기록 알림은 '그날 돈 쓴 기록을 남겼는지'만 봐요: 거래 입력(반복 거래 자동 입력·삭제 제외)이나 월 합계 금액 입력일 때만
   const recorded = ops.some(o => (o.t === 'tx' && o.act !== 'del' && !String(o.tx?.id || '').startsWith('R')) || (o.t === 'b' && o.f !== 'memo' && o.v != null));
-  setTimeout(() => { budgetCross(snap, budgetSnap(ops)); haptic(); if (recorded){ LS.set('lastInput', ymdKey(new Date())); notiSoon(); if (typeof reviewSoon === 'function') reviewSoon(); } }, 0);
+  setTimeout(() => { budgetCross(snap, budgetSnap(ops)); if (!opt?.silent) haptic(); if (recorded){ LS.set('lastInput', ymdKey(new Date())); notiSoon(); if (typeof reviewSoon === 'function') reviewSoon(); } }, 0);
   if (S.isLocal){   // 이 기기에만 저장
     for (const op of ops) applyOp(S.yAll, op);
     saveYears(); scopeRefresh(); S.meta.savedAt = Date.now(); LS.set('meta', S.meta); render(); if (!quiet) toast(withNote('저장했어요')); return;
@@ -99,7 +100,7 @@ function commit(ops, quiet, opt){   // opt.hold(ms): 거래 삭제를 그 시간
     q.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); q.bt = bt; q.fileId = gfileOf(op.y, src)?.id;
     if (opt?.hold && q.t === 'tx' && q.act === 'del') q.hold = Date.now() + opt.hold;
     if (q.t === 'renA' || q.t === 'delA'){   // 아직 저장 안 된 같은 항목의 잔액 입력: 이름을 따라가거나(바꾸기) 버려요(삭제)
-      const same = o => (o.t === 'a' || o.t === 'p') && o.fileId === q.fileId && o.y === q.y && o.big === q.big && o.mid === q.mid && o.small === q.small && (o.idx || 0) === (q.idx || 0);
+      const same = o => (o.t === 'a' || o.t === 'p' || o.t === 'hold') && o.fileId === q.fileId && o.y === q.y && o.big === q.big && o.mid === q.mid && o.small === q.small && (o.idx || 0) === (q.idx || 0);
       if (q.t === 'renA') S.queue.filter(same).forEach(o => { o.mid = q.to.mid; o.small = q.to.small; });
       else if (!q.after) S.queue = S.queue.filter(o => !same(o));   // 옮기기의 지우기(after)는 앞서 넣은 비우기 작업을 그대로 둬요
     }
@@ -155,8 +156,15 @@ async function flushQueue(interactive){
         if (e instanceof TypeError || e.auth || e.status === 403 || e.status === 404) throw e;
         op.err = uerr(e); if (e.busy){ clearTimeout(flushRetryT); flushRetryT = setTimeout(() => flushQueue(false), 60000); } continue;
       }
+      if (op.t === 'renA' || op.t === 'delA') try { await holdRekey(op.fileId, {big: op.big, mid: op.mid, small: op.small}, op.t === 'renA' ? op.to : null, tok); } catch(e){ console.warn('hold rekey', e?.message); }   // 보유 종목 줄도 따라가요
       S.queue = S.queue.filter(o => o !== op); saveQueue(); saved++;
     }
+    // 1-2) 보유 종목(12/18): 파일마다 한 번에 — 그 항목 줄만 바꿔요
+    const byFileH = {}; for (const o of S.queue.filter(o => !o.err && !held(o) && o.t === 'hold')) (byFileH[o.fileId] = byFileH[o.fileId] || []).push(o);
+    for (const [fileId, ops] of Object.entries(byFileH)){ curFile = fileId; curOps = ops;
+      try { await holdWrite(fileId, ops.map(o => ({big: o.big, mid: o.mid, small: o.small, hold: o.hold})), tok); }
+      catch(e){ if (e instanceof TypeError || e.auth || e.status === 403 || e.status === 404) throw e; ops.forEach(o => o.err = uerr(e)); continue; }
+      S.queue = S.queue.filter(o => !ops.includes(o)); saveQueue(); saved += ops.length; }
     // 2) 거래 내역·반복 거래·세부분류: 그 달 시트를 읽어 ID로 합친 뒤 블록을 통째로 다시 써요
     const LT = ['tx', 'reps', 'cat'];
     // 옮기기: 들어갈 쪽(mv)을 쓴 뒤에야 원래 쪽 지우기(after)가 풀려서, 풀린 작업이 없을 때까지 몇 번 돌아요
@@ -243,6 +251,7 @@ function opLabel(o){
     case 'b': return `${m}${o.name}${o.f === 'memo' ? ' 메모' : ''}`;
     case 'a': return `${m}${o.small} 잔액`;
     case 'p': return `${m}${o.small} 원금`;
+    case 'hold': return `${o.small} 보유 종목`;
     case 'addB': return `항목 추가 · ${o.name}`;
     case 'addA': return `자산 항목 추가 · ${o.small}`;
     case 'renA': return `자산 항목 고치기 · ${o.small} → ${o.to.small}`;

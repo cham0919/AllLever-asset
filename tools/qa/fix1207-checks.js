@@ -23,8 +23,8 @@ const bad = [], OK = m => console.log('  ✓ ' + m), P = m => { bad.push(m); con
   const lk = await ev(() => { const r = S.years[2026].reps[12].find(x => x.memo === '비상금'); return r ? [repLinkAsset(2026, r)?.small, repLinkDelta(2026, 12, repLinkAsset(2026, r)), metaPack(metaOf(2026)).rl0 || ''] : null; });
   if (!lk || lk[0] !== '비상금' || lk[1] !== 500000 || /비상금/.test(lk[2]) || !lk[2]) P('연결 저장 ' + JSON.stringify(lk)); else OK('저장: 연결은 해시로만(시트 속성에 이름 없음), 12월 반복 금액 50만원');
   await ev(() => { const a = S.years[2026].assets.find(x => x.small === '비상금'); a.v[11] = null; go('asset'); editAssetMonth(12); }); await w(600);
-  const as = await ev(() => { const r = [...document.querySelectorAll('#ed .fr[data-k]')].find(x => x.textContent.includes('비상금')); return [r.querySelector('input').value, r.querySelector('.fsub').textContent, !!r.querySelector('.atag')]; });
-  if (as[0] !== '5,500,000' || !/\+ 반복 50만원/.test(as[1]) || !as[2]) P('잔액 자동 ' + JSON.stringify(as)); else OK('잔액 입력: 빈 칸이면 지난 잔액 + 반복 금액(5,500,000), "자동" 표시와 계산 근거');
+  const as = await ev(() => { const r = [...document.querySelectorAll('#ed .fr[data-k]')].find(x => x.textContent.includes('비상금')); return [r.querySelector('input').value, !r.querySelector('.fsub'), !!r.querySelector('.atag')]; });
+  if (as[0] !== '5,500,000' || !as[1] || !as[2]) P('잔액 자동 ' + JSON.stringify(as)); else OK('잔액 입력: 빈 칸이면 지난 잔액 + 반복 금액(5,500,000), "자동" 표시(12/18: 지난달 금액 줄은 뺌)');
   const dd = await ev(() => { const r = S.years[2026].reps[12].find(x => x.memo === '비상금'), a0 = repLinkAsset(2026, r), L = S.years[2026].assets.find(x => x.big === '부채');
     repLinkSet(2026, r, L); const d = repLinkDelta(2026, 12, L); repLinkSet(2026, r, a0); return d; });
   if (dd !== -500000) P('부채는 빼기 ' + dd); else OK('부채와 이으면 갚은 만큼 빼요');

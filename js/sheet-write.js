@@ -89,6 +89,81 @@ async function writeCells(fileId, data, tok, input = 'RAW'){
     body: JSON.stringify({valueInputOption: input, data})}, tok);
 }
 
+/* ───────── '보유 종목' 탭 쓰기 (12/18, 칸 설명은 sheet-read.js HOLD_HEAD) ─────────
+   종목 코드는 칸 참조($D)로만 수식에 들어가요 — 사용자가 적은 글이 수식 글자로 섞이지 않게(수식 주입 방지). 값 칸(A~F)은 RAW로 써요 */
+const holdF = r => [
+  `=IF($D${r}="","",IF($D${r}="${HOLD_CASH}",1,IFERROR(GOOGLEFINANCE($D${r}),"")))`,
+  `=IF($D${r}="","",IF($D${r}="${HOLD_CASH}","KRW",IFERROR(GOOGLEFINANCE($D${r},"currency"),"")))`,
+  `=IF(H${r}="","",IF(H${r}="KRW",1,IFERROR(GOOGLEFINANCE("CURRENCY:"&H${r}&"KRW"),"")))`,
+  `=IF(OR(F${r}="",G${r}="",I${r}=""),"",F${r}*G${r}*I${r})`,
+  `=IF($D${r}="","",IF($D${r}="${HOLD_CASH}",1,IFERROR(GOOGLEFINANCE($D${r},"closeyest"),"")))`];
+const HOLD_MAX = 300;
+// 탭의 sheetId (없으면 make일 때 만들어요). 다른 기기가 만든 탭도 찾게 기억해 둔 목록을 한 번 새로 받아요
+async function holdTab(fileId, tok, make){
+  let sid = await sheetIdOf(fileId, HOLD_TAB, tok);
+  if (sid == null){ delete sheetIds[fileId]; sid = await sheetIdOf(fileId, HOLD_TAB, tok); }
+  if (sid != null || !make) return sid ?? null;
+  const j = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({requests: [{addSheet: {properties: {title: HOLD_TAB, gridProperties: {rowCount: HOLD_MAX + 2, columnCount: 17, frozenRowCount: 1}}}}]})}, tok)).json();
+  sid = j.replies?.[0]?.addSheet?.properties?.sheetId; delete sheetIds[fileId];
+  await writeCells(fileId, [{range: `${qs(HOLD_TAB)}!A1:K1`, values: [HOLD_HEAD]}], tok);
+  try { await sheetsBatch(fileId, [
+    {repeatCell: {range: {sheetId: sid, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 11}, cell: {userEnteredFormat: {textFormat: {bold: true}}}, fields: 'userEnteredFormat.textFormat.bold'}},
+    {repeatCell: {range: {sheetId: sid, startRowIndex: 1, endRowIndex: HOLD_MAX + 2, startColumnIndex: 9, endColumnIndex: 10}, cell: {userEnteredFormat: {numberFormat: {type: 'NUMBER', pattern: AMT_FMT}}}, fields: 'userEnteredFormat.numberFormat'}},
+    {updateDimensionProperties: {range: {sheetId: sid, dimension: 'COLUMNS', startIndex: 13, endIndex: 17}, properties: {hiddenByUser: true}, fields: 'hiddenByUser'}}], tok); } catch(e){ console.warn('hold format', e?.message); }
+  return sid;
+}
+// 읽기 (현재가는 시트가 계산한 값). 탭이 없으면 null
+async function holdRead(fileId, tok){
+  if (await holdTab(fileId, tok, false) == null) return null;
+  const [V] = await readRanges(fileId, [`${qs(HOLD_TAB)}!A2:K${HOLD_MAX + 1}`], tok);
+  return holdRows(V);
+}
+// 항목별 보유 종목 바꾸기: list = [{big, mid, small, hold: {rows: [{code, name, qty}], cash} | null}] (표시 뗀 이름). 그 항목 줄만 바꾸고 나머지 항목 줄은 그대로
+async function holdWrite(fileId, list, tok){
+  if (await holdTab(fileId, tok, list.some(o => o.hold)) == null) return;
+  const [V] = await readRanges(fileId, [`${qs(HOLD_TAB)}!A2:F${HOLD_MAX + 1}`], tok);
+  const old = (V || []).filter(r => (r || []).some(c => c !== '' && c != null));
+  let rows = old.map(r => [0, 1, 2, 3, 4, 5].map(i => r[i] ?? ''));
+  for (const o of list){
+    const same = r => str(r[0]) === o.big && str(r[1]) === o.mid && str(r[2]) === o.small, at = rows.findIndex(same);
+    rows = rows.filter(r => !same(r));
+    if (o.hold){ const add = [...o.hold.rows.map(x => [o.big, o.mid, o.small, x.code, x.name || '', x.qty ?? 0]), [o.big, o.mid, o.small, HOLD_CASH, '', o.hold.cash ?? 0]];
+      rows.splice(at >= 0 ? Math.min(at, rows.length) : rows.length, 0, ...add); }
+  }
+  if (rows.length > HOLD_MAX) throw new Error('보유 종목이 너무 많아요');
+  const n = Math.max(rows.length, (V || []).length, 1), blank = () => ['', '', '', '', '', ''];
+  await writeCells(fileId, [{range: `${qs(HOLD_TAB)}!A2:F${n + 1}`, values: [...rows, ...Array.from({length: n - rows.length}, blank)]}], tok, 'RAW');
+  await writeCells(fileId, [{range: `${qs(HOLD_TAB)}!G2:K${n + 1}`, values: Array.from({length: n}, (_, i) => i < rows.length ? holdF(i + 2) : ['', '', '', '', ''])}], tok, 'USER_ENTERED');
+}
+// 자산 항목 이름이 바뀌거나 지워졌을 때 그 항목 줄 따라가기 (to: {mid, small} 또는 null = 지우기). 탭이 없으면 할 일 없음
+async function holdRekey(fileId, from, to, tok){
+  if (await holdTab(fileId, tok, false) == null) return;
+  const [V] = await readRanges(fileId, [`${qs(HOLD_TAB)}!A2:C${HOLD_MAX + 1}`], tok);
+  const hit = (V || []).map((r, i) => [r, i]).filter(([r]) => str(r?.[0]) === from.big && str(r?.[1]) === from.mid && str(r?.[2]) === from.small);
+  if (!hit.length) return;
+  if (!to) return holdWrite(fileId, [{...from, hold: null}], tok);
+  await writeCells(fileId, hit.map(([, i]) => ({range: `${qs(HOLD_TAB)}!B${i + 2}:C${i + 2}`, values: [[to.mid, to.small]]})), tok, 'RAW');
+}
+// 종목 찾기: 코드들 → [{code, name, p, cur} | null]. 숨긴 N~Q 칸에 잠깐 적어 시트가 계산한 값을 읽고 지워요
+async function holdProbe(fileId, codes, tok){
+  await holdTab(fileId, tok, true);
+  const n = codes.length, R = `${qs(HOLD_TAB)}!N2:Q${n + 1}`;
+  await writeCells(fileId, [{range: `${qs(HOLD_TAB)}!N2:N${n + 1}`, values: codes.map(c => [c])}], tok, 'RAW');
+  await writeCells(fileId, [{range: `${qs(HOLD_TAB)}!O2:Q${n + 1}`, values: codes.map((_, i) => [`=IFERROR(GOOGLEFINANCE(N${i + 2},"name"),"-")`,
+    `=IFERROR(GOOGLEFINANCE(N${i + 2}),"-")`, `=IFERROR(GOOGLEFINANCE(N${i + 2},"currency"),"-")`])}], tok, 'USER_ENTERED');
+  let out = null;
+  try {
+    for (let t = 0; t < 8 && !out; t++){
+      await new Promise(r => setTimeout(r, t ? 900 : 600));
+      const [V] = await readRanges(fileId, [R], tok), rows = codes.map((_, i) => (V || [])[i] || []);
+      if (rows.some(r => r[2] == null || r[2] === '' || /loading/i.test(String(r[1])) || /loading/i.test(String(r[2])))) continue;
+      out = rows.map((r, i) => toNum(r[2]) == null ? null : {code: codes[i], name: str(r[1]) === '-' ? '' : str(r[1]), p: toNum(r[2]), cur: str(r[3]) === '-' ? '' : str(r[3])});
+    }
+  } finally { try { await writeCells(fileId, [{range: R, values: codes.map(() => ['', '', '', ''])}], tok); } catch(e){} }
+  return out;
+}
+
 /* ───────── 엑셀 파일 만들기 ───────── */
 // 연도 데이터 → 엑셀 파일(백업·내보내기). 시트와 같은 양식이라 '엑셀 파일 가져오기'(parseWorkbook)로 다시 읽어요 → {name, wb}
 function sheetToXlsx(M, y){

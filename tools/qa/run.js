@@ -17,6 +17,7 @@ const SUITES = [
   ['ledger-checks.js', '가계부·자산 기본 동작'],
   ['period-checks.js', '한 달 기준(매달 N일~)'],
   ['nextyear-checks.js', '다음 연도 시트'],
+  ['hold-checks.js', '12/18 매일 움직이는 순자산(주식 수·시세·오늘 순자산)'],
   ['share-scenarios.js', '공유(초대·참여·끊기)'],
   ['widget-checks.js', '홈 화면 위젯 데이터'],
   ['notice-checks.js', '공지사항'],

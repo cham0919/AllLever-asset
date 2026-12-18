@@ -113,7 +113,7 @@ function opSrc(op){
   if (op.src) return op.src;
   if (op.t === 'tx' && typeof op.tx?.name !== 'string'){   // 거래 삭제처럼 ID만 있으면 화면 데이터에서 어느 쪽 거래인지 찾아요
     const t = (S.yAll?.[op.y]?.tx?.[op.m] || []).find(x => x.id === op.tx?.id); return t && isP(t.name) ? 'p' : 's'; }
-  const n = op.t === 'tx' ? op.tx?.name : ['a', 'p', 'addA', 'renA', 'delA'].includes(op.t) ? op.small : op.name;
+  const n = op.t === 'tx' ? op.tx?.name : ['a', 'p', 'addA', 'renA', 'delA', 'hold'].includes(op.t) ? op.small : op.name;
   return isP(n) ? 'p' : 's';
 }
 function stripOp(op){

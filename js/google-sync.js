@@ -81,8 +81,8 @@ async function syncGoogle(interactive, show = false){
     // 새로고침은 늘 새로 받아서 __cached가 없어요 → 받은 내용이 지금과 같으면 '최신 데이터예요' (12/3 QA)
     const J = o => { try { return JSON.stringify(o); } catch(e){ return '?'; } };
     const same = !dup.length && Object.keys(next).length === Object.keys(old).length && Object.keys(next).every(y => J(next[y]) === J(old[y]));
-    if (same){ S.meta.syncedAt = Date.now(); LS.set('meta', S.meta); updateStatus(); if ($('#svSync')) $('#svSync').textContent = fmtTime(S.meta.syncedAt); applyReps(); if (interactive) toast('최신 데이터예요'); return; }   // 바뀐 게 없으면 화면은 그대로, '업데이트' 시각만 바꿔요
-    finishOb(); setYears(next, {source: 'google'}, S.isGoogle); applyReps();
+    if (same){ S.meta.syncedAt = Date.now(); LS.set('meta', S.meta); updateStatus(); if ($('#svSync')) $('#svSync').textContent = fmtTime(S.meta.syncedAt); applyReps(); holdRefresh(!!interactive); if (interactive) toast('최신 데이터예요'); return; }   // 바뀐 게 없으면 화면은 그대로, '업데이트' 시각만 바꿔요
+    finishOb(); setYears(next, {source: 'google'}, S.isGoogle); applyReps(); holdRefresh(true);   // 12/18 보유 종목 시세
     const kept = dup.filter(d => !swapped.includes(res.find(r => r.f === d)?.m?.year ?? d.year));
     if (swapped.length) toast(`${swapped.join(', ')}년 시트를 변경했어요`);
     else if (kept.length){ const d = kept[0], y = res.find(r => r.f === d).m.year;

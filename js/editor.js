@@ -245,16 +245,17 @@ function editAssetMonth(m, bigSel){
   st.pval = st.pval || new Map();
   const P = {get: a => st.pval.has(a) ? st.pval.get(a) : (a.p?.[m - 1] ?? null), set: (a, v) => st.pval.set(a, v), o: a => a.p?.[m - 1] ?? null};
   const prinOk = assetPrinOk(y), isInv = a => a.big !== '부채' && homeGroupOf(a) === 'invest';
-  const prinH = a => { if (!prinOk || !isInv(a)) return ''; const v = P.get(a), k = list.indexOf(a), last = prinAt(a, m - 1, y);
-    return `<label class="fr famt bre fprin${v !== P.o(a) ? ' edited' : ''}" data-pk="${k}"><span class="fl"><span class="pn">원금</span>${last != null ? `<span class="fsub num">${m === 1 ? '작년 말' : (m - 1) + '월'} ${money(last)}</span>` : ''}</span>
-      <input inputmode="numeric" autocomplete="off" placeholder="원금" value="${v != null ? fmtWon(v) : ''}" aria-label="${esc(a.small)} 원금"></label>`; };   // 12/4: 잔액 칸처럼 빈 칸엔 회색 '원금'(지난 원금은 왼쪽에 작게 보여요)
+  // 12/18: 투자 항목은 금액 칸을 누르면 아래 창(금액 | 주식 수, 원금)으로 — 목록에는 이름·잔액만 (holdings.js holdSheet)
+  st.hold = st.hold || new Map();
+  const H = {get: a => st.hold.has(a) ? st.hold.get(a) : (a.hold || null), ch: a => st.hold.has(a) && !holdSame(st.hold.get(a), a.hold)};
   const its = list.filter(a => a.big === big && (!isHidA(y, a) || V.get(a))), mids = [...new Set(its.map(a => a.mid))];
-  const rowH = a => { const p = pv.has ? pv.val(a) : null, v = V.get(a), k = list.indexOf(a), d = dl.get(a);
-    const sub = p != null && pv.has ? `${pv.m}월 ${money(p)}${d ? ` ${d > 0 ? '+' : '−'} 반복 ${money(Math.abs(d))}` : ''}` : d ? `이번 달 반복 ${d > 0 ? '+' : '−'}${money(Math.abs(d))}` : '';
-    return `<div class="swrap asw">${SDEL}<label class="fr famt bre${v !== a.v[m - 1] ? ' edited' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 수정">${nm(a.small)} <i>›</i>${(d && a.v[m - 1] == null) || aaIsAuto(y, m, a) ? '<em class="atag">자동</em>' : ''}</button>${sub ? `<span class="fsub num">${sub}</span>` : ''}</span>
-      <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"></label></div>${prinH(a)}`; };
+  // 12/18: 지난달 금액 줄은 빼요(번잡) · 원금은 투자 항목 아래 창 안으로
+  const rowH = a => { const v = V.get(a), k = list.indexOf(a), d = dl.get(a), inv = isInv(a), h = H.get(a);
+    const tag = h ? '<em class="atag">주식 수</em>' : (d && a.v[m - 1] == null) || aaIsAuto(y, m, a) ? '<em class="atag">자동</em>' : '';
+    return `<div class="swrap asw">${SDEL}<label class="fr famt bre${v !== a.v[m - 1] || H.ch(a) || (inv && P.get(a) !== P.o(a)) ? ' edited' : ''}${inv ? ' itap' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 수정">${nm(a.small)} <i>›</i>${tag}</button></span>
+      <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"${inv ? ' readonly' : ''}></label></div>`; };
   const net = () => { let t = 0; for (const a of list){ const v = V.get(a) ?? 0; t += a.big === '부채' ? -v : v; } return t; };
-  const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length + list.filter(a => P.get(a) !== P.o(a)).length;
+  const changed = () => list.filter(a => V.get(a) !== a.v[m - 1]).length + list.filter(a => P.get(a) !== P.o(a)).length + list.filter(a => H.ch(a)).length;
   const canFill = pv.has && list.some(a => !isHidA(y, a) && V.get(a) == null && pv.val(a) != null);
   openEd(`<h4>${m}월 말 잔액 <button class="ex" id="edX">닫기</button></h4>
     ${segH('aBig', BIGS.map(b => [b, b]), big, 'b')}
@@ -272,7 +273,10 @@ function editAssetMonth(m, bigSel){
     $('#fSum').innerHTML = c || left ? `${left ? `${left}개 비어 있음` : ''}<b>${c ? `${c}개 바뀜` : ''}</b>` : ''; };
   $('#ed').querySelectorAll('.fr[data-k]').forEach(r => {
     const a = list[+r.dataset.k], inp = r.querySelector('input');
-    bindWon(inp, v => { V.set(a, Number.isNaN(v) ? null : v); r.classList.toggle('edited', V.get(a) !== a.v[m - 1]); upd(); });
+    if (isInv(a)) r.addEventListener('click', e => { if (e.target.closest('.an')) return; e.preventDefault();
+      holdSheet({a, y, amt: V.get(a), prin: P.get(a), prinOk, hold: H.get(a), onOk: ({amt, prin, hold}) => {
+        V.set(a, amt ?? null); if (prinOk) P.set(a, prin ?? null); if (hold !== undefined) st.hold.set(a, hold); aRedraw(m, big); }}); });
+    else bindWon(inp, v => { V.set(a, Number.isNaN(v) ? null : v); r.classList.toggle('edited', V.get(a) !== a.v[m - 1]); upd(); });
     r.querySelector('.an').onclick = e => { e.preventDefault(); assetItemMenu(m, big, a); };
     // 12/4: 밀어서(갤럭시는 이름을 꾹 눌러) 삭제 — 항목 메뉴의 '항목 삭제'와 같아요(잔액이 남아 있으면 안내, 지우기 전에 확인 창)
     rowDel(r.parentElement, {title: pOff(a.small), hold: r.querySelector('.an'), onEdit: () => assetItemMenu(m, big, a), onDel: async (o) => {
@@ -294,7 +298,8 @@ function editAssetMonth(m, bigSel){
   $('#edX').onclick = () => { editAssetMonth.state = null; closeEd(); };
   $('#edSave').onclick = () => {
     if ([...$('#ed').querySelectorAll('.fr[data-k] input, .fr[data-pk] input')].some(i => Number.isNaN(parseWon(i.value)))) return toast('숫자가 아닌 칸이 있어요');
-    const ops = [...list.filter(a => V.get(a) !== a.v[m - 1]).map(a => ({t: 'a', y, m, big: a.big, mid: a.mid, small: a.small, idx: occ(list, a, aKey), v: V.get(a), o: a.v[m - 1]})),
+    const ops = [...list.filter(a => H.ch(a)).map(a => ({t: 'hold', y, big: a.big, mid: a.mid, small: a.small, idx: occ(list, a, aKey), hold: holdPlain(st.hold.get(a))})),
+      ...list.filter(a => V.get(a) !== a.v[m - 1]).map(a => ({t: 'a', y, m, big: a.big, mid: a.mid, small: a.small, idx: occ(list, a, aKey), v: V.get(a), o: a.v[m - 1]})),
       ...(prinOk ? list.filter(a => P.get(a) !== P.o(a)).map(a => ({t: 'p', y, m, big: a.big, mid: a.mid, small: a.small, idx: occ(list, a, aKey), v: P.get(a), o: P.o(a)})) : [])];
     editAssetMonth.state = null; closeEd(); commit(ops); if (!ops.length) toast('바뀐 값이 없어요');
   };

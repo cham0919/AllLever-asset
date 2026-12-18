@@ -42,6 +42,28 @@ function holdHarvest(H){
     if (r.cur && r.cur !== 'KRW' && r.fx != null) HPX['FX:' + r.cur] = {p: r.fx}; }
 }
 
+/* ───────── 국내 종목 한글 이름 (12/18) ─────────
+   GOOGLEFINANCE는 영어 이름만 줘서, 하루 한 번 만든 '코드 → 한글 이름' 파일을 받아 써요(.github/workflows/krx-names.yml).
+   출처: 금융위원회, 공공데이터포털(공공누리 제1유형) — 설정 › 정보에 표시. 공개 자료라 계정별 값이 아니에요(LS krn) */
+const KRN_URL = 'https://raw.githubusercontent.com/cham0919/alllever-asset/krx-names/krx-names.json';
+let KRN = null, krnP = null;
+function krnOk(j){ return j && typeof j.n === 'object' && !Array.isArray(j.n) && Object.keys(j.n).length > 100; }
+function krnLoad(){
+  if (!KRN){ const c = LS.get('krn', null); if (krnOk(c)) KRN = c; }
+  if (KRN && Date.now() - (KRN.t || 0) < 2 * 86400e3) return Promise.resolve(KRN);
+  if (krnP) return krnP;
+  krnP = (async () => { try {
+    const r = await fetch(KRN_URL, {cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined}); if (!r.ok) return KRN;
+    const j = await r.json(); if (!krnOk(j)) return KRN;
+    const n = {}; for (const [c, v] of Object.entries(j.n)) if (/^[0-9][0-9A-Z]{5}$/.test(c) && Array.isArray(v) && typeof v[0] === 'string' && 'KQE'.includes(v[1])) n[c] = [v[0].slice(0, 40), v[1]];
+    KRN = {at: String(j.at || ''), t: Date.now(), n}; try { LS.set('krn', KRN); } catch(e){}
+  } catch(e){ console.warn('krx names', e?.message); } finally { krnP = null; } return KRN; })();
+  return krnP;
+}
+const krnOf = c => KRN?.n?.[holdShort(c)] || null;
+// 보이는 이름: 사용자가 정한 이름이 있으면 그것, 시트가 준 영어 이름 그대로면 한글 이름으로
+const holdName = r => { const k = HOLD_KR(r.code) && krnOf(r.code); return k && (!r.name || /^[\x00-\x7F]*$/.test(r.name)) ? k[0] : r.name || holdShort(r.code); };
+
 /* ───────── 시세 받기 · 잔액 맞추기 ───────── */
 const HOLD_GAP = 3 * 60e3;
 let holdBusy = false;
@@ -101,7 +123,7 @@ const holdQtyTxt = q => q == null ? '' : (+q).toLocaleString('ko-KR', {maximumFr
 function holdCodes(s){
   s = String(s || '').trim().toUpperCase().replace(/\s+/g, '');
   if (/^(KRX|KOSDAQ):[0-9][0-9A-Z]{5}$/.test(s)) return [s];
-  if (/^[0-9][0-9A-Z]{5}$/.test(s)) return ['KRX:' + s, 'KOSDAQ:' + s];
+  if (/^[0-9][0-9A-Z]{5}$/.test(s)){ const k = KRN?.n?.[s]; return k ? [(k[1] === 'Q' ? 'KOSDAQ:' : 'KRX:') + s] : ['KRX:' + s, 'KOSDAQ:' + s]; }   // 한글 이름 목록에 있으면 시장을 알아요
   if (/^([A-Z]{2,10}:)?[A-Z][A-Z0-9.\-]{0,9}$/.test(s)) return [s];
   return null;
 }
@@ -109,7 +131,8 @@ function holdSheet(o){
   const {a, y} = o, had = !!o.hold;
   let mode = had ? 's' : 'm', amt = o.amt, prin = o.prin, D = holdClone(o.hold) || {rows: [], cash: null};
   const P = pickSheet({title: pOff(a.small), cls: 'hsh', html: ''});
-  const nameH = r => HOLD_KR(r.code) ? `<b>${esc(r.name || holdShort(r.code))}</b><small class="num">${esc(holdShort(r.code))}</small>` : `<b>${esc(r.code)}</b>`;
+  if (S.isGoogle) krnLoad().then(k => { if (k && !P.closed && mode === 's' && D.rows.some(r => HOLD_KR(r.code))){ keep(); draw(); } });   // 한글 이름 파일(처음이면 받는 동안 영어로)
+  const nameH = r => HOLD_KR(r.code) ? `<b>${esc(holdName(r))}</b><small class="num">${esc(holdShort(r.code))}</small>` : `<b>${esc(r.code)}</b>`;
   const keep = () => {   // 화면 입력 → 상태
     const B = P.body;
     if (mode === 'm'){ const v = parseWon(B.querySelector('#hvAmt')?.value); if (!Number.isNaN(v)) amt = v; }
@@ -160,6 +183,7 @@ async function holdAdd(o, D){
   if (!f || !canEdit(y)) return toast(editNote(y)), null;
   let hit = null;
   const ok = await popForm({title: '종목 추가', ok: '찾기', body: pfLab('종목 코드') + pfName('hcCode', '', '예: 005930, QQQ'), onOk: async el => {
+    await Promise.race([krnLoad(), new Promise(r => setTimeout(r, 1500))]);   // 한글 이름·시장(최대 1.5초만 기다려요)
     const codes = holdCodes(el.querySelector('#hcCode').value); if (!codes) return toast('종목 코드를 확인해 주세요');
     if (D.rows.some(r => codes.includes(r.code))) return toast('이미 있는 종목이에요');
     if (!navigator.onLine) return toast('인터넷에 연결된 뒤 찾을 수 있어요');
@@ -169,7 +193,7 @@ async function holdAdd(o, D){
       const R = await holdProbe(f.id, [...codes, 'CURRENCY:USDKRW'], tok);
       if (R?.at(-1)?.p) HPX['FX:USD'] = {p: R.at(-1).p};
       hit = R?.slice(0, codes.length).find(Boolean) || null;
-      if (hit && hit.cur && hit.cur !== 'KRW' && hit.cur !== 'USD' && !HPX['FX:' + hit.cur]){ const R2 = await holdProbe(f.id, ['CURRENCY:' + hit.cur + 'KRW'], tok); if (R2?.[0]?.p) HPX['FX:' + hit.cur] = {p: R2[0].p}; }
+      if (hit && /^[A-Z]{3}$/.test(hit.cur || '') && hit.cur !== 'KRW' && hit.cur !== 'USD' && !HPX['FX:' + hit.cur]){ const R2 = await holdProbe(f.id, ['CURRENCY:' + hit.cur + 'KRW'], tok); if (R2?.[0]?.p) HPX['FX:' + hit.cur] = {p: R2[0].p}; }
     } catch(e){ return toast(uerr(e)); } finally { btn.textContent = '찾기'; }
     if (!hit || !hit.cur) return toast('종목을 찾지 못했어요');
     HPX[hit.code] = {p: hit.p, cur: hit.cur, prev: HPX[hit.code]?.prev ?? null, name: hit.name}; hpxSave();
@@ -177,7 +201,7 @@ async function holdAdd(o, D){
   if (!ok || !hit) return null;
   const kr = HOLD_KR(hit.code);
   const r = await popForm({title: kr ? holdShort(hit.code) : hit.code, ok: '추가',
-    body: (kr ? pfLab('이름') + pfName('hcName', hit.name, '예: 삼성전자') : `<div class="pf-fix">${esc(hit.name || hit.code)}</div>`) + pfLab('수량') + `<input class="pf-in num" id="hcQty" inputmode="decimal" autocomplete="off" placeholder="0">`,
+    body: (kr ? pfLab('이름') + pfName('hcName', krnOf(hit.code)?.[0] || hit.name, '예: 삼성전자') : `<div class="pf-fix">${esc(hit.name || hit.code)}</div>`) + pfLab('수량') + `<input class="pf-in num" id="hcQty" inputmode="decimal" autocomplete="off" placeholder="0">`,
     onOk: el => { const q = holdQty(el.querySelector('#hcQty').value); if (Number.isNaN(q)) return toast('수량을 확인해 주세요');
       const nm0 = kr ? String(el.querySelector('#hcName').value || '').trim().slice(0, 30) : ''; return {code: hit.code, name: nm0 || hit.name || '', qty: q}; }});
   return r && typeof r === 'object' ? {...r, p: hit.p, cur: hit.cur, fx: null, prev: HPX[hit.code]?.prev ?? null} : null;
@@ -185,9 +209,9 @@ async function holdAdd(o, D){
 // 종목 이름 고치기 · 삭제 (국내는 이름을 고칠 수 있어요 — 시트가 영어 이름만 줘요)
 async function holdEditRow(D, i){
   const r = D.rows[i]; if (!r) return false;
-  const lab = HOLD_KR(r.code) ? (r.name || holdShort(r.code)) : r.code;
+  const lab = HOLD_KR(r.code) ? holdName(r) : r.code;
   if (!HOLD_KR(r.code)){ if (await askDel(`${lab}${josa(lab, '을', '를')} 삭제할까요?`)){ D.rows.splice(i, 1); return true; } return false; }
-  const v = await popForm({title: holdShort(r.code), ok: '저장', extra: '삭제', body: pfLab('이름') + pfName('hcName', r.name, '예: 삼성전자'),
+  const v = await popForm({title: holdShort(r.code), ok: '저장', extra: '삭제', body: pfLab('이름') + pfName('hcName', holdName(r), '예: 삼성전자'),
     onOk: el => String(el.querySelector('#hcName').value || '').trim().slice(0, 30) || r.name});
   if (v === 'extra'){ if (await askDel(`${lab}${josa(lab, '을', '를')} 삭제할까요?`)){ D.rows.splice(i, 1); return true; } return false; }
   if (typeof v === 'string' && v !== r.name){ r.name = v; return true; }

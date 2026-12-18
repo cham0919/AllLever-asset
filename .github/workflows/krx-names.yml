@@ -1,0 +1,41 @@
+# 국내 종목 코드 → 한글 이름 파일을 하루 한 번 만들어 'krx-names' 브랜치에 올려요 (12/18, 앱이 raw.githubusercontent.com에서 받아요)
+# 출처: 금융위원회 공공데이터(공공데이터포털, 공공누리 제1유형 출처표시). 앱 설정 › 정보에 출처를 표시해요.
+# 필요한 Secret: DATA_GO_KR_KEY (공공데이터포털 일반 인증키 Decoding) — Settings → Secrets and variables → Actions. 값은 채팅·코드에 넣지 않아요.
+name: KRX names
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 5 * * 1-5'   # 평일 14:40 (한국 시각) — 공공데이터는 다음 영업일 13시 이후 갱신
+
+permissions:
+  contents: write   # krx-names 브랜치에 결과 파일을 올리는 데만 써요
+
+concurrency: krx-names
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Build names file
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node tools/krx/names.mjs
+      - name: Publish to krx-names branch (no secrets)
+        run: |
+          set -euo pipefail
+          cd out
+          printf '# krx-names\n국내 종목 코드 → 한글 이름 (자동 생성, 직접 고치지 않아요)\n출처: 금융위원회, 공공데이터포털 (공공누리 제1유형)\n' > README.md
+          git init -q -b krx-names
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add krx-names.json README.md
+          git commit -qm "종목 이름 $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" krx-names

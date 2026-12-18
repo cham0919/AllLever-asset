@@ -145,22 +145,27 @@ async function holdRekey(fileId, from, to, tok){
   if (!to) return holdWrite(fileId, [{...from, hold: null}], tok);
   await writeCells(fileId, hit.map(([, i]) => ({range: `${qs(HOLD_TAB)}!B${i + 2}:C${i + 2}`, values: [[to.mid, to.small]]})), tok, 'RAW');
 }
-// 종목 찾기: 코드들 → [{code, name, p, cur} | null]. 숨긴 N~Q 칸에 잠깐 적어 시트가 계산한 값을 읽고 지워요
+// 종목 찾기: 코드들 → [{code, name, p, cur} | null]. 숨긴 O~Q 칸에 수식을 잠깐 적고, 쓰는 요청의 응답으로 계산값을 바로 받아요(12/18: 5초 → 1초 안팎)
+// 아직 계산 중이면 짧게 몇 번 더 읽고, 지우기는 기다리지 않아요(다음 찾기 전에만 끝났는지 봐요)
+// 코드는 앱이 형식을 검사한 글(영문 대문자·숫자·점·콜론·빼기)만 받아 수식 글자로 넣어요 — 따옴표 등 다른 글자는 여기서 한 번 더 막아요
+const HOLD_CODE_OK = /^[A-Z0-9.:\-]{1,24}$/;
+let holdClearP = null;
 async function holdProbe(fileId, codes, tok){
+  if (!codes.length || codes.some(c => !HOLD_CODE_OK.test(c))) throw new Error('종목 코드를 확인해 주세요');
+  if (holdClearP){ await holdClearP; holdClearP = null; }
   await holdTab(fileId, tok, true);
-  const n = codes.length, R = `${qs(HOLD_TAB)}!N2:Q${n + 1}`;
-  await writeCells(fileId, [{range: `${qs(HOLD_TAB)}!N2:N${n + 1}`, values: codes.map(c => [c])}], tok, 'RAW');
-  await writeCells(fileId, [{range: `${qs(HOLD_TAB)}!O2:Q${n + 1}`, values: codes.map((_, i) => [`=IFERROR(GOOGLEFINANCE(N${i + 2},"name"),"-")`,
-    `=IFERROR(GOOGLEFINANCE(N${i + 2}),"-")`, `=IFERROR(GOOGLEFINANCE(N${i + 2},"currency"),"-")`])}], tok, 'USER_ENTERED');
+  const n = codes.length, R = `${qs(HOLD_TAB)}!O2:Q${n + 1}`;
+  const F = codes.map(c => [`=IFERROR(GOOGLEFINANCE("${c}","name"),"-")`, `=IFERROR(GOOGLEFINANCE("${c}"),"-")`, `=IFERROR(GOOGLEFINANCE("${c}","currency"),"-")`]);
+  const pend = r => r[1] == null || r[1] === '' || /loading/i.test(String(r[0])) || /loading/i.test(String(r[1]));
+  const take = V => { const rows = codes.map((_, i) => (V || [])[i] || []); if (rows.some(pend)) return null;
+    return rows.map((r, i) => toNum(r[1]) == null ? null : {code: codes[i], name: str(r[0]) === '-' ? '' : str(r[0]), p: toNum(r[1]), cur: str(r[2]) === '-' ? '' : str(r[2])}); };
   let out = null;
   try {
-    for (let t = 0; t < 8 && !out; t++){
-      await new Promise(r => setTimeout(r, t ? 900 : 600));
-      const [V] = await readRanges(fileId, [R], tok), rows = codes.map((_, i) => (V || [])[i] || []);
-      if (rows.some(r => r[2] == null || r[2] === '' || /loading/i.test(String(r[1])) || /loading/i.test(String(r[2])))) continue;
-      out = rows.map((r, i) => toNum(r[2]) == null ? null : {code: codes[i], name: str(r[1]) === '-' ? '' : str(r[1]), p: toNum(r[2]), cur: str(r[3]) === '-' ? '' : str(r[3])});
-    }
-  } finally { try { await writeCells(fileId, [{range: R, values: codes.map(() => ['', '', '', ''])}], tok); } catch(e){} }
+    const j = await (await gFetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId}/values:batchUpdate`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({valueInputOption: 'USER_ENTERED', data: [{range: R, values: F}], includeValuesInResponse: true, responseValueRenderOption: 'UNFORMATTED_VALUE'})}, tok)).json();
+    out = take(j.responses?.[0]?.updatedData?.values);
+    for (let t = 0; t < 12 && !out; t++){ await new Promise(r => setTimeout(r, t < 4 ? 250 : 500)); out = take((await readRanges(fileId, [R], tok))[0]); }
+  } finally { holdClearP = writeCells(fileId, [{range: `${qs(HOLD_TAB)}!N2:Q${n + 1}`, values: codes.map(() => ['', '', '', ''])}], tok).catch(() => {}); }
   return out;
 }
 

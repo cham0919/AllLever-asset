@@ -12,6 +12,10 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   const ev = (f, a) => p.evaluate(f, a), w = t => p.waitForTimeout(t);
   await p.route('**/notices*.json', r => r.abort());
+  // 한글 이름 파일(krx-names 브랜치) 가짜: 삼성전자(코스피)·에코프로비엠(코스닥)·KODEX(ETF)
+  const KRN = {at: '20261217', src: 'x', n: Object.assign({'005930': ['삼성전자', 'K'], '247540': ['에코프로비엠', 'Q'], '379810': ['KODEX 미국나스닥100', 'E']},
+    Object.fromEntries(Array.from({length: 200}, (_, i) => [String(500000 + i), ['종목' + i, 'K']])))};
+  let krnHits = 0; await p.route('**/krx-names.json', r => { krnHits++; r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(KRN)}); });
   await p.goto(URL); await w(700); await ev(() => localStorage.clear()); await p.reload(); await w(600);
   // 구글 시트 연결처럼: 파일 하나 · 토큰·시트 요청은 가짜(시세 값은 12/18 테스트 시트에서 실제로 받은 값)
   await ev(async () => { await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026;
@@ -19,7 +23,7 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
     setYears({2026: md}, {source: 'google'}); setYear(2026); if (typeof AD !== 'undefined') AD.closed = true;
     window.__q = []; window.flushQueue = async () => {}; window.gToken = async () => 'T';
     window.__px = {'KRX:005930': {name: 'Samsung Electronics Co Ltd', p: 176300, cur: 'KRW'}, 'QQQ': {name: 'Invesco QQQ Trust, Series 1', p: 667.39, cur: 'USD'}, 'CURRENCY:USDKRW': {name: '', p: 1340.885, cur: ''}};
-    window.holdProbe = async (id, codes) => { window.__probe = codes; return codes.map(c => window.__px[c] ? {code: c, ...window.__px[c]} : null); };
+    window.__probe0 = holdProbe; window.holdProbe = async (id, codes) => { window.__probe = codes; return codes.map(c => window.__px[c] ? {code: c, ...window.__px[c]} : null); };
   });
   await w(300);
   const A = n => ev(n => { const a = S.yAll[2026].assets.find(x => x.small === n); return a && {v: a.v.slice(), hold: a.hold || null, p: a.p ? a.p.slice() : null}; }, n);
@@ -63,8 +67,13 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
     return pre;
   };
   const k1 = await addStock('005930', '삼성전자', '10');
-  chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['KRX:005930', 'KOSDAQ:005930', 'CURRENCY:USDKRW']), '국내 6자리는 코스피·코스닥 둘 다 찾고 원달러도 함께', await ev(() => window.__probe));
-  chk(k1.title === '005930' && k1.name === 'Samsung Electronics Co Ltd', '국내: 시트가 준 이름(영어)을 미리 채워 고칠 수 있게', k1);
+  chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['KRX:005930', 'CURRENCY:USDKRW']), '한글 이름 목록으로 시장을 알아 코스피로만 찾고 원달러도 함께', await ev(() => window.__probe));
+  chk(k1.title === '005930' && k1.name === '삼성전자', '국내: 이름 칸에 한글 이름(목록)을 미리 채워요', k1);
+  chk(krnHits === 1, '한글 이름 파일은 한 번만 받아요', krnHits);
+  chk(JSON.stringify(await ev(() => [holdCodes('247540'), holdCodes('123456')])) === JSON.stringify([['KOSDAQ:247540'], ['KRX:123456', 'KOSDAQ:123456']]), '목록의 코스닥은 KOSDAQ:로, 목록에 없으면 둘 다 찾아요');
+  chk(await ev(() => [holdName({code: 'KRX:379810', name: 'KODEX US NASDAQ100'}), holdName({code: 'KRX:379810', name: '나스닥 ETF'}), holdName({code: 'QQQ', name: 'Invesco'})].join('|')) === 'KODEX 미국나스닥100|나스닥 ETF|Invesco',
+    '시트의 영어 이름은 한글로 보여 주고, 사용자가 정한 이름은 그대로');
+  chk(await ev(() => LS.get('krn', null)?.n?.['005930']?.[0]) === '삼성전자', '받은 목록은 기기에 기억(다음엔 바로)');
   const k2 = await addStock('qqq', null, '2.5');
   chk(k2.title === 'QQQ' && k2.name === null && /Invesco/.test(k2.fix || ''), '해외: 티커 + 이름 보기만(이름 칸 없음)', k2);
   await ev(() => { const c = document.querySelector('#hvCash'); c.value = '320,000'; c.dispatchEvent(new Event('input', {bubbles: true})); }); await w(200);
@@ -161,6 +170,23 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(W.inp[0] === 'RAW' && W.inp[1] === 'USER_ENTERED', "값 칸은 RAW(이름 '=1+1'도 글자로), 수식 칸만 수식", W.inp);
   chk(W.f1.every((r, i) => r.every(f => !f || (!/SCHD|삼성|=1\+1/.test(f) && f.includes(`$D${i + 2}`) || /H\d|F\d/.test(f)))), '수식에는 사용자 글이 들어가지 않고 칸 참조만', W.f1[0]);
   chk(JSON.stringify(W.v2) === JSON.stringify([['유동자산', '투자', 'A', 'SCHD', '=1+1', 7], ['유동자산', '투자', 'A', '예수금', '', 9], ['', '', '', '', '', ''], ['', '', '', '', '', '']]) && W.r2.endsWith('A2:F5'), '항목 줄 지우기: 남은 줄을 당기고 아래는 비워요', W.v2);
+
+  // 10) 종목 찾기(holdProbe): 한 번 쓰고 그 응답에서 바로 값 · 계산 중이면 다시 읽기 · 코드 검사 · 지우기는 기다리지 않음
+  const PB = await ev(async () => {
+    const calls = []; let reads = 0;
+    window.holdTab = async () => 1;
+    window.gFetch = async (url, opt) => { const body = JSON.parse(opt.body); calls.push(body); return {json: async () => ({responses: [{updatedData: {values: [['Loading...', '', ''], ['-', '-', '-']]}}]})}; };
+    window.readRanges = async () => { reads++; return [[['SK Hynix Inc', 1225000, 'KRW'], ['-', '-', '-']]]; };
+    let clears = 0; window.writeCells = async () => { clears++; await new Promise(r => setTimeout(r, 300)); };
+    const t0 = performance.now(), r = await window.__probe0('F1', ['KRX:000660', 'KOSDAQ:000660'], 'T'), ms = performance.now() - t0;
+    let bad = null; try { await window.__probe0('F1', ['QQQ","x'], 'T'); } catch(e){ bad = e.message; }
+    return {r, ms, reads, clears, f: calls[0].data[0].values[0][1], opt: [calls[0].valueInputOption, calls[0].includeValuesInResponse], bad};
+  });
+  chk(PB.r && PB.r[0]?.p === 1225000 && PB.r[0].name === 'SK Hynix Inc' && PB.r[1] === null, '찾기: 코스피에서 찾고 코스닥은 없음', PB.r);
+  chk(PB.opt[0] === 'USER_ENTERED' && PB.opt[1] === true && PB.reads === 1, '쓰는 요청 한 번에 값까지 받고, 계산 중일 때만 다시 읽어요', PB);
+  chk(PB.ms < 700, '지우기를 기다리지 않아요(결과가 바로)', PB.ms);
+  chk(PB.bad === '종목 코드를 확인해 주세요', '따옴표 같은 글자가 든 코드는 수식에 넣지 않아요', PB.bad);
+  chk(PB.f === '=IFERROR(GOOGLEFINANCE("KRX:000660"),"-")', '찾기 수식', PB.f);
 
   chk(!errs.length, '화면 오류 없음', errs);
   await b.close();

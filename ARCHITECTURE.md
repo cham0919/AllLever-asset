@@ -156,6 +156,7 @@
 - 시세: 동기화 뒤·앱이 다시 보일 때 `holdRefresh`(3분 간격) → 시트 값이 기준(다른 기기 변경도 따라감, 저장 대기 중인 내 입력은 그대로) → `holdApplyVal`이 이번 달(달력) 잔액을 평가액으로(`_hv`, 진동 없이 `commit(ops, true, {silent})`). 시세를 모르는 종목이 있으면 그 항목은 두어요. 지난달은 안 바꿔요.
 - 자산 자동 입력(3-3)은 `a.hold` 항목을 건너뛰어요. 다음 해 시트로 이어받기(nextyear `hold`).
 - 홈 '오늘 순자산': 이번 달 순자산(이어 보기) + 어제보다(전일 종가 기준, 환율은 오늘 값).
+- 국내 한글 이름(12/18): `.github/workflows/krx-names.yml`이 평일 하루 한 번 `tools/krx/names.mjs`로 공공데이터포털(금융위원회 KRX상장종목정보·증권상품시세정보, 공공누리 1유형)에서 '코드 → 한글 이름·시장(K/Q/E)'을 만들어 `krx-names` 브랜치에 올려요(Secret `DATA_GO_KR_KEY`, 키는 앱·저장소에 없음). 앱은 `krnLoad`로 raw.githubusercontent.com에서 받아 LS `krn`에 2일 기억 → 이름 칸 미리 채우기·시장 알기(`holdCodes`)·영어 이름 대신 보여 주기(`holdName`). 출처는 설정 › 정보 '종목 이름 출처'.
 - 기기 기억: LS `hpx`(시세)·`hpxAt`(받은 시각) — ACCOUNT_KEYS. 점검: `tools/qa/hold-checks.js`.
 
 ## 4. 저장 작업(op) 종류 (js/sync.js `applyOp`)

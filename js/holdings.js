@@ -128,92 +128,139 @@ function holdCodes(s){
   return null;
 }
 function holdSheet(o){
-  const {a, y} = o, had = !!o.hold;
+  const {a} = o, had = !!o.hold;
   let mode = had ? 's' : 'm', amt = o.amt, prin = o.prin, D = holdClone(o.hold) || {rows: [], cash: null};
   const P = pickSheet({title: pOff(a.small), cls: 'hsh', html: ''});
-  if (S.isGoogle) krnLoad().then(k => { if (k && !P.closed && mode === 's' && D.rows.some(r => HOLD_KR(r.code))){ keep(); draw(); } });   // 한글 이름 파일(처음이면 받는 동안 영어로)
-  const nameH = r => HOLD_KR(r.code) ? `<b>${esc(holdName(r))}</b><small class="num">${esc(holdShort(r.code))}</small>` : `<b>${esc(r.code)}</b>`;
-  const keep = () => {   // 화면 입력 → 상태
-    const B = P.body;
-    if (mode === 'm'){ const v = parseWon(B.querySelector('#hvAmt')?.value); if (!Number.isNaN(v)) amt = v; }
-    else { B.querySelectorAll('.hr[data-i]').forEach(e => { const q = holdQty(e.querySelector('input').value); if (!Number.isNaN(q)) D.rows[+e.dataset.i].qty = q; });
-      const c = parseWon(B.querySelector('#hvCash')?.value); if (!Number.isNaN(c)) D.cash = c; }
-    const p = B.querySelector('#hvPrin'); if (p){ const v = parseWon(p.value); if (!Number.isNaN(v)) prin = v; }
+  if (S.isGoogle) krnLoad().then(k => { if (k && !P.closed && mode === 's' && D.rows.some(r => HOLD_KR(r.code))) draw(); });   // 한글 이름 파일(처음이면 받는 동안 영어로)
+  const keep = () => {   // 화면 입력 → 상태 (금액 모드 잔액·원금)
+    const B = P.body, v = parseWon(B.querySelector('#hvAmt')?.value), pr = B.querySelector('#hvPrin');
+    if (mode === 'm' && !Number.isNaN(v) && B.querySelector('#hvAmt')) amt = v;
+    if (pr){ const x = parseWon(pr.value); if (!Number.isNaN(x)) prin = x; }
   };
-  const tot = () => { const {v, miss} = holdVal(D); return {v, miss}; };
+  // 12/18 종목 줄(A안): 왼쪽 이름 + 수량·현재가, 오른쪽 평가액 — 누르면 수량·이름 고치기
+  const rowH = (r, i) => { const v = holdRowVal(r);
+    return `<button type="button" class="fr hr" data-i="${i}"><span class="hl"><b>${esc(HOLD_KR(r.code) ? holdName(r) : r.code)}</b><small class="num">${holdQtyTxt(r.qty)}주${holdPxTxt(r) ? ' · ' + holdPxTxt(r) : ''}</small></span>
+      <span class="hv num">${v == null ? '-' : fmtWon(v) + '<small>원</small>'}</span></button>`; };
   const draw = () => {
     const seg = S.isGoogle ? segH('hvSeg', [['m', '금액'], ['s', '주식 수']], mode) : '';
     const prinH = o.prinOk ? `<div class="frm">${frowAmt('hvPrin', '원금', fmtWon(prin))}</div>` : '';
     const body = mode === 'm'
       ? `<div class="frm">${frowAmt('hvAmt', '잔액', fmtWon(amt))}</div>`
-      : `<div class="htot num" id="hvTot"></div><div class="frm hlist"><button type="button" class="fr fadd" id="hvAdd">+ 종목</button>
-        ${D.rows.map((r, i) => { const v = holdRowVal(r); return `<div class="fr hr" data-i="${i}"><button type="button" class="hn">${nameH(r)}</button><span class="hv num">${v == null ? '-' : money(v)}</span>
-          <label class="hq"><input inputmode="decimal" autocomplete="off" placeholder="0" value="${holdQtyTxt(r.qty)}" aria-label="${esc(r.name || r.code)} 수량"><small>주</small></label></div>`; }).join('')}
-        <label class="fr famt"><span class="fl">예수금</span><input id="hvCash" inputmode="numeric" autocomplete="off" placeholder="0" value="${fmtWon(D.cash)}"><b>원</b></label></div>`;
+      : `<div class="htot"><span>평가액</span><b class="num" id="hvTot"></b></div><div class="frm hlist"><button type="button" class="fr fadd" id="hvAdd">+ 종목</button>
+        ${D.rows.map(rowH).join('')}
+        <button type="button" class="fr hr hcash" id="hvCash"><span class="hl"><b>예수금</b></span><span class="hv num">${fmtWon(D.cash || 0)}<small>원</small></span></button></div>`;
     P.set(`${seg}${body}${prinH}<button type="button" class="btn" id="hvOk">확인</button>`);
     const B = P.body;
     B.querySelectorAll('#hvSeg button').forEach(b => b.onclick = () => { keep(); if (mode === b.dataset.v) return;
       if (mode === 's' && D.rows.length) amt = holdVal(D).v;   // 주식 수 → 금액: 지금 평가액에서 시작
       mode = b.dataset.v; draw(); });
-    B.querySelectorAll('input[inputmode="numeric"]').forEach(i => bindWon(i, () => upd()));
-    B.querySelectorAll('.hr input').forEach(i => i.oninput = () => upd());
+    B.querySelectorAll('input[inputmode="numeric"]').forEach(i => bindWon(i, () => {}));
     if (mode === 's'){
-      B.querySelector('#hvAdd').onclick = () => { keep(); holdAdd(o, D).then(r => { if (r){ D.rows.push(r); draw(); } }); };
-      B.querySelectorAll('.hr .hn').forEach(b => b.onclick = () => { keep(); holdEditRow(D, +b.closest('.hr').dataset.i).then(ch => { if (ch) draw(); }); });
+      B.querySelector('#hvAdd').onclick = () => { keep(); holdFind(o, D).then(r => { if (r){ D.rows.push(r); draw(); } }); };
+      B.querySelectorAll('.hr[data-i]').forEach(b => b.onclick = () => { keep(); holdEditRow(D, +b.dataset.i).then(ch => { if (ch) draw(); }); });
+      B.querySelector('#hvCash').onclick = () => { keep(); holdEditCash(D).then(ch => { if (ch) draw(); }); };
+      B.querySelector('#hvTot').innerHTML = `${fmtWon(holdVal(D).v)}<small>원</small>`;
     }
     B.querySelector('#hvOk').onclick = () => {
       if ([...B.querySelectorAll('input[inputmode="numeric"]')].some(i => Number.isNaN(parseWon(i.value)))) return toast('숫자가 아닌 칸이 있어요');
-      if ([...B.querySelectorAll('.hr input')].some(i => Number.isNaN(holdQty(i.value)))) return toast('수량을 확인해 주세요');
       keep();
       if (mode === 'm'){ P.close(); return o.onOk({amt, prin, hold: had ? null : undefined}); }
       if (!D.rows.length) return toast('종목을 추가해 주세요');
-      const {v} = tot(); P.close(); o.onOk({amt: v, prin, hold: holdClone(D)});
+      P.close(); o.onOk({amt: holdVal(D).v, prin, hold: holdClone(D)});
     };
-    upd();
   };
-  const upd = () => { if (mode !== 's') return; const B = P.body, t0 = {rows: D.rows.map((r, i) => { const e = B.querySelector(`.hr[data-i="${i}"] input`), q = e ? holdQty(e.value) : r.qty; return {...r, qty: Number.isNaN(q) ? 0 : q}; }),
-      cash: (() => { const c = parseWon(B.querySelector('#hvCash')?.value); return Number.isNaN(c) ? 0 : c; })()};
-    t0.rows.forEach((r, i) => { const e = B.querySelector(`.hr[data-i="${i}"] .hv`), v = holdRowVal(r); if (e) e.textContent = v == null ? '-' : money(v); });
-    const el = B.querySelector('#hvTot'); if (el) el.textContent = fmtWon(holdVal(t0).v); };
   draw();
 }
-// '+ 종목': 코드 → 시트에서 찾기 → 이름·수량
-async function holdAdd(o, D){
-  const {a, y} = o, f = gfileOf(y, isP(a.small) ? 'p' : 's');
-  if (!f || !canEdit(y)) return toast(editNote(y)), null;
-  let hit = null;
-  const ok = await popForm({title: '종목 추가', ok: '찾기', body: pfLab('종목 코드') + pfName('hcCode', '', '예: 005930, QQQ'), onOk: async el => {
-    await Promise.race([krnLoad(), new Promise(r => setTimeout(r, 1500))]);   // 한글 이름·시장(최대 1.5초만 기다려요)
-    const codes = holdCodes(el.querySelector('#hcCode').value); if (!codes) return toast('종목 코드를 확인해 주세요');
-    if (D.rows.some(r => codes.includes(r.code))) return toast('이미 있는 종목이에요');
-    if (!navigator.onLine) return toast('인터넷에 연결된 뒤 찾을 수 있어요');
-    const btn = el.querySelector('.dlg-o'); btn.textContent = '찾는 중…';
-    try {
-      const tok = await gToken(true, 'sync'); if (!tok) return toast('로그인이 필요해요');
-      const R = await holdProbe(f.id, [...codes, 'CURRENCY:USDKRW'], tok);
-      if (R?.at(-1)?.p) HPX['FX:USD'] = {p: R.at(-1).p};
-      hit = R?.slice(0, codes.length).find(Boolean) || null;
-      if (hit && /^[A-Z]{3}$/.test(hit.cur || '') && hit.cur !== 'KRW' && hit.cur !== 'USD' && !HPX['FX:' + hit.cur]){ const R2 = await holdProbe(f.id, ['CURRENCY:' + hit.cur + 'KRW'], tok); if (R2?.[0]?.p) HPX['FX:' + hit.cur] = {p: R2[0].p}; }
-    } catch(e){ return toast(uerr(e)); } finally { btn.textContent = '찾기'; }
-    if (!hit || !hit.cur) return toast('종목을 찾지 못했어요');
-    HPX[hit.code] = {p: hit.p, cur: hit.cur, prev: HPX[hit.code]?.prev ?? null, name: hit.name}; hpxSave();
-    return true; }});
-  if (!ok || !hit) return null;
-  const kr = HOLD_KR(hit.code);
-  const r = await popForm({title: kr ? holdShort(hit.code) : hit.code, ok: '추가',
-    body: (kr ? pfLab('이름') + pfName('hcName', krnOf(hit.code)?.[0] || hit.name, '예: 삼성전자') : `<div class="pf-fix">${esc(hit.name || hit.code)}</div>`) + pfLab('수량') + `<input class="pf-in num" id="hcQty" inputmode="decimal" autocomplete="off" placeholder="0">`,
-    onOk: el => { const q = holdQty(el.querySelector('#hcQty').value); if (Number.isNaN(q)) return toast('수량을 확인해 주세요');
-      const nm0 = kr ? String(el.querySelector('#hcName').value || '').trim().slice(0, 30) : ''; return {code: hit.code, name: nm0 || hit.name || '', qty: q}; }});
-  return r && typeof r === 'object' ? {...r, p: hit.p, cur: hit.cur, fx: null, prev: HPX[hit.code]?.prev ?? null} : null;
+// 현재가 글: 원화는 '176,300원', 달러는 '$667.39', 그 밖은 '12.3 HKD'
+function holdPxTxt(r){
+  const p = r.p ?? HPX[r.code]?.p, cur = r.cur || HPX[r.code]?.cur || (HOLD_KR(r.code) ? 'KRW' : '');
+  if (p == null) return '';
+  return cur === 'KRW' ? fmtWon(p) + '원' : cur === 'USD' ? '$' + (+p).toLocaleString('en-US', {maximumFractionDigits: 2}) : `${(+p).toLocaleString('en-US', {maximumFractionDigits: 2})} ${cur}`;
 }
-// 종목 이름 고치기 · 삭제 (국내는 이름을 고칠 수 있어요 — 시트가 영어 이름만 줘요)
+// 시트에서 종목 하나 찾기: 후보 코드들 → {code, name, p, cur} | null (원달러도 함께 기억)
+async function holdLookup(o, codes){
+  const {a, y} = o, f = gfileOf(y, isP(a.small) ? 'p' : 's');
+  if (!f || !canEdit(y)){ toast(editNote(y)); return null; }
+  if (!navigator.onLine){ toast('인터넷에 연결된 뒤 찾을 수 있어요'); return null; }
+  let hit = null;
+  try {
+    const tok = await gToken(true, 'sync'); if (!tok){ toast('로그인이 필요해요'); return null; }
+    const R = await holdProbe(f.id, [...codes, 'CURRENCY:USDKRW'], tok);
+    if (R?.at(-1)?.p) HPX['FX:USD'] = {p: R.at(-1).p};
+    hit = R?.slice(0, codes.length).find(Boolean) || null;
+    if (hit && /^[A-Z]{3}$/.test(hit.cur || '') && hit.cur !== 'KRW' && hit.cur !== 'USD' && !HPX['FX:' + hit.cur]){ const R2 = await holdProbe(f.id, ['CURRENCY:' + hit.cur + 'KRW'], tok); if (R2?.[0]?.p) HPX['FX:' + hit.cur] = {p: R2[0].p}; }
+  } catch(e){ toast(uerr(e)); return null; }
+  if (!hit || !hit.cur){ toast('종목을 찾지 못했어요'); return null; }
+  HPX[hit.code] = {p: hit.p, cur: hit.cur, prev: HPX[hit.code]?.prev ?? null, name: hit.name}; hpxSave();
+  return hit;
+}
+// 국내 이름·코드 검색 (한글 이름 목록) — 검색어로 시작하는 이름 → 주식 먼저 → 짧은 이름
+const holdNorm = s => String(s || '').toUpperCase().replace(/\s+/g, '');
+function holdSearch(q){
+  const n = holdNorm(q); if (!n || !KRN?.n) return [];
+  const out = [];
+  for (const [c, v] of Object.entries(KRN.n)){ const nm = holdNorm(v[0]), i = nm.indexOf(n);
+    if (i < 0 && !c.startsWith(n)) continue;
+    out.push({code6: c, name: v[0], mk: v[1], s: (c === n || nm === n ? 0 : i === 0 || c.startsWith(n) ? 1 : 2) * 10 + (v[1] === 'E' ? 1 : 0)}); }
+  return out.sort((x, z) => x.s - z.s || x.name.length - z.name.length || x.name.localeCompare(z.name, 'ko')).slice(0, 30);
+}
+const HOLD_MK = {K: '코스피', Q: '코스닥', E: 'ETF'};
+// '+ 종목' (12/18): 아래 창에서 이름·코드로 찾고 → 고르면 수량만
+function holdFind(o, D){
+  return new Promise(done => {
+    let fin = false; const end = v => { if (fin) return; fin = true; done(v); };
+    const P = pickSheet({title: '종목 추가', cls: 'hsch', html: `<label class="schb"><input id="hsQ" autocomplete="off" autocapitalize="characters" enterkeyhint="search" placeholder="종목명 또는 코드" aria-label="종목명 또는 코드"></label><div class="frm" id="hsL"></div>`});
+    P.onClose = () => end(null);
+    const inp = P.body.querySelector('#hsQ'), L = P.body.querySelector('#hsL');
+    const mark = (nm, q) => { const i = holdNorm(nm).indexOf(holdNorm(q)); if (i < 0 || nm.replace(/\s/g, '').length !== nm.length) return esc(nm); return esc(nm.slice(0, i)) + '<mark>' + esc(nm.slice(i, i + holdNorm(q).length)) + '</mark>' + esc(nm.slice(i + holdNorm(q).length)); };
+    const list = () => {
+      const q = inp.value.trim(); if (!q){ L.innerHTML = ''; L.hidden = true; return; }
+      const hits = holdSearch(q), codes = holdCodes(q), kr = /[가-힣]/.test(q);
+      let h = hits.map(x => `<button type="button" class="fr sr" data-c="${esc((x.mk === 'Q' ? 'KOSDAQ:' : 'KRX:') + x.code6)}" data-n="${esc(x.name)}"><span class="l"><b>${mark(x.name, q)}</b><small class="num">${esc(x.code6)}</small></span><em>${HOLD_MK[x.mk]}</em></button>`).join('');
+      if (!hits.length && codes && !kr) h = `<button type="button" class="fr sr" data-q="${esc(q.toUpperCase())}"><span class="l"><b>${esc(holdShort(codes[0]))}</b><small>${/^[0-9]/.test(holdShort(codes[0])) ? '국내 코드' : '해외 티커'}</small></span><em>찾기</em></button>`;
+      L.innerHTML = h || '<div class="fr sr0"><span class="l"><small>찾는 종목이 없어요</small></span></div>'; L.hidden = false;
+      L.querySelectorAll('.sr[data-c], .sr[data-q]').forEach(b => b.onclick = () => pick(b));
+    };
+    const pick = async b => {
+      if (b.dataset.busy) return;
+      const codes = b.dataset.c ? [b.dataset.c] : holdCodes(b.dataset.q); if (!codes) return;
+      if (D.rows.some(r => codes.includes(r.code))) return toast('이미 있는 종목이에요');
+      b.dataset.busy = 1; const em = b.querySelector('em'), em0 = em.textContent; em.textContent = '찾는 중…';
+      const hit = await holdLookup(o, codes); delete b.dataset.busy; em.textContent = em0;
+      if (!hit) return;
+      if (b.dataset.q){   // 해외 티커: 시트가 준 이름을 보여 주고 한 번 더 눌러 고르기
+        if (!b.dataset.ok){ b.dataset.ok = 1; b.dataset.c = hit.code; b.querySelector('small').textContent = hit.name || hit.code; em.textContent = '선택'; return; } }
+      const kr = HOLD_KR(hit.code), nm = kr ? (b.dataset.n || krnOf(hit.code)?.[0] || hit.name) : '';
+      const q = await popForm({title: kr ? nm : hit.code, ok: '추가', body: pfLab('수량') + holdQtyIn(''),
+        onOk: el => { const v = holdQty(el.querySelector('#hcQty').value); if (Number.isNaN(v)) return toast('수량을 확인해 주세요'); return v; }});
+      if (q == null || typeof q !== 'number') return;
+      P.onClose = null; P.close(); end({code: hit.code, name: nm || hit.name || '', qty: q, p: hit.p, cur: hit.cur, fx: null, prev: HPX[hit.code]?.prev ?? null});
+    };
+    inp.addEventListener('input', list);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const f = L.querySelector('.sr[data-c], .sr[data-q]'); if (f) pick(f); } });
+    krnLoad().then(() => { if (!fin) list(); });
+    setTimeout(() => inp.focus({preventScroll: true}), 250);
+    list();
+  });
+}
+const holdQtyIn = v => `<div class="pf-qty"><input class="pf-in num" id="hcQty" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(v)}"><span>주</span></div>`;
+// 종목 줄을 누르면: 수량(+ 국내는 이름) 고치기 · 삭제
 async function holdEditRow(D, i){
   const r = D.rows[i]; if (!r) return false;
-  const lab = HOLD_KR(r.code) ? holdName(r) : r.code;
-  if (!HOLD_KR(r.code)){ if (await askDel(`${lab}${josa(lab, '을', '를')} 삭제할까요?`)){ D.rows.splice(i, 1); return true; } return false; }
-  const v = await popForm({title: holdShort(r.code), ok: '저장', extra: '삭제', body: pfLab('이름') + pfName('hcName', holdName(r), '예: 삼성전자'),
-    onOk: el => String(el.querySelector('#hcName').value || '').trim().slice(0, 30) || r.name});
+  const kr = HOLD_KR(r.code), lab = kr ? holdName(r) : r.code;
+  const v = await popForm({title: lab, ok: '저장', extra: '삭제', body: pfLab('수량') + holdQtyIn(holdQtyTxt(r.qty)) + (kr ? pfLab('이름') + pfName('hcName', holdName(r), '예: 삼성전자') : ''),
+    onOk: el => { const q = holdQty(el.querySelector('#hcQty').value); if (Number.isNaN(q)) return toast('수량을 확인해 주세요');
+      return {q, n: kr ? String(el.querySelector('#hcName').value || '').trim().slice(0, 30) : null}; }});
   if (v === 'extra'){ if (await askDel(`${lab}${josa(lab, '을', '를')} 삭제할까요?`)){ D.rows.splice(i, 1); return true; } return false; }
-  if (typeof v === 'string' && v !== r.name){ r.name = v; return true; }
-  return false;
+  if (!v || typeof v !== 'object') return false;
+  let ch = false; if (v.q !== r.qty){ r.qty = v.q; ch = true; }
+  if (v.n && v.n !== holdName(r)){ r.name = v.n; ch = true; }
+  return ch;
+}
+async function holdEditCash(D){
+  const v = await popForm({title: '예수금', ok: '저장', body: `<div class="pf-qty"><input class="pf-in num" id="hcCash" inputmode="numeric" autocomplete="off" placeholder="0" value="${fmtWon(D.cash)}"><span>원</span></div>`,
+    onOpen: el => bindWon(el.querySelector('#hcCash'), () => {}),
+    onOk: el => { const c = parseWon(el.querySelector('#hcCash').value); if (Number.isNaN(c)) return toast('숫자를 확인해 주세요'); return {c: c ?? 0}; }});
+  if (!v || typeof v !== 'object' || v.c === (D.cash || 0)) return false;
+  D.cash = v.c; return true;
 }

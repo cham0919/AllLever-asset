@@ -52,58 +52,70 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await ev(() => { const i = document.querySelector('#hvPrin'); i.value = '82,000,000'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('#hvOk').click(); }); await w(400);
   chk(await ev(() => !document.querySelector('.psh.hsh') && [...document.querySelectorAll('#ed .fr.itap')].find(r => r.textContent.includes('주식계좌1')).classList.contains('edited')), '원금을 바꾸면 목록 줄에 바뀜 표시');
 
-  // 3) 주식 수: 종목 추가
+  // 3) 주식 수: 종목 추가(12/18 검색 아래 창 → 수량) · 줄 모양 A안
   await tap('주식계좌1'); await w(400);
   await ev(() => document.querySelector('#hvSeg button[data-v="s"]').click()); await w(300);
-  const S2 = await ev(() => ({add: document.querySelector('#hvAdd')?.textContent, rows: document.querySelectorAll('.hsh .hr').length, cash: !!document.querySelector('#hvCash'), prin: document.querySelector('#hvPrin')?.value}));
-  chk(S2.add === '+ 종목' && S2.rows === 0 && S2.cash, "주식 수: '+ 종목'·예수금", S2);
+  const S2 = await ev(() => ({add: document.querySelector('#hvAdd')?.textContent, rows: document.querySelectorAll('.hsh .hr[data-i]').length, cash: !!document.querySelector('#hvCash'), prin: document.querySelector('#hvPrin')?.value,
+    seg: [getComputedStyle(document.querySelector('.hsh .eseg')).backgroundColor, getComputedStyle(document.querySelector('.psh.hsh')).backgroundColor]}));
+  chk(S2.add === '+ 종목' && S2.rows === 0 && S2.cash, "주식 수: '+ 종목'·예수금 줄", S2);
   chk(S2.prin === '82,000,000', '주식 수로 바꿔도 원금 칸은 그대로', S2.prin);
-  const addStock = async (code, name, qty) => {
-    await ev(() => document.querySelector('#hvAdd').click()); await w(300);
-    await p.fill('#hcCode', code); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(500);
-    const pre = await ev(() => ({title: document.querySelector('.dlg-bg:last-child .dlg-t')?.textContent, name: document.querySelector('#hcName')?.value ?? null, fix: document.querySelector('.dlg-bg:last-child .pf-fix')?.textContent}));
-    if (name != null && pre.name != null) await p.fill('#hcName', name);
-    await p.fill('#hcQty', qty); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
-    return pre;
-  };
-  const k1 = await addStock('005930', '삼성전자', '10');
-  chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['KRX:005930', 'CURRENCY:USDKRW']), '한글 이름 목록으로 시장을 알아 코스피로만 찾고 원달러도 함께', await ev(() => window.__probe));
-  chk(k1.title === '005930' && k1.name === '삼성전자', '국내: 이름 칸에 한글 이름(목록)을 미리 채워요', k1);
-  chk(krnHits === 1, '한글 이름 파일은 한 번만 받아요', krnHits);
-  chk(JSON.stringify(await ev(() => [holdCodes('247540'), holdCodes('123456')])) === JSON.stringify([['KOSDAQ:247540'], ['KRX:123456', 'KOSDAQ:123456']]), '목록의 코스닥은 KOSDAQ:로, 목록에 없으면 둘 다 찾아요');
-  chk(await ev(() => [holdName({code: 'KRX:379810', name: 'KODEX US NASDAQ100'}), holdName({code: 'KRX:379810', name: '나스닥 ETF'}), holdName({code: 'QQQ', name: 'Invesco'})].join('|')) === 'KODEX 미국나스닥100|나스닥 ETF|Invesco',
-    '시트의 영어 이름은 한글로 보여 주고, 사용자가 정한 이름은 그대로');
-  chk(await ev(() => LS.get('krn', null)?.n?.['005930']?.[0]) === '삼성전자', '받은 목록은 기기에 기억(다음엔 바로)');
-  const k2 = await addStock('qqq', null, '2.5');
-  chk(k2.title === 'QQQ' && k2.name === null && /Invesco/.test(k2.fix || ''), '해외: 티커 + 이름 보기만(이름 칸 없음)', k2);
-  await ev(() => { const c = document.querySelector('#hvCash'); c.value = '320,000'; c.dispatchEvent(new Event('input', {bubbles: true})); }); await w(200);
+  chk(S2.seg[0] !== S2.seg[1], '옵션란 바탕이 창 바탕과 달라요', S2.seg);
+  const top = () => document.querySelector('.dlg-bg:last-child');
+  const find = async (q) => { await ev(() => document.querySelector('#hvAdd').click()); await w(350); await p.fill('#hsQ', q); await w(250);
+    return ev(() => ({open: !!document.querySelector('.psh.hsch'), rows: [...document.querySelectorAll('#hsL .sr')].map(b => [b.querySelector('b').textContent, b.querySelector('small')?.textContent || '', b.querySelector('em')?.textContent || '']), none: document.querySelector('#hsL .sr0')?.textContent || ''})); };
+  const qty = async v => { await p.fill('#hcQty', v); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400); };
+  const f1 = await find('삼성');
+  chk(f1.open && f1.rows[0] && f1.rows[0][0] === '삼성전자' && f1.rows[0][1] === '005930' && f1.rows[0][2] === '코스피', "'+ 종목' → 아래 창에서 이름으로 찾기(이름·코드·시장)", f1);
+  chk(await ev(() => document.querySelector('#hsL .sr mark')?.textContent) === '삼성', '찾은 글자 표시');
+  await ev(() => document.querySelector('#hsL .sr').click()); await w(500);
+  chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['KRX:005930', 'CURRENCY:USDKRW']), '고르면 그 종목만 시트에서 찾고(원달러 함께)', await ev(() => window.__probe));
+  const qd = await ev(() => ({t: document.querySelector('.dlg-bg:last-child .dlg-t')?.textContent, name: !!document.querySelector('#hcName'), qty: !!document.querySelector('#hcQty')}));
+  chk(qd.t === '삼성전자' && qd.qty && !qd.name, '고른 뒤에는 수량만', qd);
+  await qty('10');
+  chk(await ev(() => !document.querySelector('.psh.hsch')), '추가하면 찾기 창이 닫혀요');
+  const f2 = await find('qqq');
+  chk(f2.rows.length === 1 && f2.rows[0][0] === 'QQQ' && f2.rows[0][1] === '해외 티커', '해외는 티커 한 줄', f2);
+  await ev(() => document.querySelector('#hsL .sr').click()); await w(500);
+  chk(await ev(() => document.querySelector('#hsL .sr small').textContent) === 'Invesco QQQ Trust, Series 1' && await ev(() => document.querySelector('#hsL .sr em').textContent) === '선택', '해외: 찾으면 시트가 준 이름을 보여 주고 한 번 더 눌러 고르기');
+  await ev(() => document.querySelector('#hsL .sr').click()); await w(400); await qty('2.5');
+  await ev(() => document.querySelector('#hvCash').click()); await w(300); await p.fill('#hcCash', '320,000'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
   const want = 10 * 176300 + Math.round(2.5 * 667.39 * 1340.885) + 320000;
-  const S3 = await ev(() => ({rows: [...document.querySelectorAll('.hsh .hr')].map(r => [r.querySelector('.hn b').textContent, r.querySelector('.hn small')?.textContent || '', r.querySelector('.hv').textContent, r.querySelector('input').value]),
-    tot: document.querySelector('#hvTot').textContent}));
-  chk(S3.rows[0][0] === '삼성전자' && S3.rows[0][1] === '005930' && S3.rows[1][0] === 'QQQ' && S3.rows[1][1] === '', '국내는 이름(굵게)+코드, 해외는 티커만', S3.rows);
-  chk(S3.tot === want.toLocaleString('ko-KR'), '합계 = 수량 × 현재가 × 환율 + 예수금', [S3.tot, want]);
+  const S3 = await ev(() => ({rows: [...document.querySelectorAll('.hsh .hr[data-i]')].map(r => [r.querySelector('.hl b').textContent, r.querySelector('.hl small').textContent, r.querySelector('.hv').textContent]),
+    cash: document.querySelector('#hvCash .hv').textContent, tot: document.querySelector('#hvTot').textContent, inputs: document.querySelectorAll('.hsh .hlist input').length}));
+  chk(JSON.stringify(S3.rows) === JSON.stringify([['삼성전자', '10주 · 176,300원', '1,763,000원'], ['QQQ', '2.5주 · $667.39', Math.round(2.5 * 667.39 * 1340.885).toLocaleString('ko-KR') + '원']]), '줄(A안): 이름 · 수량·현재가 / 오른쪽 평가액', S3.rows);
+  chk(S3.inputs === 0 && S3.cash === '320,000원', '목록에는 입력 칸이 없어요(누르면 고치기) · 예수금', S3);
+  chk(S3.tot === want.toLocaleString('ko-KR') + '원', '평가액 합계 = 수량 × 현재가 × 환율 + 예수금', [S3.tot, want]);
   if (SHOTS) await p.screenshot({path: '/tmp/nf/h_stock.png'});
-  // 같은 종목 두 번 · 잘못된 코드 · 못 찾는 코드
-  await ev(() => document.querySelector('#hvAdd').click()); await w(250); await p.fill('#hcCode', 'KRX:005930'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(300);
-  chk(await ev(() => !!document.querySelector('#hcCode')), '이미 있는 종목은 다시 못 넣어요(창 그대로)');
-  await ev(() => { window.__probe = null; }); await p.fill('#hcCode', '=IMPORTXML("x")'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(300);
-  chk(await ev(() => !!document.querySelector('#hcCode') && window.__probe === null), '수식처럼 보이는 글은 시트에 보내지 않아요(코드 검사)');
-  await p.fill('#hcCode', 'ZZZZZZ'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
-  chk(await ev(() => !!document.querySelector('#hcCode')), '못 찾은 코드는 창을 닫지 않아요');
-  await ev(() => document.querySelector('.dlg-bg:last-child .dlg-c').click()); await w(250);
-  // 이름 고치기
-  await ev(() => document.querySelector('.hsh .hr .hn').click()); await w(250);
-  await p.fill('#hcName', '삼성전자 보통주'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(300);
-  chk(await ev(() => document.querySelector('.hsh .hr .hn b').textContent) === '삼성전자 보통주', '국내 종목 이름을 누르면 고칠 수 있어요');
-  // 수량 바꾸면 합계 따라감
-  await ev(() => { const i = document.querySelector('.hsh .hr input'); i.value = '12'; i.dispatchEvent(new Event('input', {bubbles: true})); }); await w(200);
+  // 같은 종목 두 번 · 수식 같은 글 · 못 찾는 코드
+  await find('005930'); await ev(() => document.querySelector('#hsL .sr').click()); await w(300);
+  chk(await ev(() => !document.querySelector('#hcQty') && !!document.querySelector('.psh.hsch')), '이미 있는 종목은 다시 못 넣어요');
+  await ev(() => { window.__probe = null; }); await p.fill('#hsQ', '=IMPORTXML("x")'); await w(250);
+  chk(await ev(() => !document.querySelector('#hsL .sr[data-c], #hsL .sr[data-q]') && window.__probe === null), '수식처럼 보이는 글은 찾지도, 시트에 보내지도 않아요');
+  await p.fill('#hsQ', 'ZZZZZZ'); await w(250); await ev(() => document.querySelector('#hsL .sr').click()); await w(500);
+  chk(await ev(() => !document.querySelector('#hcQty') && !!document.querySelector('.psh.hsch')), '못 찾은 코드는 수량 창을 띄우지 않아요');
+  await ev(() => document.querySelector('.psh-bg:last-of-type').click()); await w(350);
+  chk(await ev(() => !document.querySelector('.psh.hsch') && !!document.querySelector('.psh.hsh')), '찾기 창만 닫혀요');
+  // 줄을 누르면 수량·이름 고치기
+  await ev(() => document.querySelector('.hsh .hr[data-i="0"]').click()); await w(300);
+  chk(await ev(() => document.querySelector('#hcQty').value) === '10' && await ev(() => document.querySelector('#hcName').value) === '삼성전자', '줄을 누르면 수량·이름이 채워진 창');
+  await p.fill('#hcName', '삼성전자 보통주'); await qty('12');
+  chk(await ev(() => document.querySelector('.hsh .hr[data-i="0"] .hl b').textContent) === '삼성전자 보통주', '국내 종목 이름을 고칠 수 있어요');
   const want2 = want + 2 * 176300;
-  chk(await ev(() => document.querySelector('#hvTot').textContent) === want2.toLocaleString('ko-KR'), '수량을 고치면 합계가 바로 바뀌어요');
+  chk(await ev(() => document.querySelector('#hvTot').textContent) === want2.toLocaleString('ko-KR') + '원', '수량을 고치면 합계가 바뀌어요');
+  await ev(() => document.querySelector('.hsh .hr[data-i="1"]').click()); await w(300);
+  chk(await ev(() => !document.querySelector('#hcName')), '해외 종목은 수량만(이름 칸 없음)');
+  await ev(() => document.querySelector('.dlg-bg:last-child .dlg-c').click()); await w(250);
   await ev(() => document.querySelector('#hvOk').click()); await w(400);
   const R1 = await ev(() => { const r = [...document.querySelectorAll('#ed .fr.itap')].find(r => r.textContent.includes('주식계좌1')); return {v: r.querySelector('input').value, tag: r.querySelector('.atag')?.textContent, ed: r.classList.contains('edited')}; });
   chk(R1.v === want2.toLocaleString('ko-KR') && R1.tag === '주식 수' && R1.ed, "확인: 목록에 평가액 + '주식 수' 표시", R1);
   if (SHOTS) await p.screenshot({path: '/tmp/nf/h_list2.png'});
 
+  chk(krnHits === 1, '한글 이름 파일은 한 번만 받아요', krnHits);
+  chk(JSON.stringify(await ev(() => [holdCodes('247540'), holdCodes('123456')])) === JSON.stringify([['KOSDAQ:247540'], ['KRX:123456', 'KOSDAQ:123456']]), '목록의 코스닥은 KOSDAQ:로, 목록에 없으면 둘 다 찾아요');
+  chk(await ev(() => [holdName({code: 'KRX:379810', name: 'KODEX US NASDAQ100'}), holdName({code: 'KRX:379810', name: '나스닥 ETF'}), holdName({code: 'QQQ', name: 'Invesco'})].join('|')) === 'KODEX 미국나스닥100|나스닥 ETF|Invesco',
+    '시트의 영어 이름은 한글로 보여 주고, 사용자가 정한 이름은 그대로');
+  chk(await ev(() => LS.get('krn', null)?.n?.['005930']?.[0]) === '삼성전자', '받은 목록은 기기에 기억(다음엔 바로)');
+  chk(JSON.stringify(await ev(() => holdSearch('에코').map(x => x.name).concat(holdSearch('3798').map(x => x.code6)))) === JSON.stringify(['에코프로비엠', '379810']), '이름 일부·코드 앞자리로도 찾아요');
   // 4) 저장 → 작업
   await ev(() => document.querySelector('#edSave').click()); await w(500);
   const Q = await ev(() => S.queue.map(o => ({t: o.t, small: o.small, m: o.m, v: o.v, hold: o.hold})));

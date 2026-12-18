@@ -65,10 +65,11 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
     return ev(() => ({open: !!document.querySelector('.psh.hsch'), rows: [...document.querySelectorAll('#hsL .sr')].map(b => [b.querySelector('b').textContent, b.querySelector('small')?.textContent || '', b.querySelector('em')?.textContent || '']), none: document.querySelector('#hsL .sr0')?.textContent || ''})); };
   const qty = async v => { await p.fill('#hcQty', v); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400); };
   const f1 = await find('삼성');
-  chk(f1.open && f1.rows[0] && f1.rows[0][0] === '삼성전자' && f1.rows[0][1] === '005930' && f1.rows[0][2] === '코스피', "'+ 종목' → 아래 창에서 이름으로 찾기(이름·코드·시장)", f1);
-  chk(await ev(() => document.querySelector('#hsL .sr mark')?.textContent) === '삼성', '찾은 글자 표시');
+  chk(f1.open && f1.rows[1] && f1.rows[1][0] === '삼성전자' && f1.rows[1][1] === '005930' && f1.rows[1][2] === '코스피', "'+ 종목' → 아래 창에서 이름으로 찾기(이름·코드·시장)", f1);
+  chk(await ev(() => document.querySelector('#hsL .sr:not([data-m]) mark')?.textContent) === '삼성', '찾은 글자 표시');
+  chk(f1.rows[0][0] === '삼성' && f1.rows[0][2] === '직접 등록' && f1.rows.filter(r => r[2] === '직접 등록').length === 1, "찾은 종목이 있어도 맨 위에 '직접 등록' 한 줄", f1.rows[0]);
   await ev(() => { const f = window.holdProbe; window.__slow = f; window.holdProbe = async (...a) => { await new Promise(r => setTimeout(r, 1500)); return f(...a); }; });
-  await ev(() => document.querySelector('#hsL .sr').click()); await w(200);
+  await ev(() => document.querySelector('#hsL .sr:not([data-m])').click()); await w(200);
   chk(await ev(() => !!document.querySelector('#hcQty')), '국내 목록 종목은 고르자마자 수량 창(찾기는 그동안 뒤에서)');
   await w(1500); await ev(() => { window.holdProbe = window.__slow; });
   chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['KRX:005930', 'CURRENCY:USDKRW']), '고르면 그 종목만 시트에서 찾고(원달러 함께)', await ev(() => window.__probe));
@@ -77,11 +78,11 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await qty('10');
   chk(await ev(() => !document.querySelector('.psh.hsch')), '추가하면 찾기 창이 닫혀요');
   const f2 = await find('qqq');
-  chk(f2.rows.length === 1 && f2.rows[0][0] === 'QQQ', '해외는 티커 한 줄', f2);
+  chk(f2.rows.length === 2 && f2.rows[0][2] === '직접 등록' && f2.rows[1][0] === 'QQQ', '해외: 맨 위 직접 등록 + 티커 한 줄', f2);
   await w(500);
-  chk(await ev(() => document.querySelector('#hsL .sr small').textContent) === 'Invesco QQQ Trust, Series 1' && await ev(() => document.querySelector('#hsL .sr em').textContent) === '선택', '해외: 입력을 멈추면 바로 찾아 이름을 보여 줘요(누르기 전에)');
+  chk(await ev(() => document.querySelector('#hsL .sr:not([data-m]) small').textContent) === 'Invesco QQQ Trust, Series 1' && await ev(() => document.querySelector('#hsL .sr:not([data-m]) em').textContent) === '선택', '해외: 입력을 멈추면 바로 찾아 이름을 보여 줘요(누르기 전에)');
   await ev(() => { window.__probeN = 0; const f = window.holdProbe; window.holdProbe = async (...a) => { window.__probeN++; return f(...a); }; });
-  await ev(() => document.querySelector('#hsL .sr').click()); await w(300);
+  await ev(() => document.querySelector('#hsL .sr:not([data-m])').click()); await w(300);
   chk(await ev(() => !!document.querySelector('#hcQty') && window.__probeN === 0), '누르면 바로 수량 창(미리 찾은 결과를 다시 쓰고 또 찾지 않아요)');
   await qty('2.5');
   await ev(() => document.querySelector('#hvCash').click()); await w(300); await p.fill('#hcCash', '320,000'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
@@ -93,11 +94,11 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(S3.tot === want.toLocaleString('ko-KR') + '원', '평가액 합계 = 수량 × 현재가 × 환율 + 예수금', [S3.tot, want]);
   if (SHOTS) await p.screenshot({path: '/tmp/nf/h_stock.png'});
   // 같은 종목 두 번 · 수식 같은 글 · 못 찾는 코드
-  await find('005930'); await ev(() => document.querySelector('#hsL .sr').click()); await w(300);
+  await find('005930'); await ev(() => document.querySelector('#hsL .sr:not([data-m])').click()); await w(300);
   chk(await ev(() => !document.querySelector('#hcQty') && !!document.querySelector('.psh.hsch')), '이미 있는 종목은 다시 못 넣어요');
   await ev(() => { window.__probe = null; }); await p.fill('#hsQ', '=IMPORTXML("x")'); await w(250);
   chk(await ev(() => !document.querySelector('#hsL .sr[data-c], #hsL .sr[data-q]') && window.__probe === null), '수식처럼 보이는 글은 찾지도, 시트에 보내지도 않아요');
-  await p.fill('#hsQ', 'ZZZZZZ'); await w(250); await ev(() => document.querySelector('#hsL .sr').click()); await w(500);
+  await p.fill('#hsQ', 'ZZZZZZ'); await w(250); await ev(() => document.querySelector('#hsL .sr:not([data-m])').click()); await w(500);
   chk(await ev(() => !document.querySelector('#hcQty') && !!document.querySelector('.psh.hsch')), '못 찾은 코드는 수량 창을 띄우지 않아요');
   chk(await ev(() => document.querySelector('#hsL .sr[data-m] b')?.textContent) === 'ZZZZZZ', "못 찾은 코드도 '직접 등록'을 보여 줘요");
   await ev(() => document.querySelector('.psh-bg:last-of-type').click()); await w(350);
@@ -139,7 +140,7 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(await ev(() => document.querySelector('.hsh .hsw.sw .sdel')?.textContent === '삭제' && !document.querySelector('#hcQty')), "아이폰: 종목 줄을 왼쪽으로 밀면 '삭제'(수정 창은 안 열려요)");
   await ev(() => document.querySelector('.hsh .hsw.sw .sdel').click()); await w(400);
   chk(await ev(() => [...document.querySelectorAll('.hsh .hr[data-i]')].map(r => r.querySelector('.hl b').textContent).join('|')) === '삼성전자 보통주', '삭제를 누르면 그 종목이 빠지고 합계도 다시');
-  await find('qqq'); await w(500); await ev(() => document.querySelector('#hsL .sr').click()); await w(300); await qty('2.5');
+  await find('qqq'); await w(500); await ev(() => document.querySelector('#hsL .sr:not([data-m])').click()); await w(300); await qty('2.5');
   await ev(() => document.querySelector('#hvOk').click()); await w(400);
   const R1 = await ev(() => { const r = [...document.querySelectorAll('#ed .fr.itap')].find(r => r.textContent.includes('주식계좌1')); return {v: r.querySelector('input').value, tag: r.querySelector('.atag')?.textContent, ed: r.classList.contains('edited')}; });
   chk(R1.v === want2.toLocaleString('ko-KR') && R1.tag === '주식 수' && R1.ed, "확인: 목록에 평가액 + '주식 수' 표시", R1);

@@ -236,7 +236,7 @@ function holdFind(o, D){
       if (!hits.length && codes && !kr) h = `<button type="button" class="fr sr" data-q="${esc(q.toUpperCase())}"><span class="l"><b>${esc(holdShort(codes[0]))}</b><small>${/^[0-9]/.test(holdShort(codes[0])) ? '국내 코드' : '해외 티커'}</small></span><em>찾기</em></button>`;
       // 12/19: 목록에 없으면 친 이름 그대로 '직접 등록' (시세 없이 금액을 직접 적어요)
       const manH = `<button type="button" class="fr sr srm" data-m="${esc(q.slice(0, 30))}"><span class="l"><b>${esc(q.slice(0, 30))}</b></span><em>직접 등록</em></button>`;
-      if (!hits.length && !(codes && !kr)) h += manH;   // 코드·티커처럼 보이면 먼저 찾아 보고, 없을 때만(autoFind)
+      h = manH + h;   // 12/19: 찾은 종목이 있어도 늘 '직접 등록'을 맨 위에(바로 보이게)
       L.innerHTML = h; L.hidden = false;
       L.querySelectorAll('.sr[data-m]').forEach(b => b.onclick = () => addMan(b.dataset.m));
       L.querySelectorAll('.sr[data-c], .sr[data-q]').forEach(b => b.onclick = () => pick(b));

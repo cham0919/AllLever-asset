@@ -67,17 +67,23 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   const f1 = await find('삼성');
   chk(f1.open && f1.rows[0] && f1.rows[0][0] === '삼성전자' && f1.rows[0][1] === '005930' && f1.rows[0][2] === '코스피', "'+ 종목' → 아래 창에서 이름으로 찾기(이름·코드·시장)", f1);
   chk(await ev(() => document.querySelector('#hsL .sr mark')?.textContent) === '삼성', '찾은 글자 표시');
-  await ev(() => document.querySelector('#hsL .sr').click()); await w(500);
+  await ev(() => { const f = window.holdProbe; window.__slow = f; window.holdProbe = async (...a) => { await new Promise(r => setTimeout(r, 1500)); return f(...a); }; });
+  await ev(() => document.querySelector('#hsL .sr').click()); await w(200);
+  chk(await ev(() => !!document.querySelector('#hcQty')), '국내 목록 종목은 고르자마자 수량 창(찾기는 그동안 뒤에서)');
+  await w(1500); await ev(() => { window.holdProbe = window.__slow; });
   chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['KRX:005930', 'CURRENCY:USDKRW']), '고르면 그 종목만 시트에서 찾고(원달러 함께)', await ev(() => window.__probe));
   const qd = await ev(() => ({t: document.querySelector('.dlg-bg:last-child .dlg-t')?.textContent, name: !!document.querySelector('#hcName'), qty: !!document.querySelector('#hcQty')}));
   chk(qd.t === '삼성전자' && qd.qty && !qd.name, '고른 뒤에는 수량만', qd);
   await qty('10');
   chk(await ev(() => !document.querySelector('.psh.hsch')), '추가하면 찾기 창이 닫혀요');
   const f2 = await find('qqq');
-  chk(f2.rows.length === 1 && f2.rows[0][0] === 'QQQ' && f2.rows[0][1] === '해외 티커', '해외는 티커 한 줄', f2);
-  await ev(() => document.querySelector('#hsL .sr').click()); await w(500);
-  chk(await ev(() => document.querySelector('#hsL .sr small').textContent) === 'Invesco QQQ Trust, Series 1' && await ev(() => document.querySelector('#hsL .sr em').textContent) === '선택', '해외: 찾으면 시트가 준 이름을 보여 주고 한 번 더 눌러 고르기');
-  await ev(() => document.querySelector('#hsL .sr').click()); await w(400); await qty('2.5');
+  chk(f2.rows.length === 1 && f2.rows[0][0] === 'QQQ', '해외는 티커 한 줄', f2);
+  await w(500);
+  chk(await ev(() => document.querySelector('#hsL .sr small').textContent) === 'Invesco QQQ Trust, Series 1' && await ev(() => document.querySelector('#hsL .sr em').textContent) === '선택', '해외: 입력을 멈추면 바로 찾아 이름을 보여 줘요(누르기 전에)');
+  await ev(() => { window.__probeN = 0; const f = window.holdProbe; window.holdProbe = async (...a) => { window.__probeN++; return f(...a); }; });
+  await ev(() => document.querySelector('#hsL .sr').click()); await w(300);
+  chk(await ev(() => !!document.querySelector('#hcQty') && window.__probeN === 0), '누르면 바로 수량 창(미리 찾은 결과를 다시 쓰고 또 찾지 않아요)');
+  await qty('2.5');
   await ev(() => document.querySelector('#hvCash').click()); await w(300); await p.fill('#hcCash', '320,000'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
   const want = 10 * 176300 + Math.round(2.5 * 667.39 * 1340.885) + 320000;
   const S3 = await ev(() => ({rows: [...document.querySelectorAll('.hsh .hr[data-i]')].map(r => [r.querySelector('.hl b').textContent, r.querySelector('.hl small').textContent, r.querySelector('.hv').textContent]),
@@ -105,6 +111,13 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await ev(() => document.querySelector('.hsh .hr[data-i="1"]').click()); await w(300);
   chk(await ev(() => !document.querySelector('#hcName')), '해외 종목은 수량만(이름 칸 없음)');
   await ev(() => document.querySelector('.dlg-bg:last-child .dlg-c').click()); await w(250);
+  // 아이폰: 왼쪽으로 밀어 '삭제' (지우고 다시 넣어 두기)
+  const bx = await ev(() => { const r = document.querySelector('.hsh .hr[data-i="1"]').getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; });
+  await p.mouse.move(bx.x + bx.w - 30, bx.y + bx.h / 2); await p.mouse.down(); await p.mouse.move(bx.x + bx.w - 80, bx.y + bx.h / 2, {steps: 4}); await p.mouse.move(bx.x + bx.w - 130, bx.y + bx.h / 2, {steps: 4}); await p.mouse.up(); await w(350);
+  chk(await ev(() => document.querySelector('.hsh .hsw.sw .sdel')?.textContent === '삭제' && !document.querySelector('#hcQty')), "아이폰: 종목 줄을 왼쪽으로 밀면 '삭제'(수정 창은 안 열려요)");
+  await ev(() => document.querySelector('.hsh .hsw.sw .sdel').click()); await w(400);
+  chk(await ev(() => [...document.querySelectorAll('.hsh .hr[data-i]')].map(r => r.querySelector('.hl b').textContent).join('|')) === '삼성전자 보통주', '삭제를 누르면 그 종목이 빠지고 합계도 다시');
+  await find('qqq'); await w(500); await ev(() => document.querySelector('#hsL .sr').click()); await w(300); await qty('2.5');
   await ev(() => document.querySelector('#hvOk').click()); await w(400);
   const R1 = await ev(() => { const r = [...document.querySelectorAll('#ed .fr.itap')].find(r => r.textContent.includes('주식계좌1')); return {v: r.querySelector('input').value, tag: r.querySelector('.atag')?.textContent, ed: r.classList.contains('edited')}; });
   chk(R1.v === want2.toLocaleString('ko-KR') && R1.tag === '주식 수' && R1.ed, "확인: 목록에 평가액 + '주식 수' 표시", R1);
@@ -199,6 +212,25 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(PB.ms < 700, '지우기를 기다리지 않아요(결과가 바로)', PB.ms);
   chk(PB.bad === '종목 코드를 확인해 주세요', '따옴표 같은 글자가 든 코드는 수식에 넣지 않아요', PB.bad);
   chk(PB.f === '=IFERROR(GOOGLEFINANCE("KRX:000660"),"-")', '찾기 수식', PB.f);
+
+  // 갤럭시: 꾹 누르면 메뉴(수정·삭제)
+  {
+    const c2 = await b.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'});
+    const q = await c2.newPage(); await q.route('**/notices*.json', r => r.abort()); await q.route('**/krx-names.json', r => r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(KRN)}));
+    await q.goto(URL); await q.waitForTimeout(600); await q.evaluate(() => localStorage.clear()); await q.reload(); await q.waitForTimeout(600);
+    await q.evaluate(async () => { await xlsxReady(); const md = parseWorkbook(await (await fetch('demo.xlsx')).arrayBuffer()); md.year = 2026; finishOb(); LS.del('tourAuto'); S.gfiles = [{id: 'F1', name: '가계부_2026', year: 2026, kind: 's'}];
+      setYears({2026: md}, {source: 'google'}); setYear(2026); go('asset'); editAssetMonth(12, '유동자산'); HPX['KRX:005930'] = {p: 176300, cur: 'KRW'};
+      holdSheet({a: S.years[2026].assets.find(x => x.small === '주식계좌1'), y: 2026, amt: 0, prin: 0, prinOk: true, hold: {rows: [{code: 'KRX:005930', name: '', qty: 3}, {code: 'KRX:379810', name: '', qty: 1}], cash: 0}, onOk: () => {}}); });
+    await q.waitForTimeout(500);
+    const A1 = await q.evaluate(() => ({and: IS_ANDROID, sdel: document.querySelectorAll('.hsh .hsw .sdel').length}));
+    const r0 = await q.evaluate(() => { const r = document.querySelector('.hsh .hr[data-i="0"]').getBoundingClientRect(); return {x: r.x + 60, y: r.y + r.height / 2}; });
+    await q.mouse.move(r0.x, r0.y); await q.mouse.down(); await q.waitForTimeout(650); await q.mouse.up(); await q.waitForTimeout(400);
+    const menu = await q.evaluate(() => [...document.querySelectorAll('.psh:last-of-type .pli span')].map(e => e.textContent));
+    chk(A1.and && A1.sdel === 0 && JSON.stringify(menu) === JSON.stringify(['수정', '삭제']), '갤럭시: 밀기 대신 꾹 누르면 메뉴(수정·삭제)', {A1, menu});
+    await q.waitForTimeout(700); await q.evaluate(() => document.querySelector('.psh:last-of-type .pli[data-a=d]').click()); await q.waitForTimeout(400);
+    chk(await q.evaluate(() => [...document.querySelectorAll('.hsh .hr[data-i]')].map(r => r.querySelector('.hl b').textContent).join('|')) === 'KODEX 미국나스닥100', '갤럭시: 삭제를 고르면 그 종목이 빠져요');
+    await c2.close();
+  }
 
   chk(!errs.length, '화면 오류 없음', errs);
   await b.close();

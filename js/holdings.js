@@ -139,8 +139,8 @@ function holdSheet(o){
   };
   // 12/18 종목 줄(A안): 왼쪽 이름 + 수량·현재가, 오른쪽 평가액 — 누르면 수량·이름 고치기
   const rowH = (r, i) => { const v = holdRowVal(r);
-    return `<button type="button" class="fr hr" data-i="${i}"><span class="hl"><b>${esc(HOLD_KR(r.code) ? holdName(r) : r.code)}</b><small class="num">${holdQtyTxt(r.qty)}주${holdPxTxt(r) ? ' · ' + holdPxTxt(r) : ''}</small></span>
-      <span class="hv num">${v == null ? '-' : fmtWon(v) + '<small>원</small>'}</span></button>`; };
+    return `<div class="swrap hsw">${SDEL}<button type="button" class="fr hr" data-i="${i}"><span class="hl"><b>${esc(HOLD_KR(r.code) ? holdName(r) : r.code)}</b><small class="num">${holdQtyTxt(r.qty)}주${holdPxTxt(r) ? ' · ' + holdPxTxt(r) : ''}</small></span>
+      <span class="hv num">${v == null ? '-' : fmtWon(v) + '<small>원</small>'}</span></button></div>`; };
   const draw = () => {
     const seg = S.isGoogle ? segH('hvSeg', [['m', '금액'], ['s', '주식 수']], mode) : '';
     const prinH = o.prinOk ? `<div class="frm">${frowAmt('hvPrin', '원금', fmtWon(prin))}</div>` : '';
@@ -157,7 +157,10 @@ function holdSheet(o){
     B.querySelectorAll('input[inputmode="numeric"]').forEach(i => bindWon(i, () => {}));
     if (mode === 's'){
       B.querySelector('#hvAdd').onclick = () => { keep(); holdFind(o, D).then(r => { if (r){ D.rows.push(r); draw(); } }); };
-      B.querySelectorAll('.hr[data-i]').forEach(b => b.onclick = () => { keep(); holdEditRow(D, +b.dataset.i).then(ch => { if (ch) draw(); }); });
+      B.querySelectorAll('.hr[data-i]').forEach(b => { const i = +b.dataset.i, r = D.rows[i], ed = () => { keep(); holdEditRow(D, i).then(ch => { if (ch) draw(); }); };
+        b.onclick = ed;
+        // 12/18: 아이폰은 왼쪽으로 밀어 '삭제', 갤럭시는 꾹 눌러 메뉴(수정·삭제) — 다른 목록과 같은 방식(rowDel). 확인을 누르기 전까진 저장 안 됨
+        rowDel(b.parentElement, {title: HOLD_KR(r.code) ? holdName(r) : r.code, hold: b, onEdit: ed, onDel: () => { keep(); D.rows.splice(i, 1); draw(); }}); });
       B.querySelector('#hvCash').onclick = () => { keep(); holdEditCash(D).then(ch => { if (ch) draw(); }); };
       B.querySelector('#hvTot').innerHTML = `${fmtWon(holdVal(D).v)}<small>원</small>`;
     }
@@ -178,19 +181,27 @@ function holdPxTxt(r){
   return cur === 'KRW' ? fmtWon(p) + '원' : cur === 'USD' ? '$' + (+p).toLocaleString('en-US', {maximumFractionDigits: 2}) : `${(+p).toLocaleString('en-US', {maximumFractionDigits: 2})} ${cur}`;
 }
 // 시트에서 종목 하나 찾기: 후보 코드들 → {code, name, p, cur} | null (원달러도 함께 기억)
-async function holdLookup(o, codes){
-  const {a, y} = o, f = gfileOf(y, isP(a.small) ? 'p' : 's');
-  if (!f || !canEdit(y)){ toast(editNote(y)); return null; }
-  if (!navigator.onLine){ toast('인터넷에 연결된 뒤 찾을 수 있어요'); return null; }
+// 12/18: 빠르게 — 찾기 창을 열 때 토큰·탭을 미리 준비(holdWarm), 원달러는 기억이 없을 때만 함께, 국내 종목은 고르자마자 수량 창을 띄우고 그동안 찾아요
+const holdFile = o => gfileOf(o.y, isP(o.a.small) ? 'p' : 's');
+function holdWarm(o){
+  const f = holdFile(o); if (!f || !canEdit(o.y) || !navigator.onLine) return;
+  (async () => { try { const tok = await gToken(false, 'sync'); if (tok) await holdTab(f.id, tok, true); } catch(e){} })();
+}
+async function holdLookup(o, codes, quiet){
+  const say = m => { if (!quiet) toast(m); return null; };
+  const {y} = o, f = holdFile(o);
+  if (!f || !canEdit(y)) return say(editNote(y));
+  if (!navigator.onLine) return say('인터넷에 연결된 뒤 찾을 수 있어요');
   let hit = null;
   try {
-    const tok = await gToken(true, 'sync'); if (!tok){ toast('로그인이 필요해요'); return null; }
-    const R = await holdProbe(f.id, [...codes, 'CURRENCY:USDKRW'], tok);
-    if (R?.at(-1)?.p) HPX['FX:USD'] = {p: R.at(-1).p};
+    const tok = await gToken(!quiet, 'sync'); if (!tok) return say('로그인이 필요해요');
+    const fx = !HPX['FX:USD'] || !HOLD_KR(codes[0]), Q = fx ? [...codes, 'CURRENCY:USDKRW'] : codes;   // 국내 종목은 원달러 기억이 있으면 빼요
+    const R = await holdProbe(f.id, Q, tok);
+    if (fx && R?.at(-1)?.p) HPX['FX:USD'] = {p: R.at(-1).p};
     hit = R?.slice(0, codes.length).find(Boolean) || null;
     if (hit && /^[A-Z]{3}$/.test(hit.cur || '') && hit.cur !== 'KRW' && hit.cur !== 'USD' && !HPX['FX:' + hit.cur]){ const R2 = await holdProbe(f.id, ['CURRENCY:' + hit.cur + 'KRW'], tok); if (R2?.[0]?.p) HPX['FX:' + hit.cur] = {p: R2[0].p}; }
-  } catch(e){ toast(uerr(e)); return null; }
-  if (!hit || !hit.cur){ toast('종목을 찾지 못했어요'); return null; }
+  } catch(e){ return say(uerr(e)); }
+  if (!hit || !hit.cur) return say('종목을 찾지 못했어요');
   HPX[hit.code] = {p: hit.p, cur: hit.cur, prev: HPX[hit.code]?.prev ?? null, name: hit.name}; hpxSave();
   return hit;
 }
@@ -220,25 +231,39 @@ function holdFind(o, D){
       if (!hits.length && codes && !kr) h = `<button type="button" class="fr sr" data-q="${esc(q.toUpperCase())}"><span class="l"><b>${esc(holdShort(codes[0]))}</b><small>${/^[0-9]/.test(holdShort(codes[0])) ? '국내 코드' : '해외 티커'}</small></span><em>찾기</em></button>`;
       L.innerHTML = h || '<div class="fr sr0"><span class="l"><small>찾는 종목이 없어요</small></span></div>'; L.hidden = false;
       L.querySelectorAll('.sr[data-c], .sr[data-q]').forEach(b => b.onclick = () => pick(b));
+      autoFind(L.querySelector('.sr[data-q]'));
     };
+    // 목록에 없는 코드·해외 티커: 입력을 멈추면(0.35초) 바로 찾아 두어요 → 누르면 수량 창
+    let auto = null, autoT = null;
+    const autoFind = b => { clearTimeout(autoT); if (!b?.dataset.q) return;
+      autoT = setTimeout(() => { const q = b.dataset.q, codes = holdCodes(q); if (!codes) return;
+        const em = b.querySelector('em'); em.textContent = '찾는 중…';
+        const P0 = auto = {q, p: holdLookup(o, codes, true)};
+        P0.p.then(hit => { if (auto !== P0 || !b.isConnected) return; P0.hit = hit;
+          b.querySelector('small').textContent = hit ? (hit.name || hit.code) : '찾는 종목이 없어요'; em.textContent = hit ? '선택' : '없음'; if (hit) b.dataset.c = hit.code; }); }, 350); };
     const pick = async b => {
       if (b.dataset.busy) return;
       const codes = b.dataset.c ? [b.dataset.c] : holdCodes(b.dataset.q); if (!codes) return;
       if (D.rows.some(r => codes.includes(r.code))) return toast('이미 있는 종목이에요');
-      b.dataset.busy = 1; const em = b.querySelector('em'), em0 = em.textContent; em.textContent = '찾는 중…';
-      const hit = await holdLookup(o, codes); delete b.dataset.busy; em.textContent = em0;
-      if (!hit) return;
-      if (b.dataset.q){   // 해외 티커: 시트가 준 이름을 보여 주고 한 번 더 눌러 고르기
-        if (!b.dataset.ok){ b.dataset.ok = 1; b.dataset.c = hit.code; b.querySelector('small').textContent = hit.name || hit.code; em.textContent = '선택'; return; } }
-      const kr = HOLD_KR(hit.code), nm = kr ? (b.dataset.n || krnOf(hit.code)?.[0] || hit.name) : '';
-      const q = await popForm({title: kr ? nm : hit.code, ok: '추가', body: pfLab('수량') + holdQtyIn(''),
-        onOk: el => { const v = holdQty(el.querySelector('#hcQty').value); if (Number.isNaN(v)) return toast('수량을 확인해 주세요'); return v; }});
-      if (q == null || typeof q !== 'number') return;
+      const kr0 = !b.dataset.q && HOLD_KR(codes[0]), nm0 = b.dataset.n || '';
+      // 찾기 시작(국내 목록 종목은 수량 창과 동시에, 입력한 코드는 미리 찾아 둔 것 재사용)
+      let lk = b.dataset.q && auto?.q === b.dataset.q ? auto.p : null;
+      if (!lk){ if (b.dataset.q){ b.dataset.busy = 1; const em = b.querySelector('em'), em0 = em.textContent; em.textContent = '찾는 중…'; lk = holdLookup(o, codes); const h = await lk; delete b.dataset.busy; em.textContent = h ? '선택' : em0; if (!h) return; }
+        else lk = holdLookup(o, codes, true); }
+      else { const h = await lk; if (!h) return toast('종목을 찾지 못했어요'); }
+      let hit = null;
+      const title = kr0 ? nm0 : holdShort(codes[0]);
+      const q = await popForm({title, ok: '추가', body: pfLab('수량') + holdQtyIn(''),
+        onOk: async el => { const v = holdQty(el.querySelector('#hcQty').value); if (Number.isNaN(v)) return toast('수량을 확인해 주세요');
+          const btn = el.querySelector('.dlg-o'); if (!(hit = await lk)){ btn.textContent = '추가'; return toast('종목을 찾지 못했어요'); } return v; }});
+      if (q == null || typeof q !== 'number' || !hit) return;
+      const kr = HOLD_KR(hit.code), nm = kr ? (nm0 || krnOf(hit.code)?.[0] || hit.name) : '';
       P.onClose = null; P.close(); end({code: hit.code, name: nm || hit.name || '', qty: q, p: hit.p, cur: hit.cur, fx: null, prev: HPX[hit.code]?.prev ?? null});
     };
     inp.addEventListener('input', list);
     inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const f = L.querySelector('.sr[data-c], .sr[data-q]'); if (f) pick(f); } });
     krnLoad().then(() => { if (!fin) list(); });
+    holdWarm(o);
     setTimeout(() => inp.focus({preventScroll: true}), 250);
     list();
   });

@@ -99,11 +99,33 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(await ev(() => !document.querySelector('#hsL .sr[data-c], #hsL .sr[data-q]') && window.__probe === null), '수식처럼 보이는 글은 찾지도, 시트에 보내지도 않아요');
   await p.fill('#hsQ', 'ZZZZZZ'); await w(250); await ev(() => document.querySelector('#hsL .sr').click()); await w(500);
   chk(await ev(() => !document.querySelector('#hcQty') && !!document.querySelector('.psh.hsch')), '못 찾은 코드는 수량 창을 띄우지 않아요');
+  chk(await ev(() => document.querySelector('#hsL .sr[data-m] b')?.textContent) === 'ZZZZZZ', "못 찾은 코드도 '직접 등록'을 보여 줘요");
   await ev(() => document.querySelector('.psh-bg:last-of-type').click()); await w(350);
   chk(await ev(() => !document.querySelector('.psh.hsch') && !!document.querySelector('.psh.hsh')), '찾기 창만 닫혀요');
+  // 12/19 직접 등록: 목록에 없는 이름 → '직접 등록' → 이름·금액
+  const fm = await find('비상장주식A');
+  chk(await ev(() => document.activeElement?.id) === 'hsQ', '찾기 창이 열리자마자 검색 칸에 초점(키보드가 창과 같이)');
+  chk(fm.rows.length === 1 && fm.rows[0][0] === '비상장주식A' && fm.rows[0][2] === '직접 등록', "목록에 없으면 친 이름으로 '직접 등록'", fm);
+  await ev(() => document.querySelector('#hsL .sr[data-m]').click()); await w(300);
+  const DM = await ev(() => ({t: document.querySelector('.dlg-bg:last-child .dlg-t')?.textContent, name: document.querySelector('#hcName')?.value, amt: !!document.querySelector('#hcAmt'), qty: !!document.querySelector('#hcQty')}));
+  chk(DM.t === '직접 등록' && DM.name === '비상장주식A' && DM.amt && !DM.qty, '직접 등록: 이름(친 글자) · 금액', DM);
+  await p.fill('#hcAmt', '5,000,000'); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
+  const MR = await ev(() => { const r = [...document.querySelectorAll('.hsh .hr[data-i]')].find(r => r.textContent.includes('비상장주식A')); return r && [r.querySelector('.hl small').textContent, r.querySelector('.hv').textContent]; });
+  chk(MR && MR[0] === '직접 입력' && MR[1] === '5,000,000원', "줄에 '직접 입력' · 적은 금액", MR);
+  chk(await ev(() => document.querySelector('#hvTot').textContent) === (want + 5000000).toLocaleString('ko-KR') + '원', '직접 입력 금액도 합계에');
+  await ev(() => [...document.querySelectorAll('.hsh .hr[data-i]')].find(r => r.textContent.includes('비상장주식A')).click()); await w(300);
+  chk(JSON.stringify(await ev(() => [...document.querySelectorAll('.dlg-bg:last-child input')].map(i => i.id))) === JSON.stringify(['hcName', 'hcAmt']), '직접 입력 줄을 누르면 이름·금액');
+  await ev(() => document.querySelector('.dlg-bg:last-child .pf-x').click()); await w(250); await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(400);
+  chk(await ev(() => ![...document.querySelectorAll('.hsh .hr[data-i]')].some(r => r.textContent.includes('비상장주식A'))), '직접 입력 줄 삭제');
   // 줄을 누르면 수량·이름 고치기
   await ev(() => document.querySelector('.hsh .hr[data-i="0"]').click()); await w(300);
   chk(await ev(() => document.querySelector('#hcQty').value) === '10' && await ev(() => document.querySelector('#hcName').value) === '삼성전자', '줄을 누르면 수량·이름이 채워진 창');
+  await w(100);
+  const PO = await ev(() => { const el = document.querySelector('.dlg-bg:last-child'), ins = [...el.querySelectorAll('input')].map(i => i.id);
+    return {ins, low: el.classList.contains('dlg-low'), foc: document.activeElement?.id, dim: getComputedStyle(el).backgroundColor}; });
+  chk(JSON.stringify(PO.ins) === JSON.stringify(['hcName', 'hcQty']) && PO.foc === 'hcQty', '이름 → 수량 순서, 초점은 수량 칸', PO);
+  chk(PO.low, '수량 창은 아래쪽(키보드 바로 위)에', PO);
+  chk(/rgba\(0, 0, 0, 0\)|transparent/.test(PO.dim), '창이 겹쳐도 어둡게 덮는 건 한 겹', PO.dim);
   await p.fill('#hcName', '삼성전자 보통주'); await qty('12');
   chk(await ev(() => document.querySelector('.hsh .hr[data-i="0"] .hl b').textContent) === '삼성전자 보통주', '국내 종목 이름을 고칠 수 있어요');
   const want2 = want + 2 * 176300;
@@ -231,6 +253,12 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
     chk(await q.evaluate(() => [...document.querySelectorAll('.hsh .hr[data-i]')].map(r => r.querySelector('.hl b').textContent).join('|')) === 'KODEX 미국나스닥100', '갤럭시: 삭제를 고르면 그 종목이 빠져요');
     await c2.close();
   }
+
+  const MW = await ev(async () => { const writes = []; window.holdTab = async () => 1; window.readRanges = async () => [[]]; window.writeCells = async (id, data) => writes.push(data[0].values);
+    await holdWrite('F1', [{big: '유동자산', mid: '투자', small: 'A', hold: {rows: [{code: '직접', name: '비상장', amt: 700}, {code: 'QQQ', name: 'Q', qty: 2}], cash: 1}}], 'T');
+    return {v: writes[0].slice(0, 3), f: writes[1][0][0], p: holdRows([['유동자산', '투자', 'A', '직접', '비상장', 700, 1, 'KRW', 1, 700, 1]])['유동자산|투자|A'].rows[0]}; });
+  chk(JSON.stringify(MW.v[0]) === JSON.stringify(['유동자산', '투자', 'A', '직접', '비상장', 700]) && /OR\(\$D2="예수금",\$D2="직접"\)/.test(MW.f), "시트: 직접 입력은 D='직접', F=금액, 시세 수식은 1", MW);
+  chk(JSON.stringify(MW.p) === JSON.stringify({code: '직접', name: '비상장', amt: 700}), '시트에서 직접 입력 줄 읽기', MW.p);
 
   chk(!errs.length, '화면 오류 없음', errs);
   await b.close();

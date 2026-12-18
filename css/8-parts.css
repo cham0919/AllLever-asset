@@ -376,3 +376,8 @@ body.tour .nycard{display:none}
 .hsch .sr em{font-style:normal;font-size:12px;color:var(--sub);background:color-mix(in srgb,var(--ink) 6%,var(--card));border-radius:6px;padding:3px 7px;white-space:nowrap}
 .hsch .sr0{min-height:52px}
 .pf-qty{display:flex;align-items:center;gap:6px}.pf-qty input{flex:1;text-align:right}.pf-qty span{color:var(--sub);font-weight:600}
+/* 12/19: 보유 종목 수량·금액 창은 키보드 바로 위(아래쪽)에 · 창이 겹칠 때 어둡게 덮는 건 한 겹만 */
+.dlg-bg.dlg-low{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
+.psh-bg:has(.hsh) ~ .psh-bg,.psh-bg:has(.hsh) ~ .dlg-bg{background:transparent}
+:root[data-theme="dark"] .psh-bg:has(.hsh) ~ .psh-bg{background:transparent}
+.hsch .fr.sr.srm{min-height:52px}   /* 12/19 직접 등록 줄: 한 줄, '찾는 종목이 없어요'와 같은 높이 */

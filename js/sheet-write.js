@@ -92,11 +92,11 @@ async function writeCells(fileId, data, tok, input = 'RAW'){
 /* ───────── '보유 종목' 탭 쓰기 (12/18, 칸 설명은 sheet-read.js HOLD_HEAD) ─────────
    종목 코드는 칸 참조($D)로만 수식에 들어가요 — 사용자가 적은 글이 수식 글자로 섞이지 않게(수식 주입 방지). 값 칸(A~F)은 RAW로 써요 */
 const holdF = r => [
-  `=IF($D${r}="","",IF($D${r}="${HOLD_CASH}",1,IFERROR(GOOGLEFINANCE($D${r}),"")))`,
-  `=IF($D${r}="","",IF($D${r}="${HOLD_CASH}","KRW",IFERROR(GOOGLEFINANCE($D${r},"currency"),"")))`,
+  `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),1,IFERROR(GOOGLEFINANCE($D${r}),"")))`,
+  `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),"KRW",IFERROR(GOOGLEFINANCE($D${r},"currency"),"")))`,
   `=IF(H${r}="","",IF(H${r}="KRW",1,IFERROR(GOOGLEFINANCE("CURRENCY:"&H${r}&"KRW"),"")))`,
   `=IF(OR(F${r}="",G${r}="",I${r}=""),"",F${r}*G${r}*I${r})`,
-  `=IF($D${r}="","",IF($D${r}="${HOLD_CASH}",1,IFERROR(GOOGLEFINANCE($D${r},"closeyest"),"")))`];
+  `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),1,IFERROR(GOOGLEFINANCE($D${r},"closeyest"),"")))`];
 const HOLD_MAX = 300;
 // 탭의 sheetId (없으면 make일 때 만들어요). 다른 기기가 만든 탭도 찾게 기억해 둔 목록을 한 번 새로 받아요
 async function holdTab(fileId, tok, make){
@@ -128,7 +128,7 @@ async function holdWrite(fileId, list, tok){
   for (const o of list){
     const same = r => str(r[0]) === o.big && str(r[1]) === o.mid && str(r[2]) === o.small, at = rows.findIndex(same);
     rows = rows.filter(r => !same(r));
-    if (o.hold){ const add = [...o.hold.rows.map(x => [o.big, o.mid, o.small, x.code, x.name || '', x.qty ?? 0]), [o.big, o.mid, o.small, HOLD_CASH, '', o.hold.cash ?? 0]];
+    if (o.hold){ const add = [...o.hold.rows.map(x => [o.big, o.mid, o.small, x.code, x.name || '', x.code === HOLD_MAN ? x.amt ?? 0 : x.qty ?? 0]), [o.big, o.mid, o.small, HOLD_CASH, '', o.hold.cash ?? 0]];
       rows.splice(at >= 0 ? Math.min(at, rows.length) : rows.length, 0, ...add); }
   }
   if (rows.length > HOLD_MAX) throw new Error('보유 종목이 너무 많아요');

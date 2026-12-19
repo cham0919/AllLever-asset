@@ -1,0 +1,34 @@
+2026-12-19 07:06:40.907 App[6636:25631] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/3A3833F0-9ECC-41F1-AACC-C86662581AFB/data/Containers/Data/Application/907DFAB2-EB2B-4CE7-B0E7-39076A599FD9/Library/Cookies/com.alllever.asset.binarycookies
+2026-12-19 07:06:41.241 App[6636:25631] KeyboardPlugin: resize mode - native
+⚡️  Loading app at capacitor://localhost...
+⚡️  To Native ->  App addListener 51895864
+⚡️  To Native ->  App getLaunchUrl 51895865
+⚡️  TO JS undefined
+⚡️  To Native ->  App addListener 51895866
+⚡️  To Native ->  App getLaunchUrl 51895867
+⚡️  TO JS undefined
+⚡️  [log] - [alv] native plugins: CapacitorHttp,Console,WebView,CapacitorCookies,SystemBars,Haptics,App,Browser,LocalNotifications,Share,AdMob,Filesystem,Keyboard,WebAuth,Biometric,SecureStore,AppSettings,Widget
+⚡️  To Native ->  SystemBars setStyle 51895868
+⚡️  To Native ->  App addListener 51895869
+⚡️  To Native ->  Biometric check 51895870
+⚡️  TO JS undefined
+⚡️  To Native ->  Biometric setPrivacy 51895871
+⚡️  To Native ->  App addListener 51895872
+⚡️  To Native ->  App addListener 51895873
+⚡️  To Native ->  LocalNotifications addListener 51895874
+⚡️  To Native ->  Filesystem writeFile 51895875
+⚡️  WebView loaded
+⚡️  To Native ->  Widget set 51895876
+⚡️  To Native ->  LocalNotifications checkPermissions 51895877
+⚡️  TO JS {"type":"faceID","available":true,"biometrics":false}
+⚡️  TO JS undefined
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/3A3833F0-9ECC-41F1-AACC-C86662581AFB\/data\/Containers\/Data\/Application\/907DFAB2-EB2B-4CE7-B0E7-39076A599FD9\/Library\/moneymuscle-data.json"}
+⚡️  TO JS undefined
+⚡️  TO JS {"display":"prompt"}
+⚡️  To Native ->  LocalNotifications getPending 51895878
+num of pending notifications 0
+[]
+⚡️  TO JS {"notifications":[]}
+⚡️  To Native ->  Filesystem writeFile 51895879
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/3A3833F0-9ECC-41F1-AACC-C86662581AFB\/data\/Containers\/Data\/Application\/907DFAB2-EB2B-4CE7-B0E7-39076A599FD9\/Library\/moneymuscle-data.json"}
+com.alllever.asset: 6636

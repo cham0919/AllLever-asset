@@ -1,0 +1,9 @@
+version 1.0.67 build 227 · Xcode 27.1 · iOS SDK 27.1
+framework signed: Capacitor.framework
+framework signed: Cordova.framework
+framework signed: GoogleMobileAds.framework
+framework signed: UserMessagingPlatform.framework
+entitlements: applinks added
+entitlements: widget app group added
+uploaded OK
+entitlements: applinks NOT in archive

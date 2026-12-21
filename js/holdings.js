@@ -8,10 +8,16 @@ let HPX = LS.get('hpx', {}) || {};   // 종목 코드 → {p, cur, prev, name}, 
 onAccountForget(() => { HPX = {}; });
 const hpxSave = () => LS.set('hpx', HPX);
 const HOLD_KR = c => /^(KRX|KOSDAQ):/.test(c);
-const holdShort = c => String(c).replace(/^(KRX|KOSDAQ):/, '');
+// 12/21 코인: 구글 시세 함수의 CURRENCY:○○KRW (원화 값). 12/19 테스트 시트에서 값이 나온 6개만 후보로 둬요(도지코인은 안 나옴).
+//  구글 공식 도움말에 코인 지원 문구는 없어서, 값이 안 오면 마지막 값을 회색으로 '시세 없음'과 함께 보여 줘요. 전일 종가가 없어 '어제보다'에서는 빠져요
+const HOLD_COINS = [['BTC', '비트코인'], ['ETH', '이더리움'], ['XRP', '리플'], ['SOL', '솔라나'], ['ADA', '에이다'], ['USDT', '테더']];
+const HOLD_COIN = c => { const m = /^CURRENCY:([A-Z]{2,6})KRW$/.exec(c || ''); return m ? HOLD_COINS.find(x => x[0] === m[1]) || null : null; };
+const holdKrw = c => HOLD_KR(c) || !!HOLD_COIN(c);   // 원화로 값이 나오는 종목
+const holdUnit = r => HOLD_COIN(r.code) ? '개' : '주';
+const holdShort = c => HOLD_COIN(c) ? HOLD_COIN(c)[0] : String(c).replace(/^(KRX|KOSDAQ):/, '');
 function holdClone(h){
   if (!h) return null;
-  return {rows: (h.rows || []).map(r => r.code === HOLD_MAN ? {code: r.code, name: r.name || '', amt: +r.amt || 0} : ({code: r.code, name: r.name || '', qty: +r.qty || 0, p: r.p ?? HPX[r.code]?.p ?? null, cur: r.cur || HPX[r.code]?.cur || null, fx: r.fx ?? null, prev: r.prev ?? HPX[r.code]?.prev ?? null})),
+  return {rows: (h.rows || []).map(r => r.code === HOLD_MAN ? {code: r.code, name: r.name || '', amt: +r.amt || 0} : ({code: r.code, name: r.name || '', qty: +r.qty || 0, p: r.p ?? HPX[r.code]?.p ?? null, cur: r.cur || HPX[r.code]?.cur || null, fx: r.fx ?? null, prev: r.prev ?? HPX[r.code]?.prev ?? null, np: !!r.np})),
     cash: h.cash ?? null};
 }
 const holdPlain = h => h ? {rows: h.rows.map(r => r.code === HOLD_MAN ? {code: r.code, name: r.name || '', amt: +r.amt || 0} : ({code: r.code, name: r.name || '', qty: +r.qty || 0})), cash: h.cash ?? null} : null;   // 시트에 쓰는 값만
@@ -19,7 +25,7 @@ const holdSame = (x, y) => JSON.stringify(holdPlain(x)) === JSON.stringify(holdP
 // 종목 하나의 평가액(원). 시세를 아직 모르면 null
 function holdRowVal(r){
   if (r.code === HOLD_MAN) return Math.round(+r.amt || 0);   // 직접 입력 종목: 적은 금액 그대로
-  const p = r.p ?? HPX[r.code]?.p, cur = r.cur || HPX[r.code]?.cur || (HOLD_KR(r.code) ? 'KRW' : '');
+  const p = r.p ?? HPX[r.code]?.p, cur = r.cur || HPX[r.code]?.cur || (holdKrw(r.code) ? 'KRW' : '');
   const fx = cur === 'KRW' ? 1 : r.fx ?? HPX['FX:' + cur]?.p;
   return p == null || fx == null || !cur ? null : Math.round((+r.qty || 0) * p * fx);
 }
@@ -63,8 +69,8 @@ function krnLoad(){
 }
 const krnOf = c => KRN?.n?.[holdShort(c)] || null;
 // 보이는 이름: 사용자가 정한 이름이 있으면 그것, 시트가 준 영어 이름 그대로면 한글 이름으로
-const holdLab = r => r.code === HOLD_MAN ? r.name : HOLD_KR(r.code) ? holdName(r) : r.code;   // 줄·창 제목에 보이는 이름
-const holdName = r => { const k = HOLD_KR(r.code) && krnOf(r.code); return k && (!r.name || /^[\x00-\x7F]*$/.test(r.name)) ? k[0] : r.name || holdShort(r.code); };
+const holdLab = r => r.code === HOLD_MAN ? r.name : HOLD_KR(r.code) || HOLD_COIN(r.code) ? holdName(r) : r.code;   // 줄·창 제목에 보이는 이름
+const holdName = r => { if (HOLD_COIN(r.code)) return r.name || HOLD_COIN(r.code)[1]; const k = HOLD_KR(r.code) && krnOf(r.code); return k && (!r.name || /^[\x00-\x7F]*$/.test(r.name)) ? k[0] : r.name || holdShort(r.code); };
 
 /* ───────── 시세 받기 · 잔액 맞추기 ───────── */
 const HOLD_GAP = 3 * 60e3;
@@ -117,7 +123,7 @@ function homeLive(){
     <div class="sub">어제보다 <span class="num ${dir(day)}">${signed(day)}</span></div></section>`;
 }
 
-/* ───────── 잔액 입력의 투자 항목 아래 창: [금액 | 주식 수] ─────────
+/* ───────── 잔액 입력의 투자 항목 아래 창: [금액 | 종목] (12/21 '주식 수' → '종목') ─────────
    o = {a, y, amt, prin, prinOk, hold(지금 값), onOk({amt, prin, hold})}  hold: undefined = 그대로, null = 금액으로 바꿈 */
 const holdQty = s => { s = String(s ?? '').replace(/[,\s주]/g, ''); if (!s) return 0; return /^\d{1,9}(\.\d{1,6})?$/.test(s) ? +s : NaN; };
 const holdQtyTxt = q => q == null ? '' : (+q).toLocaleString('ko-KR', {maximumFractionDigits: 6});
@@ -140,12 +146,13 @@ function holdSheet(o){
     if (pr){ const x = parseWon(pr.value); if (!Number.isNaN(x)) prin = x; }
   };
   // 12/18 종목 줄(A안): 왼쪽 이름 + 수량·현재가, 오른쪽 평가액 — 누르면 수량·이름 고치기
-  const rowH = (r, i) => { const v = holdRowVal(r);
-    const sub = r.code === HOLD_MAN ? '직접 입력' : `${holdQtyTxt(r.qty)}주${holdPxTxt(r) ? ' · ' + holdPxTxt(r) : ''}`;
-    return `<div class="swrap hsw">${SDEL}<button type="button" class="fr hr" data-i="${i}"><span class="hl"><b>${esc(holdLab(r))}</b><small class="num">${sub}</small></span>
+  // 12/21: 시트에서 시세가 안 왔으면(np) 마지막 값을 회색으로 + '시세 없음'
+  const rowH = (r, i) => { const v = holdRowVal(r), np = r.code !== HOLD_MAN && r.np;
+    const sub = r.code === HOLD_MAN ? '직접 입력' : `${holdQtyTxt(r.qty)}${holdUnit(r)}${np ? ' · 시세 없음' : holdPxTxt(r) ? ' · ' + holdPxTxt(r) : ''}`;
+    return `<div class="swrap hsw">${SDEL}<button type="button" class="fr hr${np ? ' hnp' : ''}" data-i="${i}"><span class="hl"><b>${esc(holdLab(r))}</b><small class="num">${sub}</small></span>
       <span class="hv num">${v == null ? '-' : fmtWon(v) + '<small>원</small>'}</span></button></div>`; };
   const draw = () => {
-    const seg = S.isGoogle ? segH('hvSeg', [['m', '금액'], ['s', '주식 수']], mode) : '';
+    const seg = S.isGoogle ? segH('hvSeg', [['m', '금액'], ['s', '종목']], mode) : '';
     const prinH = o.prinOk ? `<div class="frm">${frowAmt('hvPrin', '원금', fmtWon(prin))}</div>` : '';
     const body = mode === 'm'
       ? `<div class="frm">${frowAmt('hvAmt', '잔액', fmtWon(amt))}</div>`
@@ -181,7 +188,7 @@ function holdSheet(o){
 }
 // 현재가 글: 원화는 '176,300원', 달러는 '$667.39', 그 밖은 '12.3 HKD'
 function holdPxTxt(r){
-  const p = r.p ?? HPX[r.code]?.p, cur = r.cur || HPX[r.code]?.cur || (HOLD_KR(r.code) ? 'KRW' : '');
+  const p = r.p ?? HPX[r.code]?.p, cur = r.cur || HPX[r.code]?.cur || (holdKrw(r.code) ? 'KRW' : '');
   if (p == null) return '';
   return cur === 'KRW' ? fmtWon(p) + '원' : cur === 'USD' ? '$' + (+p).toLocaleString('en-US', {maximumFractionDigits: 2}) : `${(+p).toLocaleString('en-US', {maximumFractionDigits: 2})} ${cur}`;
 }
@@ -200,12 +207,13 @@ async function holdLookup(o, codes, quiet){
   let hit = null;
   try {
     const tok = await gToken(!quiet, 'sync'); if (!tok) return say('로그인이 필요해요');
-    const fx = !HPX['FX:USD'] || !HOLD_KR(codes[0]), Q = fx ? [...codes, 'CURRENCY:USDKRW'] : codes;   // 국내 종목은 원달러 기억이 있으면 빼요
+    const fx = !HPX['FX:USD'] || !holdKrw(codes[0]), Q = fx ? [...codes, 'CURRENCY:USDKRW'] : codes;   // 국내 종목은 원달러 기억이 있으면 빼요
     const R = await holdProbe(f.id, Q, tok);
     if (fx && R?.at(-1)?.p) HPX['FX:USD'] = {p: R.at(-1).p};
     hit = R?.slice(0, codes.length).find(Boolean) || null;
     if (hit && /^[A-Z]{3}$/.test(hit.cur || '') && hit.cur !== 'KRW' && hit.cur !== 'USD' && !HPX['FX:' + hit.cur]){ const R2 = await holdProbe(f.id, ['CURRENCY:' + hit.cur + 'KRW'], tok); if (R2?.[0]?.p) HPX['FX:' + hit.cur] = {p: R2[0].p}; }
   } catch(e){ return say(uerr(e)); }
+  if (hit && !hit.cur && HOLD_COIN(hit.code)) hit.cur = 'KRW';   // 코인은 통화 값이 안 나와요(CURRENCY:○○KRW라 원화)
   if (!hit || !hit.cur) return say('종목을 찾지 못했어요');
   HPX[hit.code] = {p: hit.p, cur: hit.cur, prev: HPX[hit.code]?.prev ?? null, name: hit.name}; hpxSave();
   return hit;
@@ -236,6 +244,9 @@ function holdFind(o, D){
       if (!hits.length && codes && !kr) h = `<button type="button" class="fr sr" data-q="${esc(q.toUpperCase())}"><span class="l"><b>${esc(holdShort(codes[0]))}</b><small>${/^[0-9]/.test(holdShort(codes[0])) ? '국내 코드' : '해외 티커'}</small></span><em>찾기</em></button>`;
       // 12/19: 목록에 없으면 친 이름 그대로 '직접 등록' (시세 없이 금액을 직접 적어요)
       const manH = `<button type="button" class="fr sr srm" data-m="${esc(q.slice(0, 30))}"><span class="l"><b>${esc(q.slice(0, 30))}</b></span><em>직접 등록</em></button>`;
+      // 12/21 코인: 이름·영문 약자로 찾아요(예: 비트, BTC, 이더) — 직접 등록 바로 아래
+      const nq = holdNorm(q), coins = HOLD_COINS.filter(([t, n]) => n.includes(nq) || t.startsWith(nq));
+      h = coins.map(([t, n]) => `<button type="button" class="fr sr" data-c="CURRENCY:${t}KRW" data-n="${esc(n)}"><span class="l"><b>${mark(n, q)}</b><small class="num">${t}</small></span><em>코인</em></button>`).join('') + h;
       h = manH + h;   // 12/19: 찾은 종목이 있어도 늘 '직접 등록'을 맨 위에(바로 보이게)
       L.innerHTML = h; L.hidden = false;
       L.querySelectorAll('.sr[data-m]').forEach(b => b.onclick = () => addMan(b.dataset.m));
@@ -257,7 +268,7 @@ function holdFind(o, D){
       if (b.dataset.busy) return;
       const codes = b.dataset.c ? [b.dataset.c] : holdCodes(b.dataset.q); if (!codes) return;
       if (D.rows.some(r => codes.includes(r.code))) return toast('이미 있는 종목이에요');
-      const kr0 = !b.dataset.q && HOLD_KR(codes[0]), nm0 = b.dataset.n || '';
+      const kr0 = !b.dataset.q && holdKrw(codes[0]), nm0 = b.dataset.n || '', unit = HOLD_COIN(codes[0]) ? '개' : '주';
       // 찾기 시작(국내 목록 종목은 수량 창과 동시에, 입력한 코드는 미리 찾아 둔 것 재사용)
       let lk = b.dataset.q && auto?.q === b.dataset.q ? auto.p : null;
       if (!lk){ if (b.dataset.q){ b.dataset.busy = 1; const em = b.querySelector('em'), em0 = em.textContent; em.textContent = '찾는 중…'; lk = holdLookup(o, codes); const h = await lk; delete b.dataset.busy; em.textContent = h ? '선택' : em0; if (!h) return; }
@@ -265,11 +276,11 @@ function holdFind(o, D){
       else { const h = await lk; if (!h) return toast('종목을 찾지 못했어요'); }
       let hit = null;
       const title = kr0 ? nm0 : holdShort(codes[0]);
-      const q = await popForm({title, ok: '추가', body: pfLab('수량') + holdQtyIn(''), onOpen: holdLow,
+      const q = await popForm({title, ok: '추가', body: pfLab('수량') + holdQtyIn('', unit), onOpen: holdLow,
         onOk: async el => { const v = holdQty(el.querySelector('#hcQty').value); if (Number.isNaN(v)) return toast('수량을 확인해 주세요');
           const btn = el.querySelector('.dlg-o'); if (!(hit = await lk)){ btn.textContent = '추가'; return toast('종목을 찾지 못했어요'); } return v; }});
       if (q == null || typeof q !== 'number' || !hit) return;
-      const kr = HOLD_KR(hit.code), nm = kr ? (nm0 || krnOf(hit.code)?.[0] || hit.name) : '';
+      const kr = holdKrw(hit.code), nm = kr ? (nm0 || krnOf(hit.code)?.[0] || HOLD_COIN(hit.code)?.[1] || hit.name) : '';
       P.onClose = null; P.close(); end({code: hit.code, name: nm || hit.name || '', qty: q, p: hit.p, cur: hit.cur, fx: null, prev: HPX[hit.code]?.prev ?? null});
     };
     // 직접 등록: 이름 · 금액
@@ -296,14 +307,14 @@ function holdFind(o, D){
 // 12/19: 수량·금액 창은 키보드 바로 위에(가운데 위쪽에 떠 있던 것) — 아래에서 자연스럽게
 const holdLow = el => el.classList.add('dlg-low');
 const holdAmtIn = v => `<div class="pf-qty"><input class="pf-in num" id="hcAmt" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(v)}"><span>원</span></div>`;
-const holdQtyIn = v => `<div class="pf-qty"><input class="pf-in num" id="hcQty" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(v)}"><span>주</span></div>`;
+const holdQtyIn = (v, u = '주') => `<div class="pf-qty"><input class="pf-in num" id="hcQty" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(v)}"><span>${u}</span></div>`;
 // 종목 줄을 누르면: 수량(+ 국내는 이름) 고치기 · 삭제
 async function holdEditRow(D, i){
   const r = D.rows[i]; if (!r) return false;
   const man = r.code === HOLD_MAN, kr = HOLD_KR(r.code), lab = holdLab(r), named = man || kr;
   // 12/19: 이름 → 수량(금액) 순서. 초점은 자주 고치는 수량(금액) 칸에
   const v = await popForm({title: man ? '직접 입력' : lab, ok: '저장', extra: '삭제',
-    body: (named ? pfLab('이름') + pfName('hcName', man ? r.name : holdName(r), '예: 삼성전자') : '') + (man ? pfLab('금액') + holdAmtIn(fmtWon(r.amt)) : pfLab('수량') + holdQtyIn(holdQtyTxt(r.qty))),
+    body: (named ? pfLab('이름') + pfName('hcName', man ? r.name : holdName(r), '예: 삼성전자') : '') + (man ? pfLab('금액') + holdAmtIn(fmtWon(r.amt)) : pfLab('수량') + holdQtyIn(holdQtyTxt(r.qty), holdUnit(r))),
     onOpen: el => { holdLow(el); const a = el.querySelector('#hcAmt'); if (a) bindWon(a, () => {}); setTimeout(() => { const t = el.querySelector('#hcQty, #hcAmt'); t?.focus({preventScroll: true}); try { t.setSelectionRange(t.value.length, t.value.length); } catch(e){} }, 30); },
     onOk: el => { const n = named ? String(el.querySelector('#hcName').value || '').trim().slice(0, 30) : null;
       if (man){ const a = parseWon(el.querySelector('#hcAmt').value); if (Number.isNaN(a)) return toast('금액을 확인해 주세요'); if (!n) return toast('이름을 적어 주세요'); return {a: a ?? 0, n}; }

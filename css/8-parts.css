@@ -395,3 +395,5 @@ body.tour .nycard{display:none}
 .pf-in.pf-tap i{font-style:normal;color:var(--sub)}
 .dlg-bg ~ .psh-bg{z-index:90;background:transparent}
 :root[data-theme="dark"] .dlg-bg ~ .psh-bg{background:transparent}
+/* 12/21 보유 종목: 시세가 안 온 줄은 마지막 값을 회색으로 */
+.hsh .hr.hnp .hv{color:var(--sub)}

@@ -45,7 +45,7 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   const S1 = await ev(() => ({open: !!document.querySelector('.psh.hsh'), title: document.querySelector('.psh.hsh .psh-t')?.textContent, seg: [...document.querySelectorAll('#hvSeg button')].map(b => [b.textContent, b.classList.contains('on')]),
     amt: !!document.querySelector('#hvAmt'), prin: !!document.querySelector('#hvPrin')}));
   chk(S1.open && S1.title === '주식계좌1', '투자 항목을 누르면 그 항목 아래 창', S1);
-  chk(JSON.stringify(S1.seg) === JSON.stringify([['금액', true], ['주식 수', false]]), '[금액 | 주식 수], 처음은 금액', S1.seg);
+  chk(JSON.stringify(S1.seg) === JSON.stringify([['금액', true], ['종목', false]]), '[금액 | 종목], 처음은 금액', S1.seg);
   chk(S1.amt && S1.prin, '금액 모드: 잔액 칸 + 원금 칸', S1);
   if (SHOTS) await p.screenshot({path: '/tmp/nf/h_amt.png'});
   // 금액 모드에서 원금만 바꾸고 확인 → 목록 '바뀜'
@@ -77,6 +77,27 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   chk(qd.t === '삼성전자' && qd.qty && !qd.name, '고른 뒤에는 수량만', qd);
   await qty('10');
   chk(await ev(() => !document.querySelector('.psh.hsch')), '추가하면 찾기 창이 닫혀요');
+  // 12/21 코인: 검색 → 수량(개) → 줄(원화) → 지우고 다음 시험으로
+  await ev(() => { window.__px['CURRENCY:BTCKRW'] = {name: '', p: 63481797, cur: ''}; });
+  const fc = await find('비트');
+  chk(fc.rows[0]?.[2] === '직접 등록' && fc.rows[1]?.[0] === '비트코인' && fc.rows[1][1] === 'BTC' && fc.rows[1][2] === '코인', "'비트' → 직접 등록 아래 '비트코인 · BTC · 코인'", fc.rows.slice(0, 3));
+  chk((await ev(async () => { const i = document.querySelector('#hsQ'); i.value = 'eth'; i.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 100)); return [...document.querySelectorAll('#hsL .sr[data-c^="CURRENCY:"]')].map(b => b.dataset.c); })).join() === 'CURRENCY:ETHKRW', "영문 약자 'eth'로도 찾아요");
+  await ev(() => { const i = document.querySelector('#hsQ'); i.value = '비트'; i.dispatchEvent(new Event('input')); });
+  await ev(() => document.querySelector('#hsL .sr[data-c="CURRENCY:BTCKRW"]').click()); await w(300);
+  const cq = await ev(() => ({t: document.querySelector('.dlg-bg:last-child .dlg-t')?.textContent, u: document.querySelector('.dlg-bg:last-child .pf-qty span')?.textContent}));
+  chk(cq.t === '비트코인' && cq.u === '개', '코인 수량 창: 이름 · 단위 개', cq);
+  await qty('0.0523');
+  const cr = await ev(() => [...document.querySelectorAll('.hsh .hr[data-i]')].find(x => x.textContent.includes('비트코인'))?.innerText.replace(/\s+/g, ' '));
+  chk(/0\.0523개 · 63,481,797원/.test(cr || '') && /3,320,098/.test(cr || ''), '코인 줄: 0.0523개 · 원화 현재가 · 평가액(통화 값이 안 와도 원화로)', cr);
+  chk(JSON.stringify(await ev(() => window.__probe)) === JSON.stringify(['CURRENCY:BTCKRW']), '코인은 원달러 없이 그 코인만 찾아요', await ev(() => window.__probe));
+  await ev(() => [...document.querySelectorAll('.hsh .hr[data-i]')].find(x => x.textContent.includes('비트코인')).click()); await w(350);
+  chk(await ev(() => document.querySelector('.dlg-bg:last-child .pf-qty span')?.textContent) === '개', '코인 줄 고치기도 단위 개');
+  await ev(() => document.querySelector('.dlg-bg:last-child .pf-x').click()); await w(350);
+  await ev(() => document.querySelector('.dlg-bg:last-child .dlg-o').click()); await w(350);
+  chk(await ev(() => ![...document.querySelectorAll('.hsh .hr[data-i]')].some(x => x.textContent.includes('비트코인'))), '코인 줄 삭제');
+  const CF = await ev(() => ({f: holdF(5), np: holdRows([['유동자산', '투자', '계좌', 'CURRENCY:ETHKRW', '이더리움', 1.2, '', 'KRW', 1, '', '']]), coin: HOLD_COIN('CURRENCY:DOGEKRW')}));
+  chk(/LEFT\(\$D5,9\)="CURRENCY:",RIGHT\(\$D5,3\)/.test(CF.f[1]) && /LEFT\(\$D5,9\)="CURRENCY:",""/.test(CF.f[4]), '시트 수식: 코인은 통화 = 코드 끝 세 글자, 전일 종가 없음', CF.f);
+  chk(Object.values(CF.np)[0].rows[0].np === true && CF.coin === null, "시트에서 시세가 안 오면 '시세 없음' 표시 대상 · 후보에 없는 코인(도지)은 코인으로 보지 않음", CF);
   const f2 = await find('qqq');
   chk(f2.rows.length === 2 && f2.rows[0][2] === '직접 등록' && f2.rows[1][0] === 'QQQ', '해외: 맨 위 직접 등록 + 티커 한 줄', f2);
   await w(500);
@@ -143,7 +164,7 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await find('qqq'); await w(500); await ev(() => document.querySelector('#hsL .sr:not([data-m])').click()); await w(300); await qty('2.5');
   await ev(() => document.querySelector('#hvOk').click()); await w(400);
   const R1 = await ev(() => { const r = [...document.querySelectorAll('#ed .fr.itap')].find(r => r.textContent.includes('주식계좌1')); return {v: r.querySelector('input').value, tag: r.querySelector('.atag')?.textContent, ed: r.classList.contains('edited')}; });
-  chk(R1.v === want2.toLocaleString('ko-KR') && R1.tag === '주식 수' && R1.ed, "확인: 목록에 평가액 + '주식 수' 표시", R1);
+  chk(R1.v === want2.toLocaleString('ko-KR') && R1.tag === '종목' && R1.ed, "확인: 목록에 평가액 + '종목' 표시", R1);
   if (SHOTS) await p.screenshot({path: '/tmp/nf/h_list2.png'});
 
   chk(krnHits === 1, '한글 이름 파일은 한 번만 받아요', krnHits);

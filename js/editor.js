@@ -251,7 +251,7 @@ function editAssetMonth(m, bigSel){
   const its = list.filter(a => a.big === big && (!isHidA(y, a) || V.get(a))), mids = [...new Set(its.map(a => a.mid))];
   // 12/18: 지난달 금액 줄은 빼요(번잡) · 원금은 투자 항목 아래 창 안으로
   const rowH = a => { const v = V.get(a), k = list.indexOf(a), d = dl.get(a), inv = isInv(a), h = H.get(a);
-    const tag = h ? '<em class="atag">주식 수</em>' : (d && a.v[m - 1] == null) || aaIsAuto(y, m, a) ? '<em class="atag">자동</em>' : '';
+    const tag = h ? '<em class="atag">종목</em>' : (d && a.v[m - 1] == null) || aaIsAuto(y, m, a) ? '<em class="atag">자동</em>' : '';
     return `<div class="swrap asw">${SDEL}<label class="fr famt bre${v !== a.v[m - 1] || H.ch(a) || (inv && P.get(a) !== P.o(a)) ? ' edited' : ''}${inv ? ' itap' : ''}" data-k="${k}"><span class="fl"><button type="button" class="an" aria-label="${esc(a.small)} 항목 수정">${nm(a.small)} <i>›</i>${tag}</button></span>
       <input inputmode="numeric" autocomplete="off" placeholder="잔액" value="${v != null ? fmtWon(v) : ''}"${inv ? ' readonly' : ''}></label></div>`; };
   const net = () => { let t = 0; for (const a of list){ const v = V.get(a) ?? 0; t += a.big === '부채' ? -v : v; } return t; };

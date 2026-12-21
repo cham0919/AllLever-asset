@@ -93,10 +93,10 @@ async function writeCells(fileId, data, tok, input = 'RAW'){
    종목 코드는 칸 참조($D)로만 수식에 들어가요 — 사용자가 적은 글이 수식 글자로 섞이지 않게(수식 주입 방지). 값 칸(A~F)은 RAW로 써요 */
 const holdF = r => [
   `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),1,IFERROR(GOOGLEFINANCE($D${r}),"")))`,
-  `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),"KRW",IFERROR(GOOGLEFINANCE($D${r},"currency"),"")))`,
+  `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),"KRW",IF(LEFT($D${r},9)="CURRENCY:",RIGHT($D${r},3),IFERROR(GOOGLEFINANCE($D${r},"currency"),""))))`,   // 12/21 코인(CURRENCY:BTCKRW)은 통화 값이 안 나와 코드 끝 세 글자
   `=IF(H${r}="","",IF(H${r}="KRW",1,IFERROR(GOOGLEFINANCE("CURRENCY:"&H${r}&"KRW"),"")))`,
   `=IF(OR(F${r}="",G${r}="",I${r}=""),"",F${r}*G${r}*I${r})`,
-  `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),1,IFERROR(GOOGLEFINANCE($D${r},"closeyest"),"")))`];
+  `=IF($D${r}="","",IF(OR($D${r}="${HOLD_CASH}",$D${r}="${HOLD_MAN}"),1,IF(LEFT($D${r},9)="CURRENCY:","",IFERROR(GOOGLEFINANCE($D${r},"closeyest"),""))))`];   // 코인은 전일 종가가 없어요
 const HOLD_MAX = 300;
 // 탭의 sheetId (없으면 make일 때 만들어요). 다른 기기가 만든 탭도 찾게 기억해 둔 목록을 한 번 새로 받아요
 async function holdTab(fileId, tok, make){

@@ -125,7 +125,7 @@ function holdRows(V){
     const k = big + '|' + (mid || '기타') + '|' + small, H = out[k] = out[k] || {rows: [], cash: null};
     if (code === HOLD_CASH){ H.cash = toNum(r[5]); continue; }
     if (code === HOLD_MAN){ H.rows.push({code, name: str(r[4]), amt: toNum(r[5]) ?? 0}); continue; }
-    H.rows.push({code, name: str(r[4]), qty: toNum(r[5]) ?? 0, p: toNum(r[6]), cur: str(r[7]) || null, fx: toNum(r[8]), prev: toNum(r[10])});
+    H.rows.push({code, name: str(r[4]), qty: toNum(r[5]) ?? 0, p: toNum(r[6]), cur: str(r[7]) || null, fx: toNum(r[8]), prev: toNum(r[10]), np: toNum(r[6]) == null});   // np: 시세가 안 옴(12/21)
   }
   return out;
 }

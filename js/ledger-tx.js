@@ -56,9 +56,9 @@ async function newSubPop(kind, name, subs){
     onOk: el => { const s = subClean(el.querySelector('#nsName').value); if (!s) return toast('세부분류명을 넣어 주세요'); if ((subs || []).includes(s)) return toast('이미 있는 세부분류예요'); return s; }});
 }
 // 항목 고르기 (두 칸): 왼쪽 항목(자주 쓴 순서 · 작은 구분), 오른쪽 세부분류. onPick({kind, name, sub, newSub})
-function itemPicker({y, m, mode, cur, U, onPick, kinds, side}){
+function itemPicker({y, m, mode, cur, U, onPick, kinds, side, title = '항목', noAdd = false}){   // noAdd: 항목·세부분류를 새로 만들지 않는 곳(설정 › 위젯 버튼)
   let act = {kind: cur.kind, name: cur.name}, picked = false;
-  const P = pickSheet({title: '항목', cls: 'pk2s'});
+  const P = pickSheet({title, cls: 'pk2s'});
   const draw = () => {
     const its = itemsFor(y, m, mode, side).slice().sort((a, z) => (U[z.kind + '|' + z.name] || 0) - (U[a.kind + '|' + a.name] || 0));
     if (!its.some(i => i.kind === act.kind && i.name === act.name)){ const f = its[0]; act = f ? {kind: f.kind, name: f.name} : {kind: null, name: null}; }
@@ -66,12 +66,12 @@ function itemPicker({y, m, mode, cur, U, onPick, kinds, side}){
     const subs = (it?.subs || []).slice().sort((a, z) => (U['s|' + act.name + '|' + z] || 0) - (U['s|' + act.name + '|' + a] || 0));
     if (cur.sub && act.name === cur.name && act.kind === cur.kind && !subs.includes(cur.sub)) subs.unshift(cur.sub);
     const curSub = act.name === cur.name && act.kind === cur.kind ? cur.sub : '';
-    P.set(`<div class="pk2"><div class="pk2-l"><button type="button" class="add" data-add="1">+ 항목</button>${its.map(i => `<button type="button" data-k="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${nm(i.name)}<small>${i.kind}</small></button>`).join('')}</div>
-      <div class="pk2-r">${it ? subs.map(s => `<button type="button" data-s="${esc(s)}"${s === curSub ? ' class="on"' : ''}><span>${esc(s)}</span>${s === curSub ? '<i>✓</i>' : ''}</button>`).join('') + `<button type="button" class="add" data-sadd="1">+ 세부분류</button>` : '<div class="em">항목이 없어요</div>'}</div></div>`);
+    P.set(`<div class="pk2"><div class="pk2-l">${noAdd ? '' : '<button type="button" class="add" data-add="1">+ 항목</button>'}${its.map(i => `<button type="button" data-k="${esc(i.kind + '|' + i.name)}"${i === it ? ' class="on"' : ''}>${nm(i.name)}<small>${i.kind}</small></button>`).join('')}</div>
+      <div class="pk2-r">${it ? subs.map(s => `<button type="button" data-s="${esc(s)}"${s === curSub ? ' class="on"' : ''}><span>${esc(s)}</span>${s === curSub ? '<i>✓</i>' : ''}</button>`).join('') + (noAdd ? '' : `<button type="button" class="add" data-sadd="1">+ 세부분류</button>`) : '<div class="em">항목이 없어요</div>'}</div></div>`);
     P.body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const [k, ...n] = b.dataset.k.split('|'); act = {kind: k, name: n.join('|')};
       const i2 = its.find(i => i.kind === act.kind && i.name === act.name); if (!(i2?.subs || []).length){ pick(act.kind, act.name, ''); return; } draw(); });
     P.body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => pick(act.kind, act.name, b.dataset.s === curSub ? '' : b.dataset.s));
-    P.body.querySelector('[data-add]').onclick = async () => { const r = await newItemPop(y, kinds || (mode === 1 ? ['수입'] : mode === 2 ? ['저축'] : ['고정비', '변동비']), act.kind, side, !!side); if (!r) return; act = {kind: r.kind, name: r.name};
+    const ad = P.body.querySelector('[data-add]'); if (ad) ad.onclick = async () => { const r = await newItemPop(y, kinds || (mode === 1 ? ['수입'] : mode === 2 ? ['저축'] : ['고정비', '변동비']), act.kind, side, !!side); if (!r) return; act = {kind: r.kind, name: r.name};
       // 12/7: 새 항목을 추가하면 고르지 않고 이 창으로 돌아와요 — 목록에 새 항목이 보이게(눌러서 고르거나 세부분류를 더할 수 있게)
       draw(); const nb = [...P.body.querySelectorAll('.pk2-l [data-k]')].find(b => b.dataset.k === act.kind + '|' + act.name); nb?.scrollIntoView({block: 'nearest'}); };
     // 12/4: 새 세부분류는 추가하는 즉시 저장해요(그 해 항목이 있는 모든 달). 전에는 거래·반복 거래를 저장할 때 마지막에 고른 것만 저장돼서, 두 개를 추가하면 앞의 것이 사라졌어요
@@ -106,7 +106,7 @@ function payPicker(cur, onPick){
   P.body.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { P.close(); onPick(b.dataset.p === cur ? '' : b.dataset.p); });
 }
 // at = 거래가 있는 실제 달 {y, m} (없으면 지금 보는 기간에서 고른 날짜의 달)
-function editTx(id, presetDay, at){
+function editTx(id, presetDay, at, pre){   // pre: 위젯 버튼으로 연 새 거래 {kind, name, sub, pay, amt} (widget.js)
   const sd = at ? null : selDate(S.year, S.month.budget);
   const y = at ? at.y : sd.getFullYear(); if (!canEdit(y)) return toast(editNote(y));
   const m0 = at ? at.m : sd.getMonth() + 1, Y = S.years[y], old = id ? (Y.tx[m0] || []).find(t => t.id === id) : null;
@@ -120,6 +120,7 @@ function editTx(id, presetDay, at){
   st.side = hasPs ? side0 : null;
   const favPay = PAY_OPTS.filter(p => !S.payOff.includes(p)).sort((a, z) => (U['p|' + z] || 0) - (U['p|' + a] || 0)).find(p => U['p|' + p]) || '';
   if (!old) st.pay = favPay;
+  if (!old && pre){ st.kind = pre.kind; st.name = pre.name; st.sub = pre.sub || ''; st.pay = pre.pay || ''; if (pre.amt > 0) st.amt = pre.amt; }
   const pad = n => String(n).padStart(2, '0');
   const txK0 = () => { const a = repStart(y, st.m, st.d); return ymK(a.y, a.m); };   // 12/4: 반복을 처음 넣을 달
   const defItem = () => { const its = itemsFor(y, st.m, st.mode, st.side).slice().sort((a, z) => (U[z.kind + '|' + z.name] || 0) - (U[a.kind + '|' + a.name] || 0));

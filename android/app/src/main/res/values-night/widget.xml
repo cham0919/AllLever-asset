@@ -5,5 +5,6 @@
     <color name="wg_sub">#9AA2AD</color>
     <color name="wg_track">#2A2E35</color>
     <color name="wg_accent">#7D8EE8</color>
+    <color name="wg_chip">#262A31</color>
     <color name="wg_over">#FF6B6F</color>
 </resources>

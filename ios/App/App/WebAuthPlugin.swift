@@ -228,13 +228,40 @@ public class WidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "WidgetPlugin"
     public let jsName = "Widget"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ack", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func set(_ call: CAPPluginCall) {
         let s = call.getString("data") ?? ""
         guard s.count <= 4000, let ud = UserDefaults(suiteName: "group.com.alllever.asset") else { call.reject("위젯 저장소를 열 수 없어요"); return }
         ud.set(s, forKey: "widget")
+        if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+        call.resolve()
+    }
+
+    // 12/19 바로 기록 위젯: 위젯에서 누른 기록(대기열)을 앱이 가져가요. 지우는 건 앱이 시트에 넣은 기록 id만(ack).
+    @objc func take(_ call: CAPPluginCall) {
+        let s = UserDefaults(suiteName: "group.com.alllever.asset")?.string(forKey: "wq.queue") ?? "[]"
+        call.resolve(["data": s])
+    }
+    @objc func ack(_ call: CAPPluginCall) {
+        guard let ud = UserDefaults(suiteName: "group.com.alllever.asset"), let js = call.getString("ids"), js.count <= 20000,
+              let ids = try? JSONSerialization.jsonObject(with: Data(js.utf8)) as? [String] else { call.reject("bad ids"); return }
+        let drop = Set(ids)
+        if let s = ud.string(forKey: "wq.queue"), let arr = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [[String: Any]] {
+            let keep = arr.filter { !drop.contains(($0["id"] as? String) ?? "") }
+            if let d = try? JSONSerialization.data(withJSONObject: keep), let out = String(data: d, encoding: .utf8) { ud.set(out, forKey: "wq.queue") }
+        }
+        if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+        call.resolve()
+    }
+    // 계정을 바꾸면 남은 기록·누르던 상태를 지워요 (다른 계정 시트에 들어가지 않게)
+    @objc func clear(_ call: CAPPluginCall) {
+        let ud = UserDefaults(suiteName: "group.com.alllever.asset")
+        ud?.removeObject(forKey: "wq.queue"); ud?.removeObject(forKey: "wq.st")
         if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
         call.resolve()
     }

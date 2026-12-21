@@ -8,6 +8,8 @@
 # 우리 패키지의 플러그인·위젯은 한 번 더 명시(위 규칙이 바뀌어도 앱이 멈추지 않게). 우리 코드는 작아서 난독화 비율에는 영향이 거의 없음
 -keep class com.alllever.asset.*Plugin { *; }
 -keep class com.alllever.asset.MoneyWidget { *; }
+-keep class com.alllever.asset.QuickWidget** { *; }
+-keep class com.alllever.asset.QuickReceiver { *; }
 
 # 충돌 보고에서 줄 번호를 볼 수 있게(파일 이름은 숨김)
 -keepattributes SourceFile,LineNumberTable

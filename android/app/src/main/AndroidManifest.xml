@@ -47,6 +47,16 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_medium_info" />
         </receiver>
+        <!-- 12/19 바로 기록 위젯 (QuickWidget.java). 버튼 처리 리시버는 내보내지 않아요(우리 위젯만 보냄) -->
+        <receiver android:name=".QuickWidget$Medium" android:label="바로 기록" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info" />
+        </receiver>
+        <receiver android:name=".QuickWidget$Large" android:label="예산 · 바로 기록" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_large_info" />
+        </receiver>
+        <receiver android:name=".QuickReceiver" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

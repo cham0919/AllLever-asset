@@ -384,3 +384,14 @@ body.tour .nycard{display:none}
 .psh-bg:has(.hsh) ~ .psh-bg,.psh-bg:has(.hsh) ~ .dlg-bg{background:transparent}
 :root[data-theme="dark"] .psh-bg:has(.hsh) ~ .psh-bg{background:transparent}
 .hsch .fr.sr.srm{min-height:52px}   /* 12/19 직접 등록 줄: 한 줄, '찾는 종목이 없어요'와 같은 높이 */
+
+/* 12/19 설정 › 위젯 버튼 › 버튼 추가 (widget.js wqPick): 이름 위, 항목·결제수단 아래 작은 글씨 */
+.psh.wqp .fr{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;gap:12px}
+.psh.wqp .fr .fl{color:var(--ink);font-size:15.5px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.psh.wqp .fr .fl small{font-size:12.5px;color:var(--sub);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.psh.wqp .fr .fv{flex:none;margin-left:auto;font-weight:600}
+/* 12/21 위젯 버튼 팝업의 결제수단 줄(누르면 결제수단 고르기 창) — 팝업 위에 뜨는 아래 창은 팝업보다 위에, 덮개는 한 겹만 */
+.pf-in.pf-tap{box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;cursor:pointer}
+.pf-in.pf-tap i{font-style:normal;color:var(--sub)}
+.dlg-bg ~ .psh-bg{z-index:90;background:transparent}
+:root[data-theme="dark"] .dlg-bg ~ .psh-bg{background:transparent}

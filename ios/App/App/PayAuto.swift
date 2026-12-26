@@ -53,7 +53,8 @@ enum PayCore {
     static func parse(title: String, body: String) -> (amt: Int64, merchant: String, card: String, cancel: Bool)? {
         if fn == nil {
             guard let url = Bundle.main.url(forResource: "pay-parse", withExtension: "js", subdirectory: "public/js"),
-                  let src = try? String(contentsOf: url, encoding: .utf8), let ctx = JSContext() else { return nil }
+                  let src = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            let ctx: JSContext = JSContext()
             ctx.evaluateScript(src)
             js = ctx; fn = ctx.objectForKeyedSubscript("PAY_PARSE")
         }

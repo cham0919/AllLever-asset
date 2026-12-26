@@ -86,7 +86,7 @@ public class PayPlugin extends Plugin {
     // 테스트 빌드(디버그 APK)에서만: 카드사 알림 예시를 진짜 알림처럼 처리해요. 출시용에서는 막혀 있어요.
     @PluginMethod
     public void test(PluginCall call) {
-        if (!BuildConfig.DEBUG) { call.reject("테스트 빌드에서만 돼요"); return; }
+        if ((getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) { call.reject("테스트 빌드에서만 돼요"); return; }
         String t = call.getString("title", ""), x = call.getString("text", "");
         if (t == null || x == null || t.length() > 300 || x.length() > 600) { call.reject("bad"); return; }
         PayParser.Pay pay = PayParser.parse("", t, x);

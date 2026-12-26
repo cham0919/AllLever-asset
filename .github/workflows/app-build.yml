@@ -80,7 +80,7 @@ jobs:
           mkdir -p shots
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcb.log 2>&1 || { grep -E "error:|warning: .*(Swift|swift)" xcb.log | head -60 > shots/ios-build-errors.log; tail -80 xcb.log >> shots/ios-build-errors.log; exit 1; }
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcb.log 2>&1 || { grep -E "error:|warning: .*(Swift|swift)" xcb.log | head -60 > shots/ios-build-errors.log; tail -80 xcb.log >> shots/ios-build-errors.log; grep -E "error:" xcb.log | sort -u | head -40; exit 1; }
           tail -20 xcb.log
       - name: Run in simulator and take screenshots
         run: |

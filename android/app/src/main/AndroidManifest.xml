@@ -57,12 +57,6 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_large_info" />
         </receiver>
         <receiver android:name=".QuickReceiver" android:exported="false" />
-        <!-- 12/26 결제 알림 자동 기록: 사용자가 휴대폰 설정에서 직접 허용해야 동작. 시스템만 연결할 수 있게 권한으로 막아요 -->
-        <service android:name=".PayListenerService" android:label="머니머슬 결제 기록" android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-        </service>
-        <receiver android:name=".PayReceiver" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -76,18 +70,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 12/26 고른 카드사 앱이 설치됐는지만 확인(전체 앱 목록 권한은 쓰지 않음) -->
-    <queries>
-        <package android:name="com.shcard.smartpay" />
-        <package android:name="com.kbcard.cxh.appcard" />
-        <package android:name="kr.co.samsungcard.mpocket" />
-        <package android:name="net.ib.android.smcard" />
-        <package android:name="com.hyundaicard.appcard" />
-        <package android:name="nh.smart.nhallonepay" />
-        <package android:name="com.kakao.talk" />
-        <package android:name="viva.republica.toss" />
-    </queries>
     <!-- 알림은 정확한 시각이 꼭 필요하지 않아요. 구글 플레이 정책상 정확한 알람 권한은 쓰지 않아요 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

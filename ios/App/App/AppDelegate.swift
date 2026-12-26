@@ -1,6 +1,5 @@
 import UIKit
 import Capacitor
-import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -8,9 +7,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // 12/26 결제 알림: 앱이 꺼진 채 알림 버튼을 누르거나 단축어가 깨워도 우리 알림 버튼을 처리할 수 있게 먼저 대리자로 둬요(PayAuto.swift)
-        UNUserNotificationCenter.current().delegate = PayNoti.shared
-        PayCore.setupCategories()
+        // Override point for customization after application launch.
         return true
     }
 

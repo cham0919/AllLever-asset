@@ -10,7 +10,6 @@
 -keep class com.alllever.asset.MoneyWidget { *; }
 -keep class com.alllever.asset.QuickWidget** { *; }
 -keep class com.alllever.asset.QuickReceiver { *; }
--keep class com.alllever.asset.Pay** { *; }
 
 # 충돌 보고에서 줄 번호를 볼 수 있게(파일 이름은 숨김)
 -keepattributes SourceFile,LineNumberTable

@@ -119,7 +119,6 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
     if (a === 'homeLedger' && P.cur){ const n = new Date(); S.sel = {y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate()}; }   // 홈 '오늘 ›': 오늘 날짜를 골라 둔 달력으로
     S.bview = a === 'homeBud' ? 'bud' : 'cal'; LS.set('bview', S.bview); go('budget'); if (a === 'homeBud') openBudEdit(); }
   else if (a === 'homeGoal') go('analysis');
-  else if (a === 'payChk') payCheckList();   // 12/26 결제 알림 '확인할 결제'
   else if (a === 'lookX'){ e.stopPropagation(); LS.set('lookHide', b.dataset.k); render(); }   // 12/15 지난달 돌아보기 닫기(그달만)
   else if (a === 'homeLook'){ const [y, m] = b.dataset.k.split('-').map(Number); if (!S.years?.[y]) return; ledgerYear(y, m); S.bview = 'rep'; LS.set('bview', 'rep'); go('budget'); }
   else if (a === 'nyJoin') nyJoin(b.dataset.id);

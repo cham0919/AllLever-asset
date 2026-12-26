@@ -32,7 +32,7 @@ function widgetData(){
 // 화면을 그린 뒤 불러요. 바뀐 게 있을 때만 휴대폰에 넘겨요.
 function widgetPush(now){
   if (!NATIVE || (typeof TOUR !== 'undefined' && TOUR.on)) return;   // 12/15: 앱 둘러보기의 예시 숫자를 위젯에 보내지 않아요
-  if (!wqTried && S.model && ['google', 'local'].includes(S.source)){ wqTried = true; setTimeout(() => { widgetImport(); if (typeof paImport === 'function') { paPush(); paImport(); } }, 1500); }   // 12/19: 앱을 처음 열 때 위젯에서 누른 기록 가져오기
+  if (!wqTried && S.model && ['google', 'local'].includes(S.source)){ wqTried = true; setTimeout(() => widgetImport(), 1500); }   // 12/19: 앱을 처음 열 때 위젯에서 누른 기록 가져오기
   clearTimeout(wgTimer);
   const send = () => {
     let d; try { d = widgetData(); } catch(e){ d = {v: 1, empty: true}; }

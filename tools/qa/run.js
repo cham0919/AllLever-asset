@@ -19,6 +19,7 @@ const SUITES = [
   ['nextyear-checks.js', '다음 연도 시트'],
   ['hold-checks.js', '12/18 매일 움직이는 순자산(주식 수·시세·오늘 순자산)'],
   ['wq-checks.js', '12/19 위젯에서 바로 기록(버튼·대기열·설정)'],
+  ['pay-checks.js', '12/26 결제 알림 자동 기록(대기열·확인할 결제·취소·빼기·나눠 냄)'],
   ['share-scenarios.js', '공유(초대·참여·끊기)'],
   ['widget-checks.js', '홈 화면 위젯 데이터'],
   ['notice-checks.js', '공지사항'],

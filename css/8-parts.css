@@ -397,3 +397,12 @@ body.tour .nycard{display:none}
 :root[data-theme="dark"] .dlg-bg ~ .psh-bg{background:transparent}
 /* 12/21 보유 종목: 시세가 안 온 줄은 마지막 값을 회색으로 */
 .hsh .hr.hnp .hv{color:var(--sub)}
+
+/* 12/26 결제 알림 자동 기록 */
+.hpay{cursor:pointer}
+.hpay .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-big{font-size:22px;font-weight:700;text-align:center;margin:2px 0 10px}
+.srow em.on{color:var(--ink)}
+.pchk-r{display:flex;align-items:center;gap:10px}
+.pchk-r span{flex:1;min-width:0;text-align:left}
+.pchk-r small{display:block;font-size:12px;color:var(--faint);margin-top:2px}

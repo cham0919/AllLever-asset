@@ -1,0 +1,39 @@
+2026-12-26 11:20:12.751 App[7404:28212] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/E532DC3C-15C7-4959-93EC-4FB8FC0D4585/data/Containers/Data/Application/A3FC00D6-1262-45CD-B418-098C9A89F68D/Library/Cookies/com.alllever.asset.binarycookies
+2026-12-26 11:20:13.055 App[7404:28212] KeyboardPlugin: resize mode - native
+⚡️  Loading app at capacitor://localhost...
+⚡️  To Native ->  App addListener 38462764
+⚡️  To Native ->  App getLaunchUrl 38462765
+⚡️  To Native ->  App addListener 38462766
+⚡️  To Native ->  App getLaunchUrl 38462767
+⚡️  To Native ->  App addListener 38462768
+⚡️  TO JS undefined
+⚡️  TO JS undefined
+⚡️  To Native ->  App getLaunchUrl 38462769
+⚡️  TO JS undefined
+⚡️  [log] - [alv] native plugins: CapacitorHttp,Console,WebView,CapacitorCookies,SystemBars,Keyboard,LocalNotifications,Haptics,App,Browser,Share,Filesystem,AdMob,WebAuth,Biometric,SecureStore,AppSettings,Widget,PayAuto
+⚡️  To Native ->  SystemBars setStyle 38462770
+⚡️  TO JS undefined
+⚡️  To Native ->  App addListener 38462771
+⚡️  To Native ->  Biometric check 38462772
+⚡️  To Native ->  Biometric setPrivacy 38462773
+⚡️  To Native ->  App addListener 38462774
+⚡️  To Native ->  App addListener 38462775
+⚡️  To Native ->  LocalNotifications addListener 38462776
+⚡️  To Native ->  Filesystem writeFile 38462777
+⚡️  WebView loaded
+⚡️  To Native ->  Widget set 38462778
+⚡️  TO JS {"available":true,"biometrics":false,"type":"faceID"}
+⚡️  TO JS undefined
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/E532DC3C-15C7-4959-93EC-4FB8FC0D4585\/data\/Containers\/Data\/Application\/A3FC00D6-1262-45CD-B418-098C9A89F68D\/Library\/moneymuscle-data.json"}
+⚡️  To Native ->  PayAuto status 38462779
+⚡️  TO JS undefined
+⚡️  TO JS {"ok":false,"ios":true,"last":0,"granted":false,"apps":"[]"}
+⚡️  To Native ->  LocalNotifications checkPermissions 38462780
+⚡️  TO JS {"display":"prompt"}
+⚡️  To Native ->  LocalNotifications getPending 38462781
+num of pending notifications 0
+[]
+⚡️  TO JS {"notifications":[]}
+⚡️  To Native ->  Filesystem writeFile 38462782
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/E532DC3C-15C7-4959-93EC-4FB8FC0D4585\/data\/Containers\/Data\/Application\/A3FC00D6-1262-45CD-B418-098C9A89F68D\/Library\/moneymuscle-data.json"}
+com.alllever.asset: 7404

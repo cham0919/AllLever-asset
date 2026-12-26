@@ -1,0 +1,36 @@
+2026-12-26 11:21:19.205 App[9324:33824] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/E532DC3C-15C7-4959-93EC-4FB8FC0D4585/data/Containers/Data/Application/A3FC00D6-1262-45CD-B418-098C9A89F68D/Library/Cookies/com.alllever.asset.binarycookies
+2026-12-26 11:21:19.512 App[9324:33824] KeyboardPlugin: resize mode - native
+⚡️  Loading app at capacitor://localhost...
+⚡️  To Native ->  App addListener 126867249
+⚡️  To Native ->  App getLaunchUrl 126867250
+⚡️  To Native ->  App addListener 126867251
+⚡️  To Native ->  App getLaunchUrl 126867252
+⚡️  To Native ->  App addListener 126867253
+⚡️  To Native ->  App getLaunchUrl 126867254
+⚡️  TO JS undefined
+⚡️  TO JS undefined
+⚡️  TO JS undefined
+⚡️  [log] - [alv] native plugins: CapacitorHttp,Console,WebView,CapacitorCookies,SystemBars,Browser,App,Keyboard,AdMob,LocalNotifications,Share,Filesystem,Haptics,WebAuth,Biometric,SecureStore,AppSettings,Widget,PayAuto
+⚡️  To Native ->  SystemBars setStyle 126867255
+⚡️  To Native ->  App addListener 126867256
+⚡️  TO JS undefined
+⚡️  To Native ->  Biometric check 126867257
+⚡️  To Native ->  Biometric setPrivacy 126867258
+⚡️  To Native ->  App addListener 126867259
+⚡️  To Native ->  App addListener 126867260
+⚡️  To Native ->  LocalNotifications addListener 126867261
+⚡️  To Native ->  Filesystem writeFile 126867262
+⚡️  WebView loaded
+⚡️  TO JS {"available":true,"biometrics":false,"type":"faceID"}
+⚡️  TO JS undefined
+⚡️  TO JS {"uri":"file:\/\/\/Users\/runner\/Library\/Developer\/CoreSimulator\/Devices\/E532DC3C-15C7-4959-93EC-4FB8FC0D4585\/data\/Containers\/Data\/Application\/A3FC00D6-1262-45CD-B418-098C9A89F68D\/Library\/moneymuscle-data.json"}
+⚡️  To Native ->  PayAuto status 126867263
+⚡️  To Native ->  Widget set 126867264
+⚡️  TO JS {"last":0,"ok":false,"apps":"[]","granted":false,"ios":true}
+⚡️  TO JS undefined
+⚡️  To Native ->  LocalNotifications checkPermissions 126867265
+⚡️  TO JS {"display":"prompt"}
+⚡️  To Native ->  LocalNotifications getPending 126867266
+num of pending notifications 0
+[]
+⚡️  TO JS {"notifications":[]}

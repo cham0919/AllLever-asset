@@ -48,13 +48,13 @@ enum PayCore {
     }
 
     // 읽기 규칙(js/pay-parse.js) — 앱에 들어 있는 웹 파일을 한 번만 읽어 둬요
-    private static var js: JSContext?
-    private static var fn: JSValue?
+    private static var js: JavaScriptCore.JSContext?
+    private static var fn: JavaScriptCore.JSValue?   // Capacitor에도 JSValue가 있어서 이름을 밝혀 써요
     static func parse(title: String, body: String) -> (amt: Int64, merchant: String, card: String, cancel: Bool)? {
         if fn == nil {
             guard let url = Bundle.main.url(forResource: "pay-parse", withExtension: "js", subdirectory: "public/js"),
                   let src = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-            let ctx: JSContext = JSContext()
+            let ctx: JavaScriptCore.JSContext = JavaScriptCore.JSContext()
             ctx.evaluateScript(src)
             js = ctx; fn = ctx.objectForKeyedSubscript("PAY_PARSE")
         }

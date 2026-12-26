@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 import AuthenticationServices
 import LocalAuthentication
 import Security
@@ -16,6 +17,12 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SecureStorePlugin())
         bridge?.registerPluginInstance(AppSettingsPlugin())
         bridge?.registerPluginInstance(WidgetPlugin())
+        bridge?.registerPluginInstance(PayPlugin())
+        // 12/26 결제 알림: Capacitor가 알림 대리자를 자기 것으로 바꿨으면 우리 것으로 되돌리고, 다른 알림은 Capacitor 쪽으로 넘겨요
+        let unc = UNUserNotificationCenter.current()
+        if let d = unc.delegate, d !== PayNoti.shared { PayNoti.shared.next = d }
+        else if let r = bridge?.notificationRouter { PayNoti.shared.next = r }
+        unc.delegate = PayNoti.shared
         // Xcode 27(iOS 26 이후 SDK)로 빌드하면 iOS가 웹 화면 위·아래 끝에 '스크롤 가장자리 효과'를 그려서
         // 상태바 뒤가 하얀 띠로 보여요. 화면(CSS)이 안전 영역을 직접 칠하므로 이 효과는 꺼요.
         if #available(iOS 26.0, *), let scroll = webView?.scrollView {

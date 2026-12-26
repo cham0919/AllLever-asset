@@ -83,6 +83,18 @@ public class PayPlugin extends Plugin {
             call.resolve();
         } catch (Exception e) { call.reject("bad ids"); }
     }
+    // 테스트 빌드(디버그 APK)에서만: 카드사 알림 예시를 진짜 알림처럼 처리해요. 출시용에서는 막혀 있어요.
+    @PluginMethod
+    public void test(PluginCall call) {
+        if (!BuildConfig.DEBUG) { call.reject("테스트 빌드에서만 돼요"); return; }
+        String t = call.getString("title", ""), x = call.getString("text", "");
+        if (t == null || x == null || t.length() > 300 || x.length() > 600) { call.reject("bad"); return; }
+        PayParser.Pay pay = PayParser.parse("", t, x);
+        if (pay == null) { call.reject("결제 알림이 아니에요"); return; }
+        JSONObject e = PayStore.add(getContext(), pay);
+        if (e != null) PayStore.notifyPay(getContext(), e);
+        call.resolve();
+    }
     @PluginMethod
     public void clear(PluginCall call) {
         PayStore.p(getContext()).edit().clear().apply(); call.resolve();

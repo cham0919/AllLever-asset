@@ -93,6 +93,31 @@ const chk = (c, m, d) => c ? OK(m) : P(m + (d !== undefined ? ' ' + JSON.stringi
   await w(600);
   chk(!(await ev(() => !!document.querySelector('#paN'))), '다른 주소·이상한 id로는 창이 안 열림');
 
+  // 5) 아이폰: take()로 넘겨받은 [나눠 냄] · 설정 화면(단축어 순서·받은 결제) · iOS 26 이하는 숨김
+  const R6 = await ev(async ([t5]) => {
+    let sp = 'gggggggggggg';
+    __Q = [{id: 'gggggggggggg', t: t5, a: 20000, m: '을지로골뱅이', c: '신한카드', x: 0}];
+    PA_FAKE = {...__P, take: async () => { const r = {data: JSON.stringify(__Q), del: '[]', split: sp}; sp = ''; return r; },
+      status: async () => ({ios: true, ok: true, granted: true, last: Date.now() - 5 * 60000, apps: '[]'})};
+    await paImport();
+    return true;
+  }, [T('26', '13:00')]);
+  await w(900);
+  chk(await ev(() => !!document.querySelector('#paN')), '아이폰: 앱을 열 때 넘겨받은 [나눠 냄]으로 창이 열림');
+  await ev(() => document.querySelector('.dlg.pf .dlg-c')?.click()); await w(300);
+  // 아이폰 설정 화면은 PA_IOS가 참일 때만 그려요 → 시험에선 값을 바꿔 그려 봐요
+  const R7 = await ev(async () => {
+    const src = paSync.toString().replace(/PA_IOS/g, 'true');
+    const f = new Function('return (' + src + ')')();
+    document.querySelectorAll('#sPaSec').forEach(e => e.classList.remove('native-only'));
+    LS.set('pa', {on: true, apps: []}); await f();
+    const t = document.querySelector('#paList')?.textContent.replace(/\s+/g, ' ');
+    PA_FAKE = {...PA_FAKE, status: async () => ({ios: true, ok: false, granted: true, last: 0, apps: '[]'})}; await paSync();
+    return {t, hid: document.querySelector('#sPaSec').hidden};
+  });
+  chk(/단축어 자동화/.test(R7.t) && /결제 알림 기록/.test(R7.t) && /5분 전/.test(R7.t) && !/안 읽기|읽기<\/em>/.test(R7.t) && !/SOL페이/.test(R7.t), '아이폰 설정: 단축어 순서·받은 결제, 카드사 앱 목록 없음', R7.t);
+  chk(R7.hid, 'iOS 26 이하(알림 받기 자동화 없음)면 결제 알림 설정을 숨김', R7);
+
   chk(!errs.length, '페이지 오류 없음', errs);
   await b.close();
   console.log(bad.length ? `\n✗ ${bad.length}개 실패` : '\n결제 알림 점검 통과');

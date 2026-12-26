@@ -1,9 +1,10 @@
-/* ───────── 결제 알림 자동 기록 (안드로이드·갤럭시, 12/26) ─────────
+/* ───────── 결제 알림 자동 기록 (안드로이드 알림 읽기 · 아이폰 iOS 27 단축어, 12/26) ─────────
    - 휴대폰 설정에서 '알림 접근'을 허용하고 여기서 고른 카드사 앱 알림만 읽어요(PayListenerService).
      읽은 결제(가게·금액·카드)는 앱 전용 저장소에만 쌓이고, 앱을 열면 가계부에 넣어요. 서버로는 보내지 않아요.
    - 가게를 이미 한 번 분류했으면 그 항목으로 바로 넣고, 처음 보는 가게는 홈 '확인할 결제'에 모아 항목을 고르게 해요.
    - 알림 버튼: [그대로] [나눠 냄](→ 내 몫만 남기기) [빼기](→ 거래 지우기)
    - 앱 잠금 중이면 휴대폰 알림에 금액·가게를 보이지 않아요(네이티브가 conf.lock으로 처리).
+   - 아이폰: 앱이 알림을 못 읽어서, 사용자가 만든 단축어 자동화(카드사 앱 알림 → '결제 알림 기록')가 알림 글자를 넘겨요(PayAuto.swift).
    저장: 'pa' {on, apps} 이 휴대폰 설정 · 'pam' {map: {가게: 'kind|name|sub'}, cards: {카드: 결제수단}} · 'pac' 확인할 결제 (계정별) */
 const PA_APPS = [
   ['com.shcard.smartpay', '신한 SOL페이'], ['com.kbcard.cxh.appcard', 'KB Pay'], ['kr.co.samsungcard.mpocket', '삼성카드'],
@@ -14,7 +15,8 @@ const paCfg = () => Object.assign({on: false, apps: []}, LS.get('pa', {}));
 const paMem = () => { const v = LS.get('pam', {}); return {map: v.map && typeof v.map === 'object' ? v.map : {}, cards: v.cards && typeof v.cards === 'object' ? v.cards : {}}; };
 const paChk = () => { const v = LS.get('pac', []); return Array.isArray(v) ? v : []; };
 let PA_FAKE = null;   // 시험용 가짜 저장소(tools/qa/pay-checks.js)
-const paPlug = () => PA_FAKE || ((NATIVE && IS_ANDROID) ? nativePlugin('PayAuto') : null);
+const PA_IOS = (() => { try { return window.Capacitor?.getPlatform?.() === 'ios'; } catch(e){ return false; } })();
+const paPlug = () => PA_FAKE || ((NATIVE && (IS_ANDROID || PA_IOS)) ? nativePlugin('PayAuto') : null);
 const paMerch = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const paItemLabel = k => { const it = wqParse(k); return it ? wqLabel(it) : ''; };
 let paBusy = false;
@@ -45,7 +47,8 @@ async function paImport(P = paPlug()){   // P: 시험할 때 가짜 저장소를
   if (!['google', 'local'].includes(S.source)) return 0;
   paBusy = true;
   try {
-    let L, D; try { const r = await P.take(); L = JSON.parse(r?.data || '[]'); D = JSON.parse(r?.del || '[]'); } catch(e){ return 0; }
+    let L, D, sp = ''; try { const r = await P.take(); L = JSON.parse(r?.data || '[]'); D = JSON.parse(r?.del || '[]'); sp = String(r?.split || ''); } catch(e){ return 0; }
+    if (PA_ID.test(sp)) setTimeout(() => paSplitOpen(`${APP_SCHEME}://pay?split=${sp}`), 50);   // 아이폰 알림 [나눠 냄]은 앱이 열릴 때 넘겨받아요
     if (!Array.isArray(L)) L = []; if (!Array.isArray(D)) D = [];
     if (!L.length && !D.length) return 0;
     const now = Date.now(), M = paMem(), ops = [], done = [], dels = [];
@@ -150,13 +153,14 @@ function paSplitOpen(u){
 }
 
 /* 설정 › 결제 알림 */
-let paGranted = false, paInst = {};
+let paGranted = false, paInst = {}, paLast = 0, paOk = true;   // paOk: 아이폰은 알림 받기 자동화가 생긴 iOS 27부터(네이티브가 알려 줌)
 async function paStatus(){
   const P = paPlug(); if (!P?.status) return;
-  try { const r = await P.status(); paGranted = !!r.granted; paInst = {}; for (const a of JSON.parse(r.apps || '[]')) paInst[a.pkg] = !!a.installed; } catch(e){}
+  try { const r = await P.status(); paGranted = !!r.granted; paLast = +r.last || 0; paOk = r.ok !== false; paInst = {}; for (const a of JSON.parse(r.apps || '[]')) paInst[a.pkg] = !!a.installed; } catch(e){}
 }
 function paSave(c){ LS.set('pa', c); paPush(); paSync(); }
 async function paTurnOn(){
+  if (PA_IOS){ await paPlug()?.askNoti?.().catch(() => {}); return paSave({...paCfg(), on: true}); }   // 아이폰: 우리 알림 권한만 물어요(읽기는 사용자가 만든 단축어가 해요)
   await paStatus();
   if (!paGranted){
     // 구글 플레이 '눈에 띄는 공개': 알림 접근 화면으로 보내기 전에 무엇을 읽고 어디에 두는지 먼저 알려요
@@ -177,15 +181,23 @@ async function paSync(){
   sec.hidden = !paPlug() || !S.use?.ledger;
   if (sec.hidden) return;
   await paStatus();
-  const c = paCfg(), on = c.on && paGranted;
+  if (!paOk){ sec.hidden = true; return; }
+  const c = paCfg(), on = c.on && (paGranted || PA_IOS);
   $('#svPa').textContent = on ? '켜짐' : c.on ? '허용 필요' : '꺼짐';
   seg('#segPa', on ? 'on' : 'off', v => { if (v === 'on') paTurnOn(); else paSave({...paCfg(), on: false}); });
   const L = $('#paList'); if (!L) return;
   const rows = [];
-  if (c.on && !paGranted) rows.push('<button class="srow" id="paGrant"><span>알림 접근 허용</span><em>꺼짐</em><i>›</i></button>');
+  if (PA_IOS){   // 아이폰: 단축어 자동화 만들기 · 마지막으로 받은 때
+    const ago = paLast ? Math.round((Date.now() - paLast) / 60000) : -1;
+    rows.push(`<h5 class="shd">단축어 자동화</h5>`,
+      ...['단축어 › 자동화 › 새 자동화', '알림 › 카드사 앱 고르기', '바로 실행', `동작 '결제 알림 기록' › 본문·제목에 알림 내용`].map((t, i) => `<div class="srow srow-info pa-step"><b>${i + 1}</b><span>${esc(t)}</span></div>`),
+      '<button class="srow" id="paShort"><span>단축어 열기</span><i>›</i></button>',
+      `<div class="srow srow-info"><span>받은 결제</span><em>${ago < 0 ? '아직 없음' : ago < 1 ? '방금' : ago < 60 ? ago + '분 전' : ago < 1440 ? Math.round(ago / 60) + '시간 전' : Math.round(ago / 1440) + '일 전'}</em></div>`);
+  }
+  if (!PA_IOS && c.on && !paGranted) rows.push('<button class="srow" id="paGrant"><span>알림 접근 허용</span><em>꺼짐</em><i>›</i></button>');
   const apps = PA_APPS.filter(a => paInst[a[0]] || c.apps.includes(a[0]));
-  rows.push(`<h5 class="shd">카드사 앱</h5>`);
-  rows.push(...(apps.length ? apps.map(a => `<button class="srow" data-pk="${esc(a[0])}"><span>${esc(a[1])}${paInst[a[0]] ? '' : '<small>설치 안 됨</small>'}</span><em class="${c.apps.includes(a[0]) ? 'on' : ''}">${c.apps.includes(a[0]) ? '읽기' : '안 읽기'}</em></button>`)
+  if (!PA_IOS) rows.push(`<h5 class="shd">카드사 앱</h5>`);
+  if (!PA_IOS) rows.push(...(apps.length ? apps.map(a => `<button class="srow" data-pk="${esc(a[0])}"><span>${esc(a[1])}${paInst[a[0]] ? '' : '<small>설치 안 됨</small>'}</span><em class="${c.apps.includes(a[0]) ? 'on' : ''}">${c.apps.includes(a[0]) ? '읽기' : '안 읽기'}</em></button>`)
     : ['<div class="srow srow-info"><span>지원하는 카드사 앱이 없어요</span></div>']));
   const M = paMem(), cards = [...new Set([...Object.keys(M.cards), ...paChk().map(e => e.c).filter(Boolean)])];
   if (cards.length){
@@ -194,8 +206,11 @@ async function paSync(){
   }
   const nMap = Object.keys(M.map).length;
   if (nMap) rows.push(`<h5 class="shd">기억한 가게</h5><button class="srow" id="paForget"><span>가게 ${nMap}곳</span><em>모두 잊기</em></button>`);
+  if (window.ALV_DEV) rows.push(`<h5 class="shd">테스트</h5><button class="srow" id="paTest"><span>가짜 결제 알림 보내기</span><i>›</i></button>`);   // 테스트 빌드에만
   L.innerHTML = rows.join('');
   L.querySelector('#paGrant')?.addEventListener('click', () => paPlug()?.openSettings?.().catch(() => {}));
+  L.querySelector('#paShort')?.addEventListener('click', () => paPlug()?.openSettings?.().catch(() => {}));
+  L.querySelector('#paTest')?.addEventListener('click', () => paTest());
   L.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const n = paCfg(), p = b.dataset.pk;
     n.apps = n.apps.includes(p) ? n.apps.filter(x => x !== p) : [...n.apps, p]; paSave(n); });
   L.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { const k = b.dataset.cd;
@@ -205,10 +220,22 @@ async function paSync(){
     if (ok){ const n = paMem(); n.map = {}; LS.set('pam', n); paPush(); paSync(); } });
 }
 
-if (NATIVE && IS_ANDROID){
+// 테스트 빌드: 카드사 알림 예시를 진짜 알림을 받은 것처럼 처리해요(네이티브도 테스트 빌드에서만 받아요)
+const PA_SAMPLES = [
+  ['신한카드', '신한카드(1234)승인 홍*동 12,800원(일시불)12/26 12:30 김밥천국 누적120,190원'],
+  ['KB Pay', 'KB국민카드1234승인\n홍*동님\n48,000원 일시불\n12/26 19:30\n을지로골뱅이\n누적 1,234,000원'],
+  ['삼성카드', '삼성1234승인 홍*동\n4,500원 일시불\n12/26 08:10 스타벅스'],
+  ['신한카드', '신한카드(1234)승인취소 홍*동 12,800원 12/26 12:40 김밥천국']];
+let paTestN = 0;
+async function paTest(){
+  const P = paPlug(); if (!P?.test || !paCfg().on) return toast('결제 알림을 먼저 켜 주세요');
+  const [t, b] = PA_SAMPLES[paTestN++ % PA_SAMPLES.length];
+  await P.test({title: t, text: b}).then(() => toast('가짜 결제 알림을 보냈어요')).catch(() => toast('테스트 빌드에서만 돼요'));
+}
+
+if (NATIVE && (IS_ANDROID || PA_IOS)){
   const App = nativePlugin('App');
-  App?.addListener('appUrlOpen', e => paSplitOpen(e.url));
-  App?.getLaunchUrl?.().then(r => paSplitOpen(r?.url)).catch(() => {});
+  if (IS_ANDROID){ App?.addListener('appUrlOpen', e => paSplitOpen(e.url)); App?.getLaunchUrl?.().then(r => paSplitOpen(r?.url)).catch(() => {}); }   // 아이폰은 take()의 split으로 받아요(밖에서 주소로 못 열게)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { paImport(); paPush(); if (document.querySelector('.spage.on[data-page="pay"]')) paSync(); }, 1300); });
   onAccountForget?.(() => { const P = paPlug(); P?.clear?.().then(() => paPush(P)).catch(() => {}); });   // 계정을 바꾸면 쌓인 결제가 다른 계정 시트에 들어가지 않게 비워요
 }

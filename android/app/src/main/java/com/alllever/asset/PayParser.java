@@ -45,7 +45,10 @@ public final class PayParser {
     // 가게: 날짜·시각 바로 뒤 글자 → 없으면 금액·승인·누적·이름이 없는 줄 중 마지막
     static String merchant(String all) {
         Matcher d = DATE.matcher(all);
-        if (d.find()) { String rest = all.substring(d.end()).split("\n")[0]; String v = clean(rest); if (!v.isEmpty()) return v; }
+        if (d.find()) {   // 날짜 뒤 같은 줄, 없으면 바로 다음 줄(12/26 우리카드 알림톡: 날짜 다음 줄이 가게)
+            String[] rest = all.substring(d.end()).split("\n");
+            for (int i = 0; i < rest.length && i < 2; i++) { String v = clean(rest[i]); if (!v.isEmpty()) return v; }
+        }
         String best = "";
         for (String line : all.split("\n")) {
             String l = line.trim();

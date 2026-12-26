@@ -14,7 +14,10 @@ var PAY_PARSE = (function(){
   function clean(s){ var v = String(s).replace(/누적.*$/, '').replace(/(잔액|잔여).*$/, '').replace(/[\x00-\x1F\x7F]/g, '').trim(); return v.length > 30 ? v.slice(0, 30) : v; }
   function merchant(all){
     var d = DATE.exec(all);
-    if (d){ var v = clean(all.slice(d.index + d[0].length).split('\n')[0]); if (v) return v; }
+    if (d){   // 날짜 뒤 같은 줄, 없으면 바로 다음 줄(12/26 우리카드 알림톡: 날짜 다음 줄이 가게)
+      var rest = all.slice(d.index + d[0].length).split('\n');
+      for (var j = 0; j < rest.length && j < 2; j++){ var v = clean(rest[j]); if (v) return v; }
+    }
     var best = '', lines = all.split('\n');
     for (var i = 0; i < lines.length; i++){
       var l = lines[i].trim();
